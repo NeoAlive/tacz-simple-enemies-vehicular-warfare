@@ -41,6 +41,7 @@ import com.neoalive.tacz_sewv.entity.ai.sensor.AwarenessCues;
 import com.neoalive.tacz_sewv.entity.ai.support.AirLod;
 import com.neoalive.tacz_sewv.entity.ai.support.ArtillerySupport;
 import com.neoalive.tacz_sewv.entity.ai.support.BailOutSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.CarrierRecall;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.DismountSequence;
 import com.neoalive.tacz_sewv.entity.ai.support.DroneSupport;
@@ -142,6 +143,10 @@ public class DriveVehicleGoal extends Goal {
     private final VehicleDriver driver;
     /** IFV squad dismount: halt, staggered rear-corner exit, scramble. See {@link #maybeBeginDismount}. */
     private final DismountSequence dismount = new DismountSequence();
+    /** Ground carrier: picks the squad back up once the dismount's target is gone. */
+    private final CarrierRecall recall = new CarrierRecall();
+    /** Target that started the running dismount sequence. */
+    @javax.annotation.Nullable private LivingEntity dismountOrigin;
 
     private VehicleEntity vehicle;
 
@@ -200,6 +205,7 @@ public class DriveVehicleGoal extends Goal {
         if (seekCoverWantsDrive()) return true;
         if (SuppressOrders.active(this.unit, this.unit.level().getGameTime()) != null) return true;
         if (CoverHoldOrders.has(this.unit)) return true;
+        if (this.recall.pending(this.unit, v)) return true;
         return getTargetPos() != null; // only drive if there's somewhere to go
     }
 
@@ -215,6 +221,7 @@ public class DriveVehicleGoal extends Goal {
                 // A started dismount is committed, like a rope slide: the squad finishes getting
                 // out even if the target that triggered it dies mid-sequence.
                 && (this.dismount.active()
+                        || this.recall.pending(this.unit, this.vehicle)
                         || TowRecoverySupport.hasTowOrder(this.unit)
                         || seekCoverWantsDrive()
                         || SuppressOrders.active(this.unit, this.unit.level().getGameTime()) != null
@@ -239,6 +246,8 @@ public class DriveVehicleGoal extends Goal {
         this.pendingDispatchSince = Long.MIN_VALUE;
         this.engaged = false; // a crew that leaves the seat mid-fight earns nothing for it
         this.dismount.abort(this.unit.level().getGameTime());
+        this.dismountOrigin = null;
+        this.recall.onGoalStop(this.unit.level());
         this.driver.stop();
         this.vehicle.setDecoyInputDown(false);
         this.vehicle = null;
@@ -332,6 +341,11 @@ public class DriveVehicleGoal extends Goal {
         // and the battlefield would end up permanently fogged.
         if (this.dismount.active() || maybeBeginDismount(target)) {
             dismountTick(target);
+            return;
+        }
+        // A ground carrier waits for its squad to climb back in once their target is gone.
+        if (this.recall.tick(this.unit, this.vehicle)) {
+            recallTick();
             return;
         }
 
@@ -1104,10 +1118,25 @@ public class DriveVehicleGoal extends Goal {
      * who gets out, where, the AT issue, why there is no recall — is {@link DismountSequence}.
      */
     private boolean maybeBeginDismount(LivingEntity target) {
-        if (!this.hull.isIfv()) return false;
+        boolean carrier = this.hull.carrierKind() == HullFacts.CarrierKind.GROUND;
+        if (!this.hull.isIfv() && !carrier) return false;
         if (this.vehicle.getPassengers().size() <= this.hull.crewSeats().size()) return false;
-        if (target == null || VehicleWeapons.classifyTarget(target) != TargetCategory.VEHICLE) return false;
-        return this.dismount.begin(this.unit, this.vehicle, this.hull.crewSeats(), target);
+        if (target == null || !target.isAlive()) return false;
+        boolean armour = VehicleWeapons.classifyTarget(target) == TargetCategory.VEHICLE;
+        // An IFV only unloads against armour; a carrier unloads on any contact.
+        if (!armour && !carrier) return false;
+        if (!this.dismount.begin(this.unit, this.vehicle, this.hull.crewSeats(), target, armour)) return false;
+        this.dismountOrigin = target;
+        return true;
+    }
+
+    /** Hold still for the recalled squad. Turret keeps working through IdleCrewGoal. */
+    private void recallTick() {
+        this.driver.stop();
+        this.driver.clearRecovery();
+        if (this.unit.level().getGameTime() >= this.smokeUntil) {
+            this.vehicle.setDecoyInputDown(false);
+        }
     }
 
     /**
@@ -1127,6 +1156,12 @@ public class DriveVehicleGoal extends Goal {
             fireAssistIfSpecial(target);
         }
         this.dismount.tick(this.unit, this.vehicle);
+        if (!this.dismount.active()) {
+            if (this.hull.carrierKind() == HullFacts.CarrierKind.GROUND && this.dismountOrigin != null) {
+                this.recall.arm(this.dismountOrigin, this.dismount.exited(), this.vehicle, this.unit.level());
+            }
+            this.dismountOrigin = null;
+        }
     }
 
     /**

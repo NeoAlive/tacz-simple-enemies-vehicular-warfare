@@ -100,6 +100,9 @@ public final class DismountSequence {
     private long nextExitAt;
     private long cooldownUntil = Long.MIN_VALUE;
     private int armed;
+    private boolean issueAt;
+    /** Ids actually put out by the last sequence, read by {@link CarrierRecall}. */
+    private final List<Integer> exited = new ArrayList<>();
 
     public boolean active() {
         return this.phase != Phase.IDLE;
@@ -109,9 +112,10 @@ public final class DismountSequence {
      * Start a sequence if anyone aboard is eligible. Refuses while cooling down, and while the hull
      * is in water — an amphibious hull afloat keeps its squad until it is ashore. ({@code onGround}
      * is deliberately not the test: OBB-collided hulls are not guaranteed to report it.)
+     * {@code issueAt} hands out AT launchers on the way out; a carrier passes false against infantry.
      */
     public boolean begin(AbstractUnit driver, VehicleEntity hull, Set<Integer> crewSeats,
-                         @Nullable LivingEntity target) {
+                         @Nullable LivingEntity target, boolean issueAt) {
         if (active()) return true;
         long now = driver.level().getGameTime();
         if (now < this.cooldownUntil) return false;
@@ -152,6 +156,8 @@ public final class DismountSequence {
         this.side = away != 0 ? away : DismountGeometry.paritySide(hull.getId());
 
         this.armed = 0;
+        this.issueAt = issueAt;
+        this.exited.clear();
         this.haltStarted = now;
         this.phase = Phase.HALTING;
         return true;
@@ -203,11 +209,17 @@ public final class DismountSequence {
         return false;
     }
 
+    /** Ids put out by the last sequence. Valid until the next {@link #begin}. */
+    public List<Integer> exited() {
+        return this.exited;
+    }
+
     private void exitOne(VehicleEntity hull, AbstractUnit rider, int corner) {
+        this.exited.add(rider.getId());
         // issueAtWeapon answers false for a PMC (the player's loadout), an already-armed man and a
         // blank config id, so the count tracks weapons actually handed out rather than attempts.
-        if (this.armed == 0 || (this.armed < EasyMode.maxAtGunners()
-                && rider.getRandom().nextDouble() < EasyMode.atSecondGunnerChance())) {
+        if (this.issueAt && (this.armed == 0 || (this.armed < EasyMode.maxAtGunners()
+                && rider.getRandom().nextDouble() < EasyMode.atSecondGunnerChance()))) {
             if (SmallArmsSupport.issueAtWeapon(rider)) this.armed++;
         }
 

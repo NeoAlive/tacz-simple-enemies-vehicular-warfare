@@ -226,6 +226,9 @@ public class DriveHelicopterGoal extends Goal {
     private final AbstractUnit unit;
     private final VehicleTargeting.AllyAssist allyAssist = new VehicleTargeting.AllyAssist();
     private final HullFacts hull = new HullFacts();
+    /** Carrier helicopter: parachutes its cargo onto armour from altitude. */
+    private final com.neoalive.tacz_sewv.entity.ai.support.AirDropSequence airDrop =
+            new com.neoalive.tacz_sewv.entity.ai.support.AirDropSequence();
     private final DecoyEpisode flares = new DecoyEpisode();
     // Held on the airframe so it keeps flying with no player nearby (config-gated).
     private final ChunkTicket chunkTicket = new ChunkTicket(ChunkTicket.Kind.HELI);
@@ -343,6 +346,7 @@ public class DriveHelicopterGoal extends Goal {
             AirframeSupport.clearDecoy(this.vehicle);
             setRappelRequested(this.vehicle, false);
             clearForcedRappel(this.vehicle);
+            this.airDrop.abort(this.vehicle.level().getGameTime());
             // A pending Land is deliberately NOT cleared: pad and flag are persistent, so a
             // reload or a crew change resumes the approach instead of silently dropping it.
             this.chunkTicket.release(this.vehicle);
@@ -395,6 +399,9 @@ public class DriveHelicopterGoal extends Goal {
 
         // Committed rope slides finish even if RAPPEL tears down mid-descent.
         rappelAdvanceDescents();
+        if (this.runPhase != RunPhase.RAPPEL && !isRappelRequested(this.vehicle)) {
+            this.airDrop.tick(this.unit, this.vehicle);
+        }
 
         Situation sit = new Situation();
         sit.time = this.vehicle.level().getGameTime() / 20.0;
@@ -906,6 +913,13 @@ public class DriveHelicopterGoal extends Goal {
     private void maybeAutonomousRappel() {
         if (this.unit instanceof PmcUnitEntity) return;
         if (isRappelRequested(this.vehicle) || this.runPhase == RunPhase.RAPPEL) return;
+        // High over armour a carrier parachutes its cargo instead; low it still ropes down.
+        if (this.airDrop.active()
+                || com.neoalive.tacz_sewv.entity.ai.support.AirDropSequence.outranksRappel(
+                        this.vehicle, this.unit.getTarget())) {
+            this.rappelEngageSince = Long.MIN_VALUE;
+            return;
+        }
 
         long now = this.unit.level().getGameTime();
         if (now < this.rappelAutonomousCooldownUntil) return;

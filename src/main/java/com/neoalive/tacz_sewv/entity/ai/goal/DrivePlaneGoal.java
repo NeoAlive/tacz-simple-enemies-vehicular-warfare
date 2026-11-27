@@ -527,6 +527,11 @@ public class DrivePlaneGoal extends Goal {
      */
     @Nullable
     private Vec3 holdCentre;
+    /** Carrier plane: parachutes its cargo onto armour from altitude. */
+    private final com.neoalive.tacz_sewv.entity.ai.support.AirDropSequence airDrop =
+            new com.neoalive.tacz_sewv.entity.ai.support.AirDropSequence();
+    /** A carrier plane's target position, flown to as a destination instead of an attack run. */
+    @Nullable private BlockPos carrierAim;
 
     // Ally lookup is a 256-block entity scan. Target inheritance, the destination and the leash
     // anchor all want it in the same tick, so it is resolved once and shared.
@@ -604,6 +609,7 @@ public class DrivePlaneGoal extends Goal {
             WingFlight.detach(this.vehicle);
             AirframeSupport.releaseInputs(this.vehicle);
             AirframeSupport.clearDecoy(this.vehicle);
+            this.airDrop.abort(this.vehicle.level().getGameTime());
             this.chunkTicket.release(this.vehicle);
             if (this.wasHoldingTicket) {
                 if (PlanePerf.planeTicketsHeld > 0) PlanePerf.planeTicketsHeld--;
@@ -626,6 +632,7 @@ public class DrivePlaneGoal extends Goal {
         this.avoidFloorY = Double.NaN;
         this.nextEmergencyLandTry = Long.MIN_VALUE;
         this.holdCentre = null;
+        this.carrierAim = null;
         this.allyScanTick = Long.MIN_VALUE;
         this.cachedAllyHull = null;
         this.cachedAllyUnit = null;
@@ -699,7 +706,14 @@ public class DrivePlaneGoal extends Goal {
         this.weapons.setMode(pilot != null ? pilot.sewv$getPlaneAttackMode() : PlaneAttackMode.AUTO);
 
         LivingEntity target = resolveCombatTarget();
-        Vec3 mark = target == null ? resolveStrikeMark() : null;
+        // An unarmed carrier has no run to fly: it goes over the target and drops its cargo there.
+        this.carrierAim = null;
+        if (target != null && HullFacts.carrierKindOf(this.vehicle) == HullFacts.CarrierKind.PLANE) {
+            this.carrierAim = target.blockPosition();
+            target = null;
+        }
+        if (!parked) this.airDrop.tick(this.unit, this.vehicle);
+        Vec3 mark = target == null && this.carrierAim == null ? resolveStrikeMark() : null;
         updateRangeLimit();
         PlaneMode next = chooseMode(pilot, target, mark, now);
         // Airborne navigation and combat belong to the fixed-wing flight model when it is on: its
@@ -1396,6 +1410,7 @@ public class DrivePlaneGoal extends Goal {
 
     @Nullable
     private BlockPos destination() {
+        if (this.carrierAim != null) return this.carrierAim;
         // An invasion objective is the orbit centre: the plane works the air over the point its
         // team is fighting for instead of trailing whichever ground ally happens to be nearest.
         BlockPos objective = CaptureOrderSupport.currentDestination(this.unit, this.vehicle);

@@ -240,6 +240,8 @@ public final class SewvDebugDump {
         sb.append("structureVehiclesEnabled=").append(SewvConfig.STRUCTURE_VEHICLES_ENABLED.get()).append('\n');
         sb.append("ifvDismountsEnabled=").append(SewvConfig.IFV_DISMOUNTS_ENABLED.get()).append('\n');
         sb.append("tankRiderDismountEnabled=").append(SewvConfig.TANK_RIDER_DISMOUNT_ENABLED.get()).append('\n');
+        sb.append("groundCarrierDismountEnabled=").append(SewvConfig.GROUND_CARRIER_DISMOUNT_ENABLED.get()).append('\n');
+        sb.append("airCarrierDropEnabled=").append(SewvConfig.AIR_CARRIER_DROP_ENABLED.get()).append('\n');
         sb.append("npcArmorEnabled=").append(SewvConfig.NPC_ARMOR_ENABLED.get()).append('\n');
         sb.append("invasionSessionActive=").append(InvasionSession.isActive(level)).append('\n');
         sb.append('\n');

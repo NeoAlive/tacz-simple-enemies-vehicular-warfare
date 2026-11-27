@@ -17,6 +17,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import com.neoalive.tacz_sewv.compat.NpcVehicleOverrides;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.WheelTurnModel;
+import com.neoalive.tacz_sewv.entity.ai.support.CarrierRules;
 import com.neoalive.tacz_sewv.util.WorldVehicleClasses;
 
 /**
@@ -41,6 +42,12 @@ public final class HullFacts {
             "plz_05", "mk_42", "mle_1934", "bl_132", "tos");
     /** Substrings that look like IFV clues but are softskin technicals. */
     private static final List<String> IFV_DENY = List.of("hilux_bmp", "toyota_hilux_bmp");
+    /** Substrings that put an armed or special-purpose truck variant outside the carrier class. */
+    private static final List<String> CARRIER_DENY = List.of(
+            "grad", "fuel", "zu23", "_hmg", "_tow", "_rocket", "_kornet", "_spg9", "_mortar", "_bmp");
+
+    /** Troop carrier class. GROUND comes from id cues, the air kinds from seat data. */
+    public enum CarrierKind { NONE, GROUND, ROTOR, PLANE }
 
     /** Identity only: an SBW {@code VehicleEntity}, or a profiled hull (see {@link #attachProfile}). */
     private Object hullKey;
@@ -54,6 +61,7 @@ public final class HullFacts {
     private boolean missileSystem;
     private boolean antiAir;
     private boolean artillery;
+    private CarrierKind carrier = CarrierKind.NONE;
     /** SBW {@code SteeringSpeed} for a wheeled hull; NaN = unreadable (the maneuver planner refuses). */
     private double steeringSpeed = Double.NaN;
     /** SBW {@code SteeringSpeed} for any ground hull, wheeled or tracked; the pivot model reads it. */
@@ -71,6 +79,7 @@ public final class HullFacts {
     // VehicleWeapons' per-tick GunMapCache this never needs invalidating - only server-thread callers
     // ever reach it (ballistic translation gates client-side out first), so a plain WeakHashMap is safe.
     private static final Map<VehicleEntity, EngineType> ENGINE_TYPE_CACHE = new WeakHashMap<>();
+    private static final Map<VehicleEntity, CarrierKind> CARRIER_CACHE = new WeakHashMap<>();
 
     public void attach(VehicleEntity v) {
         if (this.hullKey == v) return;
@@ -91,7 +100,8 @@ public final class HullFacts {
         this.missileSystem = computeMissileSystem(v);
         this.antiAir = computeAntiAir(v);
         this.artillery = computeArtillery(v);
-        this.crewSeats = this.ifv ? computeCrewSeats(v) : Set.of(0);
+        this.carrier = computeCarrier(v, ground);
+        this.crewSeats = this.ifv || this.carrier == CarrierKind.GROUND ? computeCrewSeats(v) : Set.of(0);
         this.climbSeats = SewvConfig.TANK_RIDER_DISMOUNT_ENABLED.get() ? computeClimbSeats(v) : Set.of();
     }
 
@@ -119,6 +129,7 @@ public final class HullFacts {
         this.missileSystem = false;
         this.antiAir = false;
         this.artillery = false;
+        this.carrier = CarrierKind.NONE;
         this.crewSeats = Set.of(0);
         this.climbSeats = Set.of();
     }
@@ -233,6 +244,30 @@ public final class HullFacts {
      */
     public boolean isArtillery() {
         return this.artillery;
+    }
+
+    /**
+     * Troop carrier. A GROUND carrier drops its squad on any contact and recalls it afterwards
+     * ({@link com.neoalive.tacz_sewv.entity.ai.support.CarrierRecall}); a ROTOR or PLANE carrier
+     * parachutes it onto armour ({@link com.neoalive.tacz_sewv.entity.ai.support.AirDropSequence}).
+     */
+    public CarrierKind carrierKind() {
+        return this.carrier;
+    }
+
+    public boolean isCarrier() {
+        return this.carrier != CarrierKind.NONE;
+    }
+
+    /** Cached per hull for callers with no attached facts. Server thread only. */
+    public static CarrierKind carrierKindOf(VehicleEntity v) {
+        if (v == null) return CarrierKind.NONE;
+        CarrierKind cached = CARRIER_CACHE.get(v);
+        if (cached != null) return cached;
+        HullFacts f = new HullFacts();
+        f.attach(v);
+        CARRIER_CACHE.put(v, f.carrier);
+        return f.carrier;
     }
 
     public static boolean isArtilleryHull(VehicleEntity v) {
@@ -424,6 +459,55 @@ public final class HullFacts {
 
     private static boolean computeArtillery(VehicleEntity v) {
         return idMatchesClues(v, cuesFor(v, WorldVehicleClasses.CueKind.ARTILLERY, ARTILLERY_NAME_CLUES));
+    }
+
+    private CarrierKind computeCarrier(VehicleEntity v, boolean ground) {
+        try {
+            if (this.helicopter || this.plane) {
+                if (!SewvConfig.AIR_CARRIER_DROP_ENABLED.get()) return CarrierKind.NONE;
+                int seats = Math.max(1, v.getMaxPassengers());
+                int[] counts = new int[seats];
+                for (int seat = 0; seat < seats; seat++) {
+                    SeatInfo info = v.getSeat(seat);
+                    if (info == null) return CarrierKind.NONE;
+                    List<String> weapons = info.weapons();
+                    counts[seat] = weapons == null ? 0 : weapons.size();
+                }
+                if (!CarrierRules.airCarrier(true, counts)) return CarrierKind.NONE;
+                return this.helicopter ? CarrierKind.ROTOR : CarrierKind.PLANE;
+            }
+            if (!ground || this.ifv || this.antiAir || this.artillery || this.missileSystem) return CarrierKind.NONE;
+            if (!SewvConfig.GROUND_CARRIER_DISMOUNT_ENABLED.get()) return CarrierKind.NONE;
+            if (!carrierIdMatches(v)) return CarrierKind.NONE;
+            Set<Integer> crew = computeCrewSeats(v);
+            int seats = Math.max(1, v.getMaxPassengers());
+            boolean[] isCrew = new boolean[seats];
+            boolean[] isClimb = new boolean[seats];
+            for (int seat = 0; seat < seats; seat++) {
+                isCrew[seat] = crew.contains(seat);
+                SeatInfo info = v.getSeat(seat);
+                isClimb[seat] = info != null && "Climb".equals(info.pose);
+            }
+            return CarrierRules.hasCargoSeat(isCrew, isClimb) ? CarrierKind.GROUND : CarrierKind.NONE;
+        } catch (Exception ignored) {
+            return CarrierKind.NONE;
+        }
+    }
+
+    private static boolean carrierIdMatches(VehicleEntity v) {
+        String id;
+        try {
+            id = ForgeRegistries.ENTITY_TYPES.getKey(v.getType()).toString().toLowerCase(Locale.ROOT);
+        } catch (Exception ignored) {
+            return false;
+        }
+        for (String deny : CARRIER_DENY) {
+            if (id.contains(deny)) return false;
+        }
+        for (String clue : cuesFor(v, WorldVehicleClasses.CueKind.CARRIER, WorldVehicleClasses.DEFAULT_CARRIER)) {
+            if (!clue.isBlank() && id.contains(clue.toLowerCase(Locale.ROOT))) return true;
+        }
+        return false;
     }
 
     private static List<? extends String> cuesFor(VehicleEntity v, WorldVehicleClasses.CueKind kind,

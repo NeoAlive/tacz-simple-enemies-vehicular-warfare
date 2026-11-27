@@ -139,6 +139,12 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.BooleanValue IFV_DISMOUNTS_ENABLED;
     public static final ForgeConfigSpec.BooleanValue SEM_CREW_DISABLE_INERTIA_ROTATE;
     public static final ForgeConfigSpec.BooleanValue TANK_RIDER_DISMOUNT_ENABLED;
+    public static final ForgeConfigSpec.BooleanValue GROUND_CARRIER_DISMOUNT_ENABLED;
+    public static final ForgeConfigSpec.IntValue CARRIER_RECALL_RADIUS;
+    public static final ForgeConfigSpec.IntValue CARRIER_RECALL_TIMEOUT_TICKS;
+    public static final ForgeConfigSpec.BooleanValue AIR_CARRIER_DROP_ENABLED;
+    public static final ForgeConfigSpec.IntValue AIR_DROP_MIN_ALTITUDE;
+    public static final ForgeConfigSpec.IntValue AIR_DROP_RADIUS;
     /** Player-driver crew-rappel keybind: all units vs weaponless seats only. */
     public static final ForgeConfigSpec.BooleanValue PLAYER_CREW_RAPPEL_ALL_SEATS;
     /** Player self-rappel also drops eligible units (same seat filter as crew rappel). */
@@ -838,6 +844,26 @@ public final class SewvConfig {
                 .define("semCrewDisableInertiaRotate", true);
         TANK_RIDER_DISMOUNT_ENABLED = builder.comment("Soldiers hanging on outside seats jump off when combat starts.")
                 .define("tankRiderDismountEnabled", true);
+        GROUND_CARRIER_DISMOUNT_ENABLED = builder.comment(
+                        "Troop trucks and carriers (Kamaz, Ural, M113...) drop their squad on any contact,",
+                        "and pick it back up once that target is gone.")
+                .define("groundCarrierDismountEnabled", true);
+        CARRIER_RECALL_RADIUS = builder.comment(
+                        "Dismounts further than this from their carrier are not called back aboard.")
+                .defineInRange("carrierRecallRadius", 100, 8, 256);
+        CARRIER_RECALL_TIMEOUT_TICKS = builder.comment(
+                        "How long a carrier waits for its squad to climb back in before driving on.")
+                .defineInRange("carrierRecallTimeoutTicks", 600, 40, 6000);
+        AIR_CARRIER_DROP_ENABLED = builder.comment(
+                        "Unarmed helicopters and planes parachute their passengers onto enemy armour.")
+                .define("airCarrierDropEnabled", true);
+        AIR_DROP_MIN_ALTITUDE = builder.comment(
+                        "Blocks above the ground an aircraft needs before it parachutes troops.",
+                        "A helicopter lower than this rappels instead.")
+                .defineInRange("airDropMinAltitude", 25, 8, 200);
+        AIR_DROP_RADIUS = builder.comment(
+                        "Horizontal distance to the enemy within which an aircraft parachutes its troops.")
+                .defineInRange("airDropRadius", 96, 16, 512);
         PLAYER_CREW_RAPPEL_ALL_SEATS = builder.comment(
                         "When the player-driver crew-rappel keybind fires: true = every non-player unit drops;",
                         "false = only weaponless cargo seats (same filter as AI/TDT rappel).")

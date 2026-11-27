@@ -529,6 +529,18 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.SEM_CREW_DISABLE_INERTIA_ROTATE, SewvConfig.SEM_CREW_DISABLE_INERTIA_ROTATE::set);
         b.bool(ConfigScope.SERVER, "crew_ai", "tankRiderDismountEnabled",
                 SewvConfig.TANK_RIDER_DISMOUNT_ENABLED, SewvConfig.TANK_RIDER_DISMOUNT_ENABLED::set);
+        b.bool(ConfigScope.SERVER, "crew_ai", "groundCarrierDismountEnabled",
+                SewvConfig.GROUND_CARRIER_DISMOUNT_ENABLED, SewvConfig.GROUND_CARRIER_DISMOUNT_ENABLED::set);
+        b.intRange(ConfigScope.SERVER, "crew_ai", "carrierRecallRadius", 8, 256,
+                SewvConfig.CARRIER_RECALL_RADIUS, SewvConfig.CARRIER_RECALL_RADIUS::set);
+        b.intRange(ConfigScope.SERVER, "crew_ai", "carrierRecallTimeoutTicks", 40, 6000,
+                SewvConfig.CARRIER_RECALL_TIMEOUT_TICKS, SewvConfig.CARRIER_RECALL_TIMEOUT_TICKS::set);
+        b.bool(ConfigScope.SERVER, "crew_ai", "airCarrierDropEnabled",
+                SewvConfig.AIR_CARRIER_DROP_ENABLED, SewvConfig.AIR_CARRIER_DROP_ENABLED::set);
+        b.intRange(ConfigScope.SERVER, "crew_ai", "airDropMinAltitude", 8, 200,
+                SewvConfig.AIR_DROP_MIN_ALTITUDE, SewvConfig.AIR_DROP_MIN_ALTITUDE::set);
+        b.intRange(ConfigScope.SERVER, "crew_ai", "airDropRadius", 16, 512,
+                SewvConfig.AIR_DROP_RADIUS, SewvConfig.AIR_DROP_RADIUS::set);
         b.resourceId(ConfigScope.SERVER, "crew_ai", "atWeaponRu",
                 SewvConfig.AT_WEAPON_RU, SewvConfig.AT_WEAPON_RU::set);
         b.resourceId(ConfigScope.SERVER, "crew_ai", "atWeaponUs",

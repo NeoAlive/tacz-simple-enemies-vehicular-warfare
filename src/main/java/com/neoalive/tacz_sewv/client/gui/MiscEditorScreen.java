@@ -64,7 +64,7 @@ public class MiscEditorScreen extends Screen {
     private static final int TIP_EXAMPLES = 5;
 
     private enum Tab {
-        IFV, ANTI_AIR, MISSILE_SYSTEM, ARTILLERY,
+        IFV, ANTI_AIR, MISSILE_SYSTEM, ARTILLERY, CARRIER,
         PLANE_MISSILE, PLANE_BOMB, PLANE_ROCKET, PLANE_CANNON,
         ARMOR_RU, ARMOR_US, ARMOR_PMC
     }
@@ -123,7 +123,7 @@ public class MiscEditorScreen extends Screen {
             if (kindOf(t) == Kind.ARMOR) continue;
             this.clueStrip.add(tabLabel(t), Component.translatable("gui.tacz_sewv.misc.tip.tab." + key(t)));
         }
-        this.armorStrip = new TabStrip(100, i -> pick(Tab.values()[8 + i]));
+        this.armorStrip = new TabStrip(100, i -> pick(Tab.values()[Tab.ARMOR_RU.ordinal() + i]));
         for (Tab t : Tab.values()) {
             if (kindOf(t) != Kind.ARMOR) continue;
             this.armorStrip.add(tabLabel(t), Component.translatable("gui.tacz_sewv.misc.tip.tab." + key(t)));
@@ -171,7 +171,7 @@ public class MiscEditorScreen extends Screen {
 
     private static Kind kindOf(Tab t) {
         return switch (t) {
-            case IFV, ANTI_AIR, MISSILE_SYSTEM, ARTILLERY -> Kind.VEHICLE_CLUE;
+            case IFV, ANTI_AIR, MISSILE_SYSTEM, ARTILLERY, CARRIER -> Kind.VEHICLE_CLUE;
             case PLANE_MISSILE, PLANE_BOMB, PLANE_ROCKET, PLANE_CANNON -> Kind.PLANE_CLUE;
             case ARMOR_RU, ARMOR_US, ARMOR_PMC -> Kind.ARMOR;
         };
@@ -195,6 +195,7 @@ public class MiscEditorScreen extends Screen {
             case ANTI_AIR -> this.cues.get(CueKind.ANTI_AIR);
             case MISSILE_SYSTEM -> this.cues.get(CueKind.MISSILE_SYSTEM);
             case ARTILLERY -> this.cues.get(CueKind.ARTILLERY);
+            case CARRIER -> this.cues.get(CueKind.CARRIER);
             case PLANE_MISSILE -> this.cues.get(CueKind.PLANE_MISSILE);
             case PLANE_BOMB -> this.cues.get(CueKind.PLANE_BOMB);
             case PLANE_ROCKET -> this.cues.get(CueKind.PLANE_ROCKET);
@@ -215,7 +216,7 @@ public class MiscEditorScreen extends Screen {
 
     private void syncStrips() {
         this.clueStrip.select(isArmorTab() ? -1 : this.tab.ordinal());
-        this.armorStrip.select(isArmorTab() ? this.tab.ordinal() - 8 : -1);
+        this.armorStrip.select(isArmorTab() ? this.tab.ordinal() - Tab.ARMOR_RU.ordinal() : -1);
     }
 
     // ---------------------------------------------------------------- layout
@@ -493,6 +494,7 @@ public class MiscEditorScreen extends Screen {
             case ANTI_AIR -> resetCue(CueKind.ANTI_AIR);
             case MISSILE_SYSTEM -> resetCue(CueKind.MISSILE_SYSTEM);
             case ARTILLERY -> resetCue(CueKind.ARTILLERY);
+            case CARRIER -> resetCue(CueKind.CARRIER);
             case PLANE_MISSILE -> resetCue(CueKind.PLANE_MISSILE);
             case PLANE_BOMB -> resetCue(CueKind.PLANE_BOMB);
             case PLANE_ROCKET -> resetCue(CueKind.PLANE_ROCKET);
@@ -515,6 +517,7 @@ public class MiscEditorScreen extends Screen {
             case ANTI_AIR -> this.cueDefaults.get(CueKind.ANTI_AIR);
             case MISSILE_SYSTEM -> this.cueDefaults.get(CueKind.MISSILE_SYSTEM);
             case ARTILLERY -> this.cueDefaults.get(CueKind.ARTILLERY);
+            case CARRIER -> this.cueDefaults.get(CueKind.CARRIER);
             case PLANE_MISSILE -> this.cueDefaults.get(CueKind.PLANE_MISSILE);
             case PLANE_BOMB -> this.cueDefaults.get(CueKind.PLANE_BOMB);
             case PLANE_ROCKET -> this.cueDefaults.get(CueKind.PLANE_ROCKET);

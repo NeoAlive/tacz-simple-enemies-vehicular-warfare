@@ -133,6 +133,7 @@ public final class MiscPackPresets {
                 .cue(CueKind.IFV, "bradley", "bmp", "lav")
                 .cue(CueKind.ANTI_AIR, "lav_ad", "hpj_11")
                 .cue(CueKind.ARTILLERY, "plz_05", "mk_42", "mle_1934", "bl_132", "type_63", "fh_77bw")
+                .cue(CueKind.CARRIER, "truck", "sodayo_pick_up")
                 .cue(CueKind.PLANE_MISSILE,
                         "missile", "anti_ground_missile", "anti_air_missile", "agm", "kh_", "atgm", "maverick")
                 .cue(CueKind.PLANE_BOMB, "bomb", "aerial_bomb", "mortar_shell")
@@ -150,10 +151,12 @@ public final class MiscPackPresets {
     private static Tables fcp() {
         return new Builder()
                 .cue(CueKind.IFV, "bmp", "brm3k", "btr", "brdm", "lav25", "stryker", "aavp",
-                        "m2a2", "m2a3", "puma", "marder", "m113", "skif")
+                        "m2a2", "m2a3", "puma", "marder", "skif")
                 .cue(CueKind.ANTI_AIR, "pantsir", "avenger", "asrad", "zu23", "m6a2")
                 .cue(CueKind.ARTILLERY, "msta", "m109", "2s31", "ural_grad", "stryker_mortar",
                         "toyota_hilux_mortar", "toyota_hilux_rocket_pod")
+                .cue(CueKind.CARRIER, "kamaz", "ural", "gaz66", "m113", "fmtv", "m939", "man_hx",
+                        "hmmwv_cargo", "uaz_452", "uaz_3303", "zis5", "toyota_hilux")
                 .freeze();
     }
 
@@ -161,10 +164,11 @@ public final class MiscPackPresets {
         String ns = "dragonrise_reforge";
         return new Builder()
                 .cue(CueKind.IFV,
-                        "bmp3", "bmd4m", "cv90", "zbd", "zbl", "zsl", "m113", "m2", "m3a3", "aav7", "aavc7")
+                        "bmp3", "bmd4m", "cv90", "zbd", "zbl", "zsl", "m2", "m3a3", "aav7", "aavc7")
                 .cue(CueKind.ANTI_AIR, "tunguska", "zsu234", "flarakpz1", "wlhgzu23")
                 .cue(CueKind.MISSILE_SYSTEM, "9m133", "hj8")
                 .cue(CueKind.ARTILLERY, "2s25m", "2s38", "m270")
+                .cue(CueKind.CARRIER, "m113", "ural4320")
                 // Sets (ArmorSets): msv / gorka3 / type21 lock together when ≥2 pieces are in the
                 // list; loose helmets fill HEAD when a set has none. KR06 is fictional — omitted.
                 .armor(TankFaction.RU, ns,
@@ -183,6 +187,7 @@ public final class MiscPackPresets {
                 .cue(CueKind.IFV, "vbmr")
                 .cue(CueKind.ANTI_AIR, "samp_t", "mamba")
                 .cue(CueKind.ARTILLERY, "caesar", "vbmr_mepac")
+                .cue(CueKind.CARRIER, "kerax")
                 .freeze();
     }
 }

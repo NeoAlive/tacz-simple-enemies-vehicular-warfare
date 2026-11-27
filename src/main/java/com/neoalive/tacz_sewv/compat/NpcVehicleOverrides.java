@@ -89,10 +89,17 @@ public final class NpcVehicleOverrides {
     public static boolean isTransportHeli(@Nullable VehicleEntity hull) {
         String id = entityId(hull);
         if (id == null) return false;
-        return FCP_TRANSPORT_HELIS.contains(id)
+        if (FCP_TRANSPORT_HELIS.contains(id)
                 || id.equals("ashvehicle:uh_60")
                 || id.equals("vvp:mi_8")
-                || id.equals("vvp:nh_90");
+                || id.equals("vvp:nh_90")) {
+            return true;
+        }
+        // Any other helicopter with no weapon on any seat, read from its data. Server only: the
+        // carrier cache is not thread safe.
+        return !hull.level().isClientSide()
+                && com.neoalive.tacz_sewv.entity.ai.core.HullFacts.carrierKindOf(hull)
+                        == com.neoalive.tacz_sewv.entity.ai.core.HullFacts.CarrierKind.ROTOR;
     }
 
     public static boolean isHeavyHeli(@Nullable VehicleEntity hull) {

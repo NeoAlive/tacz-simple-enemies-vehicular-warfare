@@ -20,6 +20,7 @@ public final class DismountSelfCheck {
         outsideFootprint();
         sides();
         steps();
+        CarrierRules.selfCheck();
         System.out.println("DismountSelfCheck OK");
     }
 

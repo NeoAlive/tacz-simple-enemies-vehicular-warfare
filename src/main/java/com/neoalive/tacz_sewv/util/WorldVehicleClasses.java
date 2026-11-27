@@ -43,7 +43,8 @@ public class WorldVehicleClasses extends SavedData {
         PLANE_MISSILE,
         PLANE_BOMB,
         PLANE_ROCKET,
-        PLANE_CANNON
+        PLANE_CANNON,
+        CARRIER
     }
 
     private static final List<String> DEFAULT_IFV = List.of(
@@ -63,6 +64,11 @@ public class WorldVehicleClasses extends SavedData {
     private static final List<String> DEFAULT_PLANE_CANNON = List.of(
             "cannon", "machinegun", "gau", "shell_ap", "shell_he", "shell_aa",
             "rifleammo", "heavyammo");
+
+    public static final List<String> DEFAULT_CARRIER = List.of(
+            "truck", "sodayo_pick_up", "kamaz", "ural", "gaz66", "gaz_66", "zil", "zis5", "fmtv",
+            "m939", "man_hx", "kerax", "m113", "mtlb", "mt_lb", "hmmwv_cargo", "uaz_452", "uaz_3303",
+            "toyota_hilux");
 
     private final Map<CueKind, List<String>> cues = new EnumMap<>(CueKind.class);
     private final Map<TankFaction, List<String>> armor = new EnumMap<>(TankFaction.class);
@@ -163,6 +169,7 @@ public class WorldVehicleClasses extends SavedData {
             case PLANE_BOMB -> DEFAULT_PLANE_BOMB;
             case PLANE_ROCKET -> DEFAULT_PLANE_ROCKET;
             case PLANE_CANNON -> DEFAULT_PLANE_CANNON;
+            case CARRIER -> DEFAULT_CARRIER;
         };
     }
 

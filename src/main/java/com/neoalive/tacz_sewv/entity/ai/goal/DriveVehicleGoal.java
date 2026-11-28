@@ -1243,9 +1243,13 @@ public class DriveVehicleGoal extends Goal {
         if (this.standoffPhase > 0) {
             this.driver.navigateTo(targetPos, distanceSq);
         } else if (this.standoffPhase < 0) {
-            this.driver.retreatFrom(targetPos, ring, distanceSq);
+            // Too close is a preference, not a withdrawal: back off astern to where the band lets go, or hold.
+            LivingEntity target = this.unit.getTarget();
+            this.driver.openRangeFrom(targetPos, ring, ring - band, target != null ? target.getRootVehicle() : null,
+                    distanceSq);
         } else {
-            this.driver.stop(); // on the ring — hold and let the turret work
+            // On the ring: hold bow-on and let the turret work. A hull that once turned away swings back here.
+            this.driver.holdBowOn(targetPos);
             this.driver.clearRecovery();
         }
     }

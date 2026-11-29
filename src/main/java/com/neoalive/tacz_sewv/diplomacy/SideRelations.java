@@ -60,6 +60,21 @@ public final class SideRelations {
         return DiplomacyData.get(overworld).resolve(self, List.of(Subject.side(side)));
     }
 
+    /**
+     * Whether two players share vehicles through diplomacy: {@link DiplomacyData#vehicleAllied} over
+     * both players' subjects. The caller checks {@code vehicleShareWithAllies}.
+     */
+    public static boolean vehicleAllied(MinecraftServer server, @Nullable UUID a, @Nullable UUID b) {
+        if (server == null || a == null || b == null) return false;
+        if (a.equals(b)) return true;
+        ServerLevel overworld = server.getLevel(Level.OVERWORLD);
+        if (overworld == null) return false;
+        DiplomacyData data = DiplomacyData.get(overworld);
+        if (data.isEmpty() && !OpenPacCompat.isLoaded()) return false;
+        return data.vehicleAllied(subjectsOf(server, a, profileName(server, a)),
+                subjectsOf(server, b, profileName(server, b)));
+    }
+
     /** A player's diplomacy subjects: their name, and their OpenPAC party when they have one. */
     public static List<Subject> subjectsOf(MinecraftServer server, UUID id, @Nullable String name) {
         List<Subject> self = new ArrayList<>(2);

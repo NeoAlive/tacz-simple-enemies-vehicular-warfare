@@ -2,14 +2,17 @@ package com.neoalive.tacz_sewv.diplomacy;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import javax.annotation.Nullable;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -31,6 +34,11 @@ import com.neoalive.tacz_sewv.debug.SewvDiag;
  * invasion anyway, so an unsaved overlay cannot outlive its match.
  *
  * <p>The {@code String} overloads keep their original faction meaning — territory reads them.
+ *
+ * <p>A manual ALLY also records which of its two subjects declared it ({@link #declared}). Targeting
+ * ignores that: one side's word is enough to stop shooting. Vehicle sharing reads it through
+ * {@link #vehicleAllied}, because any player can declare an alliance and an access grant must not be
+ * one-sided. An op pair and the invasion overlay count as declared by both.
  */
 public class DiplomacyData extends SavedData {
 
@@ -93,6 +101,8 @@ public class DiplomacyData extends SavedData {
     private final Map<String, Entry> pairs = new HashMap<>();
     /** Invasion overlay, transient: canonical key → entry. */
     private final Map<String, Entry> invasion = new HashMap<>();
+    /** Manual ALLY pairs only: canonical key → subject keys that declared it. */
+    private final Map<String, Set<String>> declared = new HashMap<>();
 
     public DiplomacyData() {}
 
@@ -111,7 +121,15 @@ public class DiplomacyData extends SavedData {
             // Entries saved before player diplomacy carry no kind: they were all party names.
             Subject sa = new Subject(kindOf(tag.getString("ak")), a);
             Subject sb = new Subject(kindOf(tag.getString("bk")), b);
-            data.pairs.put(canonicalKey(sa, sb), new Entry(sa, sb, relation, false));
+            String key = canonicalKey(sa, sb);
+            data.pairs.put(key, new Entry(sa, sb, relation, false));
+            // Pairs saved before declarations were recorded load as declared by nobody.
+            ListTag decl = tag.getList("decl", Tag.TAG_STRING);
+            if (relation == Relation.ALLY && !decl.isEmpty()) {
+                Set<String> by = new HashSet<>();
+                for (int j = 0; j < decl.size(); j++) by.add(decl.getString(j));
+                data.declared.put(key, by);
+            }
         }
         SewvDiag.diplomacy("SavedData LOAD pairs={} contents={}", data.pairs.size(), data.pairs.keySet());
         return data;
@@ -120,13 +138,20 @@ public class DiplomacyData extends SavedData {
     @Override
     public CompoundTag save(CompoundTag nbt) {
         ListTag list = new ListTag();
-        for (Entry e : pairs.values()) {
+        for (Map.Entry<String, Entry> pair : pairs.entrySet()) {
+            Entry e = pair.getValue();
             CompoundTag tag = new CompoundTag();
             tag.putString("a", e.a().name());
             tag.putString("b", e.b().name());
             tag.putString("ak", e.a().kind().name());
             tag.putString("bk", e.b().kind().name());
             tag.putString("rel", e.relation().name());
+            Set<String> by = declared.get(pair.getKey());
+            if (by != null && !by.isEmpty()) {
+                ListTag decl = new ListTag();
+                for (String k : by) decl.add(StringTag.valueOf(k));
+                tag.put("decl", decl);
+            }
             list.add(tag);
         }
         nbt.put("pairs", list);
@@ -194,6 +219,42 @@ public class DiplomacyData extends SavedData {
             {Kind.FACTION, Kind.SIDE}, {Kind.SIDE, Kind.FACTION},
             {Kind.FACTION, Kind.FACTION}};
 
+    /**
+     * Whether {@code self} and {@code other} share vehicles. Same specificity order as
+     * {@link #resolve}, but a manual ALLY only counts once both subjects declared it; a one-sided
+     * ALLY is skipped so a party treaty below it can still decide. Any ENEMY on the way denies.
+     * Sides are never consulted: an RU/US crew is judged by the side relation, not by this.
+     */
+    public boolean vehicleAllied(List<Subject> self, List<Subject> other) {
+        for (Kind[] order : RESOLVE_ORDER) {
+            if (order[0] == Kind.SIDE || order[1] == Kind.SIDE) continue;
+            Subject a = firstOfKind(self, order[0]);
+            Subject b = firstOfKind(other, order[1]);
+            if (a == null || b == null) continue;
+            if (a.key().equals(b.key())) return true;
+            String key = canonicalKey(a, b);
+            Entry overlay = invasion.get(key);
+            if (overlay != null) return overlay.relation() == Relation.ALLY;
+            Entry manual = pairs.get(key);
+            if (manual == null) continue;
+            if (manual.relation() != Relation.ALLY) return false;
+            if (mutual(key, a, b)) return true;
+        }
+        return false;
+    }
+
+    /** True once both subjects of a manual ALLY pair declared it. */
+    public boolean mutual(Subject a, Subject b) {
+        String key = canonicalKey(a, b);
+        Entry manual = pairs.get(key);
+        return manual != null && manual.relation() == Relation.ALLY && mutual(key, a, b);
+    }
+
+    private boolean mutual(String key, Subject a, Subject b) {
+        Set<String> by = declared.get(key);
+        return by != null && by.contains(a.key()) && by.contains(b.key());
+    }
+
     /** No manual pairs and no invasion overlay — the one-check gate in front of entity scans. */
     public boolean isEmpty() {
         return pairs.isEmpty() && invasion.isEmpty();
@@ -231,9 +292,33 @@ public class DiplomacyData extends SavedData {
         Subject ta = new Subject(a.kind(), a.name().trim());
         Subject tb = new Subject(b.kind(), b.name().trim());
         String key = canonicalKey(ta, tb);
-        pairs.put(key, new Entry(ta, tb, relation, false));
+        Entry previous = pairs.put(key, new Entry(ta, tb, relation, false));
+        // A changed relation voids every declaration; re-stating ALLY keeps the other side's.
+        if (relation != Relation.ALLY || previous == null || previous.relation() != Relation.ALLY) {
+            declared.remove(key);
+        }
         setDirty();
         SewvDiag.diplomacy("set OK key={} rel={} pairsNow={}", key.replace('\0', '|'), relation, pairs.size());
+        return true;
+    }
+
+    /** {@code self} states the relation toward {@code other}. An ALLY records {@code self}'s declaration. */
+    public boolean declare(Subject self, Subject other, Relation relation) {
+        if (!set(self, other, relation)) return false;
+        if (relation == Relation.ALLY) {
+            declared.computeIfAbsent(canonicalKey(self, other), k -> new HashSet<>()).add(self.key());
+        }
+        return true;
+    }
+
+    /** Operator form: an ALLY counts as declared by both subjects. */
+    public boolean setMutual(Subject a, Subject b, Relation relation) {
+        if (!set(a, b, relation)) return false;
+        if (relation == Relation.ALLY) {
+            Set<String> by = declared.computeIfAbsent(canonicalKey(a, b), k -> new HashSet<>());
+            by.add(a.key());
+            by.add(b.key());
+        }
         return true;
     }
 
@@ -243,7 +328,9 @@ public class DiplomacyData extends SavedData {
 
     public boolean remove(Subject a, Subject b) {
         if (a == null || b == null || a.blank() || b.blank()) return false;
-        if (pairs.remove(canonicalKey(a, b)) != null) {
+        String key = canonicalKey(a, b);
+        declared.remove(key);
+        if (pairs.remove(key) != null) {
             setDirty();
             return true;
         }

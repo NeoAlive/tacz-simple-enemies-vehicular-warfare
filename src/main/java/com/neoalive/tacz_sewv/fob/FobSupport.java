@@ -348,7 +348,7 @@ public final class FobSupport {
             }
         }
         VehicleAccessLive.ensureStamp(hull);
-        return VehicleAccessLive.stampAllows(hull, playerId);
+        return VehicleAccessLive.stampOwnedBy(hull, playerId);
     }
 
     /**

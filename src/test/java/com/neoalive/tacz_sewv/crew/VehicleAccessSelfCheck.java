@@ -57,6 +57,21 @@ public final class VehicleAccessSelfCheck {
         check(VehicleAccess.denies(alice, facts(List.of(bobsPmc), null), Relation.ALLY, Relation.ALLY),
                 "alliance with a side, or with the other player, must not open their PMC hull");
 
+        Viewer aliceAllyOfBob = new Viewer(A, null, owner -> owner.equals(B));
+        check(!VehicleAccess.denies(aliceAllyOfBob, facts(List.of(), new Stamp(B, null)), null, null),
+                "an ally viewer must open the owner's empty hull");
+        check(!VehicleAccess.denies(aliceAllyOfBob, facts(List.of(bobsPmc), null), null, null),
+                "an ally viewer must open a hull crewed by the owner's PMCs");
+        check(!VehicleAccess.denies(aliceAllyOfBob, facts(List.of(new Occupant(Kind.PLAYER, B, null)), null), null, null),
+                "an ally viewer must open a hull the owner is riding");
+        check(VehicleAccess.denies(aliceAllyOfBob, facts(List.of(ru), new Stamp(B, null)), null, null),
+                "an ally viewer must not open a hull an RU crew holds");
+        UUID c = UUID.fromString("00000000-0000-0000-0000-00000000000c");
+        check(VehicleAccess.denies(aliceAllyOfBob, facts(List.of(), new Stamp(c, null)), null, null),
+                "an ally of one owner must not open another owner's hull");
+        check(VehicleAccess.denies(aliceAllyOfBob, facts(List.of(new Occupant(Kind.PLAYER, c, null)), new Stamp(B, null)),
+                null, null), "a stranger aboard must still lock an ally's hull");
+
         DiplomacyData data = new DiplomacyData();
         data.set(Subject.faction("Reds"), Subject.side("ru"), Relation.ALLY);
         data.set(Subject.player("Alice"), Subject.side("ru"), Relation.ENEMY);

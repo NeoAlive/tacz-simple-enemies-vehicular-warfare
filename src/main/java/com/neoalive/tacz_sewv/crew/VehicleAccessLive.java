@@ -10,6 +10,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -21,6 +22,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.RUunitEntity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.USunitEntity;
 
 import com.neoalive.tacz_sewv.client.SideRelationsClient;
+import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.crew.VehicleAccess.Facts;
 import com.neoalive.tacz_sewv.crew.VehicleAccess.Kind;
 import com.neoalive.tacz_sewv.crew.VehicleAccess.Occupant;
@@ -34,6 +36,15 @@ import com.neoalive.tacz_sewv.invasion.PmcOwnerSupport;
 /**
  * Reads a live hull into {@link VehicleAccess} and writes the owner stamp. The decision itself
  * stays in {@link VehicleAccess}.
+ *
+ * <p>Two levels. USE (enter, open, board, scavenge from) admits the owner, their scoreboard team
+ * and, with {@code vehicleShareWithAllies}, mutual diplomacy allies; every use path goes through
+ * {@link #verdict}, {@link #deniesPmc} or {@link #stampAllows}. CLAIM (assign to a FOB) is
+ * {@link #stampOwnedBy}: the owner or a stored team stamp only, so sharing never hands over a hull.
+ *
+ * <p>The client sees no stamp and no diplomacy, so it only predicts HOSTILE and leaves ownership
+ * to the server. A wrong client FAIL is the harmful mismatch: it does not consume the click, so
+ * the held item would be used on top of a mount the server allowed.
  */
 public final class VehicleAccessLive {
 
@@ -44,13 +55,15 @@ public final class VehicleAccessLive {
     }
 
     public static Verdict verdict(Player player, Entity hull) {
-        if (!player.level().isClientSide()) ensureStamp(hull);
+        if (player.level().isClientSide()) {
+            Verdict predicted = VehicleAccess.verdict(viewer(player), facts(hull),
+                    SideRelationsClient.ru(), SideRelationsClient.us());
+            return predicted == Verdict.HOSTILE ? Verdict.HOSTILE : Verdict.ALLOW;
+        }
+        ensureStamp(hull);
         DiplomacyData.Relation ru;
         DiplomacyData.Relation us;
-        if (player.level().isClientSide()) {
-            ru = SideRelationsClient.ru();
-            us = SideRelationsClient.us();
-        } else if (player instanceof ServerPlayer sp) {
+        if (player instanceof ServerPlayer sp) {
             ru = SideRelations.toward(sp, SideRelations.RU);
             us = SideRelations.toward(sp, SideRelations.US);
         } else {
@@ -79,8 +92,10 @@ public final class VehicleAccessLive {
             ru = SideRelations.towardOwner(level, pmc.getOwnerUUID(), SideRelations.RU);
             us = SideRelations.towardOwner(level, pmc.getOwnerUUID(), SideRelations.US);
         }
-        Viewer viewer = new Viewer(pmc.getOwnerUUID(), PmcOwnerSupport.ownerTeamOf(pmc));
-        return VehicleAccess.denies(viewer, facts(hull), ru, us);
+        UUID owner = pmc.getOwnerUUID();
+        String team = PmcOwnerSupport.ownerTeamOf(pmc);
+        if (team == null) team = liveTeam(pmc.level(), owner);
+        return VehicleAccess.denies(viewerFor(pmc.level(), owner, team), facts(hull), ru, us);
     }
 
     public static void tell(Player player, Verdict verdict) {
@@ -129,12 +144,27 @@ public final class VehicleAccessLive {
         writeIfEmpty(hull.getPersistentData(), owner, team);
     }
 
-    /** True when the hull is unstamped, or the stamp authorizes {@code playerId}. */
+    /** USE level: the hull is unstamped, or the stamp lets {@code playerId} use it. */
     public static boolean stampAllows(Entity hull, UUID playerId) {
+        ensureStamp(hull);
         Stamp stamp = readStamp(hull);
         if (stamp == null || !stamp.present()) return true;
-        return VehicleAccess.authorized(new Viewer(playerId, liveTeam(hull.level(), playerId)), stamp.owner(),
-                stamp.team());
+        Viewer viewer = viewerFor(hull.level(), playerId, liveTeam(hull.level(), playerId));
+        return VehicleAccess.authorized(viewer, stamp.owner(), stamp.team());
+    }
+
+    /**
+     * CLAIM level: the hull is unstamped, stamped to {@code playerId}, or carries a stored team
+     * stamp of the player's team. Neither the owner's live team nor an alliance counts.
+     */
+    public static boolean stampOwnedBy(Entity hull, UUID playerId) {
+        ensureStamp(hull);
+        CompoundTag tag = hull.getPersistentData();
+        UUID owner = tag.hasUUID(VehicleAccess.TAG_OWNER) ? tag.getUUID(VehicleAccess.TAG_OWNER) : null;
+        String team = tag.getString(VehicleAccess.TAG_TEAM);
+        if (owner == null && team.isEmpty()) return true;
+        return VehicleAccess.authorized(new Viewer(playerId, liveTeam(hull.level(), playerId)), owner,
+                team.isEmpty() ? null : team);
     }
 
     public static Facts facts(Entity hull) {
@@ -168,7 +198,16 @@ public final class VehicleAccessLive {
     }
 
     private static Viewer viewer(Player player) {
-        return new Viewer(player.getUUID(), teamOf(player));
+        return viewerFor(player.level(), player.getUUID(), teamOf(player));
+    }
+
+    private static Viewer viewerFor(Level level, @Nullable UUID id, @Nullable String team) {
+        if (id == null || !SewvConfig.VEHICLE_SHARE_WITH_ALLIES.get()
+                || !(level instanceof ServerLevel server) || server.getServer() == null) {
+            return new Viewer(id, team);
+        }
+        MinecraftServer mc = server.getServer();
+        return new Viewer(id, team, owner -> SideRelations.vehicleAllied(mc, id, owner));
     }
 
     @Nullable

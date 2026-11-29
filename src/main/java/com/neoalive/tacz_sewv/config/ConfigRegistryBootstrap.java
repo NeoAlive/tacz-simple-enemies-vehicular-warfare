@@ -275,6 +275,8 @@ final class ConfigRegistryBootstrap {
     private static void registerWorldRules(ConfigRegistry.Builder b) {
         b.bool(ConfigScope.SERVER, "world_rules", "diplomacyRequiresOp",
                 SewvConfig.DIPLOMACY_REQUIRES_OP, SewvConfig.DIPLOMACY_REQUIRES_OP::set);
+        b.bool(ConfigScope.SERVER, "world_rules", "vehicleShareWithAllies",
+                SewvConfig.VEHICLE_SHARE_WITH_ALLIES, SewvConfig.VEHICLE_SHARE_WITH_ALLIES::set);
         b.gamerule(ConfigScope.SERVER, "world_rules", "world_rules.ambient_spawns", ModGameRules.AMBIENT_SPAWNS);
         b.gamerule(ConfigScope.SERVER, "world_rules", "world_rules.ru_spawns", ModGameRules.RU_SPAWNS);
         b.gamerule(ConfigScope.SERVER, "world_rules", "world_rules.us_spawns", ModGameRules.US_SPAWNS);

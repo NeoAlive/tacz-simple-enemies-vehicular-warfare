@@ -58,7 +58,8 @@ public final class VehicleAccess {
         for (Occupant occupant : facts.occupants) {
             switch (occupant.kind) {
                 case PLAYER -> {
-                    if (!authorized(viewer, occupant.owner, stampTeam)) return Verdict.FOREIGN;
+                    String team = occupant.team != null ? occupant.team : stampTeam;
+                    if (!authorized(viewer, occupant.owner, team)) return Verdict.FOREIGN;
                 }
                 case PMC -> {
                     if (occupant.owner == null && (occupant.team == null || occupant.team.isEmpty())) break;

@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.scores.PlayerTeam;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.RUunitEntity;
@@ -132,24 +133,19 @@ public final class VehicleAccessLive {
     public static boolean stampAllows(Entity hull, UUID playerId) {
         Stamp stamp = readStamp(hull);
         if (stamp == null || !stamp.present()) return true;
-        String team = null;
-        if (hull.level() instanceof ServerLevel level && level.getServer() != null) {
-            String name = SideRelations.profileName(level.getServer(), playerId);
-            if (name != null) {
-                PlayerTeam scoreboard = level.getScoreboard().getPlayersTeam(name);
-                if (scoreboard != null) team = scoreboard.getName();
-            }
-        }
-        return VehicleAccess.authorized(new Viewer(playerId, team), stamp.owner(), stamp.team());
+        return VehicleAccess.authorized(new Viewer(playerId, liveTeam(hull.level(), playerId)), stamp.owner(),
+                stamp.team());
     }
 
     public static Facts facts(Entity hull) {
         List<Occupant> occupants = new ArrayList<>();
         for (Entity passenger : hull.getPassengers()) {
             if (passenger instanceof Player player) {
-                occupants.add(new Occupant(Kind.PLAYER, player.getUUID(), null));
+                occupants.add(new Occupant(Kind.PLAYER, player.getUUID(), teamOf(player)));
             } else if (passenger instanceof PmcUnitEntity pmc) {
-                occupants.add(new Occupant(Kind.PMC, pmc.getOwnerUUID(), PmcOwnerSupport.ownerTeamOf(pmc)));
+                String team = PmcOwnerSupport.ownerTeamOf(pmc);
+                if (team == null) team = liveTeam(hull.level(), pmc.getOwnerUUID());
+                occupants.add(new Occupant(Kind.PMC, pmc.getOwnerUUID(), team));
             } else if (passenger instanceof RUunitEntity) {
                 occupants.add(new Occupant(Kind.RU, null, null));
             } else if (passenger instanceof USunitEntity) {
@@ -165,13 +161,36 @@ public final class VehicleAccessLive {
         UUID owner = tag.hasUUID(VehicleAccess.TAG_OWNER) ? tag.getUUID(VehicleAccess.TAG_OWNER) : null;
         String team = tag.getString(VehicleAccess.TAG_TEAM);
         if (team.isEmpty()) team = null;
+        // A player stamp carries a UUID only, so the owner's current scoreboard team shares it.
+        if (team == null && owner != null) team = liveTeam(hull.level(), owner);
         if (owner == null && team == null) return null;
         return new Stamp(owner, team);
     }
 
     private static Viewer viewer(Player player) {
+        return new Viewer(player.getUUID(), teamOf(player));
+    }
+
+    @Nullable
+    private static String teamOf(Player player) {
         PlayerTeam team = player.level().getScoreboard().getPlayersTeam(player.getScoreboardName());
-        return new Viewer(player.getUUID(), team == null ? null : team.getName());
+        return team == null ? null : team.getName();
+    }
+
+    /** Scoreboard team of a player by UUID. Offline owners resolve through the profile cache. */
+    @Nullable
+    private static String liveTeam(Level level, @Nullable UUID id) {
+        if (id == null) return null;
+        String name = null;
+        if (level instanceof ServerLevel server && server.getServer() != null) {
+            name = SideRelations.profileName(server.getServer(), id);
+        } else {
+            Player online = level.getPlayerByUUID(id);
+            if (online != null) name = online.getScoreboardName();
+        }
+        if (name == null) return null;
+        PlayerTeam team = level.getScoreboard().getPlayersTeam(name);
+        return team == null ? null : team.getName();
     }
 
     private static boolean hasTeam(CompoundTag tag) {

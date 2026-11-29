@@ -36,6 +36,12 @@ public final class VehicleAccessSelfCheck {
                 "a stamped team must admit a member");
         check(VehicleAccess.denies(alice, facts(List.of(), new Stamp(B, "Red")), null, null),
                 "a team stamp must deny a player who is not on that team");
+        check(!VehicleAccess.denies(aliceRed, facts(List.of(new Occupant(Kind.PLAYER, B, "Red")), new Stamp(B, "Red")),
+                null, null), "a teammate driving must not lock the hull");
+        check(!VehicleAccess.denies(aliceRed, facts(List.of(new Occupant(Kind.PLAYER, B, "Red")), null), null, null),
+                "a teammate passenger must admit a member without a stamp team");
+        check(VehicleAccess.denies(alice, facts(List.of(new Occupant(Kind.PLAYER, B, "Red")), null), null, null),
+                "a player passenger on another team must lock the hull");
         check(!VehicleAccess.denies(alice, facts(List.of(new Occupant(Kind.PMC, null, null)), null), null, null),
                 "an ownerless garrison crew must not lock the hull");
 

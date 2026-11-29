@@ -30,7 +30,8 @@ final class ScavengeAccess {
     static boolean hullAllows(ServerLevel level, VehicleEntity hull, UUID issuer) {
         if (!claimAllows(level, hull.blockPosition(), issuer)) return false;
         if (hull.getLocked() && !issuer.toString().equals(hull.getLastDriverUUID())) return false;
-        return VehicleAccessLive.stampAllows(hull, issuer);
+        // Packing takes the hull, so it is a claim: sharing does not reach it.
+        return VehicleAccessLive.stampOwnedBy(hull, issuer);
     }
 
     static boolean mineAllows(ServerLevel level, Entity mine, UUID issuer) {

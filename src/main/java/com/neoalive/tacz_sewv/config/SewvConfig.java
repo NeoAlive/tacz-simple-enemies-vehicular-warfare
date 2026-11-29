@@ -118,6 +118,8 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.BooleanValue LV_AI_ENABLED;
     /** When true, {@code /sewv diplomacy} needs permission level 2. Default false: any player. */
     public static final ForgeConfigSpec.BooleanValue DIPLOMACY_REQUIRES_OP;
+    /** Mutual diplomacy allies may use each other's vehicles. Default false. */
+    public static final ForgeConfigSpec.BooleanValue VEHICLE_SHARE_WITH_ALLIES;
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> US_VEHICLE_STRUCTURES;
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> PMC_VEHICLE_STRUCTURES;
 
@@ -2050,6 +2052,12 @@ public final class SewvConfig {
                         "When true, /sewv diplomacy requires operator (permission level 2).",
                         "When false, any player can set and list diplomacy.")
                 .define("diplomacyRequiresOp", false);
+        VEHICLE_SHARE_WITH_ALLIES = builder.comment(
+                        "When true, diplomacy allies may enter, open and board each other's vehicles.",
+                        "A player or party alliance counts only once both sides have declared it.",
+                        "Same OpenPAC party, operator pairs and invasion teams always count.",
+                        "Scoreboard teammates share vehicles whatever this says.")
+                .define("vehicleShareWithAllies", false);
         builder.pop();
 
         SPEC = builder.build();

@@ -2,6 +2,7 @@ package com.neoalive.tacz_sewv.crew;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
 
@@ -9,7 +10,8 @@ import com.neoalive.tacz_sewv.diplomacy.DiplomacyData;
 
 /**
  * Who may enter or use a hull. Pure: the caller hands in the passengers, the stamp and the
- * viewer's already-resolved side relations. Diplomacy between two players is not an input.
+ * viewer's already-resolved side relations. Diplomacy between two players enters only through
+ * {@link Viewer#allyOf}, which the caller leaves null unless vehicle sharing is switched on.
  *
  * <p>First deny wins. A player or owned PMC passenger the viewer is not authorized for, then an
  * RU or US passenger unless that side resolved to {@link DiplomacyData.Relation#ALLY}, then a
@@ -30,8 +32,15 @@ public final class VehicleAccess {
         ALLOW, FOREIGN, HOSTILE
     }
 
-    /** The clicker, or the owner a boarding PMC is acting for. */
-    public record Viewer(@Nullable UUID id, @Nullable String team) {}
+    /**
+     * The clicker, or the owner a boarding PMC is acting for. {@code allyOf} answers whether an
+     * owner UUID is a mutual vehicle-sharing ally; null means sharing is off.
+     */
+    public record Viewer(@Nullable UUID id, @Nullable String team, @Nullable Predicate<UUID> allyOf) {
+        public Viewer(@Nullable UUID id, @Nullable String team) {
+            this(id, team, null);
+        }
+    }
 
     /** One passenger that can lock the hull. {@code owner} is the player UUID for a player or a PMC. */
     public record Occupant(Kind kind, @Nullable UUID owner, @Nullable String team) {}
@@ -81,12 +90,14 @@ public final class VehicleAccess {
     }
 
     /**
-     * UUID match, or the owner's team tag matching the viewer's team. A live scoreboard team that
-     * was never stamped on the unit or the hull does not authorize.
+     * UUID match, the owner's team matching the viewer's, or the owner being the viewer's vehicle
+     * ally. The caller resolves {@code ownerTeam} (stored tag, else the owner's live team).
      */
     public static boolean authorized(Viewer viewer, @Nullable UUID owner, @Nullable String ownerTeam) {
         if (viewer.id != null && owner != null && viewer.id.equals(owner)) return true;
-        return ownerTeam != null && !ownerTeam.isEmpty()
-                && viewer.team != null && ownerTeam.equals(viewer.team);
+        if (ownerTeam != null && !ownerTeam.isEmpty() && viewer.team != null && ownerTeam.equals(viewer.team)) {
+            return true;
+        }
+        return owner != null && viewer.allyOf != null && viewer.allyOf.test(owner);
     }
 }

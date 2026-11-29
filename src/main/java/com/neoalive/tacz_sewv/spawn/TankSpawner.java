@@ -257,10 +257,11 @@ public final class TankSpawner {
 
     /**
      * A crewed hull from one of the faction's GROUND / SURFACE / ROTOR / PLANE pools, whichever mod the
-     * entry belongs to — what the spawn events and {@code /sewv spawn} use. The pick is uniform over
-     * every entry that can actually be spawned: SBW hulls through the typed spawns above, Limitless
-     * Vehicles data ids through {@link LvCompat#spawnCrewed} (only when that mod is loaded and its AI
-     * enabled).
+     * entry belongs to — what the spawn events and {@code /sewv spawn} use. The pick is
+     * a {@link ShuffleBag} over every entry that can actually be spawned ({@link SpawnBags}, one per
+     * faction pool), so each entry is dealt once per cycle with no repeat across cycles. SBW hulls go
+     * through the typed spawns above, Limitless Vehicles data ids through {@link LvCompat#spawnCrewed}
+     * (only when that mod is loaded and its AI enabled). An explicit {@code vehicleId} skips the bag.
      *
      * <p>Returns {@code Entity}, not {@code VehicleEntity}, because an LV hull is not one. Callers
      * that need an SBW hull (a march objective, team bases, structure probes) use the typed spawns,
@@ -273,11 +274,20 @@ public final class TankSpawner {
         if (!acceptsFaction(level, faction)) return null;
         List<? extends String> pool = faction.pool(level, category);
         if (vehicleId != null && !pool.contains(vehicleId)) return null;
-        String id = vehicleId != null ? vehicleId : pickSpawnable(level, pool, category);
+        String id = vehicleId != null ? vehicleId : pickSpawnable(level, pool, faction, category);
         if (id == null) {
             SpawnDeny.set(SpawnDeny.Why.POOL);
             return null;
         }
+        Entity spawned = spawnPicked(level, requestedPos, faction, category, ownerId, id);
+        if (spawned == null && vehicleId == null) SpawnBags.of(faction, category).putBack(id);
+        return spawned;
+    }
+
+    @Nullable
+    private static Entity spawnPicked(ServerLevel level, BlockPos requestedPos, TankFaction faction,
+                                      WorldVehiclePools.Category category, @Nullable UUID ownerId,
+                                      String id) {
         if (LvCompat.isLvVehicleId(id)) {
             if (!LvCompat.aiEnabled()) {
                 SpawnDeny.set(SpawnDeny.Why.POOL);
@@ -299,9 +309,9 @@ public final class TankSpawner {
         };
     }
 
-    /** A uniform pick over the entries of {@code pool} that could be spawned now, SBW or LV. */
+    /** The faction pool's shuffle bag, dealt over the entries of {@code pool} that could be spawned now, SBW or LV. */
     @Nullable
-    private static String pickSpawnable(ServerLevel level, List<? extends String> pool,
+    private static String pickSpawnable(ServerLevel level, List<? extends String> pool, TankFaction faction,
                                         WorldVehiclePools.Category category) {
         List<String> ok = new ArrayList<>(pool.size());
         boolean lv = LvCompat.aiEnabled();
@@ -316,7 +326,7 @@ public final class TankSpawner {
             EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(rl);
             if (type != null && isVehicleEntityType(level, rl, type)) ok.add(id);
         }
-        return ok.isEmpty() ? null : ok.get(level.random.nextInt(ok.size()));
+        return SpawnBags.of(faction, category).next(ok, level.random::nextInt);
     }
 
     /**

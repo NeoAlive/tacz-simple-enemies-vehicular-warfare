@@ -279,7 +279,9 @@ public class SewvCommand {
                                                 .executes(ctx -> diplomacyRemove(ctx.getSource(),
                                                         StringArgumentType.getString(ctx, "faction"))))))
                         // Any two subjects, from the console too. Names are quotable: parties may hold spaces.
+                        // Operator only whatever diplomacyRequiresOp says: it writes pairs for other people.
                         .then(Commands.literal("pair")
+                                .requires(source -> source.hasPermission(2))
                                 .then(Commands.argument("relation", StringArgumentType.word())
                                         .suggests((ctx, b) -> SharedSuggestionProvider.suggest(
                                                 new String[]{"ally", "enemy", "neutral"}, b))
@@ -535,12 +537,15 @@ public class SewvCommand {
             return 0;
         }
         DiplomacyData data = DiplomacyData.get(source.getLevel());
-        if (!data.set(self, resolved, relation)) {
+        DiplomacyData.Subject selfSubject = DiplomacyData.Subject.faction(self);
+        DiplomacyData.Subject otherSubject = DiplomacyData.Subject.faction(resolved);
+        if (!data.declare(selfSubject, otherSubject, relation)) {
             source.sendFailure(Component.translatable("command.tacz_sewv.diplomacy.failed"));
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("command.tacz_sewv.diplomacy.added",
                 relation.name().toLowerCase(), resolved), true);
+        tellVehicleSharing(source, data, selfSubject, otherSubject, relation, resolved);
         syncDiplomacy(source);
         return 1;
     }
@@ -588,13 +593,15 @@ public class SewvCommand {
         }
         String other = resolvePlayerName(source.getServer(), otherName);
         DiplomacyData data = DiplomacyData.get(source.getLevel());
-        if (!data.set(DiplomacyData.Subject.player(player.getScoreboardName()),
-                DiplomacyData.Subject.player(other), relation)) {
+        DiplomacyData.Subject selfSubject = DiplomacyData.Subject.player(player.getScoreboardName());
+        DiplomacyData.Subject otherSubject = DiplomacyData.Subject.player(other);
+        if (!data.declare(selfSubject, otherSubject, relation)) {
             source.sendFailure(Component.translatable("command.tacz_sewv.diplomacy.failed"));
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("command.tacz_sewv.diplomacy.added",
                 relation.name().toLowerCase(Locale.ROOT), other), true);
+        tellVehicleSharing(source, data, selfSubject, otherSubject, relation, other);
         syncDiplomacy(source);
         return 1;
     }
@@ -639,7 +646,7 @@ public class SewvCommand {
             syncDiplomacy(source);
             return 1;
         }
-        if (!data.set(sa, sb, relation)) {
+        if (!data.setMutual(sa, sb, relation)) {
             source.sendFailure(Component.translatable("command.tacz_sewv.diplomacy.failed"));
             return 0;
         }
@@ -657,9 +664,26 @@ public class SewvCommand {
             return 1;
         }
         for (DiplomacyData.Entry entry : entries) {
-            source.sendSuccess(() -> Component.literal(entry.format()), false);
+            String line = entry.format();
+            if (!entry.invasion() && entry.relation() == DiplomacyData.Relation.ALLY
+                    && entry.a().kind() != DiplomacyData.Kind.SIDE && entry.b().kind() != DiplomacyData.Kind.SIDE) {
+                line += data.mutual(entry.a(), entry.b()) ? " [mutual]" : " [one-sided]";
+            }
+            final String shown = line;
+            source.sendSuccess(() -> Component.literal(shown), false);
         }
         return entries.size();
+    }
+
+    /** With vehicle sharing on, says whether this ALLY opens vehicles yet or waits for the other side. */
+    private static void tellVehicleSharing(CommandSourceStack source, DiplomacyData data,
+                                           DiplomacyData.Subject self, DiplomacyData.Subject other,
+                                           DiplomacyData.Relation relation, String otherName) {
+        if (relation != DiplomacyData.Relation.ALLY || !SewvConfig.VEHICLE_SHARE_WITH_ALLIES.get()) return;
+        String key = data.mutual(self, other)
+                ? "command.tacz_sewv.diplomacy.vehicles_shared"
+                : "command.tacz_sewv.diplomacy.vehicles_pending";
+        source.sendSuccess(() -> Component.translatable(key, otherName).withStyle(net.minecraft.ChatFormatting.GRAY), false);
     }
 
     private static final String[] SUBJECT_KINDS = {"player", "faction", "side"};

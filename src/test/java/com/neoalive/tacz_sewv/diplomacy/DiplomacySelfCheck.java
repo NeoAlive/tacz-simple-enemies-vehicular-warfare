@@ -23,6 +23,7 @@ public final class DiplomacySelfCheck {
         resolveOrder();
         sideBeatsPartyAndDoesNotCollide();
         saveRoundTrip();
+        vehicleSharingNeedsBothSides();
         System.out.println("DiplomacySelfCheck OK");
     }
 
@@ -133,6 +134,82 @@ public final class DiplomacySelfCheck {
                 "kinds did not survive a save/load");
         check(loaded.relation(Subject.player("Alice"), Subject.side("US")) == Relation.ALLY,
                 "a side pair did not survive a save/load");
+    }
+
+    /** Vehicle sharing must never follow from one side's word alone. */
+    private static void vehicleSharingNeedsBothSides() {
+        Subject alice = Subject.player("Alice");
+        Subject bob = Subject.player("Bob");
+        Subject reds = Subject.faction("Reds");
+        Subject blues = Subject.faction("Blues");
+        List<Subject> aliceRed = List.of(alice, reds);
+        List<Subject> bobBlue = List.of(bob, blues);
+
+        DiplomacyData data = new DiplomacyData();
+        data.declare(alice, bob, Relation.ALLY);
+        check(data.resolve(List.of(alice), List.of(bob)) == Relation.ALLY, "a declared ally must still resolve ALLY");
+        check(!data.vehicleAllied(List.of(alice), List.of(bob)), "a one-sided ally opened vehicles");
+        check(!data.vehicleAllied(List.of(bob), List.of(alice)), "a one-sided ally opened vehicles the other way");
+        data.declare(bob, alice, Relation.ALLY);
+        check(data.vehicleAllied(List.of(alice), List.of(bob)), "a mutual ally did not open vehicles");
+        check(data.mutual(bob, alice), "mutual depends on order");
+        data.declare(bob, alice, Relation.ENEMY);
+        check(!data.vehicleAllied(List.of(alice), List.of(bob)), "ENEMY kept vehicles shared");
+        data.declare(bob, alice, Relation.ALLY);
+        check(!data.vehicleAllied(List.of(alice), List.of(bob)), "a relation change kept the old declaration");
+        data.remove(alice, bob);
+        data.declare(bob, alice, Relation.ALLY);
+        check(!data.vehicleAllied(List.of(alice), List.of(bob)), "remove kept a declaration");
+
+        DiplomacyData op = new DiplomacyData();
+        op.setMutual(alice, bob, Relation.ALLY);
+        check(op.vehicleAllied(List.of(alice), List.of(bob)), "an operator pair must count for both");
+
+        DiplomacyData party = new DiplomacyData();
+        check(party.vehicleAllied(List.of(alice, reds), List.of(bob, reds)), "the same party must share");
+        party.declare(alice, bob, Relation.ENEMY);
+        check(!party.vehicleAllied(List.of(alice, reds), List.of(bob, reds)), "a personal ENEMY must beat the party");
+
+        DiplomacyData treaty = new DiplomacyData();
+        treaty.declare(reds, blues, Relation.ALLY);
+        check(!treaty.vehicleAllied(aliceRed, bobBlue), "a one-sided party treaty opened vehicles");
+        treaty.declare(blues, reds, Relation.ALLY);
+        check(treaty.vehicleAllied(aliceRed, bobBlue), "a mutual party treaty did not open vehicles");
+        treaty.declare(alice, bob, Relation.ALLY);
+        check(treaty.vehicleAllied(aliceRed, bobBlue), "a one-sided personal ally must fall through to the treaty");
+
+        DiplomacyData overlay = new DiplomacyData();
+        overlay.setMutual(alice, bob, Relation.ALLY);
+        overlay.setInvasion(List.of(new Entry(alice, bob, Relation.ENEMY, true)));
+        check(!overlay.vehicleAllied(List.of(alice), List.of(bob)), "the invasion overlay must win");
+        overlay.setInvasion(List.of(new Entry(alice, bob, Relation.ALLY, true)));
+        overlay.remove(alice, bob);
+        check(overlay.vehicleAllied(List.of(alice), List.of(bob)), "an invasion team ally must share");
+
+        DiplomacyData side = new DiplomacyData();
+        side.setMutual(alice, Subject.side("ru"), Relation.ALLY);
+        check(!side.vehicleAllied(List.of(alice), List.of(Subject.side("ru"))), "sides must not enter vehicle sharing");
+
+        DiplomacyData saved = new DiplomacyData();
+        saved.declare(alice, bob, Relation.ALLY);
+        saved.declare(bob, alice, Relation.ALLY);
+        saved.declare(reds, blues, Relation.ALLY);
+        DiplomacyData loaded = DiplomacyData.load(saved.save(new CompoundTag(), null));
+        check(loaded.vehicleAllied(List.of(alice), List.of(bob)), "declarations did not survive a save");
+        check(!loaded.vehicleAllied(List.of(reds), List.of(blues)), "a one-sided declaration became mutual on load");
+
+        CompoundTag legacy = new CompoundTag();
+        legacy.putString("a", "Alice");
+        legacy.putString("b", "Bob");
+        legacy.putString("ak", "PLAYER");
+        legacy.putString("bk", "PLAYER");
+        legacy.putString("rel", "ALLY");
+        ListTag list = new ListTag();
+        list.add(legacy);
+        CompoundTag nbt = new CompoundTag();
+        nbt.put("pairs", list);
+        check(!DiplomacyData.load(nbt).vehicleAllied(List.of(alice), List.of(bob)),
+                "a pair saved before declarations must not open vehicles");
     }
 
     private static void check(boolean ok, String what) {

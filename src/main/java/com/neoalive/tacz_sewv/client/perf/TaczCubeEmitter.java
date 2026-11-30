@@ -9,6 +9,9 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
+import com.neoalive.tacz_sewv.compat.embeddium.EmbeddiumCompat;
+import com.neoalive.tacz_sewv.config.PerfFlags;
+
 /**
  * TaCZ's cube {@code compile} without its two allocations per vertex. The same JOML calls run on
  * reused vectors, so every emitted float is the one TaCZ would emit. The only difference: an empty
@@ -21,6 +24,12 @@ public final class TaczCubeEmitter {
 
     public void emit(BedrockPolygon[] polygons, PoseStack.Pose pose, VertexConsumer consumer, int light,
                      int overlay, float red, float green, float blue, float alpha) {
+        if (PerfFlags.taczEmbeddiumVertexWriter()
+                && EmbeddiumCompat.emitQuads(polygons, pose, consumer, light, overlay, red, green, blue, alpha)) {
+            ClientPerfCounters.writerCubes++;
+            return;
+        }
+        ClientPerfCounters.fallbackCubes++;
         Matrix4f matrix4f = pose.pose();
         Matrix3f matrix3f = pose.normal();
         for (BedrockPolygon polygon : polygons) {
@@ -43,7 +52,7 @@ public final class TaczCubeEmitter {
      * TaCZ builds an empty side from one shared vertex; remapping its UVs makes four new vertices
      * that still share that one position, so the quad has no area.
      */
-    static boolean isEmptyFace(BedrockVertex[] vertices) {
+    public static boolean isEmptyFace(BedrockVertex[] vertices) {
         return vertices.length == 4 && vertices[0].pos == vertices[1].pos && vertices[1].pos == vertices[2].pos
                 && vertices[2].pos == vertices[3].pos;
     }

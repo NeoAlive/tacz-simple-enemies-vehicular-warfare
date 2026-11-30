@@ -899,6 +899,24 @@ tasks.register('selfCheckTaczCube', JavaExec) {
     jvmArgs '-ea'
 }
 
+tasks.register('selfCheckTaczBone', JavaExec) {
+    group = 'verification'
+    description = 'Pins the fast TaCZ bone transform to TaCZ translateAndRotateAndScale.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.output
+    mainClass = 'com.neoalive.tacz_sewv.client.perf.TaczBoneTransformSelfCheck'
+    jvmArgs '-ea'
+}
+
+tasks.register('selfCheckRenderCompat', JavaExec) {
+    group = 'verification'
+    description = 'Checks that only the hook classes name Embeddium or EntityCulling.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.output
+    mainClass = 'com.neoalive.tacz_sewv.compat.RenderCompatSelfCheck'
+    jvmArgs '-ea'
+}
+
 tasks.register('selfCheckScavenge', JavaExec) {
     group = 'verification'
     description = 'Runs the Scavenge and Airplane Mode self-check (stages, caps, full pockets, role filter).'
@@ -920,7 +938,7 @@ tasks.register('selfCheckLang', JavaExec) {
 tasks.register('selfCheck') {
     group = 'verification'
     description = 'Runs all headless AI self-checks.'
-    dependsOn 'selfCheckDoctrine', 'selfCheckArmor', 'selfCheckArtillery', 'selfCheckReducedCharge', 'selfCheckShieldRay', 'selfCheckCamo', 'selfCheckLoadout', 'selfCheckVehiclePacks', 'selfCheckMiscPacks', 'selfCheckUtility', 'selfCheckEasyMode', 'selfCheckRadial', 'selfCheckSignal', 'selfCheckCoverHold', 'selfCheckWeapons', 'selfCheckGunnery', 'selfCheckTargetStack', 'selfCheckMobToughness', 'selfCheckGrouping', 'selfCheckElection', 'selfCheckInfluence', 'selfCheckPlay', 'selfCheckFormation', 'selfCheckPlayerFormation', 'selfCheckInfantryFormation', 'selfCheckMarch', 'selfCheckSeam', 'selfCheckHeli', 'selfCheckHeliArmament', 'selfCheckPlane', 'selfCheckContactBoard', 'selfCheckWideScan', 'selfCheckPathBudget', 'selfCheckLofCache', 'selfCheckChunkTickets', 'selfCheckUnitLod', 'selfCheckTaskedDestination', 'selfCheckDismount', 'selfCheckMinefield', 'selfCheckTactics', 'selfCheckCues', 'selfCheckSuppression', 'selfCheckAcquisition', 'selfCheckEngineGates', 'selfCheckSounds', 'selfCheckRadioQueue', 'selfCheckCrewSkins', 'selfCheckAirport', 'selfCheckGround', 'selfCheckOrca', 'selfCheckSmoke', 'selfCheckCover', 'selfCheckBattlePosition', 'selfCheckBallistics', 'selfCheckIdle', 'selfCheckInvasion', 'selfCheckConfig', 'selfCheckPathway', 'selfCheckStructures', 'selfCheckTerritory', 'selfCheckDiplomacy', 'selfCheckVehicleAccess', 'selfCheckLv', 'selfCheckFcp', 'selfCheckRadioDsp', 'selfCheckMinimap', 'selfCheckWaypointDrag', 'selfCheckRibbon', 'selfCheckVehicleClientLod', 'selfCheckTaczCube', 'selfCheckScavenge', 'selfCheckLang', 'selfCheckLoadedTerrain', 'selfCheckEventSpots', 'selfCheckEventMarks', 'selfCheckSpawnBag', 'selfCheckVoice'
+    dependsOn 'selfCheckDoctrine', 'selfCheckArmor', 'selfCheckArtillery', 'selfCheckReducedCharge', 'selfCheckShieldRay', 'selfCheckCamo', 'selfCheckLoadout', 'selfCheckVehiclePacks', 'selfCheckMiscPacks', 'selfCheckUtility', 'selfCheckEasyMode', 'selfCheckRadial', 'selfCheckSignal', 'selfCheckCoverHold', 'selfCheckWeapons', 'selfCheckGunnery', 'selfCheckTargetStack', 'selfCheckMobToughness', 'selfCheckGrouping', 'selfCheckElection', 'selfCheckInfluence', 'selfCheckPlay', 'selfCheckFormation', 'selfCheckPlayerFormation', 'selfCheckInfantryFormation', 'selfCheckMarch', 'selfCheckSeam', 'selfCheckHeli', 'selfCheckHeliArmament', 'selfCheckPlane', 'selfCheckContactBoard', 'selfCheckWideScan', 'selfCheckPathBudget', 'selfCheckLofCache', 'selfCheckChunkTickets', 'selfCheckUnitLod', 'selfCheckTaskedDestination', 'selfCheckDismount', 'selfCheckMinefield', 'selfCheckTactics', 'selfCheckCues', 'selfCheckSuppression', 'selfCheckAcquisition', 'selfCheckEngineGates', 'selfCheckSounds', 'selfCheckRadioQueue', 'selfCheckCrewSkins', 'selfCheckAirport', 'selfCheckGround', 'selfCheckOrca', 'selfCheckSmoke', 'selfCheckCover', 'selfCheckBattlePosition', 'selfCheckBallistics', 'selfCheckIdle', 'selfCheckInvasion', 'selfCheckConfig', 'selfCheckPathway', 'selfCheckStructures', 'selfCheckTerritory', 'selfCheckDiplomacy', 'selfCheckVehicleAccess', 'selfCheckLv', 'selfCheckFcp', 'selfCheckRadioDsp', 'selfCheckMinimap', 'selfCheckWaypointDrag', 'selfCheckRibbon', 'selfCheckVehicleClientLod', 'selfCheckTaczCube', 'selfCheckTaczBone', 'selfCheckRenderCompat', 'selfCheckScavenge', 'selfCheckLang', 'selfCheckLoadedTerrain', 'selfCheckEventSpots', 'selfCheckEventMarks', 'selfCheckSpawnBag', 'selfCheckVoice'
 }
 
 mixin {
@@ -1096,6 +1114,17 @@ dependencies {
     compileOnly fg.deobf("blank:komodo:1.0")
     if (!project.hasProperty('noKomodo')) {
         runtimeOnly fg.deobf("blank:komodo:1.0")
+    }
+    // Soft: Embeddium and EntityCulling (release jars). Only compat/embeddium/ and compat/entityculling/
+    // name their classes; selfCheckRenderCompat enforces it. Opt into the run classpath with -PwithEmbeddium
+    // or -PwithEntityCulling.
+    compileOnly fg.deobf("blank:embeddium:1.0")
+    compileOnly fg.deobf("blank:entityculling:1.0")
+    if (project.hasProperty('withEmbeddium')) {
+        runtimeOnly fg.deobf("blank:embeddium:1.0")
+    }
+    if (project.hasProperty('withEntityCulling')) {
+        runtimeOnly fg.deobf("blank:entityculling:1.0")
     }
     // spark profiler in the dev client, opt in with -PwithSpark (libs/spark.jar from the test instance).
     if (project.hasProperty('withSpark')) {

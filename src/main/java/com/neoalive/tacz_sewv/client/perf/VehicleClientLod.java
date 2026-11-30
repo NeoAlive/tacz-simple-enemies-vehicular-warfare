@@ -16,6 +16,8 @@ import com.neoalive.tacz_sewv.config.PerfFlags;
 public final class VehicleClientLod {
 
     static final double REST_EPS_SQR = 1.0E-6;
+    /** Ticks a hull may go undrawn before it counts as unseen. Covers a few slow frames. */
+    static final long UNSEEN_TICKS = 4;
 
     private VehicleClientLod() {}
 
@@ -52,7 +54,17 @@ public final class VehicleClientLod {
     public static boolean skipMove(VehicleEntity vehicle) {
         if (isLocal(vehicle)) return false;
         if (PerfFlags.vehicleRestSkip() && atRest(vehicle)) return true;
+        if (PerfFlags.vehicleUnseenSimSkip() && vehicle instanceof IVehicleSeen seen
+                && unseen(seen.tacz_sewv$seenTick(), vehicle.level().getGameTime())) {
+            ClientPerfCounters.unseenMoveSkips++;
+            return true;
+        }
         return far(vehicle);
+    }
+
+    /** A hull never stamped (a renderer that skips the hook, or just joined) counts as seen. */
+    static boolean unseen(long seenTick, long gameTime) {
+        return seenTick != IVehicleSeen.NEVER && gameTime - seenTick > UNSEEN_TICKS;
     }
 
     public static boolean beyondListener(double x, double y, double z, int distance) {

@@ -18,6 +18,12 @@ public final class VehicleClientLodSelfCheck {
         assert !VehicleClientLod.beyond(camera, 30.0, 64.0, 30.0, 48) : "42 blocks diagonal is near";
         assert !VehicleClientLod.beyond(null, 500.0, 64.0, 0.0, 48) : "no camera never throttles";
 
+        assert !VehicleClientLod.unseen(IVehicleSeen.NEVER, 1000L) : "never stamped counts as seen";
+        assert !VehicleClientLod.unseen(1000L, 1000L) : "drawn this tick is seen";
+        assert !VehicleClientLod.unseen(996L, 1000L) : "four ticks undrawn is still seen";
+        assert VehicleClientLod.unseen(995L, 1000L) : "five ticks undrawn is unseen";
+        assert !VehicleClientLod.unseen(1000L, 990L) : "a stamp ahead of the clock (world reload) is seen";
+
         System.out.println("VehicleClientLodSelfCheck OK");
     }
 

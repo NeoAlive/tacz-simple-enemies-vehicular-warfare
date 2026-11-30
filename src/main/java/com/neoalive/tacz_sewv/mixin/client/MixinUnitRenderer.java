@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
+import net.nekoyuni.SimpleEnemyMod.client.system.ClientGlowManager;
 import net.nekoyuni.SimpleEnemyMod.entity.client.pmc_unit.PmcUnitRenderer;
 import net.nekoyuni.SimpleEnemyMod.entity.client.ru_unit.RUunitRenderer;
 import net.nekoyuni.SimpleEnemyMod.entity.client.us_unit.USunitRenderer;
@@ -20,7 +21,9 @@ import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.neoalive.tacz_sewv.client.perf.ClientPerfCounters;
 import com.neoalive.tacz_sewv.client.skin.CrewSkinRegistry;
+import com.neoalive.tacz_sewv.compat.embeddium.EmbeddiumCompat;
 import com.neoalive.tacz_sewv.config.PerfFlags;
 import com.neoalive.tacz_sewv.entity.client.pmc_commander.PmcCommanderRenderer;
 
@@ -79,6 +82,14 @@ public abstract class MixinUnitRenderer {
             CallbackInfoReturnable<Boolean> cir) {
         if (!cir.getReturnValueZ() || entity.noCulling || !PerfFlags.semUnitFrustumCull()) return;
         if (!frustum.isVisible(entity.getBoundingBoxForCulling().inflate(0.5))) {
+            cir.setReturnValue(false);
+            return;
+        }
+        // Embeddium's section occlusion test, which SEM skips by not calling super. A selected unit
+        // is exempt: SEM sets its glow only while drawing it, so culling it would lose the outline.
+        if (PerfFlags.embeddiumOcclusionCull() && !ClientGlowManager.shouldGlow(entity.getId())
+                && !EmbeddiumCompat.entityVisible(entity)) {
+            ClientPerfCounters.unitsOccluded++;
             cir.setReturnValue(false);
         }
     }

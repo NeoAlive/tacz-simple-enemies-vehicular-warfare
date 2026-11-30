@@ -80,6 +80,12 @@ public final class ClientConfig {
     public static final ForgeConfigSpec.IntValue SEM_ATTACHMENT_LOD_DISTANCE;
     public static final ForgeConfigSpec.BooleanValue SEM_ARMOR_LOD;
     public static final ForgeConfigSpec.IntValue SEM_ARMOR_LOD_DISTANCE;
+    public static final ForgeConfigSpec.BooleanValue EMBEDDIUM_OCCLUSION_CULL;
+    public static final ForgeConfigSpec.BooleanValue VEHICLE_CULLING_BOX;
+    public static final ForgeConfigSpec.BooleanValue VEHICLE_UNSEEN_SIM_SKIP;
+    public static final ForgeConfigSpec.BooleanValue TACZ_FAST_BONE_TRANSFORM;
+    public static final ForgeConfigSpec.BooleanValue TACZ_POSE_RECYCLE;
+    public static final ForgeConfigSpec.BooleanValue TACZ_EMBEDDIUM_VERTEX_WRITER;
 
     /** Temporary on/off from the map-markers keybind; null = follow the setting below. */
     @Nullable
@@ -250,6 +256,28 @@ public final class ClientConfig {
         SEM_ARMOR_LOD_DISTANCE = builder
                 .comment("Distance in blocks for semArmorLod. 0 = off.")
                 .defineInRange("semArmorLodDistance", 64, 0, 1024);
+        EMBEDDIUM_OCCLUSION_CULL = builder
+                .comment("With Embeddium, skip SEM units and SBW vehicles hidden behind terrain. SEM and SBW",
+                        "renderers bypass the check Embeddium adds to every other entity.")
+                .define("embeddiumOcclusionCull", true);
+        VEHICLE_CULLING_BOX = builder
+                .comment("Give SBW vehicles a culling box that covers the whole model, so culling mods do not",
+                        "hide a turret or barrel showing over a crest.")
+                .define("vehicleCullingBox", true);
+        VEHICLE_UNSEEN_SIM_SKIP = builder
+                .comment("Skip client movement prediction for vehicles you do not ride that were not drawn in",
+                        "the last two ticks. Their position still follows the server.")
+                .define("vehicleUnseenSimSkip", true);
+        TACZ_FAST_BONE_TRANSFORM = builder
+                .comment("Rotate TaCZ gun bones with one matrix call and no per-bone allocations.")
+                .define("taczFastBoneTransform", true);
+        TACZ_POSE_RECYCLE = builder
+                .comment("With Embeddium, reuse pose stack entries while drawing TaCZ gun bones.")
+                .define("taczPoseRecycle", true);
+        TACZ_EMBEDDIUM_VERTEX_WRITER = builder
+                .comment("With Embeddium, write TaCZ gun cubes a whole quad at a time. Falls back on its own",
+                        "when a shader pack or another buffer does not support it.")
+                .define("taczEmbeddiumVertexWriter", true);
         builder.pop();
 
         builder.push("debug");

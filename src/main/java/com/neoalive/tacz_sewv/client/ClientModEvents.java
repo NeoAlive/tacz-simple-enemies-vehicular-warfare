@@ -31,6 +31,7 @@ import com.neoalive.tacz_sewv.compat.ColtanArmorBridge;
 import com.neoalive.tacz_sewv.compat.ColtanCompat;
 import com.neoalive.tacz_sewv.compat.ColtanSkinBridge;
 import com.neoalive.tacz_sewv.compat.CorpseCompat;
+import com.neoalive.tacz_sewv.compat.entityculling.EntityCullingCompat;
 import com.neoalive.tacz_sewv.entity.client.pmc_commander.PmcCommanderModel;
 import com.neoalive.tacz_sewv.entity.client.pmc_commander.PmcCommanderModelLayers;
 import com.neoalive.tacz_sewv.entity.client.pmc_commander.PmcCommanderRenderer;
@@ -62,6 +63,7 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         ConfigUIMenuHook.register();
+        EntityCullingCompat.register();
         if (ModList.get().isLoaded(XaeroMapCompat.MODID)) {
             XaeroMapCompat.register();
         }

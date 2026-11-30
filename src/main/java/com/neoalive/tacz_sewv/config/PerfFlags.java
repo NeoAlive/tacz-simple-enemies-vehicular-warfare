@@ -52,6 +52,30 @@ public final class PerfFlags {
         return bool(ClientConfig.SEM_ARMOR_LOD) ? integer(ClientConfig.SEM_ARMOR_LOD_DISTANCE) : 0;
     }
 
+    public static boolean embeddiumOcclusionCull() {
+        return bool(ClientConfig.EMBEDDIUM_OCCLUSION_CULL);
+    }
+
+    public static boolean vehicleCullingBox() {
+        return bool(ClientConfig.VEHICLE_CULLING_BOX);
+    }
+
+    public static boolean vehicleUnseenSimSkip() {
+        return bool(ClientConfig.VEHICLE_UNSEEN_SIM_SKIP);
+    }
+
+    public static boolean taczFastBoneTransform() {
+        return bool(ClientConfig.TACZ_FAST_BONE_TRANSFORM);
+    }
+
+    public static boolean taczPoseRecycle() {
+        return bool(ClientConfig.TACZ_POSE_RECYCLE);
+    }
+
+    public static boolean taczEmbeddiumVertexWriter() {
+        return bool(ClientConfig.TACZ_EMBEDDIUM_VERTEX_WRITER);
+    }
+
     private static boolean bool(ForgeConfigSpec.BooleanValue value) {
         if (!ClientConfig.SPEC.isLoaded()) return value.getDefault();
         return value.get();

@@ -7,11 +7,15 @@
   "mixins": [],
   "client": [
     "MixinDogTagIconCache",
+    "MixinSemGlowLog",
     "MixinTaczAttachmentLod",
+    "MixinTaczBoneTransform",
     "MixinTaczCubeCompile",
     "MixinTaczGunFlush",
     "MixinTaczModelFlush",
-    "MixinVehicleClientSim"
+    "MixinVehicleClientSim",
+    "MixinVehicleCullingBox",
+    "MixinVehicleRendererCull"
   ],
   "server": [],
   "injectors": {

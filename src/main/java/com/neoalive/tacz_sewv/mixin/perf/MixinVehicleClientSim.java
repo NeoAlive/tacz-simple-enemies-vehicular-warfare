@@ -10,11 +10,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.neoalive.tacz_sewv.client.perf.IVehicleSeen;
 import com.neoalive.tacz_sewv.client.perf.VehicleClientLod;
 import com.neoalive.tacz_sewv.config.PerfFlags;
 
@@ -23,7 +25,20 @@ import com.neoalive.tacz_sewv.config.PerfFlags;
  * patch the integrated server's copy of the class, so every hook checks the side first.
  */
 @Mixin(value = VehicleEntity.class, remap = false)
-public abstract class MixinVehicleClientSim {
+public abstract class MixinVehicleClientSim implements IVehicleSeen {
+
+    @Unique
+    private long tacz_sewv$seenTick = IVehicleSeen.NEVER;
+
+    @Override
+    public long tacz_sewv$seenTick() {
+        return tacz_sewv$seenTick;
+    }
+
+    @Override
+    public void tacz_sewv$markSeen(long gameTime) {
+        tacz_sewv$seenTick = gameTime;
+    }
 
     private static final int FAR_INTERPOLATION_STEPS = 3;
     private static final int FAR_TERRAIN_STRIDE = 4;

@@ -151,6 +151,18 @@ final class ConfigRegistryBootstrap {
                 ClientConfig.SEM_ARMOR_LOD, ClientConfig.SEM_ARMOR_LOD::set);
         b.intRange(ConfigScope.CLIENT, "compat", "semArmorLodDistance", 0, 1024,
                 ClientConfig.SEM_ARMOR_LOD_DISTANCE, ClientConfig.SEM_ARMOR_LOD_DISTANCE::set);
+        b.bool(ConfigScope.CLIENT, "compat", "embeddiumOcclusionCull",
+                ClientConfig.EMBEDDIUM_OCCLUSION_CULL, ClientConfig.EMBEDDIUM_OCCLUSION_CULL::set);
+        b.bool(ConfigScope.CLIENT, "compat", "vehicleCullingBox",
+                ClientConfig.VEHICLE_CULLING_BOX, ClientConfig.VEHICLE_CULLING_BOX::set);
+        b.bool(ConfigScope.CLIENT, "compat", "vehicleUnseenSimSkip",
+                ClientConfig.VEHICLE_UNSEEN_SIM_SKIP, ClientConfig.VEHICLE_UNSEEN_SIM_SKIP::set);
+        b.bool(ConfigScope.CLIENT, "compat", "taczFastBoneTransform",
+                ClientConfig.TACZ_FAST_BONE_TRANSFORM, ClientConfig.TACZ_FAST_BONE_TRANSFORM::set);
+        b.bool(ConfigScope.CLIENT, "compat", "taczPoseRecycle",
+                ClientConfig.TACZ_POSE_RECYCLE, ClientConfig.TACZ_POSE_RECYCLE::set);
+        b.bool(ConfigScope.CLIENT, "compat", "taczEmbeddiumVertexWriter",
+                ClientConfig.TACZ_EMBEDDIUM_VERTEX_WRITER, ClientConfig.TACZ_EMBEDDIUM_VERTEX_WRITER::set);
 
         b.bool(ConfigScope.CLIENT, "debug", "groundPathingDebug",
                 ClientConfig.GROUND_PATHING_DEBUG, ClientConfig.GROUND_PATHING_DEBUG::set);

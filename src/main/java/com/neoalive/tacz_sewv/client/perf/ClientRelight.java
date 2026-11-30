@@ -35,7 +35,13 @@ public final class ClientRelight {
                         .executes(ctx -> start(ctx.getSource(), 8))
                         .then(Commands.argument("radius", IntegerArgumentType.integer(1, 32))
                                 .executes(ctx -> start(ctx.getSource(),
-                                        IntegerArgumentType.getInteger(ctx, "radius"))))));
+                                        IntegerArgumentType.getInteger(ctx, "radius")))))
+                .then(Commands.literal("perf")
+                        .executes(ctx -> {
+                            String line = ClientPerfCounters.drain();
+                            ctx.getSource().sendSuccess(() -> Component.literal(line), false);
+                            return 1;
+                        })));
     }
 
     private static int start(CommandSourceStack source, int radius) {

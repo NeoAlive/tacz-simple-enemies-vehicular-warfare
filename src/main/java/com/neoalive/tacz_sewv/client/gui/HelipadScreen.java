@@ -2,44 +2,32 @@ package com.neoalive.tacz_sewv.client.gui;
 
 import javax.annotation.Nullable;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
+import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.airport.HelipadClearance;
 import com.neoalive.tacz_sewv.client.AirportPreview;
-import com.neoalive.tacz_sewv.init.ModSounds;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketHelipadAction;
 
 /**
- * Helipad panel, in the same C2 palette as the runway editor: the cached clearance verdict, whether a
- * helicopter is currently snapped to the pad, a Check Clearance button and a world preview of the
- * volume the pad reserves. No geometry is edited, so there are no fields.
+ * Helipad panel in the vanilla container style: the cached clearance verdict, whether a helicopter
+ * is snapped to the pad, Check Clearance and a world preview of the reserved volume.
  */
 public class HelipadScreen extends Screen {
 
-    private static final int PANEL_W_PREF = 300;
-    private static final int PAD = 10;
-    private static final int ROW_H = 14;
-    private static final int BTN_H = 20;
+    private static final ResourceLocation TEXTURE = new ResourceLocation(TaczSewv.MODID, "textures/gui/helipad.png");
+    private static final int PANEL_W = 224;
+    private static final int PANEL_H = 97;
+    private static final int TEXT_W = 184;
 
-    private static final int COL_BASE = 0xFF12161C;
-    private static final int COL_SURFACE = 0xFF1B222B;
-    private static final int COL_HOVER = 0xFF232D38;
-    private static final int COL_BORDER = 0xFF2E3946;
-    private static final int COL_TEXT = 0xFFE8ECF0;
-    private static final int COL_MUTED = 0xFF8B98A5;
-    private static final int COL_ACCENT = 0xFF4FD1C5;
-    private static final int COL_BAD = 0xFFE07070;
-    private static final int COL_GOOD = 0xFF7ED97E;
-    private static final int COL_WARN = 0xFFE8C070;
-
-    /** Static like the runway preview: it is a survey aid meant to stay on while the GUI is shut. */
+    /** Static like the runway preview: a survey aid meant to stay on while the GUI is shut. */
     private static boolean preview;
 
     private final BlockPos pos;
@@ -48,10 +36,8 @@ public class HelipadScreen extends Screen {
     @Nullable private BlockPos blocker;
     private boolean occupied;
 
-    private int panelLeft;
-    private int panelTop;
-    private int panelW;
-    private int panelH;
+    private int left;
+    private int top;
 
     public HelipadScreen(BlockPos pos, boolean cleared, HelipadClearance.Status status,
                          @Nullable BlockPos blocker, boolean occupied) {
@@ -79,26 +65,25 @@ public class HelipadScreen extends Screen {
 
     @Override
     protected void init() {
-        this.panelW = Math.min(PANEL_W_PREF, this.width - 20);
-        // title, status, occupancy, note, buttons
-        this.panelH = PAD + 14 + ROW_H * 3 + 6 + BTN_H + PAD;
-        this.panelLeft = (this.width - this.panelW) / 2;
-        this.panelTop = (this.height - this.panelH) / 2;
+        this.left = (this.width - PANEL_W) / 2;
+        this.top = (this.height - PANEL_H) / 2;
+        addRenderableWidget(Button.builder(previewLabel(), b -> {
+                    preview = !preview;
+                    b.setMessage(previewLabel());
+                    syncPreview();
+                })
+                .bounds(this.left + 7, this.top + 70, 103, 20)
+                .tooltip(Tooltip.create(Component.translatable("gui.tacz_sewv.helipad.note")))
+                .build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.tacz_sewv.airport.check"),
+                        b -> NetworkHandler.CHANNEL.sendToServer(new PacketHelipadAction(this.pos)))
+                .bounds(this.left + 114, this.top + 70, 103, 20)
+                .build());
         syncPreview();
     }
 
-    private int buttonsY() {
-        return this.panelTop + this.panelH - PAD - BTN_H;
-    }
-
-    private int buttonLeft(int index) {
-        int gap = 4;
-        int w = buttonWidth();
-        return this.panelLeft + PAD + index * (w + gap);
-    }
-
-    private int buttonWidth() {
-        return (this.panelW - PAD * 2 - 4) / 2;
+    private static Component previewLabel() {
+        return Component.translatable(preview ? "gui.tacz_sewv.airport.preview.on" : "gui.tacz_sewv.airport.preview.off");
     }
 
     private void syncPreview() {
@@ -119,72 +104,39 @@ public class HelipadScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && mouseY >= buttonsY() && mouseY < buttonsY() + BTN_H) {
-            for (int i = 0; i < 2; i++) {
-                int x = buttonLeft(i);
-                if (mouseX >= x && mouseX < x + buttonWidth()) {
-                    click();
-                    if (i == 0) {
-                        preview = !preview;
-                        syncPreview();
-                    } else {
-                        NetworkHandler.CHANNEL.sendToServer(new PacketHelipadAction(this.pos));
-                    }
-                    return true;
-                }
-            }
-        }
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    private static void click() {
-        Minecraft.getInstance().getSoundManager().play(
-                SimpleSoundInstance.forUI(ModSounds.INTERACT_BEEP.get(), 1.0F));
-    }
-
-    @Override
     public void renderBackground(GuiGraphics g) {
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(this.panelLeft, this.panelTop, this.panelLeft + this.panelW, this.panelTop + this.panelH, COL_BASE);
-        frame(g, this.panelLeft, this.panelTop, this.panelLeft + this.panelW, this.panelTop + this.panelH);
+        int x0 = this.left;
+        int y0 = this.top;
+        VanillaGui.panel(g, TEXTURE, x0, y0, PANEL_W, PANEL_H);
+        g.drawString(this.font, this.title, x0 + 8, y0 + 6, VanillaGui.LABEL, false);
 
-        int left = this.panelLeft + PAD;
-        int y = this.panelTop + PAD;
-        g.drawString(this.font, this.title, left, y, COL_TEXT, false);
-        y += 14;
+        boolean obstructed = !this.cleared && this.status == HelipadClearance.Status.OBSTRUCTED;
+        int iconU = this.cleared ? VanillaGui.ICON_OK_U : obstructed ? VanillaGui.ICON_BAD_U : VanillaGui.ICON_UNKNOWN_U;
+        VanillaGui.icon(g, iconU, 0, x0 + 10, y0 + 21);
+        String verdict = clearanceLine().getString();
+        int verdictColor = this.cleared ? VanillaGui.OK : obstructed ? VanillaGui.BAD : VanillaGui.WARN;
+        g.drawString(this.font, VanillaGui.clip(this.font, verdict, TEXT_W), x0 + 30, y0 + 25, verdictColor, true);
 
-        g.drawString(this.font, I18n.get("gui.tacz_sewv.helipad.clearance") + " ", left, y, COL_MUTED, false);
-        Component verdict = clearanceLine();
-        g.drawString(this.font, verdict,
-                left + this.font.width(I18n.get("gui.tacz_sewv.helipad.clearance") + " "), y,
-                this.cleared ? COL_GOOD : this.status == HelipadClearance.Status.OBSTRUCTED ? COL_BAD : COL_WARN,
-                false);
-        y += ROW_H;
+        if (this.occupied) {
+            VanillaGui.icon(g, VanillaGui.ICON_PAD_BUSY_U, VanillaGui.ICON_PAD_BUSY_V, x0 + 10, y0 + 46);
+        } else {
+            VanillaGui.icon(g, VanillaGui.ICON_PAD_FREE_U, VanillaGui.ICON_PAD_FREE_V, x0 + 10, y0 + 46);
+        }
+        String label = Component.translatable("gui.tacz_sewv.helipad.occupancy").getString() + " ";
+        g.drawString(this.font, label, x0 + 30, y0 + 50, VanillaGui.NEUTRAL, true);
+        g.drawString(this.font,
+                Component.translatable(this.occupied ? "gui.tacz_sewv.helipad.occupied" : "gui.tacz_sewv.helipad.free"),
+                x0 + 30 + this.font.width(label), y0 + 50, this.occupied ? VanillaGui.WARN : VanillaGui.OK, true);
 
-        String occLabel = I18n.get("gui.tacz_sewv.helipad.occupancy") + " ";
-        g.drawString(this.font, occLabel, left, y, COL_MUTED, false);
-        g.drawString(this.font, I18n.get(this.occupied
-                        ? "gui.tacz_sewv.helipad.occupied" : "gui.tacz_sewv.helipad.free"),
-                left + this.font.width(occLabel), y, this.occupied ? COL_WARN : COL_GOOD, false);
-        y += ROW_H;
+        super.render(g, mouseX, mouseY, partialTick);
 
-        g.drawString(this.font, I18n.get("gui.tacz_sewv.helipad.note"), left, y, COL_MUTED, false);
-
-        String[] labels = {
-                I18n.get(preview ? "gui.tacz_sewv.airport.preview.on" : "gui.tacz_sewv.airport.preview.off"),
-                I18n.get("gui.tacz_sewv.airport.check")};
-        for (int i = 0; i < 2; i++) {
-            int x = buttonLeft(i);
-            int w = buttonWidth();
-            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= buttonsY() && mouseY < buttonsY() + BTN_H;
-            g.fill(x, buttonsY(), x + w, buttonsY() + BTN_H, hover ? COL_HOVER : COL_SURFACE);
-            g.fill(x, buttonsY() + BTN_H - 1, x + w, buttonsY() + BTN_H,
-                    i == 0 && preview ? COL_ACCENT : COL_BORDER);
-            g.drawCenteredString(this.font, labels[i], x + w / 2, buttonsY() + (BTN_H - 8) / 2, COL_TEXT);
+        if (VanillaGui.inside(mouseX, mouseY, x0 + 7, y0 + 18, 210, 22)) {
+            Component tip = Component.translatable("gui.tacz_sewv.helipad.clearance").append(" ").append(clearanceLine());
+            g.renderTooltip(this.font, tip, mouseX, mouseY);
         }
     }
 
@@ -197,13 +149,6 @@ public class HelipadScreen extends Screen {
                             this.blocker.getX(), this.blocker.getY(), this.blocker.getZ());
         }
         return Component.translatable("gui.tacz_sewv.helipad.unchecked");
-    }
-
-    private static void frame(GuiGraphics g, int x0, int y0, int x1, int y1) {
-        g.fill(x0, y0, x1, y0 + 1, COL_BORDER);
-        g.fill(x0, y1 - 1, x1, y1, COL_BORDER);
-        g.fill(x0, y0, x0 + 1, y1, COL_BORDER);
-        g.fill(x1 - 1, y0, x1, y1, COL_BORDER);
     }
 
     @Override

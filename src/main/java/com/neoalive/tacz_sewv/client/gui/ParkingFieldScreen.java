@@ -3,7 +3,9 @@ package com.neoalive.tacz_sewv.client.gui;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 import com.neoalive.tacz_sewv.fob.FobGuiSnapshot;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
@@ -35,9 +37,16 @@ public class ParkingFieldScreen extends FobPoolScreen {
     protected void refreshRows() {
         List<FobRow> out = new ArrayList<>();
         for (FobGuiSnapshot.VehicleRow row : this.snapshot.vehicles()) {
-            out.add(new FobRow(row.uuid(), row.registryId() + " @ " + row.positionText(), row.assigned()));
+            out.add(new FobRow(row.uuid(), displayName(row.registryId()) + " @ " + row.positionText(),
+                    row.assigned()));
         }
         this.rows = out;
+    }
+
+    private static String displayName(String registryId) {
+        ResourceLocation id = ResourceLocation.tryParse(registryId);
+        if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id)) return registryId;
+        return BuiltInRegistries.ENTITY_TYPE.get(id).getDescription().getString();
     }
 
     @Override

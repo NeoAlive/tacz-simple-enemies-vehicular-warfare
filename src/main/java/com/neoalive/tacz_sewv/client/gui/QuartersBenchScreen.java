@@ -51,6 +51,11 @@ public class QuartersBenchScreen extends FobPoolScreen {
 
     @Override
     protected Component intFieldLabel() {
+        return Component.translatable("gui.tacz_sewv.fob.refill_interval");
+    }
+
+    @Override
+    protected Component intFieldTooltip() {
         return Component.translatable("gui.tacz_sewv.fob.periodic_refill");
     }
 

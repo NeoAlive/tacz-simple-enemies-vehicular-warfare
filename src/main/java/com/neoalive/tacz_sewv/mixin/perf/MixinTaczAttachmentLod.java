@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.neoalive.tacz_sewv.client.perf.AttachmentLod;
 
 /** Every TaCZ attachment draw, scopes included, goes through this one static method. */
-@Mixin(value = AttachmentRender.class, remap = false)
+@Mixin(value = AttachmentRender.class, remap = false, priority = 900)
 public abstract class MixinTaczAttachmentLod {
 
     @Inject(

@@ -18,7 +18,7 @@ import com.neoalive.tacz_sewv.client.perf.TaczCubeEmitter;
 import com.neoalive.tacz_sewv.config.PerfFlags;
 
 /** TaCZ cube vertex emission through {@link TaczCubeEmitter}: same vertices, no allocations. */
-@Mixin(value = {BedrockCubePerFace.class, BedrockCubeBox.class}, remap = false)
+@Mixin(value = {BedrockCubePerFace.class, BedrockCubeBox.class}, remap = false, priority = 900)
 public abstract class MixinTaczCubeCompile {
 
     @Unique

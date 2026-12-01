@@ -18,7 +18,7 @@ import com.neoalive.tacz_sewv.client.perf.ThirdPersonGunFlush;
  * Scopes the flush skip to one TaCZ gun render (see {@link ThirdPersonGunFlush}). The stencil buffer
  * clear at the end is skipped with it: without a scope no stencil test ran, so nothing was written.
  */
-@Mixin(value = BedrockGunModel.class, remap = false)
+@Mixin(value = BedrockGunModel.class, remap = false, priority = 900)
 public abstract class MixinTaczGunFlush {
 
     private static final String RENDER =

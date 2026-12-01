@@ -20,7 +20,7 @@ import com.neoalive.tacz_sewv.config.PerfFlags;
  * push and pop recycle pose entries the way Embeddium does for vanilla model parts. TaCZ copies
  * any matrix it keeps past a pop (shell eject, muzzle flash), so recycled entries are never read.
  */
-@Mixin(value = BedrockPart.class, remap = false)
+@Mixin(value = BedrockPart.class, remap = false, priority = 900)
 public abstract class MixinTaczBoneTransform {
 
     /** Bone pushes not yet popped, over every bone tree being drawn. */

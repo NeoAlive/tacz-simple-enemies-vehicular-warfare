@@ -35,7 +35,8 @@ import com.neoalive.tacz_sewv.client.perf.ThirdPersonGunFlush;
  */
 @Mixin(
         value = {BedrockModel.class, BedrockAttachmentModel.class, BedrockGunModel.class, AttachmentRender.class},
-        remap = false)
+        remap = false,
+        priority = 900)
 public abstract class MixinTacz120Render {
 
     private static final String END_BATCH =

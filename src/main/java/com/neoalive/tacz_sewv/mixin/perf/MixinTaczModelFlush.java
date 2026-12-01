@@ -15,7 +15,7 @@ import com.neoalive.tacz_sewv.client.perf.ThirdPersonGunFlush;
  * Answering true while {@link ThirdPersonGunFlush#skip()} skips both flushes; the vertices stay in
  * the same buffer, in the same order, and draw with the rest of the entity pass.
  */
-@Mixin(value = {BedrockModel.class, BedrockAttachmentModel.class}, remap = false)
+@Mixin(value = {BedrockModel.class, BedrockAttachmentModel.class}, remap = false, priority = 900)
 public abstract class MixinTaczModelFlush {
 
     @Redirect(

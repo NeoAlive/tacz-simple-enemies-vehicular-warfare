@@ -30,7 +30,7 @@ public final class SbwVersionMixinPlugin implements IMixinConfigPlugin {
 
     private static final String SBW_ID = "superbwarfare";
     /** Must match {@code sbw_version_range} / mods.toml {@code superbwarfare} versionRange. */
-    private static final String SBW_RANGE = "[0.8.9.1,)";
+    private static final String SBW_RANGE = "[0.8.9.2,)";
     private static final String SEM_ID = "simpleenemymod";
     /** Must match {@code sem_version_range} / mods.toml {@code simpleenemymod} versionRange. */
     private static final String SEM_RANGE = "[1.20.1-0.1.6-beta-hotfix,)";

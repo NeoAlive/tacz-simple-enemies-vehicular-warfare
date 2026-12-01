@@ -1015,28 +1015,31 @@ repositories {
 // Superb Warfare compile jar (flatDir → blank:superbwarfare:1.0)
 // ---------------------------------------------------------------------------
 // Compatibility matrix for THIS branch (main):
-//   SBW 0.8.9.1+  → supported (mods.toml versionRange [0.8.9.1,))
+//   SBW 0.8.9.2+  → supported (mods.toml versionRange [0.8.9.2,))
+//   SBW 0.8.9.1   → API identical to 0.8.9.2 (hotfix), but no longer the target
 //   SBW 0.8.9     → NOT supported — API/mixin surface diverged; use git branch
 //                   hotfix/0.8.9 for that line. Do not point libs/ at a 0.8.9 jar.
 //
-// Parent Progetti/ may hold both release jars side by side. This script only ever
-// copies a 0.8.9.1 *-all.jar into libs/superbwarfare.jar. FlatDir is version-blind
-// (blank:superbwarfare:1.0 → that literal filename), so the copy step is what
-// enforces the right build. No-op if the parent folder has no matching jar
-// (another machine) — whatever is already in libs/ is used untouched.
+// Parent Progetti/ (or Progetti/<version>/) may hold several release jars. This script
+// only ever copies the required 1.20.1 *-all.jar into libs/superbwarfare.jar. FlatDir is
+// version-blind (blank:superbwarfare:1.0 → that literal filename), so the copy step is
+// what enforces the right build. No-op if no matching jar is found (another machine),
+// whatever is already in libs/ is used untouched.
 //
 // -PstableSbw used to swap in 0.8.9; that is deliberately rejected on main.
 if (project.hasProperty('stableSbw')) {
     throw new GradleException(
             "main is not compatible with SBW 0.8.9. Drop -PstableSbw and use " +
-            "superbwarfare-0.8.9.1-*-all.jar, or check out branch hotfix/0.8.9.")
+            "superbwarfare-0.8.9.2-*-all.jar, or check out branch hotfix/0.8.9.")
 }
-def sbwRequiredVersion = findProperty('sbw_required_version') ?: '0.8.9.1'
+def sbwRequiredVersion = findProperty('sbw_required_version') ?: '0.8.9.2'
 def sbwSourceDir = file("${projectDir}/..")
-// Ant glob: 0.8.9.1-* does not match 0.8.9-final (dot after 0.8.9 vs hyphen).
-def sbwCandidates = fileTree(sbwSourceDir) {
-    include "superbwarfare-${sbwRequiredVersion}-*-all.jar"
-}.files
+// Version followed by a hyphen, so 0.8.9-final never matches 0.8.9.x. 1.20.1 builds only:
+// the 1.21.1 jars sit beside them and are not *-all.jar, but the mc tag makes it explicit.
+def sbwJarPattern = ~("superbwarfare-${java.util.regex.Pattern.quote(sbwRequiredVersion)}-.*mc1\\.20\\.1.*-all\\.jar")
+def sbwCandidates = [sbwSourceDir, new File(sbwSourceDir, sbwRequiredVersion)].collectMany { dir ->
+    (dir.listFiles({ f -> f.isFile() && f.name ==~ sbwJarPattern } as FileFilter) ?: []) as List
+}
 if (sbwCandidates.size() > 1) {
     throw new GradleException("Multiple superbwarfare ${sbwRequiredVersion} candidates in " +
             "${sbwSourceDir}: ${sbwCandidates*.name}")
@@ -1053,12 +1056,12 @@ if (sbwCandidates.size() > 1) {
     println "SBW jar: ${sourceSbwJar.name} (required ${sbwRequiredVersion}+; not 0.8.9)"
 } else {
     println "SBW jar: using libs/superbwarfare.jar as-is " +
-            "(no superbwarfare-${sbwRequiredVersion}-*-all.jar in ${sbwSourceDir})"
+            "(no superbwarfare-${sbwRequiredVersion}-*-all.jar in ${sbwSourceDir} or its ${sbwRequiredVersion}/)"
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    // Superb Warfare — main requires 0.8.9.1+ (see block above + mods.toml).
+    // Superb Warfare — main requires 0.8.9.2+ (see block above + mods.toml).
     // Not back-compatible with 0.8.9; that line lives on branch hotfix/0.8.9.
     implementation fg.deobf("blank:superbwarfare:1.0")
     implementation fg.deobf("blank:curios:1.0")
@@ -1076,7 +1079,7 @@ dependencies {
         runtimeOnly fg.deobf("blank:openpac:1.0")
     }
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-    // Compile-only: SBW 0.8.9.1 jarjars this (and requires [2.5.1,) in its mods.toml); needed so
+    // Compile-only: SBW 0.8.9.2 jarjars this (and requires [2.5.1,) in its mods.toml); needed so
     // MixinGeoArmorRenderer can target GeoArmorRenderer and the runway renderer can use SBM models.
     // Absent-path verification: ./gradlew runClient -PnoSbm  (skips runtimeOnly).
     compileOnly fg.deobf("com.github.mcmodderanchor:simplebedrockmodel:2.5.1-forge-mc1.20.1")
@@ -1273,7 +1276,7 @@ tasks.named('processResources', ProcessResources).configure {
             loader_version_range: loader_version_range,
             mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
             mod_authors: mod_authors, mod_description: mod_description,
-            sbw_version_range: findProperty('sbw_version_range') ?: '[0.8.9.1,)',
+            sbw_version_range: findProperty('sbw_version_range') ?: '[0.8.9.2,)',
             sem_version_range: findProperty('sem_version_range') ?: '[1.20.1-0.1.6-beta-hotfix,)',
     ]
     inputs.properties replaceProperties

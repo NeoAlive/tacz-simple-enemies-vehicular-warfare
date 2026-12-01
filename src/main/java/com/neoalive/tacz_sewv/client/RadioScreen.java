@@ -38,7 +38,7 @@ public class RadioScreen extends Screen {
     private static final int HEADER_H = 14;
     private static final int STRIPE_W = 3;
 
-    // Same C2 palette as TdtScreen.
+    // C2 palette.
     private static final int COL_BASE = 0xFF12161C;
     private static final int COL_SURFACE = 0xFF1B222B;
     private static final int COL_HOVER = 0xFF232D38;

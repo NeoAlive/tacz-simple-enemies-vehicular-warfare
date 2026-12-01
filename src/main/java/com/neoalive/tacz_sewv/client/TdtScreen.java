@@ -3,26 +3,31 @@ package com.neoalive.tacz_sewv.client;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
-import com.neoalive.tacz_sewv.client.gui.GuiFit;
+import com.neoalive.tacz_sewv.TaczSewv;
+import com.neoalive.tacz_sewv.client.gui.VanillaGui;
 import com.neoalive.tacz_sewv.client.skin.LogoPoolRegistry;
 import com.neoalive.tacz_sewv.crew.NamePools;
 import com.neoalive.tacz_sewv.crew.PmcIdentityPreference;
 import com.neoalive.tacz_sewv.crew.PmcVoices;
-import com.neoalive.tacz_sewv.init.ModSounds;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketApplyPmcIdentity;
 import com.neoalive.tacz_sewv.network.PacketFetchWebLogo;
@@ -31,44 +36,54 @@ import com.neoalive.tacz_sewv.skin.WebLogoCache;
 
 /**
  * Tactical Data Terminal: the player's PMC identity (company, recruit names, insignia, crew radio
- * language). Every field is a draft until Apply, which sends one packet.
+ * language), in the vanilla container style. Every field is a draft until Apply, which sends one packet.
  */
 public class TdtScreen extends Screen {
 
-    private static final int PANEL_W_MIN = 300;
-    private static final int PANEL_W_MAX = 360;
-    private static final int PAD = 12;
-    private static final int HEADER_H = 40;
-    private static final int SECTION_H = 13;
-    private static final int ROW_H = 18;
-    private static final int ROW_GAP = 3;
-    private static final int SECTION_GAP = 5;
-    private static final int FOOTER_H = 28;
-    private static final int PREVIEW = 28;
-    private static final int LIST_ROW = 13;
+    private static final ResourceLocation TEXTURE = new ResourceLocation(TaczSewv.MODID, "textures/gui/tdt.png");
+    private static final ResourceLocation ICONS = new ResourceLocation(TaczSewv.MODID, "textures/gui/tdt_icons.png");
+    private static final int TEX_W = 512;
+    private static final int TEX_H = 256;
+    private static final int ICONS_SIZE = 64;
+
+    private static final int PANEL_W = 300;
+    private static final int PANEL_H = 234;
+    private static final int CTRL_R = 293;
+    private static final int ROW_H = 20;
+    private static final int TOGGLE = 20;
+    private static final int LIST_ROW = 12;
     private static final int ICON = 24;
     private static final int ICON_GAP = 4;
     private static final int GRID_ROWS = 4;
     private static final long TIP_DELAY_MS = 450;
     private static final long DISCARD_WINDOW_MS = 3000;
-    /** Pop-ups draw above every other layer; shadowed text sits slightly forward in depth. */
+    /** Pop-ups draw above every other layer. */
     private static final float POP_Z = 300.0F;
 
-    private static final int COL_BG = 0xFF161815;
-    private static final int COL_HEADER = 0xFF1C1F1B;
-    private static final int COL_FIELD = 0xFF0E100E;
-    private static final int COL_FIELD_HOVER = 0xFF1B1E1A;
-    private static final int COL_LINE = 0xFF2D312B;
-    private static final int COL_LINE_HI = 0xFF4C5247;
-    private static final int COL_TEXT = 0xFFE6E2D3;
-    private static final int COL_MUTED = 0xFF8E9184;
-    private static final int COL_FAINT = 0xFF565A50;
-    private static final int COL_ACCENT = 0xFFD9A441;
-    private static final int COL_ACCENT_HI = 0xFFEBB955;
-    private static final int COL_ON_ACCENT = 0xFF1B1406;
-    private static final int COL_OK = 0xFF93C06E;
-    private static final int COL_ERR = 0xFFE27A63;
+    // rows, relative to the panel top
+    private static final int SEC_IDENTITY = 48;
+    private static final int SEC_INSIGNIA = 108;
+    private static final int SEC_RADIO = 168;
+    private static final int ROW_COMPANY = 62;
+    private static final int ROW_NAMES = 84;
+    private static final int ROW_PICK = 122;
+    private static final int ROW_DETAIL = 144;
+    private static final int ROW_VOICE = 182;
+    private static final int ROW_FOOTER = 207;
+
+    // tdt_icons.png
+    private static final int SEC_ICON = 12;
+    private static final int SEC_ID_U = 0, SEC_INSIGNIA_U = 12, SEC_RADIO_U = 24;
+    private static final int LIBRARY_U = 0, WEB_U = 16, HOURGLASS_U = 32, GLYPH_V = 16;
+    private static final int CARET_U = 48, CARET_V = 16, CARET_OFF_V = 21, CARET_W = 7, CARET_H = 4;
+    private static final int FRAME_U = 0, FRAME_V = 32;
+    private static final int TICK_U = 48, TICK_V = 32, TICK_W = 7, TICK_H = 6;
+
+    private static final int COL_SUBTLE = 0x606060;
+    private static final int COL_DIRTY = 0x8A5A00;
+    private static final int COL_DISCARD = 0xB02020;
     private static final int COL_PLATE = 0xFFDCD7C5;
+    private static final int COL_HOVER = 0x60FFFFFF;
 
     private enum Pop { NONE, NAMES, POOL, LOGO, VOICE }
 
@@ -183,30 +198,28 @@ public class TdtScreen extends Screen {
                 || !draftLogo.equals(savedLogo) || !draftUrl.equals(savedUrl);
     }
 
-    private int panelW;
-    private int panelLeft;
-    private int panelTop;
-    private int panelBottom;
-    private int labelX;
+    private int left;
+    private int top;
+    private int labelW;
     private int ctrlX;
-    private int ctrlR;
-    private int secIdentity;
-    private int secInsignia;
-    private int secRadio;
-    private Rect company;
     private Rect names;
-    private Rect source;
     private Rect pick;
-    private Rect load;
     private Rect detail;
     private Rect voice;
-    private Rect btnApply;
-    private Rect btnRevert;
-    private Rect btnDefaults;
+    private Rect status;
     @Nullable
     private EditBox companyBox;
     @Nullable
     private EditBox urlBox;
+    private RowButton namesButton;
+    private RowButton poolButton;
+    private RowButton logoButton;
+    private RowButton voiceButton;
+    private IconToggle libraryToggle;
+    private IconToggle webToggle;
+    private Button loadButton;
+    private Button applyButton;
+    private Button revertButton;
 
     private Pop pop = Pop.NONE;
     private int gridScroll;
@@ -229,58 +242,39 @@ public class TdtScreen extends Screen {
 
     @Override
     protected void init() {
-        this.panelW = GuiFit.panelW(this.width, 0.5f, PANEL_W_MIN, PANEL_W_MAX);
-        int contentH = HEADER_H + SECTION_GAP
-                + 3 * SECTION_H + 6 * (ROW_H + ROW_GAP) + 2 * SECTION_GAP + FOOTER_H;
-        this.panelLeft = (this.width - this.panelW) / 2;
-        this.panelTop = Math.max(4, (this.height - contentH) / 2);
-        this.panelBottom = this.panelTop + contentH;
+        this.left = (this.width - PANEL_W) / 2;
+        this.top = Math.max(2, (this.height - PANEL_H) / 2);
 
-        int labelW = 0;
-        for (String k : new String[]{"pmc_company", "full_names", "logo_source", "logo_pool", "logo_icon",
-                "web_url", "web_status", "voice"}) {
-            labelW = Math.max(labelW, this.font.width(I18n.get("gui.tacz_sewv.tdt." + k)));
+        int lw = 0;
+        for (String k : new String[]{"pmc_company", "full_names", "logo_pool", "logo_icon", "web_url", "web_status",
+                "voice"}) {
+            lw = Math.max(lw, this.font.width(I18n.get("gui.tacz_sewv.tdt." + k)));
         }
-        this.labelX = this.panelLeft + PAD;
-        this.ctrlX = this.labelX + labelW + 12;
-        this.ctrlR = this.panelLeft + this.panelW - PAD;
-        int cw = this.ctrlR - this.ctrlX;
+        this.labelW = lw;
+        this.ctrlX = this.left + 8 + lw + 6;
+        int cw = this.left + CTRL_R - this.ctrlX;
+        int pickW = cw - 2 * (TOGGLE + 2);
 
-        int y = this.panelTop + HEADER_H + SECTION_GAP;
-        this.secIdentity = y;
-        y += SECTION_H;
-        this.company = new Rect(this.ctrlX, y, cw, ROW_H);
-        y += ROW_H + ROW_GAP;
-        this.names = new Rect(this.ctrlX, y, cw, ROW_H);
-        y += ROW_H + ROW_GAP + SECTION_GAP;
-        this.secInsignia = y;
-        y += SECTION_H;
-        this.source = new Rect(this.ctrlX, y, cw, ROW_H);
-        y += ROW_H + ROW_GAP;
-        int loadW = this.font.width(I18n.get("gui.tacz_sewv.tdt.web_load")) + 16;
-        this.pick = new Rect(this.ctrlX, y, cw, ROW_H);
-        this.load = new Rect(this.ctrlR - loadW, y, loadW, ROW_H);
-        y += ROW_H + ROW_GAP;
-        this.detail = new Rect(this.ctrlX, y, cw, ROW_H);
-        y += ROW_H + ROW_GAP + SECTION_GAP;
-        this.secRadio = y;
-        y += SECTION_H;
-        this.voice = new Rect(this.ctrlX, y, cw, ROW_H);
+        this.names = new Rect(this.ctrlX, this.top + ROW_NAMES, cw, ROW_H);
+        this.pick = new Rect(this.ctrlX, this.top + ROW_PICK, pickW, ROW_H);
+        this.detail = new Rect(this.ctrlX, this.top + ROW_DETAIL, cw, ROW_H);
+        this.voice = new Rect(this.ctrlX, this.top + ROW_VOICE, cw, ROW_H);
 
-        int by = this.panelBottom - FOOTER_H + (FOOTER_H - ROW_H) / 2;
-        this.btnApply = button(this.ctrlR, by, "identity_apply");
-        this.btnRevert = button(this.btnApply.x() - 4, by, "identity_revert");
-        this.btnDefaults = button(this.btnRevert.x() - 4, by, "identity_reset");
-
-        this.companyBox = box(this.company, 30, "gui.tacz_sewv.tdt.pmc_company.hint");
+        this.companyBox = box(new Rect(this.ctrlX, this.top + ROW_COMPANY, cw, ROW_H), 30,
+                "gui.tacz_sewv.tdt.pmc_company.hint");
         this.companyBox.setValue(draftCompany);
         this.companyBox.setResponder(v -> {
             if (v.strip().equals(draftCompany)) return;
             draftCompany = v.strip();
             edited = true;
         });
-        this.urlBox = box(new Rect(this.pick.x(), this.pick.y(), this.pick.w() - this.load.w() - 4, ROW_H),
-                WebLogoCache.MAX_URL, "gui.tacz_sewv.tdt.web_url.hint");
+        this.namesButton = addRenderableWidget(new RowButton(this.names, () -> nameLabel(draftNames), false,
+                () -> openPop(Pop.NAMES)));
+
+        this.poolButton = addRenderableWidget(new RowButton(this.pick,
+                () -> pretty(libPool.startsWith("pmc_") ? libPool.substring(4) : libPool), false,
+                () -> openPop(Pop.POOL)));
+        this.urlBox = box(this.pick, WebLogoCache.MAX_URL, "gui.tacz_sewv.tdt.web_url.hint");
         this.urlBox.setValue(urlText);
         this.urlBox.setResponder(v -> {
             if (v.equals(urlText)) return;
@@ -288,30 +282,60 @@ public class TdtScreen extends Screen {
             webError = "";
             edited = true;
         });
+        int tx = this.pick.r() + 2;
+        this.libraryToggle = addRenderableWidget(new IconToggle(tx, this.pick.y(), LIBRARY_U, false));
+        this.webToggle = addRenderableWidget(new IconToggle(tx + TOGGLE + 2, this.pick.y(), WEB_U, true));
+
+        this.logoButton = addRenderableWidget(new RowButton(this.detail, () -> libLogo, true, () -> {
+            if (LogoPoolRegistry.iconsIn(libPool).isEmpty()) return;
+            this.gridScroll = scrollTo(LogoPoolRegistry.iconsIn(libPool), libLogo);
+            openPop(Pop.LOGO);
+        }));
+        int loadW = Math.max(40, this.font.width(I18n.get("gui.tacz_sewv.tdt.web_load")) + 12);
+        this.loadButton = addRenderableWidget(Button.builder(Component.translatable("gui.tacz_sewv.tdt.web_load"),
+                b -> loadUrl()).bounds(this.detail.r() - loadW, this.detail.y(), loadW, ROW_H).build());
+        this.status = new Rect(this.detail.x(), this.detail.y(), this.detail.w() - loadW - 2, ROW_H);
+
+        this.voiceButton = addRenderableWidget(new RowButton(this.voice, () -> voiceName(draftVoice), false,
+                () -> openPop(Pop.VOICE)));
+
+        int fy = this.top + ROW_FOOTER;
+        addRenderableWidget(Button.builder(Component.translatable("gui.tacz_sewv.tdt.identity_reset"),
+                b -> defaults()).bounds(this.left + 7, fy, 94, ROW_H).build());
+        this.revertButton = addRenderableWidget(Button.builder(
+                Component.translatable("gui.tacz_sewv.tdt.identity_revert"), b -> {
+                    revert();
+                    onIdentitySynced();
+                }).bounds(this.left + 103, fy, 94, ROW_H).build());
+        this.applyButton = addRenderableWidget(Button.builder(
+                Component.translatable("gui.tacz_sewv.tdt.identity_apply"), b -> apply())
+                .bounds(this.left + 199, fy, 94, ROW_H).build());
 
         this.pop = Pop.NONE;
+        syncWidgets();
         NetworkHandler.CHANNEL.sendToServer(new PacketRequestPmcIdentity());
     }
 
-    /** Right-aligned footer button ending at {@code right}. */
-    private Rect button(int right, int y, String key) {
-        int w = Math.max(48, this.font.width(I18n.get("gui.tacz_sewv.tdt." + key)) + 16);
-        return new Rect(right - w, y, w, ROW_H);
-    }
-
+    /** A vanilla bordered box filling the row; the border sits just outside the widget bounds. */
     private EditBox box(Rect field, int maxLen, String hintKey) {
-        EditBox b = new EditBox(this.font, field.x() + 6, field.y() + (ROW_H - 8) / 2, field.w() - 12, 10,
+        EditBox b = new EditBox(this.font, field.x() + 1, field.y() + 1, field.w() - 2, field.h() - 2,
                 Component.empty());
-        b.setBordered(false);
         b.setMaxLength(maxLen);
-        b.setTextColor(COL_TEXT);
-        b.setHint(Component.translatable(hintKey).withStyle(s -> s.withColor(COL_FAINT & 0xFFFFFF)));
+        b.setHint(Component.translatable(hintKey).withStyle(s -> s.withColor(0x707070)));
         addRenderableWidget(b);
         return b;
     }
 
-    private Rect urlField() {
-        return new Rect(this.pick.x(), this.pick.y(), this.pick.w() - this.load.w() - 4, ROW_H);
+    /** Visibility and enabled state follow the drafts, which change from many places. */
+    private void syncWidgets() {
+        this.poolButton.visible = !webView;
+        this.logoButton.visible = !webView;
+        if (this.urlBox != null) this.urlBox.visible = webView;
+        this.loadButton.visible = webView;
+        this.loadButton.active = pendingUrl == null && !urlText.isBlank();
+        boolean dirty = dirty();
+        this.applyButton.active = dirty;
+        this.revertButton.active = dirty;
     }
 
     // --- Options -------------------------------------------------------------
@@ -406,8 +430,8 @@ public class TdtScreen extends Screen {
     /** Places a pop-up of size w by h under its anchor, or above it when there is no room below. */
     private Rect placePop(Rect anchor, int w, int h) {
         int x = Mth.clamp(anchor.x(), 4, Math.max(4, this.width - w - 4));
-        int y = anchor.b() + 2;
-        if (y + h > this.height - 4) y = anchor.y() - h - 2;
+        int y = anchor.b() + 1;
+        if (y + h > this.height - 4) y = anchor.y() - h - 1;
         return new Rect(x, Math.max(4, y), w, h);
     }
 
@@ -421,16 +445,16 @@ public class TdtScreen extends Screen {
         int colW = 0;
         for (Opt o : opts) colW = Math.max(colW, this.font.width(o.label()));
         colW = Math.max(colW + 18, anchor.w() / cols);
-        return placePop(anchor, cols * colW + 4, rows * LIST_ROW + 4);
+        return placePop(anchor, cols * colW + 6, rows * LIST_ROW + 6);
     }
 
     private int listAt(List<Opt> opts, Rect box, double mx, double my) {
         if (!box.has(mx, my)) return -1;
         int cols = listCols(opts.size());
         int rows = (opts.size() + cols - 1) / cols;
-        int colW = (box.w() - 4) / cols;
-        int col = (int) (mx - box.x() - 2) / colW;
-        int row = (int) (my - box.y() - 2) / LIST_ROW;
+        int colW = (box.w() - 6) / cols;
+        int col = (int) (mx - box.x() - 3) / colW;
+        int row = (int) (my - box.y() - 3) / LIST_ROW;
         if (col < 0 || col >= cols || row < 0 || row >= rows) return -1;
         int idx = col * rows + row;
         return idx < opts.size() ? idx : -1;
@@ -443,7 +467,7 @@ public class TdtScreen extends Screen {
     private Rect gridBox(int n, Rect anchor) {
         int cols = gridCols(n);
         int rows = Math.min(GRID_ROWS, (n + cols - 1) / cols);
-        int w = Math.max(anchor.w(), cols * (ICON + ICON_GAP) + ICON_GAP);
+        int w = Math.max(anchor.w(), cols * (ICON + ICON_GAP) + ICON_GAP + 4);
         int h = 16 + rows * (ICON + ICON_GAP) + ICON_GAP + 12;
         return placePop(anchor, w, h);
     }
@@ -484,6 +508,7 @@ public class TdtScreen extends Screen {
                 draftUrl = url;
             }
         }
+        syncWidgets();
     }
 
     private void loadUrl() {
@@ -527,6 +552,7 @@ public class TdtScreen extends Screen {
         webError = "";
         edited = true;
         onIdentitySynced();
+        syncWidgets();
     }
 
     // --- Input ---------------------------------------------------------------
@@ -535,66 +561,16 @@ public class TdtScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         this.discardArmedAt = -1;
         if (this.pop != Pop.NONE) {
-            if (button == 0 && clickPop(mx, my)) beep();
+            if (button == 0 && clickPop(mx, my)) click();
             this.pop = Pop.NONE;
             return true;
         }
-        if (button != 0) return super.mouseClicked(mx, my, button);
-
-        for (EditBox b : new EditBox[]{this.companyBox, this.urlBox}) {
-            if (b == null) continue;
-            boolean hit = b.isVisible() && (b == this.urlBox ? urlField() : this.company).has(mx, my);
-            b.setFocused(hit);
-            if (hit) {
-                setFocused(b);
-                b.mouseClicked(Mth.clamp(mx, b.getX(), b.getX() + b.getWidth() - 1), b.getY() + 1, button);
-                return true;
-            }
-        }
-        setFocused(null);
-
-        if (clickControls(mx, my)) beep();
-        return true;
+        return super.mouseClicked(mx, my, button);
     }
 
-    private boolean clickControls(double mx, double my) {
-        if (this.names.has(mx, my)) return openPop(Pop.NAMES);
-        if (this.voice.has(mx, my)) return openPop(Pop.VOICE);
-        if (this.source.has(mx, my)) {
-            setSource(mx >= this.source.x() + this.source.w() / 2.0);
-            return true;
-        }
-        if (webView) {
-            if (this.load.has(mx, my) && pendingUrl == null && !urlText.isBlank()) {
-                loadUrl();
-                return true;
-            }
-        } else {
-            if (this.pick.has(mx, my)) return openPop(Pop.POOL);
-            if (this.detail.has(mx, my) && !LogoPoolRegistry.iconsIn(libPool).isEmpty()) {
-                this.gridScroll = scrollTo(LogoPoolRegistry.iconsIn(libPool), libLogo);
-                return openPop(Pop.LOGO);
-            }
-        }
-        if (this.btnApply.has(mx, my) && dirty()) {
-            apply();
-            return true;
-        }
-        if (this.btnRevert.has(mx, my) && dirty()) {
-            revert();
-            onIdentitySynced();
-            return true;
-        }
-        if (this.btnDefaults.has(mx, my)) {
-            defaults();
-            return true;
-        }
-        return false;
-    }
-
-    private boolean openPop(Pop p) {
+    private void openPop(Pop p) {
         this.pop = p;
-        return true;
+        setFocused(null);
     }
 
     private int scrollTo(List<String> icons, String icon) {
@@ -667,23 +643,33 @@ public class TdtScreen extends Screen {
         super.onClose();
     }
 
-    private static void beep() {
-        Minecraft.getInstance().getSoundManager().play(
-                SimpleSoundInstance.forUI(ModSounds.INTERACT_BEEP.get(), 1.0F));
+    private static void click() {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     // --- Render --------------------------------------------------------------
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        syncWidgets();
         renderBackground(g);
         boolean live = this.pop == Pop.NONE;
         int mx = live ? mouseX : -1;
         int my = live ? mouseY : -1;
-        if (this.urlBox != null) this.urlBox.setVisible(webView);
 
-        renderPanel(g, mx, my);
-        super.render(g, mouseX, mouseY, partialTick);
+        g.blit(TEXTURE, this.left, this.top, 0, 0, PANEL_W, PANEL_H, TEX_W, TEX_H);
+        renderHeader(g);
+        section(g, SEC_IDENTITY, SEC_ID_U, "section.identity");
+        section(g, SEC_INSIGNIA, SEC_INSIGNIA_U, "section.insignia");
+        section(g, SEC_RADIO, SEC_RADIO_U, "section.radio");
+        label(g, ROW_COMPANY, "pmc_company");
+        label(g, ROW_NAMES, "full_names");
+        label(g, ROW_PICK, webView ? "web_url" : "logo_pool");
+        label(g, ROW_DETAIL, webView ? "web_status" : "logo_icon");
+        label(g, ROW_VOICE, "voice");
+        if (webView) renderStatus(g, mx, my);
+
+        super.render(g, mx, my, partialTick);
 
         if (!live) {
             g.pose().pushPose();
@@ -696,108 +682,88 @@ public class TdtScreen extends Screen {
         }
     }
 
-    private void renderPanel(GuiGraphics g, int mx, int my) {
-        int l = this.panelLeft;
-        int r = l + this.panelW;
-        int t = this.panelTop;
-        int b = this.panelBottom;
-        g.fill(l, t, r, b, COL_BG);
-        g.fill(l, t, r, t + HEADER_H, COL_HEADER);
-        g.fill(l, t + HEADER_H, r, t + HEADER_H + 1, COL_LINE);
-        g.fill(l, b - FOOTER_H, r, b - FOOTER_H + 1, COL_LINE);
-        outline(g, new Rect(l, t, this.panelW, b - t), COL_LINE);
-
-        renderHeader(g);
-
-        section(g, this.secIdentity, "section.identity");
-        label(g, this.company, "pmc_company");
-        field(g, this.company, this.company.has(mx, my), this.companyBox != null && this.companyBox.isFocused());
-        label(g, this.names, "full_names");
-        dropdown(g, this.names, nameLabel(draftNames), mx, my, this.pop == Pop.NAMES);
-
-        section(g, this.secInsignia, "section.insignia");
-        label(g, this.source, "logo_source");
-        segmented(g, this.source, mx, my);
-        if (webView) {
-            label(g, this.pick, "web_url");
-            Rect uf = urlField();
-            field(g, uf, uf.has(mx, my), this.urlBox != null && this.urlBox.isFocused());
-            boolean canLoad = pendingUrl == null && !urlText.isBlank();
-            drawButton(g, this.load, I18n.get("gui.tacz_sewv.tdt.web_load"), false, canLoad, this.load.has(mx, my));
-            label(g, this.detail, "web_status");
-            renderStatus(g, this.detail);
-        } else {
-            label(g, this.pick, "logo_pool");
-            dropdown(g, this.pick, pretty(libPool.startsWith("pmc_") ? libPool.substring(4) : libPool), mx, my,
-                    this.pop == Pop.POOL);
-            label(g, this.detail, "logo_icon");
-            boolean hover = this.detail.has(mx, my);
-            field(g, this.detail, hover, this.pop == Pop.LOGO);
-            logo(g, libPool, libLogo, this.detail.x() + 3, this.detail.y() + 2, ROW_H - 4);
-            g.drawString(this.font, fit(libLogo, this.detail.w() - 40), this.detail.x() + ROW_H + 4,
-                    this.detail.y() + (ROW_H - 8) / 2, COL_TEXT, false);
-            caret(g, this.detail);
-        }
-
-        section(g, this.secRadio, "section.radio");
-        label(g, this.voice, "voice");
-        dropdown(g, this.voice, voiceName(draftVoice), mx, my, this.pop == Pop.VOICE);
-
-        renderFooter(g, mx, my);
-    }
-
     private void renderHeader(GuiGraphics g) {
-        int x = this.panelLeft + PAD;
-        int y = this.panelTop + (HEADER_H - PREVIEW) / 2 + 1;
-        g.fill(x - 1, y - 1, x + PREVIEW + 1, y + PREVIEW + 1, COL_LINE_HI);
-        logo(g, draftPool, draftLogo, x, y, PREVIEW);
-        int tx = x + PREVIEW + 10;
-        int tw = this.panelLeft + this.panelW - PAD - tx;
-        g.drawString(this.font, this.title, tx, y + 3, COL_TEXT, false);
-        String sub = draftCompany.isEmpty() ? I18n.get("gui.tacz_sewv.tdt.subtitle.none") : draftCompany;
-        g.drawString(this.font, fit(sub, tw), tx, y + 16, draftCompany.isEmpty() ? COL_FAINT : COL_MUTED, false);
+        g.fill(this.left + 8, this.top + 8, this.left + 38, this.top + 38, COL_PLATE);
+        logo(g, draftPool, draftLogo, this.left + 9, this.top + 9, 28);
+
+        int tx = this.left + 46;
+        int tr = this.left + CTRL_R;
+        g.drawString(this.font, this.title, tx, this.top + 12, VanillaGui.LABEL, false);
+        if (dirty()) {
+            int room = tr - (tx + this.font.width(this.title) + 8);
+            String state = fit(I18n.get("gui.tacz_sewv.tdt.state.dirty"), room);
+            g.drawString(this.font, state, tr - this.font.width(state), this.top + 12, COL_DIRTY, false);
+        }
+        boolean discard = this.discardArmedAt >= 0 && Util.getMillis() - this.discardArmedAt <= DISCARD_WINDOW_MS;
+        String sub;
+        int color;
+        if (discard) {
+            sub = I18n.get("gui.tacz_sewv.tdt.state.discard");
+            color = COL_DISCARD;
+        } else if (draftCompany.isEmpty()) {
+            sub = I18n.get("gui.tacz_sewv.tdt.subtitle.none");
+            color = COL_SUBTLE;
+        } else {
+            sub = draftCompany;
+            color = VanillaGui.LABEL;
+        }
+        g.drawString(this.font, fit(sub, tr - tx), tx, this.top + 25, color, false);
     }
 
-    private void renderStatus(GuiGraphics g, Rect r) {
+    private void section(GuiGraphics g, int y, int iconU, String key) {
+        int x = this.left + 8;
+        int ty = this.top + y;
+        g.blit(ICONS, x, ty + 1, iconU, 0, SEC_ICON, SEC_ICON, ICONS_SIZE, ICONS_SIZE);
+        String text = I18n.get("gui.tacz_sewv.tdt." + key);
+        g.drawString(this.font, text, x + 16, ty + 3, VanillaGui.LABEL, false);
+        VanillaGui.rule(g, x + 16 + this.font.width(text) + 4, this.left + CTRL_R - 1, ty + 6);
+    }
+
+    private void label(GuiGraphics g, int row, String key) {
+        g.drawString(this.font, fit(I18n.get("gui.tacz_sewv.tdt." + key), this.labelW), this.left + 8,
+                this.top + row + 6, VanillaGui.LABEL, false);
+    }
+
+    private void renderStatus(GuiGraphics g, int mx, int my) {
         String text;
         int color;
+        int iconU;
+        ResourceLocation sheet = VanillaGui.ICONS;
+        int sheetW = VanillaGui.ICONS_W;
+        int sheetH = VanillaGui.ICONS_H;
         boolean usingWeb = WebLogoCache.POOL.equals(draftPool);
         if (pendingUrl != null) {
             text = I18n.get("gui.tacz_sewv.tdt.web.loading");
-            color = COL_ACCENT;
+            color = VanillaGui.WARN;
+            iconU = HOURGLASS_U;
+            sheet = ICONS;
+            sheetW = ICONS_SIZE;
+            sheetH = ICONS_SIZE;
         } else if (!webError.isEmpty()) {
             text = I18n.get("gui.tacz_sewv.tdt.web.error." + webError);
-            color = COL_ERR;
+            color = VanillaGui.BAD;
+            iconU = VanillaGui.ICON_BAD_U;
         } else if (usingWeb && urlText.strip().equals(draftUrl)) {
             boolean have = LogoPoolRegistry.texture(draftPool, draftLogo) != null;
             boolean applied = draftLogo.equals(savedLogo) && draftPool.equals(savedPool);
             text = I18n.get(!have ? "gui.tacz_sewv.tdt.web.missing"
                     : applied ? "gui.tacz_sewv.tdt.web.in_use" : "gui.tacz_sewv.tdt.web.ready");
-            color = have ? COL_OK : COL_ERR;
+            color = have ? VanillaGui.OK : VanillaGui.BAD;
+            iconU = have ? VanillaGui.ICON_OK_U : VanillaGui.ICON_BAD_U;
         } else {
             text = I18n.get("gui.tacz_sewv.tdt.web.idle");
-            color = COL_MUTED;
+            color = VanillaGui.NEUTRAL;
+            iconU = VanillaGui.ICON_UNKNOWN_U;
         }
-        g.drawString(this.font, fit(text, r.w()), r.x(), r.y() + (ROW_H - 8) / 2, color, false);
-    }
-
-    private void renderFooter(GuiGraphics g, int mx, int my) {
-        boolean dirty = dirty();
-        int ty = this.panelBottom - FOOTER_H + (FOOTER_H - 8) / 2;
-        boolean discard = this.discardArmedAt >= 0 && Util.getMillis() - this.discardArmedAt <= DISCARD_WINDOW_MS;
-        if (dirty) {
-            String state = I18n.get(discard ? "gui.tacz_sewv.tdt.state.discard" : "gui.tacz_sewv.tdt.state.dirty");
-            int x = this.panelLeft + PAD;
-            g.drawString(this.font, fit(state, this.btnDefaults.x() - x - 8), x, ty, discard ? COL_ERR : COL_MUTED,
-                    false);
+        Rect r = this.status;
+        VanillaGui.well(g, r.x(), r.y(), r.w(), r.h());
+        int iconV = sheet == ICONS ? GLYPH_V : 0;
+        g.blit(sheet, r.x() + 2, r.y() + 2, iconU, iconV, 16, 16, sheetW, sheetH);
+        int textW = r.w() - 22;
+        g.drawString(this.font, fit(text, textW), r.x() + 20, r.y() + 6, color, true);
+        if (r.has(mx, my) && this.font.width(text) > textW) {
+            g.renderTooltip(this.font, this.font.split(Component.literal(text), 220), mx, my);
         }
-
-        drawButton(g, this.btnDefaults, I18n.get("gui.tacz_sewv.tdt.identity_reset"), false, true,
-                this.btnDefaults.has(mx, my));
-        drawButton(g, this.btnRevert, I18n.get("gui.tacz_sewv.tdt.identity_revert"), false, dirty,
-                this.btnRevert.has(mx, my));
-        drawButton(g, this.btnApply, I18n.get("gui.tacz_sewv.tdt.identity_apply"), true, dirty,
-                this.btnApply.has(mx, my));
     }
 
     private void renderList(GuiGraphics g, int mx, int my) {
@@ -808,17 +774,16 @@ public class TdtScreen extends Screen {
         popFrame(g, box);
         int cols = listCols(opts.size());
         int rows = (opts.size() + cols - 1) / cols;
-        int colW = (box.w() - 4) / cols;
+        int colW = (box.w() - 6) / cols;
         int hovered = listAt(opts, box, mx, my);
         String selected = popSelected();
         for (int i = 0; i < opts.size(); i++) {
-            int ex = box.x() + 2 + (i / rows) * colW;
-            int ey = box.y() + 2 + (i % rows) * LIST_ROW;
+            int ex = box.x() + 3 + (i / rows) * colW;
+            int ey = box.y() + 3 + (i % rows) * LIST_ROW;
             boolean sel = opts.get(i).key().equalsIgnoreCase(selected);
-            if (i == hovered) g.fill(ex, ey, ex + colW, ey + LIST_ROW, COL_FIELD_HOVER);
-            if (sel) g.fill(ex, ey + 2, ex + 2, ey + LIST_ROW - 2, COL_ACCENT);
-            g.drawString(this.font, fit(opts.get(i).label(), colW - 12), ex + 7, ey + 3,
-                    sel ? COL_ACCENT : COL_TEXT, false);
+            if (i == hovered) g.fill(ex, ey, ex + colW, ey + LIST_ROW, COL_HOVER);
+            if (sel) g.blit(ICONS, ex + 2, ey + 3, TICK_U, TICK_V, TICK_W, TICK_H, ICONS_SIZE, ICONS_SIZE);
+            g.drawString(this.font, fit(opts.get(i).label(), colW - 14), ex + 12, ey + 2, VanillaGui.LABEL, false);
         }
     }
 
@@ -827,12 +792,12 @@ public class TdtScreen extends Screen {
         Rect box = gridBox(icons.size(), this.detail);
         popFrame(g, box);
         g.drawString(this.font, fit(pretty(libPool.startsWith("pmc_") ? libPool.substring(4) : libPool),
-                box.w() - 12), box.x() + 6, box.y() + 5, COL_ACCENT, false);
+                box.w() - 12), box.x() + 6, box.y() + 5, VanillaGui.LABEL, false);
         int cols = gridCols(icons.size());
         int totalRows = (icons.size() + cols - 1) / cols;
         if (totalRows > GRID_ROWS) {
             String page = (this.gridScroll + 1) + "-" + Math.min(totalRows, this.gridScroll + GRID_ROWS) + "/" + totalRows;
-            g.drawString(this.font, page, box.r() - 6 - this.font.width(page), box.y() + 5, COL_FAINT, false);
+            g.drawString(this.font, page, box.r() - 6 - this.font.width(page), box.y() + 5, COL_SUBTLE, false);
         }
         int x0 = box.x() + (box.w() - (cols * (ICON + ICON_GAP) - ICON_GAP)) / 2;
         int y0 = box.y() + 16;
@@ -845,23 +810,22 @@ public class TdtScreen extends Screen {
                 int ix = x0 + c * (ICON + ICON_GAP);
                 int iy = y0 + r * (ICON + ICON_GAP);
                 boolean sel = icons.get(idx).equals(libLogo);
-                if (sel || idx == hovered) {
-                    g.fill(ix - 2, iy - 2, ix + ICON + 2, iy + ICON + 2, sel ? COL_ACCENT : COL_LINE_HI);
-                }
+                VanillaGui.well(g, ix - 1, iy - 1, ICON + 2, ICON + 2);
                 logo(g, libPool, icons.get(idx), ix, iy, ICON);
+                if (sel) outline(g, ix - 2, iy - 2, ICON + 4, 0xFFFFFFFF);
+                else if (idx == hovered) g.fill(ix, iy, ix + ICON, iy + ICON, 0x40FFFFFF);
             }
         }
         String name = hovered >= 0 ? icons.get(hovered) : libLogo;
-        g.drawString(this.font, fit(name, box.w() - 12), box.x() + 6, box.b() - 11, COL_MUTED, false);
+        g.drawString(this.font, fit(name, box.w() - 12), box.x() + 6, box.b() - 11, COL_SUBTLE, false);
     }
 
     private void renderTip(GuiGraphics g, int mx, int my) {
         String key = null;
-        if (rowHit(this.company, mx, my)) key = "pmc_company.tip";
-        else if (rowHit(this.names, mx, my)) key = "full_names.tip";
-        else if (rowHit(this.detail, mx, my) || rowHit(this.pick, mx, my) || rowHit(this.source, mx, my)) {
-            key = webView ? "web_url.tip" : "logo_icon.tip";
-        } else if (rowHit(this.voice, mx, my)) key = "voice.tip";
+        if (rowHit(ROW_COMPANY, mx, my)) key = "pmc_company.tip";
+        else if (rowHit(ROW_NAMES, mx, my)) key = "full_names.tip";
+        else if (rowHit(ROW_PICK, mx, my) || rowHit(ROW_DETAIL, mx, my)) key = webView ? "web_url.tip" : "logo_icon.tip";
+        else if (rowHit(ROW_VOICE, mx, my)) key = "voice.tip";
         if (key == null || !key.equals(this.tipKey)) {
             this.tipKey = key;
             this.tipSince = Util.getMillis();
@@ -873,91 +837,26 @@ public class TdtScreen extends Screen {
     }
 
     /** The label part of a row, so the tooltip never covers the control being used. */
-    private boolean rowHit(Rect r, int mx, int my) {
-        return mx >= this.labelX && mx < r.x() && my >= r.y() && my < r.b();
+    private boolean rowHit(int row, int mx, int my) {
+        int y = this.top + row;
+        return mx >= this.left + 8 && mx < this.ctrlX && my >= y && my < y + ROW_H;
     }
 
     // --- Drawing helpers -----------------------------------------------------
 
-    private void section(GuiGraphics g, int y, String key) {
-        g.drawString(this.font, I18n.get("gui.tacz_sewv.tdt." + key), this.panelLeft + PAD, y + 3, COL_TEXT, false);
-    }
-
-    private void label(GuiGraphics g, Rect row, String key) {
-        g.drawString(this.font, I18n.get("gui.tacz_sewv.tdt." + key), this.labelX, row.y() + (ROW_H - 8) / 2,
-                COL_MUTED, false);
-    }
-
-    private void field(GuiGraphics g, Rect r, boolean hover, boolean active) {
-        g.fill(r.x(), r.y(), r.r(), r.b(), hover && !active ? COL_FIELD_HOVER : COL_FIELD);
-        outline(g, r, active ? COL_ACCENT : hover ? COL_LINE_HI : COL_LINE);
-    }
-
-    private void dropdown(GuiGraphics g, Rect r, String text, int mx, int my, boolean open) {
-        field(g, r, r.has(mx, my), open);
-        g.drawString(this.font, fit(text, r.w() - 22), r.x() + 6, r.y() + (ROW_H - 8) / 2, COL_TEXT, false);
-        caret(g, r);
-    }
-
-    /** A small down-pointing triangle, drawn rather than relying on a font glyph. */
-    private void caret(GuiGraphics g, Rect r) {
-        int cx = r.r() - 10;
-        int cy = r.y() + ROW_H / 2 - 1;
-        for (int i = 0; i < 3; i++) g.fill(cx - 2 + i, cy + i, cx + 3 - i, cy + i + 1, COL_MUTED);
-    }
-
-    private void segmented(GuiGraphics g, Rect r, int mx, int my) {
-        int half = r.w() / 2;
-        Rect left = new Rect(r.x(), r.y(), half, r.h());
-        Rect right = new Rect(r.x() + half, r.y(), r.w() - half, r.h());
-        segment(g, left, I18n.get("gui.tacz_sewv.tdt.logo_source.library"), !webView, left.has(mx, my));
-        segment(g, right, I18n.get("gui.tacz_sewv.tdt.logo_source.web"), webView, right.has(mx, my));
-    }
-
-    private void segment(GuiGraphics g, Rect r, String text, boolean on, boolean hover) {
-        if (on) {
-            g.fill(r.x(), r.y(), r.r(), r.b(), COL_ACCENT);
-        } else {
-            g.fill(r.x(), r.y(), r.r(), r.b(), hover ? COL_FIELD_HOVER : COL_FIELD);
-            outline(g, r, hover ? COL_LINE_HI : COL_LINE);
-        }
-        String s = fit(text, r.w() - 8);
-        g.drawString(this.font, s, r.x() + (r.w() - this.font.width(s)) / 2, r.y() + (ROW_H - 8) / 2,
-                on ? COL_ON_ACCENT : COL_MUTED, false);
-    }
-
-    private void drawButton(GuiGraphics g, Rect r, String text, boolean primary, boolean enabled, boolean hover) {
-        int fg;
-        if (!enabled) {
-            g.fill(r.x(), r.y(), r.r(), r.b(), COL_FIELD);
-            outline(g, r, COL_LINE);
-            fg = COL_FAINT;
-        } else if (primary) {
-            g.fill(r.x(), r.y(), r.r(), r.b(), hover ? COL_ACCENT_HI : COL_ACCENT);
-            fg = COL_ON_ACCENT;
-        } else {
-            g.fill(r.x(), r.y(), r.r(), r.b(), hover ? COL_FIELD_HOVER : COL_FIELD);
-            outline(g, r, hover ? COL_MUTED : COL_LINE_HI);
-            fg = COL_TEXT;
-        }
-        String s = fit(text, r.w() - 6);
-        g.drawString(this.font, s, r.x() + (r.w() - this.font.width(s)) / 2, r.y() + (ROW_H - 8) / 2, fg, false);
-    }
-
     private void popFrame(GuiGraphics g, Rect r) {
-        g.fill(r.x(), r.y(), r.r(), r.b(), COL_BG);
-        outline(g, r, COL_LINE_HI);
+        VanillaGui.nineSlice(g, ICONS, ICONS_SIZE, ICONS_SIZE, FRAME_U, FRAME_V, r.x(), r.y(), r.w(), r.h());
     }
 
-    private static void outline(GuiGraphics g, Rect r, int c) {
-        g.fill(r.x(), r.y(), r.r(), r.y() + 1, c);
-        g.fill(r.x(), r.b() - 1, r.r(), r.b(), c);
-        g.fill(r.x(), r.y(), r.x() + 1, r.b(), c);
-        g.fill(r.r() - 1, r.y(), r.r(), r.b(), c);
+    private static void outline(GuiGraphics g, int x, int y, int size, int c) {
+        g.fill(x, y, x + size, y + 1, c);
+        g.fill(x, y + size - 1, x + size, y + size, c);
+        g.fill(x, y, x + 1, y + size, c);
+        g.fill(x + size - 1, y, x + size, y + size, c);
     }
 
     /** A logo on a light plate, so dark ink on transparency stays readable. */
-    private void logo(GuiGraphics g, String pool, String icon, int x, int y, int size) {
+    private static void logo(GuiGraphics g, String pool, String icon, int x, int y, int size) {
         g.fill(x, y, x + size, y + size, COL_PLATE);
         ResourceLocation tex = LogoPoolRegistry.texture(pool, icon);
         if (tex == null) tex = LogoPoolRegistry.defaultTexture();
@@ -967,12 +866,71 @@ public class TdtScreen extends Screen {
     }
 
     private String fit(String s, int w) {
-        if (this.font.width(s) <= w) return s;
-        return this.font.plainSubstrByWidth(s, Math.max(0, w - this.font.width("..."))) + "...";
+        return VanillaGui.clip(this.font, s, Math.max(0, w));
     }
 
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    // --- Widgets -------------------------------------------------------------
+
+    /** A vanilla button that reads like a dropdown: value on the left, caret on the right. */
+    private final class RowButton extends Button {
+        private final Supplier<String> text;
+        private final boolean withLogo;
+
+        RowButton(Rect r, Supplier<String> text, boolean withLogo, Runnable press) {
+            super(r.x(), r.y(), r.w(), r.h(), Component.empty(), b -> press.run(), DEFAULT_NARRATION);
+            this.text = text;
+            this.withLogo = withLogo;
+        }
+
+        @Override
+        public Component getMessage() {
+            return Component.literal(this.text.get());
+        }
+
+        @Override
+        public void renderString(GuiGraphics g, Font font, int color) {
+            int x = getX() + 6;
+            if (this.withLogo) {
+                logo(g, libPool, libLogo, getX() + 3, getY() + 3, 14);
+                x = getX() + 21;
+            }
+            int right = getX() + this.width - 14;
+            g.drawString(font, VanillaGui.clip(font, this.text.get(), right - x - 2), x, getY() + (this.height - 8) / 2,
+                    color, true);
+            g.blit(ICONS, getX() + this.width - 11, getY() + 8, CARET_U, this.active ? CARET_V : CARET_OFF_V,
+                    CARET_W, CARET_H, ICONS_SIZE, ICONS_SIZE);
+        }
+    }
+
+    /** Library or web insignia source. The chosen one is framed white, the other dimmed. */
+    private final class IconToggle extends Button {
+        private final int u;
+        private final boolean web;
+
+        IconToggle(int x, int y, int u, boolean web) {
+            super(x, y, TOGGLE, TOGGLE,
+                    Component.translatable("gui.tacz_sewv.tdt.logo_source")
+                            .append(": ")
+                            .append(Component.translatable(web ? "gui.tacz_sewv.tdt.logo_source.web"
+                                    : "gui.tacz_sewv.tdt.logo_source.library")),
+                    b -> setSource(web), DEFAULT_NARRATION);
+            this.u = u;
+            this.web = web;
+            setTooltip(Tooltip.create(getMessage()));
+        }
+
+        @Override
+        public void renderString(GuiGraphics g, Font font, int color) {
+            boolean on = webView == this.web;
+            if (!on) g.setColor(0.55F, 0.55F, 0.55F, 1.0F);
+            g.blit(ICONS, getX() + 2, getY() + 2, this.u, GLYPH_V, 16, 16, ICONS_SIZE, ICONS_SIZE);
+            g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            if (on) outline(g, getX(), getY(), TOGGLE, 0xFFFFFFFF);
+        }
     }
 }

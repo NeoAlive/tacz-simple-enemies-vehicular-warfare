@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
@@ -17,13 +18,16 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.network.PacketDistributor;
 
 import com.neoalive.tacz_sewv.airport.AirportRegistry;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketOpenAirportGui;
 
-/** PMC runway marker: right-click opens the strip editor. */
+/** PMC runway marker: right-click opens the strip editor. Drawn entirely by its BER. */
 public class RunwayBlock extends BaseEntityBlock {
 
     public RunwayBlock() {
@@ -31,7 +35,8 @@ public class RunwayBlock extends BaseEntityBlock {
                 .mapColor(MapColor.COLOR_LIGHT_GRAY)
                 .strength(2.5f, 6.0f)
                 .sound(SoundType.METAL)
-                .requiresCorrectToolForDrops());
+                .requiresCorrectToolForDrops()
+                .noOcclusion());
     }
 
     @Override
@@ -65,7 +70,18 @@ public class RunwayBlock extends BaseEntityBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        // Cube is baked so neighbours still occlude against it; the mast is a BER on top.
-        return RenderShape.MODEL;
+        return RenderShape.ENTITYBLOCK_ANIMATED;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public VoxelShape getVisualShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+        return Shapes.empty();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+        return true;
     }
 }

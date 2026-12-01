@@ -81,7 +81,7 @@ public class ModItems {
             () -> new BlockItem(ModBlocks.SANDBAG.get(), new Item.Properties()));
 
     public static final RegistryObject<Item> RUNWAY = ITEMS.register("runway_block",
-            () -> new BlockItem(ModBlocks.RUNWAY.get(), new Item.Properties()));
+            () -> new FobBlockItem(ModBlocks.RUNWAY.get(), new Item.Properties()));
 
     public static final RegistryObject<Item> SPAWN_PROBE = ITEMS.register("spawn_probe",
             () -> new BlockItem(ModBlocks.SPAWN_PROBE.get(), new Item.Properties()));

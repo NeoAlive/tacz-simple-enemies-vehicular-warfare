@@ -33,7 +33,9 @@ public final class FobBlockClient {
         /** Kept live so {@link ZoneBeaconRenderer} can pose them. */
         // Not under geo/: GeckoLib parses every file there and crashes on Blockbench poly meshes.
         FPAS("models/bedrock/block/", "fpas", ModBlocks.ZONE_BEACON.get(), "radar", "dish", "hydraulicjacks",
-                "gunmetal");
+                "gunmetal"),
+        /** Same poly-mesh path as FPAS; {@link RunwayBlockRenderer} spins {@code dish}. */
+        RUNWAY("models/bedrock/block/", "runway_block", ModBlocks.RUNWAY.get(), "dish");
 
         final ResourceLocation geo;
         final ResourceLocation texture;

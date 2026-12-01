@@ -22,17 +22,16 @@ import com.neoalive.tacz_sewv.init.ModBlockEntities;
  * Player-defined PMC strip: two corners, a cleared flag, and the cached (touchdown, heading)
  * that {@link com.neoalive.tacz_sewv.entity.ai.goal.DrivePlaneGoal} already knows how to fly.
  *
- * <p>Rendering is client-only ({@link com.neoalive.tacz_sewv.client.RunwayBlockClient}); this
+ * <p>Rendering is client-only ({@link com.neoalive.tacz_sewv.client.RunwayBlockRenderer}); this
  * class carries no model state, so it stays loadable on a dedicated server.
  */
 public class RunwayBlockEntity extends BlockEntity {
 
     /**
-     * The mast tops out 2.6 blocks up, and the dish sweeps a 9.7px radius around a pivot that is
-     * not the block centre, so it reaches to x=1.45 / z=-0.45 as it turns. A default 1×1×1 box
-     * would frustum-cull it while you were still looking at it.
+     * The dish tops ~6.3 blocks and sweeps ~2.8 blocks out from its pivot as it turns. A default
+     * 1×1×1 box would frustum-cull it while you were still looking at it.
      */
-    private static final AABB RENDER_EXTENT = new AABB(-0.5, 0.0, -0.5, 1.5, 2.75, 1.0);
+    private static final AABB RENDER_EXTENT = new AABB(-3.0, 0.0, -3.0, 3.0, 6.5, 3.0);
 
     private int x1;
     private int z1;

@@ -1244,8 +1244,11 @@ public class DriveVehicleGoal extends Goal {
             this.driver.navigateTo(targetPos, distanceSq);
         } else if (this.standoffPhase < 0) {
             // Too close is a preference, not a withdrawal: back off astern to where the band lets go, or hold.
+            // Only a ridden threat has a closing speed worth racing: a soldier on foot gets no hull,
+            // so the crew always backs off from infantry that has got too close.
             LivingEntity target = this.unit.getTarget();
-            this.driver.openRangeFrom(targetPos, ring, ring - band, target != null ? target.getRootVehicle() : null,
+            Entity threatHull = target == null ? null : target.getRootVehicle();
+            this.driver.openRangeFrom(targetPos, ring, ring - band, threatHull != target ? threatHull : null,
                     distanceSq);
         } else {
             // On the ring: hold bow-on and let the turret work. A hull that once turned away swings back here.

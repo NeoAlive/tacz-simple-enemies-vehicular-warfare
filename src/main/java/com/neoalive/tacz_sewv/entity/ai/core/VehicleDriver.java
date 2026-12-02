@@ -561,12 +561,13 @@ public final class VehicleDriver {
     /**
      * Open the range back out to a preferred ring, which is a preference and not a withdrawal: the hull backs
      * off astern or not at all. When reverse gear cannot do it (too far, stern blocked, a cooldown) it holds
-     * bow-on and lets the turret work. It also holds when the threat closes faster than this hull reverses,
-     * since backing off cannot restore the range then and the threat stops at its own ring anyway.
+     * bow-on and lets the turret work. Against a hull it also holds when the threat closes faster than this
+     * hull reverses, since backing off cannot restore the range then and a crewed hull stops at its own ring.
+     * Infantry has no ring and keeps coming, so a soldier on foot is never raced: the crew always backs off.
      *
      * @param ringRadius    the ring to drive toward
      * @param releaseRadius the range at which the caller stops backing off; the gear choice costs only that leg
-     * @param threatHull    what is being backed away from (its root vehicle), for its closing speed; may be null
+     * @param threatHull    the hull the threat rides, for its closing speed; null for a threat on foot
      */
     public void openRangeFrom(BlockPos threat, double ringRadius, double releaseRadius, Entity threatHull,
                               double distanceSq) {

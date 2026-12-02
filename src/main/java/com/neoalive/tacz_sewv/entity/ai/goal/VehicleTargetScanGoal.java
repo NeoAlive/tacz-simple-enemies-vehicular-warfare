@@ -85,6 +85,11 @@ public class VehicleTargetScanGoal extends Goal {
     private long nextPublishTime;
     /** Game time of the next priority-stack re-rank while holding a lock. */
     private long nextRerank = Long.MIN_VALUE;
+    // Last retaliation sight check on a heavy hitter (gunSeesShooter).
+    private int retShooterId = -1;
+    private int retHullId = -1;
+    private long retCheckedAt = Long.MIN_VALUE;
+    private boolean retShooterSeen;
 
     public VehicleTargetScanGoal(AbstractUnit unit) {
         this.unit = unit;
@@ -357,25 +362,56 @@ if (EasyMode.vehicleTargetRequireLos()
         LivingEntity shooter = HullPressure.recentHeavyAttacker(v, this.unit.level().getGameTime());
         if (shooter == null || !isValidTarget(v, shooter)) return null;
         LivingEntity current = this.unit.getTarget();
+        // Already on it: shouldRetaliate answers false, so no ray is worth casting.
+        if (shooter == current) return null;
         boolean hasCurrent = current != null && current.isAlive();
+        boolean currentArmour = hasCurrent
+                && VehicleWeapons.classifyTarget(current) == VehicleWeapons.TargetCategory.VEHICLE;
+        boolean closer = !hasCurrent || v.distanceToSqr(shooter) < v.distanceToSqr(current);
         // The hook stamps the living gunner (MixinVehicleHullPressure). Eye sight never
         // reaches a man inside a turret, and a hull-down crew's own eyes are behind the berm
         // the muzzle is shooting over. "Visible" here is the fire gate's line: the same
         // answer as whether turning the gun would actually let it shoot.
-        boolean currentVisible = hasCurrent && gunSees(v, current);
-        boolean currentArmour = hasCurrent
-                && VehicleWeapons.classifyTarget(current) == VehicleWeapons.TargetCategory.VEHICLE;
-        boolean closer = !hasCurrent || v.distanceToSqr(shooter) < v.distanceToSqr(current);
-        boolean act = HullPressure.shouldRetaliate(gunSees(v, shooter), shooter == current,
-                currentVisible, currentArmour, closer);
+        boolean shooterVisible = gunSeesShooter(v, shooter);
+        // shouldRetaliate reads the current target's line only for a farther armour lock;
+        // that verdict is the one the fire gate has just cached for this seat.
+        boolean currentVisible = shooterVisible && currentArmour && !closer && gunSees(v, current, true);
+        boolean act = HullPressure.shouldRetaliate(shooterVisible, false, currentVisible, currentArmour, closer);
         return act ? shooter : null;
     }
 
+    /**
+     * {@link #gunSees} for the heavy hitter, remembered for the fire gate's cache window. The
+     * gate's per-seat slot holds the current target, so writing the shooter there would evict it.
+     */
+    private boolean gunSeesShooter(VehicleEntity v, LivingEntity shooter) {
+        long now = this.unit.level().getGameTime();
+        int ttl;
+        try {
+            ttl = SewvConfig.AI_LOS_CACHE_TICKS.get();
+        } catch (Throwable ignored) {
+            ttl = 8;
+        }
+        if (this.retShooterId == shooter.getId() && this.retHullId == v.getId()
+                && this.retCheckedAt != Long.MIN_VALUE && now >= this.retCheckedAt
+                && now - this.retCheckedAt < ttl) {
+            return this.retShooterSeen;
+        }
+        boolean seen = gunSees(v, shooter, false);
+        this.retShooterId = shooter.getId();
+        this.retHullId = v.getId();
+        this.retCheckedAt = now;
+        this.retShooterSeen = seen;
+        return seen;
+    }
+
     /** This seat's gun can lay on {@code who}. A seat with no weapon falls back to eye sight. */
-    private boolean gunSees(VehicleEntity v, LivingEntity who) {
+    private boolean gunSees(VehicleEntity v, LivingEntity who, boolean cached) {
         int seat = v.getSeatIndex(this.unit);
         if (seat >= 0 && v.hasWeapon(seat) && v instanceof IAiFireTracker tracker) {
-            return !tracker.tacz_sewv$lineOfFireBlocked(this.unit, who);
+            return cached
+                    ? !tracker.tacz_sewv$lineOfFireBlockedCached(this.unit, who)
+                    : !tracker.tacz_sewv$lineOfFireBlocked(this.unit, who);
         }
         return this.unit.getSensing().hasLineOfSight(who);
     }

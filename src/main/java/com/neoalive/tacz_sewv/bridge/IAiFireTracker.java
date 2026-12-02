@@ -48,10 +48,17 @@ public interface IAiFireTracker {
 
     /**
      * The line-of-fire half of that verdict alone (hull occlusion, allies, danger-close, terrain,
-     * smoke along muzzle to {@code target}), evaluated now and NOT cached. The gate itself keeps
-     * using its cached verdict. Retaliation asks this too, so a heavy hit turns the gun on a
-     * shooter the crewman's eyes cannot see.
+     * smoke along muzzle to {@code target}), evaluated now and NOT cached. Only for a caller that
+     * needs a fresh answer; a per-tick reader uses {@link #tacz_sewv$lineOfFireBlockedCached}.
      */
     boolean tacz_sewv$lineOfFireBlocked(net.minecraft.world.entity.LivingEntity living,
                                          net.minecraft.world.entity.LivingEntity target);
+
+    /**
+     * The same verdict through the gate's per-seat cache: a hit when the gate has just asked for
+     * this gunner and target, else computed and stored. Storing replaces that seat's slot, so
+     * ask it only for the target the gate itself is checking.
+     */
+    boolean tacz_sewv$lineOfFireBlockedCached(net.minecraft.world.entity.LivingEntity living,
+                                               net.minecraft.world.entity.LivingEntity target);
 }

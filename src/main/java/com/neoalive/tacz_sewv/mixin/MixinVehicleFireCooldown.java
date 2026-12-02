@@ -135,6 +135,12 @@ public abstract class MixinVehicleFireCooldown implements IAiFireTracker {
         }
         if (FireHesitation.denies(unit, self, target, now)) return true;
 
+        return tacz_sewv$cachedLineOfFire(self, living, target, now);
+    }
+
+    /** The line-of-fire verdict through the per-seat cache, computed and stored on a miss. */
+    @Unique
+    private boolean tacz_sewv$cachedLineOfFire(VehicleEntity self, LivingEntity living, LivingEntity target, long now) {
         int losCacheTicks;
         try {
             losCacheTicks = SewvConfig.AI_LOS_CACHE_TICKS.get();
@@ -157,6 +163,12 @@ public abstract class MixinVehicleFireCooldown implements IAiFireTracker {
     @Override
     public boolean tacz_sewv$lineOfFireBlocked(LivingEntity living, LivingEntity target) {
         return tacz_sewv$lineOfFireBlocked((VehicleEntity) (Object) this, living, target);
+    }
+
+    @Override
+    public boolean tacz_sewv$lineOfFireBlockedCached(LivingEntity living, LivingEntity target) {
+        VehicleEntity self = (VehicleEntity) (Object) this;
+        return tacz_sewv$cachedLineOfFire(self, living, target, self.level().getGameTime());
     }
 
     @Unique

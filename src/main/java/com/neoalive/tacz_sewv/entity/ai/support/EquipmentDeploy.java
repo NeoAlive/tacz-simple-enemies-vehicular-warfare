@@ -27,6 +27,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.compat.NpcVehicleOverrides;
+import com.neoalive.tacz_sewv.crew.VehicleAccessLive;
 import com.neoalive.tacz_sewv.entity.ai.formation.GroundSnap;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
 import com.neoalive.tacz_sewv.util.LoadedTerrain;
@@ -131,9 +132,12 @@ public final class EquipmentDeploy {
         return at;
     }
 
-    /** Builds and adds the emplacement. Null when the world refused it. */
+    /**
+     * Builds and adds the emplacement, owned by {@code placer} (a PMC stamps its owner, as a mount
+     * would). Null when the world refused it.
+     */
     @Nullable
-    public static Entity place(ServerLevel level, Kit kit, Vec3 at, float yaw) {
+    public static Entity place(ServerLevel level, Kit kit, Vec3 at, float yaw, @Nullable Entity placer) {
         Entity e = kit.type() == ModEntities.MORTAR.get() && kit.entityNbt() == null
                 ? new MortarEntity(level, yaw)
                 : kit.type().create(level);
@@ -148,6 +152,7 @@ public final class EquipmentDeploy {
         e.moveTo(at.x, at.y, at.z, yaw, 0.0f);
         e.setYRot(yaw);
         e.setDeltaMovement(Vec3.ZERO);
+        if (placer != null) VehicleAccessLive.stampOnMount(e, placer);
         return level.addFreshEntity(e) ? e : null;
     }
 

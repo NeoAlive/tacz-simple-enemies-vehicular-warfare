@@ -4,7 +4,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -42,9 +41,17 @@ public abstract class MixinVehicleInteractLock {
     /**
      * Sneak + crowbar on an empty hull packs it into an item, which hands the hull over. That is a
      * claim, not a use: teammates and vehicle allies may ride a hull but not take it away.
+     *
+     * <p>Gated where {@code interact} hands the crowbar on, not at the head of
+     * {@code onCrowbarInteract}: the Annihilator and the mortar override that method without
+     * calling super and pack the hull themselves, so a head hook never saw them.
      */
-    @Inject(method = "onCrowbarInteract", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
-    private void tacz_sewv$blockForeignPack(ItemStack stack, Player player, InteractionHand hand,
+    @Inject(method = "interact",
+            at = @At(value = "INVOKE",
+                    target = "Lcom/atsuishio/superbwarfare/entity/vehicle/base/VehicleEntity;onCrowbarInteract(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
+                    remap = false),
+            cancellable = true, remap = true)
+    private void tacz_sewv$blockForeignPack(Player player, InteractionHand hand,
                                             CallbackInfoReturnable<InteractionResult> cir) {
         VehicleEntity self = (VehicleEntity) (Object) this;
         if (player.level().isClientSide() || !player.isShiftKeyDown() || !self.getPassengers().isEmpty()) return;

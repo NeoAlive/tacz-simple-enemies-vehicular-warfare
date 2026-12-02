@@ -55,7 +55,7 @@ public final class QuickDeployEquipmentPipeline implements QuickCommandPipeline 
                 noGround++;
                 continue;
             }
-            Entity e = EquipmentDeploy.place(level, kit, at, yaw);
+            Entity e = EquipmentDeploy.place(level, kit, at, yaw, pmc);
             if (e == null) {
                 noGround++;
                 continue;

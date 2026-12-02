@@ -65,6 +65,7 @@
     "MixinVehicleHeliGravity",
     "MixinVehicleFlightDynamics",
     "MixinVehicleInteractLock",
+    "MixinMortarDeployerStamp",
     "MixinVehicleDamageRedirect",
     "MixinVehicleDeathDrops",
     "MixinVehicleContainerHandler",

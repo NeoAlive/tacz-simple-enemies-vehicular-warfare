@@ -22,7 +22,6 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.debug.PathingPerf;
 import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.entity.ai.formation.DrivableGround;
-import com.neoalive.tacz_sewv.entity.ai.maneuver.GearChoice;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.Maneuver;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.ManeuverPlanner;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.SweepCheck;
@@ -63,7 +62,7 @@ public final class VehicleDriver {
 
     // How far off a held bearing a parked hull tolerates before correcting. Without a deadband the
     // hull hunts across the exact bearing forever, since it can only turn in discrete held steps.
-    private static final double FACING_DEADBAND_RAD = Math.toRadians(8.0);
+    static final double FACING_DEADBAND_RAD = Math.toRadians(8.0);
 
     // Pathfinding throttles: A* over the vehicle's block volume is the most expensive thing this
     // does, so a still-valid path is reused instead of recomputed on a fixed timer. Defaults live
@@ -142,7 +141,7 @@ public final class VehicleDriver {
         return SewvConfig.PATH_RECALC_COOLDOWN_TICKS.get();
     }
 
-    private static int pathFailCooldown() {
+    static int pathFailCooldown() {
         return SewvConfig.PATH_FAIL_COOLDOWN_TICKS.get();
     }
 
@@ -219,7 +218,7 @@ public final class VehicleDriver {
     // can't cleanly back away (colliding with terrain while reversing) flip-flops its facing
     // turn every tick while setBackInputDown stays held the whole time — "wiggle and also goes
     // backwards", live-tested as a distinct occurrence from the pure-pivot case above.
-    private static final double REVERSE_FACE_HYSTERESIS_RAD = Math.toRadians(15.0);
+    static final double REVERSE_FACE_HYSTERESIS_RAD = Math.toRadians(15.0);
 
     private final AbstractUnit unit;
     private final HullFacts hull;
@@ -289,26 +288,8 @@ public final class VehicleDriver {
     private double speedCap = Double.NaN;
     private final HullPace.Sampler paceSampler = new HullPace.Sampler();
 
-    // Reverse gear (GearChoice). The decision is latched per destination in both gears, so a hull
-    // turning round for 60-200 ticks decides once; only a reverse is re-scored.
-    private GearChoice.Gear gear = GearChoice.Gear.FORWARD;
-    private BlockPos gearDest;
-    private long gearRescoreAt;
-    private int gearLegTicks;
-    private int gearLegCap;
-    private int gearCooldown;
-    private int sternTurn;
-    private BlockPos gearGoal;
-    private BlockPos frontThreat;
-    private long frontThreatAt = Long.MIN_VALUE;
-    // Holding a preferred range (openRangeFrom): astern or not at all, and only the leg to the release range.
-    private long rangeOnlyAt = Long.MIN_VALUE;
-    private double gearLegLimit = Double.NaN;
-    private boolean bowOnTurning;
-    private Entity closingTracked;
-    private Vec3 closingLastPos;
-    private long closingLastAt;
-    private double closingSpeed;
+    // Reverse gear and range holding.
+    private final Gearbox gearbox = new Gearbox(this);
 
     // Planned multi-point maneuvers (ManeuverPlanner). The route run is recovery-like state and
     // clearRecovery drops it; the ARRIVAL state below must not live there, because DriveVehicleGoal
@@ -324,6 +305,31 @@ public final class VehicleDriver {
     private ManeuverRun arrivalRun;
     private int arrivalPlans;
     private int arrivalTicks;
+
+    // The hull as attached now, for the Gearbox.
+    AbstractUnit unit() {
+        return this.unit;
+    }
+
+    Entity vehicle() {
+        return this.vehicle;
+    }
+
+    VehicleEntity sbw() {
+        return this.sbw;
+    }
+
+    HullFacts hull() {
+        return this.hull;
+    }
+
+    HullInput input() {
+        return this.input;
+    }
+
+    GroundTerrainSensor sensor() {
+        return this.sensor;
+    }
 
     public VehicleDriver(AbstractUnit unit, HullFacts hull) {
         this.unit = unit;
@@ -342,7 +348,7 @@ public final class VehicleDriver {
     }
 
     /** May the throttle be held this tick under the speed cap? */
-    private boolean underSpeedCap() {
+    boolean underSpeedCap() {
         return Double.isNaN(this.speedCap) || this.vehicle.getDeltaMovement().horizontalDistance() < this.speedCap;
     }
 
@@ -382,7 +388,7 @@ public final class VehicleDriver {
     public void tickTimers() {
         if (this.pathRecalcCooldown > 0) this.pathRecalcCooldown--;
         if (this.maneuverCooldown > 0) this.maneuverCooldown--;
-        if (this.gearCooldown > 0) this.gearCooldown--;
+        this.gearbox.tickTimers();
         if (this.sbw != null) this.paceSampler.sample(this.sbw, this.hull.pace(), this.hull.turnSteeringSpeed());
     }
 
@@ -512,9 +518,9 @@ public final class VehicleDriver {
                 return;
             }
         } else if (updateStuck()) {
-            if (this.gear == GearChoice.Gear.REVERSE) {
+            if (this.gearbox.inReverse()) {
                 // Wedged astern: never unstick by reversing further. Turn round instead.
-                dropGear("stuck", true);
+                this.gearbox.drop("stuck", true);
                 this.stuckTicks = 0;
                 stop();
                 return;
@@ -534,7 +540,7 @@ public final class VehicleDriver {
             return;
         }
 
-        this.gearGoal = dest;
+        this.gearbox.setGoal(dest);
         driveGroundVehicle(getSteerTarget(dest), distanceSq);
     }
 
@@ -552,8 +558,7 @@ public final class VehicleDriver {
         }
         if (checkSubmergedFailsafe()) return;
         // A retreat names its threat: the gear choice may then back off bow-on rather than turn tail.
-        this.frontThreat = targetPos;
-        this.frontThreatAt = this.vehicle.level().getGameTime();
+        this.gearbox.arm(Gearbox.Hold.RETREAT, targetPos, Double.NaN, this.vehicle.level().getGameTime());
         navigateTo(VehicleTargeting.computeStandoffPoint(this.vehicle, this.input::forwardDirection, targetPos, retreatRadius, 0.0),
                 distanceSq);
     }
@@ -578,15 +583,12 @@ public final class VehicleDriver {
         }
         if (checkSubmergedFailsafe()) return;
         long now = this.vehicle.level().getGameTime();
-        this.frontThreat = threat;
-        this.frontThreatAt = now;
         double cx = threat.getX() + 0.5 - this.vehicle.getX();
         double cz = threat.getZ() + 0.5 - this.vehicle.getZ();
         double range = Math.sqrt(cx * cx + cz * cz);
-        this.gearLegLimit = Math.max(0.0, releaseRadius - range);
-        this.rangeOnlyAt = now;
-        if (gearEligible() && threatOutpacesReverse(threatHull, now)) {
-            if (this.gear == GearChoice.Gear.REVERSE) dropGear("outpaced", false);
+        this.gearbox.arm(Gearbox.Hold.OPEN_RANGE, threat, Math.max(0.0, releaseRadius - range), now);
+        if (this.gearbox.eligible() && this.gearbox.threatOutpacesReverse(threatHull, now)) {
+            if (this.gearbox.inReverse()) this.gearbox.drop("outpaced", false);
             holdBowOn(threat);
             return;
         }
@@ -594,34 +596,6 @@ public final class VehicleDriver {
                 distanceSq);
     }
 
-    /** The threat's speed toward this hull, smoothed, against this hull's own top speed astern. */
-    private boolean threatOutpacesReverse(Entity threatHull, long now) {
-        if (threatHull == null || threatHull.isRemoved()) {
-            this.closingTracked = null;
-            return false;
-        }
-        Vec3 pos = threatHull.position();
-        if (threatHull != this.closingTracked || this.closingLastPos == null || now - this.closingLastAt > 5
-                || now <= this.closingLastAt) {
-            this.closingTracked = threatHull;
-            this.closingLastPos = pos;
-            this.closingLastAt = now;
-            this.closingSpeed = 0.0;
-            return false;
-        }
-        double dt = now - this.closingLastAt;
-        double ux = this.vehicle.getX() - pos.x;
-        double uz = this.vehicle.getZ() - pos.z;
-        double len = Math.sqrt(ux * ux + uz * uz);
-        if (len > 1.0E-3) {
-            double sample = ((pos.x - this.closingLastPos.x) * ux + (pos.z - this.closingLastPos.z) * uz) / (len * dt);
-            this.closingSpeed += CLOSING_ALPHA * (sample - this.closingSpeed);
-        }
-        this.closingLastPos = pos;
-        this.closingLastAt = now;
-        double vBack = HullPace.backward(this.hull.pace(), this.hull.forwardRate(), this.hull.backwardRate());
-        return vBack > 0.0 && this.closingSpeed >= CLOSING_OUTPACE * vBack;
-    }
 
     /**
      * Hold still facing {@code threat}. A tracked hull pivots onto it (enters past {@link #BOW_ON_ENTER_RAD},
@@ -634,20 +608,7 @@ public final class VehicleDriver {
             stop();
             return;
         }
-        Vec3 to = new Vec3(threat.getX() + 0.5 - this.vehicle.getX(), 0, threat.getZ() + 0.5 - this.vehicle.getZ());
-        if (!this.hull.isTracked() || to.lengthSqr() < 1.0E-4) {
-            this.bowOnTurning = false;
-            stop();
-            return;
-        }
-        double angle = VehicleTargeting.signedAngleTo(this.input.forwardDirection().normalize(), to.normalize());
-        if (!this.bowOnTurning && Math.abs(angle) > BOW_ON_ENTER_RAD) this.bowOnTurning = true;
-        if (this.bowOnTurning && Math.abs(angle) < FACING_DEADBAND_RAD) this.bowOnTurning = false;
-        if (this.bowOnTurning) {
-            this.input.setInputs(false, false, angle > 0, angle < 0);
-        } else {
-            stop();
-        }
+        this.gearbox.bowOn(threat);
     }
 
     /**
@@ -709,11 +670,7 @@ public final class VehicleDriver {
         this.wheelReverseTotal = 0;
         this.wheelThrottlePhase = 0;
         this.routeRun = null;
-        this.gear = GearChoice.Gear.FORWARD;
-        this.gearDest = null;
-        this.gearLegTicks = 0;
-        this.gearCooldown = 0;
-        this.sternTurn = 0;
+        this.gearbox.reset();
     }
 
     /** Forget the hull entirely, for a crew leaving its seat. */
@@ -1042,7 +999,7 @@ public final class VehicleDriver {
                             targetPos, desired, this.vehicle.isInWater(), this.vehicle.blockPosition());
                 }
                 this.currentPath = null;
-                if (this.gear == GearChoice.Gear.REVERSE) dropGear("boxedIn", true);
+                if (this.gearbox.inReverse()) this.gearbox.drop("boxedIn", true);
                 if (noteBankLipFanBlocked(desired)) {
                     return; // reverse recovery started — inputs already set
                 }
@@ -1073,10 +1030,10 @@ public final class VehicleDriver {
         }
         this.bankLipFanBlockedTicks = 0;
 
-        if (reverseGearTick(steer, targetPos)) return;
-        if (holdingRangeOnly()) {
+        if (this.gearbox.tick(steer)) return;
+        if (this.gearbox.holdingRangeOnly()) {
             // Opening the range never turns tail: no reverse means hold bow-on.
-            holdBowOn(this.frontThreat);
+            holdBowOn(this.gearbox.threat());
             return;
         }
 
@@ -1142,183 +1099,10 @@ public final class VehicleDriver {
         }
     }
 
-    // ------------------------------------------------------------------ reverse gear
-
-    private static final double GEAR_DEST_DRIFT = 4.0;
-    private static final int GEAR_RESCORE_TICKS = 10;
-    private static final int GEAR_LEG_HARD_CAP = 300;
-    private static final double FRONT_BIAS_BASE = 0.3;
-    /** A tracked hull holding bow-on starts turning past this, so a target crossing in front does not keep it hunting. */
-    private static final double BOW_ON_ENTER_RAD = Math.toRadians(30.0);
-    private static final double CLOSING_ALPHA = 0.3;
-    /** Back off only while the threat closes slower than this share of our own top speed astern. */
-    private static final double CLOSING_OUTPACE = 0.9;
-    private static final double FRONT_ARC_RAD = Math.toRadians(60.0);
-
-    private static boolean reverseGearEnabled() {
-        try {
-            return SewvConfig.REVERSE_GEAR_ENABLED.get();
-        } catch (Throwable unbaked) {
-            return false;
-        }
-    }
-
-    private static int reverseMaxBlocks() {
-        try {
-            return SewvConfig.REVERSE_MAX_BLOCKS.get();
-        } catch (Throwable unbaked) {
-            return 24;
-        }
-    }
-
-    /**
-     * Drive this tick astern when {@link GearChoice} says that arrives sooner than turning round.
-     * True when the inputs are set. {@code travel} is the clear bearing the fan chose, which is a
-     * travel direction, not a facing, so it holds astern as well.
-     */
-    /** The hulls and states the gear choice applies to; outside them driving is exactly as before. */
-    private boolean gearEligible() {
-        return reverseGearEnabled() && this.sbw != null
-                && (this.hull.isTracked() || this.hull.isWheeled()) && !this.vehicle.isInFluidType();
-    }
-
-    /** An {@link #openRangeFrom} is steering this tick, on a hull the gear choice applies to. */
-    private boolean holdingRangeOnly() {
-        return this.rangeOnlyAt == this.vehicle.level().getGameTime() && gearEligible() && this.frontThreat != null;
-    }
-
-    private boolean reverseGearTick(Vec3 travel, BlockPos targetPos) {
-        if (!gearEligible() || this.gearGoal == null) {
-            if (this.gear == GearChoice.Gear.REVERSE) dropGear("gated", false);
-            return false;
-        }
-        Vector3f forward = this.input.forwardDirection().normalize();
-        double theta = VehicleTargeting.signedAngleTo(forward, travel);
-        BlockPos goal = this.gearGoal;
-        double toGoal = Math.sqrt(horizontalDistSq(goal));
-        boolean sameDest = this.gearDest != null
-                && this.gearDest.distSqr(goal) <= sq(Math.max(GEAR_DEST_DRIFT, 0.2 * toGoal));
-        long now = this.vehicle.level().getGameTime();
-
-        if (this.gear == GearChoice.Gear.REVERSE) {
-            if (!sameDest) {
-                dropGear("destMoved", false);
-            } else if (++this.gearLegTicks > this.gearLegCap) {
-                dropGear("legCap", true);
-                return false;
-            } else if (now >= this.gearRescoreAt) {
-                this.gearRescoreAt = now + GEAR_RESCORE_TICKS;
-                if (decideGear(theta, travel, goal, true).gear() != GearChoice.Gear.REVERSE) {
-                    dropGear("rescored", false);
-                    return false;
-                }
-            }
-        }
-        if (this.gear != GearChoice.Gear.REVERSE) {
-            if (Math.abs(theta) <= GearChoice.CONSULT_MIN_RAD) {
-                this.gearDest = null; // past the decision: a later overshoot decides afresh
-                return false;
-            }
-            if (this.gearCooldown > 0 || sameDest) return false;
-            GearChoice.Result r = decideGear(theta, travel, goal, false);
-            this.gearDest = goal;
-            if (r.gear() != GearChoice.Gear.REVERSE) return false;
-            this.gear = GearChoice.Gear.REVERSE;
-            this.gearLegTicks = 0;
-            this.gearLegCap = Math.min(GEAR_LEG_HARD_CAP, (int) Math.ceil(1.5 * r.costReverse()) + 20);
-            this.gearRescoreAt = now + GEAR_RESCORE_TICKS;
-            this.sternTurn = 0;
-            PathingPerf.gearReverse++;
-            if (SewvDiag.groundPathingVerbose()) {
-                SewvDiag.pathing("gear REVERSE unit={}#{} vehicle={}#{} thetaDeg={} d={} dStar={} cFwd={} cRev={} cap={}",
-                        this.unit.getClass().getSimpleName(), this.unit.getId(),
-                        this.vehicle.getName().getString(), this.vehicle.getId(),
-                        Math.toDegrees(theta), remainingPathLength(goal), r.breakEven(),
-                        r.costForward(), r.costReverse(), this.gearLegCap);
-            }
-        }
-
-        Vec3 stern = new Vec3(-forward.x, 0, -forward.z);
-        if (this.sensor.enabled() && (!this.sensor.headingClear(stern, this.sensor.lookahead())
-                || this.sensor.maneuverMustYield(RUN_YIELD_TICKS))) {
-            dropGear("sternBlocked", true);
-            stop();
-            return true;
-        }
-        driveSternOnto(travel, forward);
-        return true;
-    }
-
-    private GearChoice.Result decideGear(double theta, Vec3 travel, BlockPos goal, boolean latched) {
-        long t0 = System.nanoTime();
-        double s = this.hull.turnSteeringSpeed();
-        double speed = this.vehicle.getDeltaMovement().horizontalDistance();
-        HullPace.Rec pace = this.hull.pace();
-        double leg = remainingPathLength(goal);
-        // Holding a range drives only to where the caller lets go, not all the way to the ring.
-        if (this.rangeOnlyAt == this.vehicle.level().getGameTime() && this.gearLegLimit >= 0.0) {
-            leg = Math.min(leg, this.gearLegLimit);
-        }
-        GearChoice.Result r = GearChoice.decide(new GearChoice.Input(theta, leg,
-                HullPace.forward(pace, this.hull.forwardRate()),
-                HullPace.backward(pace, this.hull.forwardRate(), this.hull.backwardRate()),
-                Double.NaN, Double.NaN, this.hull.isTracked(), s, false, speed, reverseMaxBlocks(), latched,
-                frontBias(travel)));
-        PathingPerf.gearNanos += System.nanoTime() - t0;
-        PathingPerf.gearCalls++;
-        return r;
-    }
-
-    /**
-     * Share of the astern cost forgiven for keeping the bow on a retreat's threat: only while a retreat is
-     * running this tick, and only when the leg astern keeps the threat within the frontal arc. Neutral
-     * doctrine gets {@link #FRONT_BIAS_BASE}; preserving crews more, bold ones less.
-     */
-    private double frontBias(Vec3 travel) {
-        BlockPos threat = this.frontThreat;
-        if (threat == null || this.vehicle.level().getGameTime() - this.frontThreatAt > 1) return 0.0;
-        Vec3 toThreat = new Vec3(threat.getX() + 0.5 - this.vehicle.getX(), 0, threat.getZ() + 0.5 - this.vehicle.getZ());
-        if (toThreat.lengthSqr() < 1.0E-6) return 0.0;
-        Vector3f bowAstern = new Vector3f((float) -travel.x, 0, (float) -travel.z);
-        if (Math.abs(VehicleTargeting.signedAngleTo(bowAstern, toThreat.normalize())) > FRONT_ARC_RAD) return 0.0;
-        return FRONT_BIAS_BASE * com.neoalive.tacz_sewv.entity.ai.utility.DoctrineKnobs.frontBiasScale(
-                com.neoalive.tacz_sewv.entity.ai.utility.Doctrine.forCrew(this.unit));
-    }
-
-    /** Hold the back key and turn the stern onto {@code travel}. Astern the bow swing inverts against the key. */
-    private void driveSternOnto(Vec3 travel, Vector3f forward) {
-        Vector3f stern = new Vector3f(-forward.x, 0, -forward.z);
-        double phi = VehicleTargeting.signedAngleTo(stern, travel);
-        boolean aligned = Math.abs(phi) < FACING_DEADBAND_RAD;
-        boolean swingLeft;
-        if (this.sternTurn > 0) {
-            swingLeft = phi > -REVERSE_FACE_HYSTERESIS_RAD;
-        } else if (this.sternTurn < 0) {
-            swingLeft = phi > REVERSE_FACE_HYSTERESIS_RAD;
-        } else {
-            swingLeft = phi > 0;
-        }
-        this.sternTurn = aligned ? 0 : (swingLeft ? 1 : -1);
-        boolean keyLeft = !aligned && !swingLeft;
-        boolean keyRight = !aligned && swingLeft;
-        this.input.setInputs(false, underSpeedCap(), keyLeft, keyRight);
-    }
-
-    private void dropGear(String why, boolean cooldown) {
-        if (this.gear == GearChoice.Gear.REVERSE && SewvDiag.groundPathingVerbose()) {
-            SewvDiag.pathing("gear FORWARD unit={}#{} vehicle={}#{} why={} legTicks={} pos={}",
-                    this.unit.getClass().getSimpleName(), this.unit.getId(),
-                    this.vehicle.getName().getString(), this.vehicle.getId(), why, this.gearLegTicks,
-                    this.vehicle.blockPosition());
-        }
-        this.gear = GearChoice.Gear.FORWARD;
-        this.gearLegTicks = 0;
-        this.sternTurn = 0;
-        if (cooldown) this.gearCooldown = pathFailCooldown();
-    }
+    // ------------------------------------------------------------------ reverse gear support
 
     /** Blocks still to drive: the rest of the route from the next node, or straight-line when there is none. */
-    private double remainingPathLength(BlockPos goal) {
+    double remainingPathLength(BlockPos goal) {
         Path p = this.currentPath;
         if (p == null || p.isDone()) return Math.sqrt(horizontalDistSq(goal));
         double total = 0.0;
@@ -1333,10 +1117,6 @@ public final class VehicleDriver {
             pz = nz;
         }
         return total;
-    }
-
-    private static double sq(double v) {
-        return v * v;
     }
 
     /** Pulse throttle on wheeled turns — same duty idea as {@link DriveShipGoal}, ground-side. */
@@ -1448,7 +1228,7 @@ public final class VehicleDriver {
      * lookahead straight ahead would abort every forward leg of a turn made next to a wall. */
     private static final double RUN_CONTACT_PROBE = 2.0;
     /** A running maneuver yields to a peer it would touch within this many ticks (see VehicleOrca#yieldsTo). */
-    private static final double RUN_YIELD_TICKS = 20.0;
+    static final double RUN_YIELD_TICKS = 20.0;
 
     /** One planned maneuver being driven: segment cursor plus the measured net yaw of the segment. */
     private static final class ManeuverRun {
@@ -1542,7 +1322,7 @@ public final class VehicleDriver {
                 finalPoint, this.aligning, (this.unit.getId() & 1) == 0);
     }
 
-    private double horizontalDistSq(BlockPos p) {
+    double horizontalDistSq(BlockPos p) {
         double dx = p.getX() - this.vehicle.getX();
         double dz = p.getZ() - this.vehicle.getZ();
         return dx * dx + dz * dz;

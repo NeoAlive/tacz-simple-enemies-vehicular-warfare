@@ -27,7 +27,6 @@ import com.neoalive.tacz_sewv.init.ModBlocks;
 public final class FobBlockClient {
 
     public enum Kind {
-        COMMAND("command_block", ModBlocks.QUARTERS_BENCH.get()),
         PARKING("parking_field", ModBlocks.PARKING_FIELD.get()),
         STOCKPILE("stockpile_block", ModBlocks.STOCKPILE_AMMO.get()),
         /** Kept live so {@link ZoneBeaconRenderer} can pose them. */
@@ -35,7 +34,9 @@ public final class FobBlockClient {
         FPAS("models/bedrock/block/", "fpas", ModBlocks.ZONE_BEACON.get(), "radar", "dish", "hydraulicjacks",
                 "gunmetal"),
         /** Same poly-mesh path as FPAS; {@link RunwayBlockRenderer} spins {@code dish}. */
-        RUNWAY("models/bedrock/block/", "runway_block", ModBlocks.RUNWAY.get(), "dish");
+        RUNWAY("models/bedrock/block/", "runway_block", ModBlocks.RUNWAY.get(), "dish"),
+        /** Quarters bench: poly-mesh export, dual-pass like FPAS. */
+        COMMAND("models/bedrock/block/", "quarters_bench", ModBlocks.QUARTERS_BENCH.get());
 
         final ResourceLocation geo;
         final ResourceLocation texture;

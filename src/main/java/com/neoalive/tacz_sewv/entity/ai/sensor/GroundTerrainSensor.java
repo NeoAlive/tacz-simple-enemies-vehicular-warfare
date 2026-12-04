@@ -142,6 +142,8 @@ public final class GroundTerrainSensor extends TerrainSensor {
     private boolean mapsPrimed;
     /** The last fill probed only the centre slot; the flanks hold placeholder hard danger. */
     private boolean flanksSkipped;
+    /** Wedge escape window open ({@code WedgeEscape}): walls read by the legacy rule. */
+    private boolean legacyWalls;
 
     private boolean lastFanHullDominated;
     private String lastFanReasons = "";
@@ -606,7 +608,7 @@ public final class GroundTerrainSensor extends TerrainSensor {
                     out.reason = "tree";
                 }
             } else {
-                float stepD = GroundMobility.stepDanger(step, this.maxUpStep);
+                float stepD = GroundMobility.stepDanger(step, this.maxUpStep, this.legacyWalls);
                 if (stepD >= GroundMobility.HARD_CAP) {
                     out.hard = 1.0F;
                     out.reason = "step";
@@ -806,6 +808,15 @@ public final class GroundTerrainSensor extends TerrainSensor {
 
     public void setFarIdle(boolean farIdle) {
         this.farIdle = farIdle;
+    }
+
+    /** Open or close the wedge escape window. A change drops the reused fan heading, which was judged the other way. */
+    public void setLegacyWalls(boolean legacy) {
+        if (legacy == this.legacyWalls) return;
+        this.legacyWalls = legacy;
+        this.lastFanTick = Long.MIN_VALUE;
+        this.lastFanResult = null;
+        this.mapsPrimed = false;
     }
 
     /**

@@ -55,6 +55,9 @@ public final class GroundMobility {
      */
     public static final float STEP_WALL_MARGIN = 0.4F;
 
+    /** The old fixed wall, kept for the wedge escape only ({@link #stepDanger(double, float, boolean)}). */
+    public static final float LEGACY_STEP_WALL = 2.5F;
+
     /** Soft fan danger at {@code maxUpStep} — prefer around, never boxed-in. */
     public static final float STEP_SOFT_MAX = 0.55F;
 
@@ -127,9 +130,18 @@ public final class GroundMobility {
      * and {@link #HARD_CAP} from {@link #stepWall} on.
      */
     public static float stepDanger(double delta, float maxUpStep) {
+        return stepDanger(delta, maxUpStep, false);
+    }
+
+    /**
+     * {@code legacyWall}: the pre-2026-12 rule, hard only past {@link #LEGACY_STEP_WALL}, so fences and low walls
+     * read soft again. Only a wedged hull's escape window ({@code WedgeEscape}) asks for it, to scrape out on
+     * SBW's collision the way it used to.
+     */
+    public static float stepDanger(double delta, float maxUpStep, boolean legacyWall) {
         if (delta <= 0.0 || maxUpStep <= 0.0F) return 0.0F;
-        float wall = stepWall(maxUpStep);
-        if (delta >= wall) return HARD_CAP;
+        float wall = legacyWall ? Math.max(stepWall(maxUpStep), LEGACY_STEP_WALL) : stepWall(maxUpStep);
+        if (legacyWall ? delta > wall : delta >= wall) return HARD_CAP;
         if (delta <= maxUpStep) {
             return STEP_SOFT_MAX * bite((float) (delta / maxUpStep));
         }

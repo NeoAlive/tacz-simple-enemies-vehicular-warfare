@@ -1,5 +1,7 @@
 package com.neoalive.tacz_sewv.entity.ai.navigation;
 
+import com.neoalive.tacz_sewv.entity.ai.core.WedgeEscape;
+
 /**
  * Self-check for ground mobility cost curves and context-map pick.
  * Run via {@code ./gradlew selfCheck} (selfCheckGround).
@@ -21,6 +23,8 @@ public final class GroundMobilitySelfCheck {
         hullDimsFromLeopardObb();
         footprintCentresOnHull();
         turnRoomIsSoft();
+        legacyWallForEscapeOnly();
+        wedgeEscapeWindow();
         strongestWinsNotSum();
         flatMapReachesEverySlot();
         spikeMasksFarSlot();
@@ -261,6 +265,42 @@ public final class GroundMobilitySelfCheck {
         assertClose(GroundMobility.TURN_ROOM_PENALTY, GroundMobility.turnRoomMalus(56, 56), "boxed in is capped");
         assert !Float.isInfinite(GroundMobility.turnRoomMalus(56, 56)) : "never a block";
         assert GroundMobility.turnRoomMalus(14, 56) <= GroundMobility.TURN_ROOM_PENALTY + 1.0E-4F : "capped";
+    }
+
+    /** The escape window reads walls the old way: fences and low walls soft, a cliff still hard. */
+    private static void legacyWallForEscapeOnly() {
+        assert GroundMobility.stepDanger(1.5, 1.0F, true) < GroundMobility.HARD_CAP : "escape: fence scrapes";
+        assert GroundMobility.stepDanger(2.5, 1.0F, true) < GroundMobility.HARD_CAP : "escape: old 2.5 was soft";
+        assertClose(1.0F, GroundMobility.stepDanger(3.0, 1.0F, true), "escape: a cliff is still a wall");
+        assertClose(1.0F, GroundMobility.stepDanger(1.5, 1.0F, false), "no escape: fence is a wall");
+        assertClose(GroundMobility.stepDanger(1.0, 1.0F, false), GroundMobility.stepDanger(1.0, 1.0F, true),
+                "climbable rises read the same either way");
+    }
+
+    private static void wedgeEscapeWindow() {
+        long wedge = WedgeEscape.WEDGE_TICKS;
+        long escape = WedgeEscape.ESCAPE_TICKS;
+        long t = 1000;
+        WedgeEscape w = new WedgeEscape();
+        for (long i = 0; i < wedge; i++) {
+            assert !w.tick(t + i, 0.1 * (i % 3), 0.0) : "no window before the wedge time, tick " + i;
+        }
+        for (long i = wedge; i < wedge + escape; i++) {
+            assert w.tick(t + i, 0.5, 0.0) : "open while still wedged, tick " + i;
+        }
+        assert !w.tick(t + wedge + escape, 0.5, 0.0) : "closes at the end of the window";
+        assert !w.tick(t + wedge + escape + 1, 0.5, 0.0) : "re-armed, not reopened at once";
+
+        WedgeEscape p = new WedgeEscape();
+        for (long i = 0; i <= wedge; i++) p.tick(t + i, 0.0, 0.0);
+        assert p.active() : "open";
+        assert !p.tick(t + wedge + 1, 2.0, 0.0) : "progress closes it";
+        assert !p.active() : "closed on progress";
+
+        WedgeEscape g = new WedgeEscape();
+        g.tick(t, 0.0, 0.0);
+        assert !g.tick(t + wedge + 5, 0.0, 0.0) : "a gap in driving restarts the watch, it does not count as wedged";
+        assert !g.tick(t + wedge + 6, 0.0, 0.0) : "and the restarted watch has not run out";
     }
 
     private static void assertClose(float expected, float actual, String label) {

@@ -294,6 +294,8 @@ public final class VehicleDriver {
 
     // Reverse gear and range holding.
     private final Gearbox gearbox = new Gearbox(this);
+    /** Last resort for a wheeled hull its turning circle has wedged ({@link #tickWedgeEscape}). */
+    private final WedgeEscape wedge = new WedgeEscape();
 
     // Planned multi-point maneuvers (ManeuverPlanner). The route run is recovery-like state and
     // clearRecovery drops it; the ARRIVAL state below must not live there, because DriveVehicleGoal
@@ -415,7 +417,11 @@ public final class VehicleDriver {
             return;
         }
         if (checkSubmergedFailsafe()) return;
-        if (tickArrivalHysteresis(dest)) return;
+        if (tickArrivalHysteresis(dest)) {
+            endWedgeEscape();
+            return;
+        }
+        tickWedgeEscape();
         // Bank-lip reverse: face the blocked destination (usually into the water) and reverse off
         // the overhang. Abort if SBW reports wet — that is the existing escape-hatch case, not
         // this recovery.
@@ -645,6 +651,31 @@ public final class VehicleDriver {
         this.input.setInputs(false, false, false, false);
     }
 
+    /**
+     * Wheeled hulls only: a tracked hull pivots out of what wedges a wheeled one, and a hull holding at the
+     * reachable limit or afloat is standing still on purpose.
+     */
+    private void tickWedgeEscape() {
+        if (!this.hull.isWheeled() || this.atReachableLimit || this.vehicle.isInWater()) {
+            endWedgeEscape();
+            return;
+        }
+        boolean was = this.wedge.active();
+        boolean open = this.wedge.tick(this.unit.level().getGameTime(), this.vehicle.getX(), this.vehicle.getZ());
+        if (open != was) {
+            PathingPerf.wedgeEscapes += open ? 1 : 0;
+            SewvDiag.pathingEvent("wedge escape {} unit={}#{} vehicle={}#{} pos={}", open ? "OPEN" : "CLOSE",
+                    this.unit.getClass().getSimpleName(), this.unit.getId(),
+                    this.vehicle.getName().getString(), this.vehicle.getId(), this.vehicle.blockPosition());
+        }
+        this.sensor.setLegacyWalls(open);
+    }
+
+    private void endWedgeEscape() {
+        this.wedge.clear();
+        this.sensor.setLegacyWalls(false);
+    }
+
     /** True while the hull is wedged and stuck recovery is counting or running. */
     public boolean isPinned() {
         return this.unstickTicksLeft > 0
@@ -683,6 +714,7 @@ public final class VehicleDriver {
         this.wheelThrottlePhase = 0;
         this.routeRun = null;
         this.gearbox.reset();
+        endWedgeEscape();
     }
 
     /** Forget the hull entirely, for a crew leaving its seat. */

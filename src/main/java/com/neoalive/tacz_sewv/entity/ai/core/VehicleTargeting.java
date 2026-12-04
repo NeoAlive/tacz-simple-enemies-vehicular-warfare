@@ -35,6 +35,7 @@ import com.neoalive.tacz_sewv.compat.OpenPacCompat;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.diplomacy.DiplomacyData;
+import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
 import com.neoalive.tacz_sewv.entity.ai.support.EntrenchSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationSubjects;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleSupport;
@@ -263,7 +264,7 @@ public final class VehicleTargeting {
     }
 
     public static double arrivalDistance(AbstractUnit unit, VehicleEntity vehicle) {
-        return arrivalDistance(unit, vehicle.getBbWidth());
+        return arrivalDistance(unit, HullDims.of(vehicle).width());
     }
 
     /** {@link #arrivalDistance(AbstractUnit, VehicleEntity)} for a hull whose width is supplied

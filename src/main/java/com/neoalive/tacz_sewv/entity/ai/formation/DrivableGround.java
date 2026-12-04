@@ -13,6 +13,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import com.neoalive.tacz_sewv.compat.EnhancedFallingTreesCompat;
 import com.neoalive.tacz_sewv.config.SewvConfig;
+import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
 import com.neoalive.tacz_sewv.util.LoadedTerrain;
 
 /**
@@ -113,7 +114,7 @@ public final class DrivableGround {
     public static boolean perched(VehicleEntity hull) {
         Level level = hull.level();
         boolean felling = fellingActive();
-        double half = Math.max(0.5, hull.getBbWidth() * 0.5 - 0.5);
+        double half = Math.max(0.5, HullDims.of(hull).halfWidth() - 0.5);
         int y = Mth.floor(hull.getY() - 0.2);
         if (!onTree(level, hull.getX(), y, hull.getZ(), felling)) return false;
         int corners = 0;

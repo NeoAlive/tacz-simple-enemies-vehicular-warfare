@@ -78,6 +78,12 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
     private float maxUpStep = 1.0F;
     private int gradeHalfSpan = 1;
     private boolean loggedDeepWaterBlockThisSearch;
+    /** Node to hull-centre offset of the current search ({@link #sizeFootprint}). */
+    private int shift;
+    /** Half side of the hull-length square the turn-room ring reaches out to. */
+    private int turnHalf;
+    /** Per-search: is a column blocked one block above a node's floor (a wall, not a slope). -1 = miss. */
+    private final Long2ByteOpenHashMap turnColumnCache = newByteCache();
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
 
     /**
@@ -170,15 +176,16 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
         this.waterColumnCache.clear();
         this.footprintWaterCache.clear();
         this.treeFellingActive = EnhancedFallingTreesCompat.available() && SewvConfig.VEHICLE_TREE_FELLING_ENABLED.get();
+        this.shift = 0;
+        this.turnHalf = 0;
+        this.turnColumnCache.clear();
         if (mob.getVehicle() instanceof VehicleEntity vehicle) {
             this.amphibious = GroundMobility.isAmphibious(vehicle);
             this.maxUpStep = GroundMobility.maxUpStepOf(vehicle);
-            this.gradeHalfSpan = Math.max(1, Mth.floor(vehicle.getBbWidth() * 0.5F));
-            this.entityWidth = Mth.floor(vehicle.getBbWidth() + 1.0F);
-            this.entityHeight = Mth.floor(vehicle.getBbHeight() + 1.0F);
-            this.entityDepth = Mth.floor(vehicle.getBbWidth() + 1.0F);
+            HullDims dims = HullDims.of(vehicle);
+            sizeFootprint(dims);
             if (mob instanceof AbstractUnit unit) {
-                latchPeers(vehicle, vehicle.getBbWidth(), unit);
+                latchPeers(vehicle, dims.width(), unit);
             }
             if (SewvDiag.groundPathingVerbose()) {
                 SewvDiag.water("prepare vehicle={}#{} amphibious={} maxUpStep={} size={}x{}x{} pos={}",
@@ -193,15 +200,53 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
             if (p != null) {
                 this.amphibious = p.amphibious();
                 this.maxUpStep = Math.max(1.0F, p.maxUpStep());
-                this.gradeHalfSpan = Math.max(1, Mth.floor(p.width() * 0.5));
-                this.entityWidth = Mth.floor(p.width() + 1.0);
-                this.entityHeight = Mth.floor(p.height() + 1.0);
-                this.entityDepth = Mth.floor(p.width() + 1.0);
+                sizeFootprint(HullDims.of(mob.getVehicle()));
                 if (mob instanceof AbstractUnit unit) {
                     latchPeers(mob.getVehicle(), p.width(), unit);
                 }
             }
         }
+    }
+
+    /**
+     * Odd square footprint of side {@code 2k+1}, so a node at {@code (x, z)} puts the hull centre on cell
+     * {@code (x+k, z+k)} exactly; {@link #footprintShift} is what the driver adds back. Sized by the hull's real
+     * width ({@link HullDims}), not the entity box. Length is the turn-room ring, a cost, never a block.
+     */
+    private void sizeFootprint(HullDims dims) {
+        int k = GroundMobility.footprintHalf(dims.halfWidth());
+        this.shift = k;
+        this.entityWidth = 2 * k + 1;
+        this.entityDepth = 2 * k + 1;
+        this.entityHeight = Math.max(1, Mth.ceil(dims.top()));
+        this.gradeHalfSpan = Math.max(1, Mth.floor(dims.halfWidth()));
+        this.turnHalf = GroundMobility.footprintHalf(dims.halfLength());
+    }
+
+    /** Cells from a node to the hull centre on each horizontal axis. Matches the last {@link #prepare}. */
+    public static int footprintShift(Entity hull) {
+        return GroundMobility.footprintHalf(HullDims.of(hull).halfWidth());
+    }
+
+    /**
+     * Start from the hull, not the crewman. Vanilla starts at the mob's own block, and a crewman sits in a seat
+     * that swings round the hull with its yaw, so the same parked hull searched from a different corner each time.
+     */
+    @Override
+    public Node getStart() {
+        Entity hull = this.mob.getVehicle();
+        if (hull == null) return super.getStart();
+        int y;
+        if (hull.onGround()) {
+            y = Mth.floor(hull.getY() + 0.5);
+        } else {
+            BlockPos p = hull.blockPosition();
+            while (this.level.getBlockState(p).isAir() && p.getY() > hull.level().getMinBuildHeight()) {
+                p = p.below();
+            }
+            y = p.above().getY();
+        }
+        return getStartNode(new BlockPos(Mth.floor(hull.getX()) - this.shift, y, Mth.floor(hull.getZ()) - this.shift));
     }
 
     /** One entity scan per path search — never per node. */
@@ -220,7 +265,7 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
             VehicleEntity other = found.get(i);
             this.peerX[i] = other.getX();
             this.peerZ[i] = other.getZ();
-            this.peerSoft[i] = other.getBbWidth() * 0.5 + VehiclePeerSpacing.SOFT_DISTANCE;
+            this.peerSoft[i] = HullDims.of(other).halfWidth() + VehiclePeerSpacing.SOFT_DISTANCE;
         }
     }
 
@@ -398,6 +443,7 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
             node.costMalus += OFF_ROAD_PENALTY;
         }
         node.costMalus += peerSpacingMalus(node);
+        node.costMalus += turnRoomMalus(node);
         if (this.mob != null && this.mob.level() instanceof net.minecraft.server.level.ServerLevel server) {
             double cx = node.x + this.entityWidth * 0.5;
             double cz = node.z + this.entityDepth * 0.5;
@@ -464,6 +510,40 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
             }
         }
         return false;
+    }
+
+    /**
+     * Blocked columns in the ring between the width footprint and the hull-length square around the node's hull
+     * centre. A column counts when the cell one above the node's floor is impassable, so a wall or a house counts
+     * and a gentle slope does not.
+     */
+    private float turnRoomMalus(Node node) {
+        int k = this.shift;
+        int kt = this.turnHalf;
+        if (kt <= k || this.level == null) return 0.0F;
+        int cx = node.x + k;
+        int cz = node.z + k;
+        int y = node.y + 1;
+        int blocked = 0;
+        int ring = 0;
+        for (int dx = -kt; dx <= kt; dx++) {
+            for (int dz = -kt; dz <= kt; dz++) {
+                if (Math.abs(dx) <= k && Math.abs(dz) <= k) continue;
+                ring++;
+                if (turnColumnBlocked(cx + dx, y, cz + dz)) blocked++;
+            }
+        }
+        return GroundMobility.turnRoomMalus(blocked, ring);
+    }
+
+    private boolean turnColumnBlocked(int x, int y, int z) {
+        long key = BlockPos.asLong(x, y, z);
+        byte known = this.turnColumnCache.get(key);
+        if (known != -1) return known != 0;
+        BlockPathTypes type = PATH_TYPES[cell(this.level, x, y, z) & 0x3F];
+        boolean blocked = type == BlockPathTypes.FENCE || this.mob.getPathfindingMalus(type) < 0.0F;
+        this.turnColumnCache.put(key, (byte) (blocked ? 1 : 0));
+        return blocked;
     }
 
     private float peerSpacingMalus(Node node) {

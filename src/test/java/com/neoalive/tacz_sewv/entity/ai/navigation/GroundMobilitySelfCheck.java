@@ -15,8 +15,12 @@ public final class GroundMobilitySelfCheck {
         fordGate();
         slopeGate();
         gradePreference();
-        stepDangerFenceVsHill();
+        stepDangerRelativeWall();
         slopeWalkFromTrack();
+        fanRefillAfterSkippedFlanks();
+        hullDimsFromLeopardObb();
+        footprintCentresOnHull();
+        turnRoomIsSoft();
         strongestWinsNotSum();
         flatMapReachesEverySlot();
         spikeMasksFarSlot();
@@ -69,29 +73,32 @@ public final class GroundMobilitySelfCheck {
     }
 
     /**
-     * Ordinary Minecraft rises (1-block hill, fence-height 1.5) are soft preference — hard
-     * walls are cliffs/buildings past {@link GroundMobility#STEP_WALL}. Treating fence-height
-     * as HARD_CAP was what armed reverse recovery on every uneven hillside.
+     * The wall sits {@link GroundMobility#STEP_WALL_MARGIN} past {@code maxUpStep}: a climbable rise is soft, a
+     * fence and a two-block wall are hard. The A* already rejects any rise past {@code maxUpStep}.
      */
-    private static void stepDangerFenceVsHill() {
+    private static void stepDangerRelativeWall() {
         assert GroundMobility.stepDanger(1.0, 1.0F) < GroundMobility.HARD_CAP : "1-block hill is not a hard wall";
         assert GroundMobility.stepDanger(1.0, 1.0F) <= GroundMobility.STEP_SOFT_MAX + 1.0E-4F
                 : "climbable step stays at soft max";
-        assert GroundMobility.stepDanger(1.5, 1.0F) < GroundMobility.HARD_CAP
-                : "fence-height is prefer-around, not reverse-trigger";
-        assertClose(1.0F, GroundMobility.stepDanger(3.0, 1.0F), "cliff past STEP_WALL");
+        assert GroundMobility.stepDanger(1.3, 1.0F) < GroundMobility.HARD_CAP : "just past maxUpStep is soft";
+        assertClose(1.0F, GroundMobility.stepDanger(1.5, 1.0F), "fence height is a wall");
+        assertClose(1.0F, GroundMobility.stepDanger(2.0, 1.0F), "two-block wall, all a short hull can see");
+        assertClose(1.0F, GroundMobility.stepDanger(3.0, 1.0F), "cliff");
         assertClose(0.0F, GroundMobility.stepDanger(0.4, 1.0F), "kerb");
+        assert GroundMobility.stepDanger(1.5, 2.0F) < GroundMobility.HARD_CAP : "a high stepper climbs a fence";
     }
 
     /** A probe line starts on its own track, so its first step spans one block like every other. */
     private static void slopeWalkFromTrack() {
         double slope = 1.0; // blocks of rise per block, a steep but drivable hillside
-        for (double half : new double[] {0.8, 1.5, 2.31, 3.5}) {
-            double firstSample = half + 0.5;
-            double span = firstSample - GroundMobility.lineSeedDistance(half);
-            assertClose(1.0F, (float) span, "first step spans one block at half " + half);
-            assert GroundMobility.stepDanger(span * slope, 1.0F) < GroundMobility.HARD_CAP
-                    : "hillside is not a wall from the track, half " + half;
+        for (double reach : new double[] {0.8, 1.5, 2.31, 3.5, 4.25}) {
+            for (double step : new double[] {1.0, 0.5}) {
+                double firstSample = reach + step * 0.5;
+                double span = firstSample - GroundMobility.lineSeedDistance(reach);
+                assert span <= 1.0 + 1.0E-9 : "first step spans at most one block, reach " + reach;
+                assert GroundMobility.stepDanger(span * slope, 1.0F) < GroundMobility.HARD_CAP
+                        : "hillside is not a wall from the hull edge, reach " + reach;
+            }
         }
         // The old centre seed on a T-90A spanned the whole half width.
         assert GroundMobility.stepDanger((2.31 + 0.5) * slope, 1.0F) >= GroundMobility.HARD_CAP
@@ -184,6 +191,76 @@ public final class GroundMobilitySelfCheck {
         assert p[1] == 7 : "pull keeps the line";
         assert com.neoalive.tacz_sewv.entity.ai.formation.DrivableGround.pullTowards((x, z) -> false, 0, 0, 10, 0, 4.0) == null
                 : "all sea answers null";
+    }
+
+    /**
+     * Live 2026-12-04: the centre probe was clear, so the flanks were never probed and stamped hard, then the
+     * centre failed its beam and the fan read boxed in. Resolving the same maps again after a full probe finds
+     * the clear flank.
+     */
+    private static void fanRefillAfterSkippedFlanks() {
+        int n = GroundMobility.SLOT_COUNT;
+        float[] interest = new float[n];
+        float[] skirt = new float[n];
+        float[] hard = new float[n];
+        for (int i = 0; i < n; i++) {
+            interest[i] = GroundMobility.goalInterest(GroundMobility.SLOTS_DEG[i]);
+            hard[i] = 1.0F;
+        }
+        hard[3] = 0.55F;
+        GroundMobility.BeamTest centreClipped = slot -> slot == 3 ? 1.0F : 0.0F;
+        boolean[] reach = GroundMobility.reachableMask(hard, 3);
+        assert GroundMobility.resolveFan(interest, hard, skirt, reach, centreClipped) == -1
+                : "placeholder flanks leave nothing to pick";
+        float[] full = {0.2F, 0.0F, 0.0F, 0.55F, 0.0F, 0.0F, 0.2F};
+        int winner = GroundMobility.resolveFan(interest, full, skirt, GroundMobility.reachableMask(full, 3),
+                centreClipped);
+        assert winner == 2 || winner == 4 : "probed flanks give a way past, got " + winner;
+    }
+
+    /** Collision OBB read live off fcp:leopard2a4: extents 1.812/0.906/3.875, centre 0.37 aft and 0.9 up. */
+    private static void hullDimsFromLeopardObb() {
+        double[][] corners = new double[8][];
+        int i = 0;
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sy = -1; sy <= 1; sy += 2) {
+                for (int sz = -1; sz <= 1; sz += 2) {
+                    corners[i++] = new double[] {sx * 1.812, 0.9 + sy * 0.906, -0.37 + sz * 3.875};
+                }
+            }
+        }
+        HullDims d = HullDims.fromLocalCorners(corners);
+        assertClose(1.812F, (float) d.halfWidth(), "half width");
+        assertClose(3.505F, (float) d.bow(), "bow");
+        assertClose(4.245F, (float) d.stern(), "stern");
+        assertClose(1.806F, (float) d.top(), "top");
+        assertClose(3.505F, (float) d.reach(0.3), "reach ahead is the bow");
+        assertClose(4.245F, (float) d.reach(-0.3), "reach astern is the stern");
+        assert GroundMobility.footprintHalf(d.halfWidth()) == 2 : "Leopard footprint is 5x5";
+        assert GroundMobility.footprintHalf(d.halfLength()) == 4 : "Leopard turn square is 9x9";
+    }
+
+    /** An odd footprint centred on the hull centre cell: node + k is the centre, the hull fits inside. */
+    private static void footprintCentresOnHull() {
+        assert GroundMobility.footprintHalf(0.4) == 0 : "a small hull is one cell";
+        assert GroundMobility.footprintHalf(0.5) == 0 : "half a block from a cell centre stays in the cell";
+        assert GroundMobility.footprintHalf(1.5) == 1 : "3-wide hull is 3x3";
+        assert GroundMobility.footprintHalf(1.81) == 2 : "3.6-wide hull is 5x5";
+        for (double half : new double[] {0.4, 1.0, 1.5, 1.81, 2.31, 3.5}) {
+            int k = GroundMobility.footprintHalf(half);
+            // Hull centred on cell (x+k)+0.5 spans [x+k+0.5-half, x+k+0.5+half]; the footprint spans [x, x+2k+1].
+            assert k + 0.5 - half >= -1.0E-9 : "footprint covers the low side, half " + half;
+            assert k + 0.5 + half <= 2 * k + 1 + 1.0E-9 : "footprint covers the high side, half " + half;
+        }
+    }
+
+    private static void turnRoomIsSoft() {
+        assertClose(0.0F, GroundMobility.turnRoomMalus(0, 56), "open ground");
+        assertClose(0.0F, GroundMobility.turnRoomMalus(5, 0), "no ring");
+        assert GroundMobility.turnRoomMalus(7, 56) > 0.0F : "a wall in the ring costs";
+        assertClose(GroundMobility.TURN_ROOM_PENALTY, GroundMobility.turnRoomMalus(56, 56), "boxed in is capped");
+        assert !Float.isInfinite(GroundMobility.turnRoomMalus(56, 56)) : "never a block";
+        assert GroundMobility.turnRoomMalus(14, 56) <= GroundMobility.TURN_ROOM_PENALTY + 1.0E-4F : "capped";
     }
 
     private static void assertClose(float expected, float actual, String label) {

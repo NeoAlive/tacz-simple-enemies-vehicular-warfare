@@ -26,6 +26,10 @@ public final class PathingPerf {
     public static int pathDeferred;
     /** Jumps answered by putting back the route the last jump replaced, instead of a search. */
     public static int pathRestored;
+    /** Fans that skipped the flanks, failed the centre beam and had to probe every slot. */
+    public static int fanRefills;
+    /** Searches that ended on a partial path (destination not reachable). */
+    public static int pathPartial;
     public static long treeScanNanos;
     public static int treeScans;
     public static int treeSectionsSkipped;
@@ -45,10 +49,10 @@ public final class PathingPerf {
 
     public static String snapshotAndReset() {
         String s = String.format(
-                "pathing fan=%.2fms/%d path=%.2fms/%d deferred=%d restored=%d slotFlips=%d pathFlips=%d "
+                "pathing fan=%.2fms/%d refills=%d path=%.2fms/%d partial=%d deferred=%d restored=%d slotFlips=%d pathFlips=%d "
                         + "colCache=%d/%d gradeCache=%d/%d gradeSkip=%d cellCache=%d/%d"
                         + " | trees=%.2fms/%d sectionsSkipped=%d | cover=%.2fms/%d chunks | pods=%.2fms/%d refreshes | maneuver=%.2fms/%d | gear=%.3fms/%d rev=%d",
-                fanNanos / 1.0e6, fanCalls, pathNanos / 1.0e6, pathCalls, pathDeferred, pathRestored, slotFlips, pathFlips,
+                fanNanos / 1.0e6, fanCalls, fanRefills, pathNanos / 1.0e6, pathCalls, pathPartial, pathDeferred, pathRestored, slotFlips, pathFlips,
                 columnCacheHits, columnCacheHits + columnCacheMisses,
                 gradeCacheHits, gradeCacheHits + gradeCacheMisses, gradeSkipped,
                 cellCacheHits, cellCacheHits + cellCacheMisses,
@@ -58,6 +62,8 @@ public final class PathingPerf {
                 gearNanos / 1.0e6, gearCalls, gearReverse);
         fanNanos = 0;
         fanCalls = 0;
+        fanRefills = 0;
+        pathPartial = 0;
         pathNanos = 0;
         pathCalls = 0;
         pathDeferred = 0;

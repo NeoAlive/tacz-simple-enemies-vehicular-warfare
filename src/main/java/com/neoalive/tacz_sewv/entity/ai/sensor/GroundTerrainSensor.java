@@ -1,5 +1,6 @@
 package com.neoalive.tacz_sewv.entity.ai.sensor;
 
+import java.util.Arrays;
 import java.util.List;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
@@ -24,6 +25,7 @@ import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.formation.DrivableGround;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundMobility;
+import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehicleOrca;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehiclePeerSpacing;
 import com.neoalive.tacz_sewv.entity.ai.utility.TacticalPosture;
@@ -95,11 +97,15 @@ public final class GroundTerrainSensor extends TerrainSensor {
     private static final double FAN_REUSE_DESIRED_RAD = Math.toRadians(15.0);
     /** Slot index of 0° relative to desired ({@link GroundMobility#SLOTS_DEG}). */
     private static final int CENTER_SLOT = 3;
+    /** Lateral and along-track spacing of beam lines: under a block, so no one-block post slips through. */
+    private static final double BEAM_SPACING = 0.5;
 
     private boolean amphibious;
     private float maxUpStep = 1.0F;
     private int gradeHalfSpan = 1;
     private int hullTop = 1;
+    /** Real hull extents ({@link HullDims}), not the entity box: probes start at the bow or stern. */
+    private HullDims dims = HullDims.square(1.0, 1.0);
 
     private long lastBlockedDiagTick = Long.MIN_VALUE;
     private long lastSteerDiagTick = Long.MIN_VALUE;
@@ -134,6 +140,8 @@ public final class GroundTerrainSensor extends TerrainSensor {
     private final float[] prevSkirt = new float[N];
     private final String[] slotReason = new String[N];
     private boolean mapsPrimed;
+    /** The last fill probed only the centre slot; the flanks hold placeholder hard danger. */
+    private boolean flanksSkipped;
 
     private boolean lastFanHullDominated;
     private String lastFanReasons = "";
@@ -160,20 +168,21 @@ public final class GroundTerrainSensor extends TerrainSensor {
 
     @Override
     protected void onAttach(VehicleEntity v) {
-        resetForHull(GroundMobility.isAmphibious(v), GroundMobility.maxUpStepOf(v), v.getBbWidth(), v.getBbHeight());
+        resetForHull(GroundMobility.isAmphibious(v), GroundMobility.maxUpStepOf(v), HullDims.of(v));
     }
 
     @Override
     protected void onAttachProfile(net.minecraft.world.entity.Entity hull,
                                    com.neoalive.tacz_sewv.entity.ai.core.HullProfile p) {
-        resetForHull(p.amphibious(), Math.max(1.0F, p.maxUpStep()), p.width(), p.height());
+        resetForHull(p.amphibious(), Math.max(1.0F, p.maxUpStep()), HullDims.square(p.width() * 0.5, p.height()));
     }
 
-    private void resetForHull(boolean amphibious, float maxUpStep, double width, double height) {
+    private void resetForHull(boolean amphibious, float maxUpStep, HullDims dims) {
         this.amphibious = amphibious;
         this.maxUpStep = maxUpStep;
-        this.gradeHalfSpan = Math.max(1, Mth.floor(width * 0.5));
-        this.hullTop = Math.max(1, Mth.ceil(height) - 1);
+        this.dims = dims;
+        this.gradeHalfSpan = Math.max(1, Mth.floor(dims.halfWidth()));
+        this.hullTop = Math.max(1, Mth.ceil(dims.top()) - 1);
         this.centerCacheTick = Long.MIN_VALUE;
         this.columnCacheTick = Long.MIN_VALUE;
         this.columnCache.clear();
@@ -187,7 +196,7 @@ public final class GroundTerrainSensor extends TerrainSensor {
         this.lastFanResult = null;
         this.allyFootObstacles = List.of();
         this.peers = List.of();
-        this.selfFoot = VehicleOrca.Footprint.round(width * 0.5);
+        this.selfFoot = VehicleOrca.Footprint.round(dims.halfWidth());
         this.peerScanTick = Long.MIN_VALUE;
         for (int i = 0; i < N; i++) this.slotCenterProbes[i] = null;
     }
@@ -280,27 +289,46 @@ public final class GroundTerrainSensor extends TerrainSensor {
         this.lastFanReasons = "";
         ensureCenter();
 
-        boolean[] reachable = fillMaps(desired, probeDistance);
-        int winner = GroundMobility.pickWinner(this.interest, this.hardDanger, this.peerSkirt, reachable);
-        while (winner >= 0) {
-            Vec3 candidate = VehicleTargeting.rotateY(desired, Math.toRadians(GroundMobility.SLOTS_DEG[winner]));
-            Probe sample = probeHeadingBeam(candidate, probeDistance, this.slotCenterProbes[winner]);
-            if (sample.hard < GroundMobility.HARD_CAP) {
-                double offset = GroundMobility.interpolateOffsetDeg(
-                        winner, this.interest, this.hardDanger, this.peerSkirt);
-                Vec3 heading = VehicleTargeting.rotateY(desired, Math.toRadians(offset));
-                noteWinner(winner, sample);
-                logSteerTick(desired, winner, offset, sample, heading);
-                return heading;
-            }
-            reachable[winner] = false;
-            winner = GroundMobility.pickWinner(this.interest, this.hardDanger, this.peerSkirt, reachable);
+        Probe[] beams = new Probe[N];
+        boolean[] reachable = fillMaps(desired, probeDistance, false);
+        int winner = resolve(desired, probeDistance, reachable, beams);
+        if (winner < 0 && this.flanksSkipped) {
+            // The skipped flanks were never probed: their 1.0 is a placeholder, not a wall.
+            PathingPerf.fanRefills++;
+            reachable = fillMaps(desired, probeDistance, true);
+            Arrays.fill(beams, null);
+            winner = resolve(desired, probeDistance, reachable, beams);
         }
-        noteFullBlock();
-        return null;
+        if (winner < 0) {
+            noteFullBlock();
+            return null;
+        }
+        Probe sample = beams[winner];
+        double slotDeg = GroundMobility.SLOTS_DEG[winner];
+        double offset = GroundMobility.interpolateOffsetDeg(winner, this.interest, this.hardDanger, this.peerSkirt);
+        Vec3 heading = VehicleTargeting.rotateY(desired, Math.toRadians(offset));
+        if (Math.abs(offset - slotDeg) > 1.0E-3
+                && probeHeadingBeam(heading, probeDistance, null).hard >= GroundMobility.HARD_CAP) {
+            // A soft neighbour pulled the heading onto something the winner's own beam missed.
+            offset = slotDeg;
+            heading = VehicleTargeting.rotateY(desired, Math.toRadians(offset));
+        }
+        noteWinner(winner, sample);
+        logSteerTick(desired, winner, offset, sample, heading);
+        return heading;
     }
 
-    private boolean[] fillMaps(Vec3 desired, double probeDistance) {
+    private int resolve(Vec3 desired, double probeDistance, boolean[] reachable, Probe[] beams) {
+        return GroundMobility.resolveFan(this.interest, this.hardDanger, this.peerSkirt, reachable, slot -> {
+            Vec3 candidate = VehicleTargeting.rotateY(desired, Math.toRadians(GroundMobility.SLOTS_DEG[slot]));
+            Probe p = probeHeadingBeam(candidate, probeDistance, this.slotCenterProbes[slot]);
+            beams[slot] = p;
+            if (p.hard >= GroundMobility.HARD_CAP) this.slotReason[slot] = "beam-" + p.reason;
+            return p.hard;
+        });
+    }
+
+    private boolean[] fillMaps(Vec3 desired, double probeDistance, boolean forceFull) {
         var forward = this.input.forwardDirection().normalize();
         // Desired-center first: when open and no ORCA peers, skip the six flank centerlines.
         Vec3 centerDir = VehicleTargeting.rotateY(desired, Math.toRadians(GroundMobility.SLOTS_DEG[CENTER_SLOT]));
@@ -311,9 +339,11 @@ public final class GroundTerrainSensor extends TerrainSensor {
         this.slotReason[CENTER_SLOT] = center.reason;
         this.interest[CENTER_SLOT] = GroundMobility.goalInterest(GroundMobility.SLOTS_DEG[CENTER_SLOT]);
 
-        boolean centerClear = this.peers.isEmpty()
+        boolean centerClear = !forceFull
+                && this.peers.isEmpty()
                 && center.hard < GroundMobility.HARD_CAP
                 && center.skirt <= 0.0F;
+        this.flanksSkipped = centerClear;
         int facingSlot = CENTER_SLOT;
         double bestFacing = Math.abs(VehicleTargeting.signedAngleTo(forward, centerDir));
 
@@ -353,7 +383,8 @@ public final class GroundTerrainSensor extends TerrainSensor {
                 GroundMobility.blendMaps(this.prevSkirt, this.peerSkirt);
             }
         }
-        this.mapsPrimed = true;
+        // Skipped flanks hold placeholders, never measurements: do not carry them into the next blend.
+        this.mapsPrimed = !centerClear;
         System.arraycopy(this.interest, 0, this.prevInterest, 0, N);
         System.arraycopy(this.hardDanger, 0, this.prevHard, 0, N);
         System.arraycopy(this.peerSkirt, 0, this.prevSkirt, 0, N);
@@ -374,10 +405,10 @@ public final class GroundTerrainSensor extends TerrainSensor {
         int hull = 0;
         StringBuilder reasons = new StringBuilder();
         for (int i = 0; i < N; i++) {
-            if (this.hardDanger[i] < GroundMobility.HARD_CAP) continue;
+            if (this.hardDanger[i] < GroundMobility.HARD_CAP && !this.slotReason[i].startsWith("beam-")) continue;
             if (n > 0) reasons.append(',');
             reasons.append(this.slotReason[i]);
-            if ("hull".equals(this.slotReason[i])) hull++;
+            if (this.slotReason[i].endsWith("hull")) hull++;
             n++;
         }
         this.lastFanHullDominated = n > 0 && hull * 2 > n;
@@ -419,21 +450,19 @@ public final class GroundTerrainSensor extends TerrainSensor {
     }
 
     /**
-     * Width-validated probe. When {@code centerline} is the fillMaps sample for this heading,
-     * only the ±halfWidth lines are walked — the centerline is not recomputed.
+     * Width-validated probe: lines at most {@link #BEAM_SPACING} apart across the hull's full width, each sampled
+     * every {@link #BEAM_SPACING}, so a one-block post can fall neither between lines nor between samples. The
+     * fan's own centreline ({@code centerline}) is reused when given; it is only a ranking probe, so the centre is
+     * walked again here at beam density.
      */
     private Probe probeHeadingBeam(Vec3 dir, double distance, Probe centerline) {
-        double half = halfWidth();
+        double half = this.dims.halfWidth();
         Vec3 side = sideOf(dir);
         Probe p = centerline != null ? copyProbe(centerline) : new Probe();
-        if (centerline == null) {
-            p = probeLine(dir, 0.0, distance, side);
-            if (p.hard >= GroundMobility.HARD_CAP) return finishProbe(dir, p);
-        } else if (p.hard >= GroundMobility.HARD_CAP) {
-            return finishProbe(dir, p);
-        }
-        for (int k = -1; k <= 1; k += 2) {
-            Probe sample = probeLine(dir, k * half, distance, side);
+        if (p.hard >= GroundMobility.HARD_CAP) return finishProbe(dir, p);
+        int perSide = Math.max(1, Mth.ceil(half / BEAM_SPACING));
+        for (int i = -perSide; i <= perSide; i++) {
+            Probe sample = probeLine(dir, half * i / perSide, distance, side, BEAM_SPACING);
             if (sample.hard >= GroundMobility.HARD_CAP) {
                 return finishProbe(dir, sample);
             }
@@ -468,21 +497,35 @@ public final class GroundTerrainSensor extends TerrainSensor {
     }
 
     private Probe probeLine(Vec3 dir, double lateral, double distance, Vec3 side) {
+        return probeLine(dir, lateral, distance, side, 1.0);
+    }
+
+    /**
+     * One line from the hull's own edge along {@code dir}: the bow when the heading is ahead of the facing, the
+     * stern when behind. The hull is modelled lying along the heading, which is how it will travel it.
+     */
+    private Probe probeLine(Vec3 dir, double lateral, double distance, Vec3 side, double step) {
         Level level = this.unit.level();
         double startX = this.vehicle.getX();
         double startZ = this.vehicle.getZ();
-        double half = halfWidth();
+        double reach = reachAlong(dir);
         obstacles(distance);
-        double seed = GroundMobility.lineSeedDistance(half);
+        double seed = GroundMobility.lineSeedDistance(reach);
         Walk w = new Walk(trackFloor(level, startX + dir.x * seed + side.x * lateral,
                 startZ + dir.z * seed + side.z * lateral));
 
-        for (double d = half + 0.5; d <= half + distance; d += 1.0) {
+        for (double d = reach + step * 0.5; d <= reach + distance; d += step) {
             double sampleX = startX + dir.x * d + side.x * lateral;
             double sampleZ = startZ + dir.z * d + side.z * lateral;
             if (sampleStep(w, level, sampleX, sampleZ)) return w.out;
         }
         return w.out;
+    }
+
+    /** Distance from the entity position to the hull's edge along a horizontal heading. */
+    private double reachAlong(Vec3 dir) {
+        Vector3f f = this.input.forwardDirection();
+        return this.dims.reach(dir.x * f.x + dir.z * f.z);
     }
 
     /**
@@ -604,23 +647,26 @@ public final class GroundTerrainSensor extends TerrainSensor {
         if (x.length == 0) return true;
         ensureCenter();
         Level level = this.unit.level();
-        double half = halfWidth();
+        double half = this.dims.halfWidth();
+        double edge = reverse ? this.dims.stern() : this.dims.bow();
         double reach = 0.0;
         for (int i = 0; i < x.length; i++) {
             double dx = x[i] - this.vehicle.getX();
             double dz = z[i] - this.vehicle.getZ();
             reach = Math.max(reach, Math.sqrt(dx * dx + dz * dz));
         }
-        obstacles(reach + half);
-        double lead = reverse ? -(half + 0.5) : half + 0.5;
-        double seed = reverse ? -GroundMobility.lineSeedDistance(half) : GroundMobility.lineSeedDistance(half);
-        for (int k = -1; k <= 1; k++) {
-            Walk w = new Walk(trackFloor(level, x[0] + hx[0] * seed - hz[0] * k * half,
-                    z[0] + hz[0] * seed + hx[0] * k * half));
+        obstacles(reach + edge);
+        double lead = reverse ? -(edge + 0.5) : edge + 0.5;
+        double seed = reverse ? -GroundMobility.lineSeedDistance(edge) : GroundMobility.lineSeedDistance(edge);
+        int perSide = Math.max(1, Mth.ceil(half / BEAM_SPACING));
+        for (int k = -perSide; k <= perSide; k++) {
+            double lat = half * k / perSide;
+            Walk w = new Walk(trackFloor(level, x[0] + hx[0] * seed - hz[0] * lat,
+                    z[0] + hz[0] * seed + hx[0] * lat));
             for (int i = 0; i < x.length; i++) {
                 // side = (-hz, hx), as sideOf
-                double sx = x[i] + hx[i] * lead - hz[i] * k * half;
-                double sz = z[i] + hz[i] * lead + hx[i] * k * half;
+                double sx = x[i] + hx[i] * lead - hz[i] * lat;
+                double sz = z[i] + hz[i] * lead + hx[i] * lat;
                 if (sampleStep(w, level, sx, sz)) {
                     logBlockedHeading(new Vec3(hx[i], 0.0, hz[i]), i, "sweep-" + w.out.reason);
                     return false;
@@ -748,6 +794,7 @@ public final class GroundTerrainSensor extends TerrainSensor {
                 && baseY == this.centerCacheBaseY) {
             return;
         }
+        refreshDims();
         Column col = cachedColumn(level, new BlockPos.MutableBlockPos(), colX, colZ);
         this.centerCacheTick = now;
         this.centerCacheColX = colX;
@@ -759,6 +806,21 @@ public final class GroundTerrainSensor extends TerrainSensor {
 
     public void setFarIdle(boolean farIdle) {
         this.farIdle = farIdle;
+    }
+
+    /**
+     * A hull attached on its first tick has no placed OBBs yet and reads the entity box; pick up the real size as
+     * soon as it is there. Columns are measured up to {@link #hullTop}, so a size change drops them.
+     */
+    private void refreshDims() {
+        HullDims now = HullDims.of(this.vehicle);
+        if (now.equals(this.dims)) return;
+        this.dims = now;
+        this.gradeHalfSpan = Math.max(1, Mth.floor(now.halfWidth()));
+        this.hullTop = Math.max(1, Mth.ceil(now.top()) - 1);
+        this.columnCacheTick = Long.MIN_VALUE;
+        this.columnCache.clear();
+        this.gradeCache.clear();
     }
 
     private static int columnTtl() {
@@ -898,7 +960,7 @@ public final class GroundTerrainSensor extends TerrainSensor {
         }
         this.peerScanTick = now;
 
-        double half = halfWidth();
+        double half = this.dims.halfWidth();
         // ORCA's own culling guidance (paper §5.1): a peer farther than (selfSpeed+peerSpeed)*tau
         // can never collide within the horizon, so it's safe to leave out of the search — but
         // that reach is a DIFFERENT quantity from the terrain-whisker lookahead this method is

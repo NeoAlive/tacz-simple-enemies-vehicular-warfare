@@ -10,6 +10,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.phys.AABB;
@@ -28,6 +29,7 @@ import com.neoalive.tacz_sewv.entity.ai.maneuver.SweepCheck;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.WheelTurnModel;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundMobility;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundVehicleNodeEvaluator;
+import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
 import com.neoalive.tacz_sewv.entity.ai.sensor.GroundTerrainSensor;
 import com.neoalive.tacz_sewv.entity.ai.support.RepairLockSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.TowRecoverySupport;
@@ -241,6 +243,8 @@ public final class VehicleDriver {
     private HullProfile profile;
 
     private Path currentPath;
+    /** The route in hand is partial and walked to its end ({@link #getSteerTarget}): hold, do not ram. */
+    private boolean atReachableLimit;
     private int pathRecalcCooldown;
     private int pathAge;
     private BlockPos lastPathTarget;
@@ -381,7 +385,7 @@ public final class VehicleDriver {
     }
 
     private double hullWidth() {
-        return this.profile != null ? this.profile.width() : this.vehicle.getBbWidth();
+        return HullDims.of(this.vehicle).width();
     }
 
     /** Age the pathfinding throttles. Call once per game tick before any steering. */
@@ -517,7 +521,7 @@ public final class VehicleDriver {
                 stop();
                 return;
             }
-        } else if (updateStuck()) {
+        } else if (!this.atReachableLimit && updateStuck()) {
             if (this.gearbox.inReverse()) {
                 // Wedged astern: never unstick by reversing further. Turn round instead.
                 this.gearbox.drop("stuck", true);
@@ -541,7 +545,15 @@ public final class VehicleDriver {
         }
 
         this.gearbox.setGoal(dest);
-        driveGroundVehicle(getSteerTarget(dest), distanceSq);
+        BlockPos steer = getSteerTarget(dest);
+        if (this.atReachableLimit && horizontalDistSq(steer) <= NODE_REACHED_SQ * 4.0) {
+            // At the end of what is reachable: a real stop, and no stuck count for standing still on purpose.
+            this.stuckTicks = 0;
+            this.lastStuckPos = null;
+            stop();
+            return;
+        }
+        driveGroundVehicle(steer, distanceSq);
     }
 
     /**
@@ -702,6 +714,7 @@ public final class VehicleDriver {
     }
 
     private void forgetPath() {
+        this.atReachableLimit = false;
         this.currentPath = null;
         this.lastPathTarget = null;
         this.pathRecalcCooldown = 0;
@@ -726,7 +739,7 @@ public final class VehicleDriver {
         double driftTol = driftTolerance(pathTargetDrift(), toDest);
         double jumpTol = jumpTolerance(toDest);
         boolean pathStale = this.currentPath == null
-                || this.currentPath.isDone()
+                || (this.currentPath.isDone() && !this.atReachableLimit)
                 || this.pathAge > EasyMode.pathCadence(this.unit, pathMaxAge())
                 || targetDriftSq > driftTol * driftTol;
         // A far jump in destination (order change, retreat flip) means the route in hand points
@@ -793,6 +806,7 @@ public final class VehicleDriver {
                 this.prevSwappedAt = now;
             }
             this.lastSearchAt = now;
+            this.atReachableLimit = false;
             long t0 = System.nanoTime();
             recomputePath(pathDest);
             PathingPerf.pathNanos += System.nanoTime() - t0;
@@ -805,14 +819,17 @@ public final class VehicleDriver {
             this.pathRecalcCooldown = EasyMode.pathCadence(this.unit,
                     this.currentPath == null ? pathFailCooldown() : pathRecalcCooldown());
             if (SewvDiag.groundPathingVerbose()) {
-                SewvDiag.pathing("repath RESULT unit={}#{} vehicle={}#{} found={} nextNode={} nextIndex={} nodeCount={} cooldown={}",
+                SewvDiag.pathing("repath RESULT unit={}#{} vehicle={}#{} found={} reached={} nextNode={} nextIndex={} nodeCount={} cooldown={} dims={} k={}",
                         this.unit.getClass().getSimpleName(), this.unit.getId(),
                         this.vehicle.getName().getString(), this.vehicle.getId(),
                         this.currentPath != null,
+                        this.currentPath != null && this.currentPath.canReach(),
                         nextNode(this.currentPath),
                         nextIndex(this.currentPath),
                         nodeCount(this.currentPath),
-                        this.pathRecalcCooldown);
+                        this.pathRecalcCooldown,
+                        HullDims.of(this.vehicle),
+                        GroundVehicleNodeEvaluator.footprintShift(this.vehicle));
             }
         }
 
@@ -826,6 +843,7 @@ public final class VehicleDriver {
             double nodeDistSq = this.vehicle.distanceToSqr(
                     node.getX() + 0.5, this.vehicle.getY(), node.getZ() + 0.5);
             if (nodeDistSq >= reachedSq) {
+                this.atReachableLimit = false;
                 notePathNode(node);
                 logSteerTarget("pathNode", node);
                 return lookAheadSteer(node, dest);
@@ -838,10 +856,43 @@ public final class VehicleDriver {
             }
             this.currentPath.advance();
         }
+        if (this.currentPath != null && !this.currentPath.canReach() && startedClear(this.currentPath)
+                && destWithinSearch(pathDest)) {
+            // A partial route walked to its end, with the destination inside the searched area: nothing nearer is
+            // reachable from here. Driving on at the destination only rams whatever made it unreachable. A search
+            // that started in a blocked footprint (a wedged hull) is not that: stuck recovery keeps it.
+            this.atReachableLimit = true;
+            BlockPos end = this.currentPath.getEndNode() != null ? this.currentPath.getEndNode().asBlockPos() : dest;
+            notePathNode(end);
+            logSteerTarget("reachableLimit", end);
+            this.steerIsFinal = true;
+            return end;
+        }
+        this.atReachableLimit = false;
         notePathNode(dest);
         logSteerTarget("directDest", dest);
         this.steerIsFinal = true;
         return dest; // no usable path (or path exhausted) — steer straight at the goal
+    }
+
+    /**
+     * A partial route to a destination this close was cut short by the terrain, not by the search range. Further
+     * out, the end of a partial route is just the edge of the searched area and the next search carries on.
+     */
+    private boolean destWithinSearch(BlockPos pathDest) {
+        double dx = pathDest.getX() + 0.5 - this.vehicle.getX();
+        double dz = pathDest.getZ() + 0.5 - this.vehicle.getZ();
+        double inside = pathSearchRange() - HullDims.of(this.vehicle).halfLength() - 2.0;
+        return dx * dx + dz * dz < inside * inside;
+    }
+
+    private static boolean startedClear(Path path) {
+        return path.getNodeCount() > 0 && path.getNode(0).costMalus >= 0.0F;
+    }
+
+    /** Holding at the closest reachable point to an unreachable destination ({@link #getSteerTarget}). */
+    public boolean atReachableLimit() {
+        return this.atReachableLimit;
     }
 
     /**
@@ -918,9 +969,21 @@ public final class VehicleDriver {
                     this.unit.level(),
                     origin.offset(-range, -PATH_SEARCH_VERTICAL, -range),
                     origin.offset(range, PATH_SEARCH_VERTICAL, range));
+            // Nodes are footprint corners: search to the corner whose footprint is centred on the target, then
+            // move every node onto the hull centre, so everything downstream steers the centre where the search
+            // cleared the footprint.
+            int k = GroundVehicleNodeEvaluator.footprintShift(this.vehicle);
             // PathFinder.findPath() calls nodeEvaluator.prepare()/done() itself.
-            this.currentPath = this.pathFinder.findPath(
-                    region, this.unit, Set.of(target), range, 1, 1.0F);
+            Path path = this.pathFinder.findPath(
+                    region, this.unit, Set.of(target.offset(-k, 0, -k)), range, 1, 1.0F);
+            if (path != null && k != 0) {
+                for (int i = 0; i < path.getNodeCount(); i++) {
+                    Node n = path.getNode(i);
+                    path.replaceNode(i, n.cloneAndMove(n.x + k, n.y, n.z + k));
+                }
+            }
+            if (path != null && !path.canReach()) PathingPerf.pathPartial++;
+            this.currentPath = path;
         } catch (Exception e) {
             this.currentPath = null;
         }
@@ -1010,11 +1073,11 @@ public final class VehicleDriver {
                 // can pivot next tick; forcing reverse here packed allies into mutual reverse.
                 if (this.hull.isWheeled()) {
                     Vector3f fwd = this.input.forwardDirection().normalize();
+                    // Boxed in: a planned turn sweeps its own arcs against the real hull, so it needs no clear
+                    // corridor astern and can shuffle out of a pocket the blind reverse below cannot.
+                    if (tryRoutePlan(fwd, targetPos, distanceSq)) return;
                     Vec3 stern = new Vec3(-fwd.x, 0, -fwd.z);
                     if (!avoidance || this.sensor.headingClear(stern, this.sensor.lookahead())) {
-                        // At the final steer point a planned turn (its arcs cleared by the sensor)
-                        // beats the blind legacy reverse; anywhere else legacy, as before.
-                        if (this.steerIsFinal && tryRoutePlan(fwd, targetPos, distanceSq)) return;
                         beginWheelReverse(VehicleTargeting.signedAngleTo(fwd, desired));
                         backAndFillWheeled(targetPos);
                         return;
@@ -1084,8 +1147,9 @@ public final class VehicleDriver {
                             this.vehicle.isInWater(), this.vehicle.blockPosition());
                 }
                 // Tracked can pivot onto the clear bearing. Wheeled cannot — rolling forward while
-                // the nose still points at the hazard drives into it, so hold and re-probe.
+                // the nose still points at the hazard drives into it, so shuffle onto it or hold.
                 if (this.hull.isWheeled()) {
+                    if (tryRoutePlan(forward, targetPos, distanceSq)) return;
                     stop();
                 } else {
                     faceHeading(steer);
@@ -1093,6 +1157,9 @@ public final class VehicleDriver {
             }
         } else {
             // Wheeled: throttle through the turn (duty-cycled on hard bends). Tracked pivots stopped.
+            // A wheeled hull with its nose on an obstacle turns only by rolling, so steering in place would
+            // hold it there forever: shuffle onto the bearing instead.
+            if (this.hull.isWheeled() && !facingClear && tryRoutePlan(forward, targetPos, distanceSq)) return;
             boolean roll = this.hull.isWheeled() && facingClear;
             this.input.setInputs(roll && underSpeedCap() && wheelThrottleTick(Math.abs(angle)), false, angle > 0,
                     angle < 0);

@@ -37,6 +37,7 @@ import com.neoalive.tacz_sewv.entity.ai.cover.BattlePosition;
 import com.neoalive.tacz_sewv.entity.ai.formation.GroundSnap;
 import com.neoalive.tacz_sewv.entity.ai.march.March;
 import com.neoalive.tacz_sewv.entity.ai.march.MarchRegistry;
+import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
 import com.neoalive.tacz_sewv.entity.ai.sensor.AwarenessCues;
 import com.neoalive.tacz_sewv.entity.ai.support.AirLod;
 import com.neoalive.tacz_sewv.entity.ai.support.ArtillerySupport;
@@ -1002,7 +1003,7 @@ public class DriveVehicleGoal extends Goal {
     private void steerPostureTo(Vec3 point) {
         double dx = point.x - this.vehicle.getX();
         double dz = point.z - this.vehicle.getZ();
-        double arrive = this.vehicle.getBbWidth() * 0.5 + POSTURE_ARRIVE_PAD;
+        double arrive = HullDims.of(this.vehicle).halfWidth() + POSTURE_ARRIVE_PAD;
         if (parkedOn(point, dx * dx + dz * dz, arrive)) {
             this.driver.stop();
             this.driver.clearRecovery(); // on station — not stuck

@@ -2,8 +2,10 @@ package com.neoalive.tacz_sewv.util;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,9 +43,23 @@ public final class PoolEditorAccess {
             snapshot.put(faction, byCat);
             defaults.put(faction, defCat);
         }
+        List<String> catalog = catalog();
+        // Everything the editor can show: the catalog, every pool, the defaults and the pack presets.
+        Set<String> indexed = new LinkedHashSet<>(catalog);
+        for (TankFaction faction : TankFaction.values()) {
+            for (Category cat : Category.values()) {
+                if (cat.isItemPool()) continue;
+                indexed.addAll(snapshot.get(faction).get(cat));
+                indexed.addAll(defaults.get(faction).get(cat));
+            }
+        }
+        for (VehiclePackPresets.Pack pack : VehiclePackPresets.packs()) {
+            indexed.addAll(VehiclePackPresets.allIds(pack));
+        }
         NetworkHandler.CHANNEL.send(
                 PacketDistributor.PLAYER.with(() -> player),
-                new PacketOpenPoolEditor(snapshot, defaults, catalog()));
+                new PacketOpenPoolEditor(snapshot, defaults, catalog,
+                        VehicleIndex.tags(player.serverLevel(), indexed)));
         return 1;
     }
 

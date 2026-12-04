@@ -20,7 +20,7 @@ public final class PoolEditorClient {
 
     public static void openScreen(Map<TankFaction, Map<Category, List<String>>> pools,
                                   Map<TankFaction, Map<Category, List<String>>> defaults,
-                                  List<String> catalog) {
-        Minecraft.getInstance().setScreen(new PoolEditorScreen(pools, defaults, catalog));
+                                  List<String> catalog, Map<String, Integer> tags) {
+        Minecraft.getInstance().setScreen(new PoolEditorScreen(pools, defaults, catalog, tags));
     }
 }

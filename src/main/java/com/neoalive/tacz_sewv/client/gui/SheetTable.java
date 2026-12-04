@@ -239,7 +239,11 @@ final class SheetTable {
             if (idx == this.selected) g.fill(x0, y, x0 + gw, y + ROW_H, 0x66FFAA00);
 
             int state = this.model.state(idx);
-            g.fill(x0 + 4, y + 3, x0 + 9, y + 8, dotColor(state));
+            if (state == WARN) {
+                drawWarnSign(g, x0 + 3, y + 1);
+            } else {
+                g.fill(x0 + 4, y + 3, x0 + 9, y + 8, dotColor(state));
+            }
             int base = state == BAD ? 0xFFFF8888 : state == OFF ? 0xFF707070
                     : state == WARN ? 0xFFFFD27A : 0xFFFFFFFF;
             for (int k = 0; k < this.cols.size(); k++) {
@@ -257,6 +261,17 @@ final class SheetTable {
         g.fill(x0, top - 1, x0 + gw, top, 0x99FFFFFF);
         g.fill(x0, bottom, x0 + gw, bottom + 1, 0x55FFFFFF);
         renderScrollbar(g);
+    }
+
+    /** A 7 by 7 warning triangle with a dark mark, drawn with fills so it needs no font glyph. */
+    private static void drawWarnSign(GuiGraphics g, int x, int y) {
+        int c = dotColor(WARN);
+        for (int r = 0; r < 7; r++) {
+            int half = r / 2;
+            g.fill(x + 3 - half, y + r, x + 4 + half, y + r + 1, c);
+        }
+        g.fill(x + 3, y + 2, x + 4, y + 5, 0xFF3A2A00);
+        g.fill(x + 3, y + 6, x + 4, y + 7, 0xFF3A2A00);
     }
 
     private static int dotColor(int state) {

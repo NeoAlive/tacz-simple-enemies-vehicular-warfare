@@ -63,8 +63,9 @@ public class WorldVehiclePools extends SavedData {
     private static boolean legacyPoolsLoaded;
 
     /**
-     * Pool classes. GROUND = wheeled/tracked hulls (and fixed mounts that crew like one), SURFACE =
-     * boats, ROTOR = helicopters, PLANE = fixed wing. Any of GROUND / SURFACE / ROTOR may also hold
+     * Pool classes. GROUND = wheeled/tracked hulls, SURFACE = boats, ROTOR = helicopters, PLANE =
+     * fixed wing. A fixed mount still spawns from GROUND, but the editor points it at TOW
+     * ({@link VehicleTags}). Any of GROUND / SURFACE / ROTOR may also hold
      * Limitless Vehicles data ids when that mod is loaded — {@code TankSpawner.spawnFromPool} routes
      * them. Order is the wire order of the pool-editor packets: append, never reorder.
      */

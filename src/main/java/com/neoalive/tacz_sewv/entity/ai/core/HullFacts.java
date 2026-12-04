@@ -1,5 +1,6 @@
 package com.neoalive.tacz_sewv.entity.ai.core;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -7,11 +8,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
+import javax.annotation.Nullable;
+
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import com.neoalive.tacz_sewv.compat.NpcVehicleOverrides;
@@ -390,21 +394,32 @@ public final class HullFacts {
     }
 
     private static Set<Integer> computeCrewSeats(VehicleEntity v) {
-        int turret = 0;
-        int most = -1;
         try {
-            int seats = Math.max(1, v.getMaxPassengers());
-            for (int seat = 0; seat < seats; seat++) {
-                SeatInfo info = v.getSeat(seat);
-                List<String> weapons = info == null ? null : info.weapons();
-                int count = weapons == null ? 0 : weapons.size();
-                if (count > most) {
-                    most = count;
-                    turret = seat;
-                }
-            }
+            return crewSeatsOf(seatsOf(v));
         } catch (Exception ignored) {
             return Set.of(0); // unreadable seats: keep everyone aboard rather than empty the hull
+        }
+    }
+
+    /** Seat data of a live hull, in seat order; an entry may be null where the data has none. */
+    private static List<SeatInfo> seatsOf(VehicleEntity v) {
+        int seats = Math.max(1, v.getMaxPassengers());
+        List<SeatInfo> out = new ArrayList<>(seats);
+        for (int seat = 0; seat < seats; seat++) out.add(v.getSeat(seat));
+        return out;
+    }
+
+    private static Set<Integer> crewSeatsOf(List<SeatInfo> seats) {
+        int turret = 0;
+        int most = -1;
+        for (int seat = 0; seat < seats.size(); seat++) {
+            SeatInfo info = seats.get(seat);
+            List<String> weapons = info == null ? null : info.weapons();
+            int count = weapons == null ? 0 : weapons.size();
+            if (count > most) {
+                most = count;
+                turret = seat;
+            }
         }
         // Set.of rejects duplicates, and on most hulls the driver IS the turret.
         return turret == 0 ? Set.of(0) : Set.of(0, turret);
@@ -445,83 +460,133 @@ public final class HullFacts {
     }
 
     private static boolean computeIfv(VehicleEntity v) {
-        if (!SewvConfig.IFV_DISMOUNTS_ENABLED.get()) return false;
-        return idMatchesClues(v, cuesFor(v, WorldVehicleClasses.CueKind.IFV, IFV_NAME_CLUES));
+        return ifvId(idOf(v), v.level());
     }
 
     private static boolean computeMissileSystem(VehicleEntity v) {
-        return idMatchesClues(v, cuesFor(v, WorldVehicleClasses.CueKind.MISSILE_SYSTEM, MISSILE_SYSTEM_NAME_CLUES));
+        return missileSystemId(idOf(v), v.level());
     }
 
     private static boolean computeAntiAir(VehicleEntity v) {
-        return idMatchesClues(v, cuesFor(v, WorldVehicleClasses.CueKind.ANTI_AIR, ANTI_AIR_NAME_CLUES));
+        return antiAirId(idOf(v), v.level());
     }
 
     private static boolean computeArtillery(VehicleEntity v) {
-        return idMatchesClues(v, cuesFor(v, WorldVehicleClasses.CueKind.ARTILLERY, ARTILLERY_NAME_CLUES));
+        return artilleryId(idOf(v), v.level());
+    }
+
+    private static boolean ifvId(String id, @Nullable Level level) {
+        if (!SewvConfig.IFV_DISMOUNTS_ENABLED.get()) return false;
+        return idMatchesClues(id, cuesFor(level, WorldVehicleClasses.CueKind.IFV, IFV_NAME_CLUES));
+    }
+
+    private static boolean missileSystemId(String id, @Nullable Level level) {
+        return idMatchesClues(id, cuesFor(level, WorldVehicleClasses.CueKind.MISSILE_SYSTEM, MISSILE_SYSTEM_NAME_CLUES));
+    }
+
+    private static boolean antiAirId(String id, @Nullable Level level) {
+        return idMatchesClues(id, cuesFor(level, WorldVehicleClasses.CueKind.ANTI_AIR, ANTI_AIR_NAME_CLUES));
+    }
+
+    private static boolean artilleryId(String id, @Nullable Level level) {
+        return idMatchesClues(id, cuesFor(level, WorldVehicleClasses.CueKind.ARTILLERY, ARTILLERY_NAME_CLUES));
     }
 
     private CarrierKind computeCarrier(VehicleEntity v, boolean ground) {
         try {
-            if (this.helicopter || this.plane) {
-                if (!SewvConfig.AIR_CARRIER_DROP_ENABLED.get()) return CarrierKind.NONE;
-                int seats = Math.max(1, v.getMaxPassengers());
-                int[] counts = new int[seats];
-                for (int seat = 0; seat < seats; seat++) {
-                    SeatInfo info = v.getSeat(seat);
-                    if (info == null) return CarrierKind.NONE;
-                    List<String> weapons = info.weapons();
-                    counts[seat] = weapons == null ? 0 : weapons.size();
-                }
-                if (!CarrierRules.airCarrier(true, counts)) return CarrierKind.NONE;
-                return this.helicopter ? CarrierKind.ROTOR : CarrierKind.PLANE;
-            }
-            if (!ground || this.ifv || this.antiAir || this.artillery || this.missileSystem) return CarrierKind.NONE;
-            if (!SewvConfig.GROUND_CARRIER_DISMOUNT_ENABLED.get()) return CarrierKind.NONE;
-            if (!carrierIdMatches(v)) return CarrierKind.NONE;
-            Set<Integer> crew = computeCrewSeats(v);
-            int seats = Math.max(1, v.getMaxPassengers());
-            boolean[] isCrew = new boolean[seats];
-            boolean[] isClimb = new boolean[seats];
-            for (int seat = 0; seat < seats; seat++) {
-                isCrew[seat] = crew.contains(seat);
-                SeatInfo info = v.getSeat(seat);
-                isClimb[seat] = info != null && "Climb".equals(info.pose);
-            }
-            return CarrierRules.hasCargoSeat(isCrew, isClimb) ? CarrierKind.GROUND : CarrierKind.NONE;
+            boolean roleTaken = this.ifv || this.antiAir || this.artillery || this.missileSystem;
+            return carrierOf(idOf(v), this.helicopter, this.plane, ground, roleTaken, seatsOf(v), v.level());
         } catch (Exception ignored) {
             return CarrierKind.NONE;
         }
     }
 
-    private static boolean carrierIdMatches(VehicleEntity v) {
-        String id;
-        try {
-            id = ForgeRegistries.ENTITY_TYPES.getKey(v.getType()).toString().toLowerCase(Locale.ROOT);
-        } catch (Exception ignored) {
-            return false;
+    private static CarrierKind carrierOf(String id, boolean helicopter, boolean plane, boolean ground,
+                                         boolean roleTaken, List<SeatInfo> seats, @Nullable Level level) {
+        if (helicopter || plane) {
+            if (!SewvConfig.AIR_CARRIER_DROP_ENABLED.get()) return CarrierKind.NONE;
+            int[] counts = new int[seats.size()];
+            for (int seat = 0; seat < seats.size(); seat++) {
+                SeatInfo info = seats.get(seat);
+                if (info == null) return CarrierKind.NONE;
+                List<String> weapons = info.weapons();
+                counts[seat] = weapons == null ? 0 : weapons.size();
+            }
+            if (!CarrierRules.airCarrier(true, counts)) return CarrierKind.NONE;
+            return helicopter ? CarrierKind.ROTOR : CarrierKind.PLANE;
         }
+        if (!ground || roleTaken) return CarrierKind.NONE;
+        if (!SewvConfig.GROUND_CARRIER_DISMOUNT_ENABLED.get()) return CarrierKind.NONE;
+        if (!carrierIdMatches(id, level)) return CarrierKind.NONE;
+        Set<Integer> crew = crewSeatsOf(seats);
+        boolean[] isCrew = new boolean[seats.size()];
+        boolean[] isClimb = new boolean[seats.size()];
+        for (int seat = 0; seat < seats.size(); seat++) {
+            isCrew[seat] = crew.contains(seat);
+            SeatInfo info = seats.get(seat);
+            isClimb[seat] = info != null && "Climb".equals(info.pose);
+        }
+        return CarrierRules.hasCargoSeat(isCrew, isClimb) ? CarrierKind.GROUND : CarrierKind.NONE;
+    }
+
+    /** Role tags read off static vehicle data, by the same rules {@link #attach} applies to a live hull. */
+    public record Roles(boolean ifv, boolean missileSystem, boolean antiAir, boolean artillery, CarrierKind carrier) {}
+
+    /**
+     * {@link Roles} for a vehicle type with no hull to attach to (the pool editor's index). {@code seats}
+     * is the type's default seat data; {@code level} supplies the world's cue lists, null for the built-ins.
+     */
+    public static Roles rolesOf(String id, @Nullable EngineType engine, List<SeatInfo> seats, @Nullable Level level) {
+        EngineType t = NpcVehicleOverrides.applyEngineHint(id, engine);
+        boolean heli = t == EngineType.HELICOPTER;
+        boolean plane = t == EngineType.AIRCRAFT;
+        boolean ground = t == EngineType.WHEEL || t == EngineType.TRACK;
+        boolean ifv = ifvId(id, level);
+        boolean missile = missileSystemId(id, level);
+        boolean aa = antiAirId(id, level);
+        boolean art = artilleryId(id, level);
+        CarrierKind carrier;
+        try {
+            List<SeatInfo> padded = seats.isEmpty() ? java.util.Collections.singletonList(null) : seats;
+            carrier = carrierOf(id, heli, plane, ground, ifv || aa || art || missile, padded, level);
+        } catch (Exception ignored) {
+            carrier = CarrierKind.NONE;
+        }
+        return new Roles(ifv, missile, aa, art, carrier);
+    }
+
+    private static boolean carrierIdMatches(String rawId, @Nullable Level level) {
+        String id = rawId.toLowerCase(Locale.ROOT);
         for (String deny : CARRIER_DENY) {
             if (id.contains(deny)) return false;
         }
-        for (String clue : cuesFor(v, WorldVehicleClasses.CueKind.CARRIER, WorldVehicleClasses.DEFAULT_CARRIER)) {
+        for (String clue : cuesFor(level, WorldVehicleClasses.CueKind.CARRIER, WorldVehicleClasses.DEFAULT_CARRIER)) {
             if (!clue.isBlank() && id.contains(clue.toLowerCase(Locale.ROOT))) return true;
         }
         return false;
     }
 
-    private static List<? extends String> cuesFor(VehicleEntity v, WorldVehicleClasses.CueKind kind,
-                                                  List<String> fallback) {
+    private static String idOf(VehicleEntity v) {
         try {
-            return WorldVehicleClasses.get(v.level()).listCues(kind);
+            return ForgeRegistries.ENTITY_TYPES.getKey(v.getType()).toString();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private static List<? extends String> cuesFor(@Nullable Level level, WorldVehicleClasses.CueKind kind,
+                                                  List<String> fallback) {
+        if (level == null) return fallback;
+        try {
+            return WorldVehicleClasses.get(level).listCues(kind);
         } catch (Throwable ignored) {
             return fallback;
         }
     }
 
-    private static boolean idMatchesClues(VehicleEntity v, List<? extends String> clues) {
+    private static boolean idMatchesClues(String rawId, List<? extends String> clues) {
         try {
-            String id = ForgeRegistries.ENTITY_TYPES.getKey(v.getType()).toString().toLowerCase(Locale.ROOT);
+            String id = rawId.toLowerCase(Locale.ROOT);
             for (String clue : clues) {
                 if (clue.isBlank()) continue;
                 String c = clue.toLowerCase(Locale.ROOT);

@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import javax.annotation.Nullable;
 
@@ -37,6 +38,7 @@ import com.neoalive.tacz_sewv.util.VehiclePackIndex.Assessment;
 import com.neoalive.tacz_sewv.util.VehiclePackIndex.Entry;
 import com.neoalive.tacz_sewv.util.VehiclePackPresets.Pack;
 import com.neoalive.tacz_sewv.util.VehiclePoolCatalogSource;
+import com.neoalive.tacz_sewv.util.VehicleTags;
 import com.neoalive.tacz_sewv.util.WorldVehiclePools;
 import com.neoalive.tacz_sewv.util.WorldVehiclePools.Category;
 
@@ -49,8 +51,10 @@ import com.neoalive.tacz_sewv.util.WorldVehiclePools.Category;
  *
  * <p>What the sheet knows that the old plain list did not, all of it read from the spawner's own
  * rules: an id that is not registered is skipped at spawn ({@code TankSpawner.pickVehicleType}
- * filters to registered types first), the pick among the rest is uniform, and a hull whose engine
- * class does not fit the pool (a helicopter in Ground, say) is flagged.
+ * filters to registered types first), the pick among the rest is uniform, and a hull whose class
+ * does not fit the pool (a helicopter in Ground, say) is flagged with the pools it does fit. The
+ * class comes from the server's {@code VehicleIndex}, sent with the open packet; a flag never
+ * refuses an entry.
  */
 public class PoolEditorScreen extends Screen {
 
@@ -64,12 +68,20 @@ public class PoolEditorScreen extends Screen {
 
     private static final String[] COLS = {"n", "id", "name", "class", "def"};
 
-    /** How one id reads in the sheet; resolved once per (category, id) and kept for the screen's life. */
-    private record Info(String name, String engine, int state, @Nullable Component note) {}
+    /**
+     * How one id reads in the sheet; resolved once per (category, id) and kept for the screen's life.
+     * {@code tags} is the server's {@link VehicleTags} mask, 0 when the id was not indexed.
+     */
+    private record Info(String name, String engine, int state, @Nullable Component note, int tags) {
+        Info(String name, String engine, int state, @Nullable Component note) {
+            this(name, engine, state, note, 0);
+        }
+    }
 
     private final Map<TankFaction, Map<Category, List<String>>> pools;
     private final Map<TankFaction, Map<Category, List<String>>> defaults;
     private final List<String> catalog;
+    private final Map<String, Integer> tags;
 
     private TankFaction faction = TankFaction.RU;
     private Category category = Category.GROUND;
@@ -102,11 +114,12 @@ public class PoolEditorScreen extends Screen {
 
     public PoolEditorScreen(Map<TankFaction, Map<Category, List<String>>> pools,
                             Map<TankFaction, Map<Category, List<String>>> defaults,
-                            List<String> catalog) {
+                            List<String> catalog, Map<String, Integer> tags) {
         super(Component.translatable("gui.tacz_sewv.pool.title"));
         this.pools = deepCopy(pools);
         this.defaults = deepCopy(defaults);
         this.catalog = List.copyOf(catalog);
+        this.tags = Map.copyOf(tags);
 
         this.factionStrip = new TabStrip(50, i -> {
             this.faction = TankFaction.values()[i];
@@ -193,6 +206,21 @@ public class PoolEditorScreen extends Screen {
         // A Limitless Vehicles data id (several of which are no entity type at all): its own name
         // and hull class, checked against this pool the same way.
         String[] lv = LvCompat.describe(id);
+        Integer mask = this.tags.get(id);
+        if (mask != null) {
+            String name;
+            String engineLabel;
+            if (lv != null) {
+                name = lv[0];
+                engineLabel = lv[1];
+            } else {
+                EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(rl);
+                name = type == null ? "?" : type.getDescription().getString();
+                engineLabel = engineLabel(VehiclePoolCatalogSource.engineOf(rl));
+            }
+            Component note = advisory(mask);
+            return new Info(name, engineLabel, note == null ? SheetTable.LIVE : SheetTable.WARN, note, mask);
+        }
         if (lv != null) {
             WorldVehiclePools.Category fits = LvCompat.categoryOf(id);
             Component note = fits == this.category ? null : Component.translatable("gui.tacz_sewv.pool.note.mismatch",
@@ -226,7 +254,56 @@ public class PoolEditorScreen extends Screen {
     }
 
     /**
-     * Null when the hull fits this pool. Only the four hull classes are checked: TOW / mortar pools
+     * Null when the indexed hull class belongs in this pool, otherwise what is wrong and where it
+     * belongs. Only the hull class decides; role tags are shown in the tooltip and never warn.
+     */
+    @Nullable
+    private Component advisory(int mask) {
+        return switch (VehicleTags.verdict(this.category, mask)) {
+            case FITS -> null;
+            case UNKNOWN -> Component.translatable("gui.tacz_sewv.pool.note.no_data");
+            case NO_POOL -> Component.translatable("gui.tacz_sewv.pool.note.no_pool");
+            case MISPLACED -> Component.translatable("gui.tacz_sewv.pool.note.misplaced", catName(this.category),
+                    joinPools(VehicleTags.homePools(mask)));
+        };
+    }
+
+    private static Component catName(Category c) {
+        return Component.translatable("gui.tacz_sewv.pool.cat." + c.name().toLowerCase(Locale.ROOT));
+    }
+
+    /** "Ground", "Ground or Surface", "Ground, Surface or Rotor". */
+    private static Component joinPools(Set<Category> pools) {
+        List<Category> list = new ArrayList<>(pools);
+        if (list.isEmpty()) return Component.literal("-");
+        Component out = catName(list.get(list.size() - 1));
+        if (list.size() == 1) return out;
+        Component head = catName(list.get(0));
+        for (int i = 1; i < list.size() - 1; i++) {
+            head = Component.translatable("gui.tacz_sewv.pool.join.comma", head, catName(list.get(i)));
+        }
+        return Component.translatable("gui.tacz_sewv.pool.join.or", head, out);
+    }
+
+    /** Role tags of an indexed id, for the tooltip. Null when it has none. */
+    @Nullable
+    private static Component roleLine(int mask) {
+        List<Component> roles = new ArrayList<>();
+        for (VehicleTags.Tag t : VehicleTags.Tag.values()) {
+            if (t.hullClass() || !VehicleTags.has(mask, t)) continue;
+            roles.add(Component.translatable("gui.tacz_sewv.pool.tag." + t.name().toLowerCase(Locale.ROOT)));
+        }
+        if (roles.isEmpty()) return null;
+        net.minecraft.network.chat.MutableComponent joined = Component.empty();
+        for (int i = 0; i < roles.size(); i++) {
+            if (i > 0) joined.append(", ");
+            joined.append(roles.get(i));
+        }
+        return Component.translatable("gui.tacz_sewv.pool.tip.roles", joined).withStyle(ChatFormatting.GRAY);
+    }
+
+    /**
+     * Fallback for an id the server did not index. Null when the hull fits this pool. Only the four hull classes are checked: TOW / mortar pools
      * hold emplacements of any engine class, and Ground legitimately takes Fixed mounts.
      */
     @Nullable
@@ -508,6 +585,8 @@ public class PoolEditorScreen extends Screen {
             out.add(Component.literal(i.name()).withStyle(ChatFormatting.YELLOW));
             out.add(Component.literal(id).withStyle(ChatFormatting.GRAY));
             if (i.note() != null) out.add(i.note());
+            Component roles = roleLine(i.tags());
+            if (roles != null) out.add(roles);
             out.add(Component.translatable(isDefault(id)
                     ? "gui.tacz_sewv.pool.tip.row.default" : "gui.tacz_sewv.pool.tip.row.custom"));
             return out;

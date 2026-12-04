@@ -2,6 +2,7 @@ package com.neoalive.tacz_sewv.network;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -23,31 +24,57 @@ public class PacketOpenPoolEditor {
     private final Map<TankFaction, Map<Category, List<String>>> pools;
     private final Map<TankFaction, Map<Category, List<String>>> defaults;
     private final List<String> catalog;
+    /** Vehicle id to {@code VehicleTags} mask, from the server's index. An id missing here is unindexed. */
+    private final Map<String, Integer> tags;
 
     public PacketOpenPoolEditor(Map<TankFaction, Map<Category, List<String>>> pools,
                                 Map<TankFaction, Map<Category, List<String>>> defaults,
-                                List<String> catalog) {
+                                List<String> catalog, Map<String, Integer> tags) {
         this.pools = pools;
         this.defaults = defaults;
         this.catalog = catalog;
+        this.tags = tags;
     }
 
     public PacketOpenPoolEditor(FriendlyByteBuf buf) {
         this.pools = readPools(buf);
         this.defaults = readPools(buf);
         this.catalog = readCatalogList(buf);
+        this.tags = readTags(buf);
     }
 
     public void encode(FriendlyByteBuf buf) {
         writePools(buf, this.pools);
         writePools(buf, this.defaults);
         writeCatalogList(buf, this.catalog);
+        writeTags(buf, this.tags);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> () -> PoolEditorClient.openScreen(this.pools, this.defaults, this.catalog)));
+                () -> () -> PoolEditorClient.openScreen(this.pools, this.defaults, this.catalog, this.tags)));
         ctx.get().setPacketHandled(true);
+    }
+
+    private static void writeTags(FriendlyByteBuf buf, Map<String, Integer> tags) {
+        int n = Math.min(tags.size(), MAX_CATALOG_HARD);
+        buf.writeVarInt(n);
+        int written = 0;
+        for (Map.Entry<String, Integer> e : tags.entrySet()) {
+            if (written++ >= n) break;
+            buf.writeUtf(e.getKey(), MAX_STRING_LEN);
+            buf.writeVarInt(e.getValue());
+        }
+    }
+
+    private static Map<String, Integer> readTags(FriendlyByteBuf buf) {
+        int n = buf.readVarInt();
+        if (n < 0 || n > MAX_CATALOG_HARD) {
+            throw new IllegalArgumentException("tag map size out of range: " + n);
+        }
+        Map<String, Integer> out = new HashMap<>(n * 2);
+        for (int i = 0; i < n; i++) out.put(buf.readUtf(MAX_STRING_LEN), buf.readVarInt());
+        return out;
     }
 
     private static Map<TankFaction, Map<Category, List<String>>> readPools(FriendlyByteBuf buf) {

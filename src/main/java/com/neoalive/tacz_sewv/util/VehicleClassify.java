@@ -8,9 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 import com.neoalive.tacz_sewv.util.WorldVehiclePools.Category;
 
 /**
- * Which hull-class pool an engine type belongs in. The one rule shared by the pool editor's
- * mismatch warning, the team_base force tabs and invasion start validation, so the three can never
- * disagree about whether a vehicle "is" a helicopter.
+ * Which hull-class pool an engine type belongs in. The one rule shared by the team_base force tabs,
+ * invasion start validation and invasion spawning, so they can never disagree about whether a
+ * vehicle "is" a helicopter. The pool editor warns from the finer {@link VehicleTags} instead, and
+ * uses this only for an id the server did not index.
  */
 public final class VehicleClassify {
 

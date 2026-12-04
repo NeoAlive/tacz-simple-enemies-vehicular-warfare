@@ -60,7 +60,160 @@ public final class ManeuverSelfCheck {
         checkGearWheeledEstimate();      // 16
         checkGearPivotModel();           // 17
         checkGearFrontBias();            // 18
+        checkKPointVillagePockets();     // 19
+        checkKPointSealed();             // 20
+        checkKPointDeterminism();        // 21
         System.out.println("ManeuverSelfCheck OK — r_min=" + R_MIN);
+    }
+
+    // ------------------------------------------------------------------ k-point
+
+    /**
+     * The village pocket in New World (2), read live on 2026-12-04: x -336..-314 from column 0, z -26 down.
+     * A digit is the block height above the ground, f a fence. Cells 2 or more high and fences are blocked.
+     */
+    private static final int MAP_X0 = -336;
+    private static final int MAP_Z0 = -26;
+    private static final String[] VILLAGE = {
+        ".......................",
+        ".......................",
+        "..45555444.....555555..",
+        "..45555555.....5444.5..",
+        "..45111555....114124...",
+        "..45111555.....14124...",
+        "..45115555....114124...",
+        "..45115444.....5.44.5..",
+        "..451154.......555555..",
+        "..451154...............",
+        "..451154...............",
+        "..452254.....f.........",
+        "..455554...............",
+        "..455554...............",
+        ".......................",
+        ".....555555............",
+        ".....5.44.5............",
+        "......41.4...........ff",
+        "......4..4...f.........",
+        "......4..4......f......",
+        ".....5.44.5.....f..1...",
+        ".....555555.....f455.55",
+        "................f455555",
+    };
+
+    private static boolean villageBlocked(int x, int z) {
+        int row = z - MAP_Z0;
+        int col = x - MAP_X0;
+        if (row < 0 || row >= VILLAGE.length || col < 0 || col >= VILLAGE[row].length()) return false;
+        char c = VILLAGE[row].charAt(col);
+        return c == 'f' || (c >= '2' && c <= '9');
+    }
+
+    /**
+     * SBW's OBB-against-block collision pushes a hull along a wall it grazes, so a graze this deep is not a block.
+     * The live sensor only tests the leading edge; this fixture tests the whole rectangle, less this contact.
+     */
+    private static final double CONTACT = 0.15;
+
+    /** Oriented hull rectangle at every sample, against blocked cells: independent of the sensor code. */
+    private static SweepCheck hullRect(double half, double bow, double stern,
+                                       java.util.function.BiPredicate<Integer, Integer> blocked) {
+        double h = half - CONTACT;
+        double b = bow - CONTACT;
+        double st = stern - CONTACT;
+        return (x, z, hx, hz, reverse) -> {
+            for (int i = 0; i < x.length; i++) {
+                for (double u = -st; u <= b + 1.0E-9; u += 0.25) {
+                    for (double v = -h; v <= h + 1.0E-9; v += 0.25) {
+                        double px = x[i] + hx[i] * u - hz[i] * v;
+                        double pz = z[i] + hz[i] * u + hx[i] * v;
+                        if (blocked.test((int) StrictMath.floor(px), (int) StrictMath.floor(pz))) return false;
+                    }
+                }
+            }
+            return true;
+        };
+    }
+
+    /** A hull at world (x, z) with MC yaw {@code yawDeg}, routed at world (tx, tz). */
+    private static Input pocket(double x, double z, double yawDeg, double tx, double tz, double steering) {
+        double fx = -StrictMath.sin(yawDeg * DEG);
+        double fz = StrictMath.cos(yawDeg * DEG);
+        double dx = tx - x;
+        double dz = tz - z;
+        double ta = dx * fx + dz * fz;
+        double tl = dx * fz - dz * fx;
+        double rMin = WheelTurnModel.rMin(steering, false);
+        return new Input(x, z, fx, fz, ta, tl, Double.NaN, -1.0, rMin, steering, false, 0.2,
+                false, 3.0 * DEG, true, false, true);
+    }
+
+    /**
+     * Cells the hull's rectangle covers at the start. Whole-cell walls against SBW's OBB collision overlap a hull
+     * parked against them by a fraction; it cannot really be inside them, so they do not block its own moves.
+     */
+    private static java.util.Set<Long> startCells(Input in, double half, double bow, double stern) {
+        java.util.Set<Long> cells = new java.util.HashSet<>();
+        for (double u = -stern; u <= bow + 1.0E-9; u += 0.25) {
+            for (double v = -half; v <= half + 1.0E-9; v += 0.25) {
+                double px = in.x() + in.fx() * u - in.fz() * v;
+                double pz = in.z() + in.fz() * u + in.fx() * v;
+                cells.add(((long) StrictMath.floor(px) << 32) ^ ((long) StrictMath.floor(pz) & 0xFFFFFFFFL));
+            }
+        }
+        return cells;
+    }
+
+    private static void kpointEscapes(String name, Input in, double half, double bow, double stern) {
+        java.util.Set<Long> touching = startCells(in, half, bow, stern);
+        SweepCheck check = hullRect(half, bow, stern, (x, z) -> villageBlocked(x, z)
+                && !touching.contains(((long) x << 32) ^ ((long) z & 0xFFFFFFFFL)));
+        assert ManeuverPlanner.planMultiPoint(in, check) == null : name + ": the three-point search already solves it";
+        KPointPlanner.Result r = KPointPlanner.plan(in, check, KPointPlanner.Limits.forHull(Math.max(bow, stern)));
+        Maneuver m = r.maneuver();
+        assert m != null : name + ": no k-point plan (nodes " + r.nodes() + ", checks " + r.checks() + ")";
+        assert m.tight() : name + ": k-point plans are tight";
+        assert ManeuverPlanner.clear(in, m, check) : name + ": replayed samples hit a wall " + m;
+        double[] p = {0.0, 0.0, 0.0, 0.0};
+        ManeuverPlanner.Tables t = new ManeuverPlanner.Tables(in, in.planSpeed());
+        for (int i = 0; i < m.dirs().length; i++) {
+            assert ManeuverPlanner.advance(p, t.byStart[Start.SAME.ordinal()], m.sweep()[i], m.dirs()[i],
+                    m.left()[i]) : name + ": unreachable segment";
+            p[3] += KPointPlanner.PRESTEER_TICKS;
+        }
+        assert Math.abs(KPointPlanner.headingError(in, p)) <= KPointPlanner.GOAL_RAD + 1.0E-9
+                : name + ": does not end facing the route " + m;
+        assert StrictMath.abs(p[3] - m.ticks()) < 1.0E-6 : name + ": predicted ticks drift from the replay";
+        System.out.println("kpoint " + name + ": " + m + " nodes=" + r.nodes() + " checks=" + r.checks());
+    }
+
+    /** 19: the two live pockets. LAV r_min about 10 (steering 0.08); the pickup routed up the alley behind it. */
+    private static void checkKPointVillagePockets() {
+        kpointEscapes("lav", pocket(-324.0, -18.4, -23.0, -312.0, -24.0, 0.08), 1.44, 3.06, 3.56);
+        kpointEscapes("pickup", pocket(-326.7, -17.2, 0.0, -324.0, -28.0, 0.08), 1.25, 2.6, 2.6);
+    }
+
+    /** 20: walled in a block off every side: no plan, and the search stops at its caps. */
+    private static void checkKPointSealed() {
+        SweepCheck sealed = hullRect(1.44, 3.06, 3.56, (x, z) -> Math.abs(x + 0.5) > 4.5 || Math.abs(z + 0.5) > 4.5);
+        Input in = pocket(0.0, 0.0, 0.0, 0.0, -20.0, 0.08);
+        KPointPlanner.Limits lim = KPointPlanner.Limits.forHull(3.56);
+        KPointPlanner.Result r = KPointPlanner.plan(in, sealed, lim);
+        assert r.maneuver() == null : "sealed: a plan out of a closed box " + r.maneuver();
+        assert r.nodes() <= lim.maxNodes() + 1 : "sealed: node cap";
+        assert r.checks() <= lim.maxChecks() : "sealed: check cap";
+    }
+
+    /** 21: the same input gives the same plan. */
+    private static void checkKPointDeterminism() {
+        Input in = pocket(-324.0, -18.4, -23.0, -312.0, -24.0, 0.08);
+        java.util.Set<Long> touching = startCells(in, 1.44, 3.06, 3.56);
+        SweepCheck check = hullRect(1.44, 3.06, 3.56, (x, z) -> villageBlocked(x, z)
+                && !touching.contains(((long) x << 32) ^ ((long) z & 0xFFFFFFFFL)));
+        Maneuver a = KPointPlanner.plan(in, check, KPointPlanner.Limits.forHull(3.56)).maneuver();
+        Maneuver b = KPointPlanner.plan(in, check, KPointPlanner.Limits.forHull(3.56)).maneuver();
+        assert a != null && b != null : "determinism: no plan";
+        assert java.util.Arrays.equals(a.dirs(), b.dirs()) && java.util.Arrays.equals(a.left(), b.left())
+                && java.util.Arrays.equals(a.sweep(), b.sweep()) : "determinism: plans differ";
     }
 
     // ------------------------------------------------------------------ helpers

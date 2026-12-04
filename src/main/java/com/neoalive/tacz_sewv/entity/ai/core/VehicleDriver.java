@@ -23,6 +23,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.debug.PathingPerf;
 import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.entity.ai.formation.DrivableGround;
+import com.neoalive.tacz_sewv.entity.ai.maneuver.KPointPlanner;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.Maneuver;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.ManeuverPlanner;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.SweepCheck;
@@ -1326,6 +1327,7 @@ public final class VehicleDriver {
      * only has to catch what moved into them, or a hull off the planning speed band. A full
      * lookahead straight ahead would abort every forward leg of a turn made next to a wall. */
     private static final double RUN_CONTACT_PROBE = 2.0;
+    private static final int RUN_TIGHT_RECHECK_TICKS = 10;
     /** A running maneuver yields to a peer it would touch within this many ticks (see VehicleOrca#yieldsTo). */
     static final double RUN_YIELD_TICKS = 20.0;
 
@@ -1336,10 +1338,16 @@ public final class VehicleDriver {
         double progress;
         float lastYaw;
         int ticks;
+        /** Tight plans: the segment whose standing steer is done, and ticks of it left. */
+        int presteerSeg = -1;
+        int presteerLeft;
+        /** Tight plans: the plan's own swept samples ({@code worldSamples}), re-swept while it runs. */
+        final double[][][] samples;
 
-        ManeuverRun(Maneuver maneuver, float yaw) {
+        ManeuverRun(Maneuver maneuver, float yaw, ManeuverPlanner.Input in) {
             this.maneuver = maneuver;
             this.lastYaw = yaw;
+            this.samples = maneuver.tight() ? ManeuverPlanner.worldSamples(in, maneuver) : null;
         }
     }
 
@@ -1351,7 +1359,7 @@ public final class VehicleDriver {
     private int runManeuver(ManeuverRun run) {
         Maneuver m = run.maneuver;
         int segs = m.dirs().length;
-        if (++run.ticks > ManeuverPlanner.MAX_MANEUVER_TICKS) {
+        if (++run.ticks > Math.max(ManeuverPlanner.MAX_MANEUVER_TICKS, 1.5 * m.ticks())) {
             if (SewvDiag.groundPathingVerbose()) {
                 SewvDiag.pathing("multipoint MAX unit={}#{} vehicle={}#{} seg={}: abort",
                         this.unit.getClass().getSimpleName(), this.unit.getId(),
@@ -1376,7 +1384,13 @@ public final class VehicleDriver {
         if (this.sensor.enabled()) {
             Vector3f fwd = this.input.forwardDirection().normalize();
             Vec3 travel = reverse ? new Vec3(-fwd.x, 0, -fwd.z) : new Vec3(fwd.x, 0, fwd.z);
-            if (!this.sensor.headingClear(travel.normalize(), RUN_CONTACT_PROBE)) {
+            // A k-point arc veers off an obstacle a block ahead, so a straight probe would always abort it. Its arcs
+            // were swept against the real hull and terrain does not move: re-sweep the plan's own samples for what
+            // can, an ally walking into them.
+            boolean blocked = m.tight()
+                    ? run.samples != null && run.ticks % RUN_TIGHT_RECHECK_TICKS == 0 && !tightSegmentClear(run)
+                    : !this.sensor.headingClear(travel.normalize(), RUN_CONTACT_PROBE);
+            if (blocked) {
                 if (SewvDiag.groundPathingVerbose()) {
                     SewvDiag.pathing("multipoint BLOCKED unit={}#{} vehicle={}#{} seg={} reverse={}: abort",
                             this.unit.getClass().getSimpleName(), this.unit.getId(),
@@ -1397,8 +1411,26 @@ public final class VehicleDriver {
             }
         }
         boolean keyLeft = m.left()[run.seg] != reverse;
+        if (m.tight() && run.presteerSeg != run.seg) {
+            // Dry steer: hold the key with no throttle until the rudder sits at full lock, as the plan modelled.
+            if (run.presteerLeft <= 0) run.presteerLeft = KPointPlanner.PRESTEER_TICKS;
+            if (--run.presteerLeft <= 0) run.presteerSeg = run.seg;
+            this.input.setInputs(false, false, keyLeft, !keyLeft);
+            return RUN_ACTIVE;
+        }
         this.input.setInputs(!reverse, reverse, keyLeft, !keyLeft);
         return RUN_ACTIVE;
+    }
+
+    /** The current segment of a tight plan, at every sample speed, still sweeps clear. */
+    private boolean tightSegmentClear(ManeuverRun run) {
+        int segs = run.maneuver.dirs().length;
+        boolean reverse = run.maneuver.dirs()[run.seg] < 0;
+        for (int i = run.seg; i < run.samples.length; i += segs) {
+            double[][] w = run.samples[i];
+            if (w[0].length > 0 && !this.sensor.sweepClear(w[0], w[1], w[2], w[3], reverse)) return false;
+        }
+        return true;
     }
 
     /** Planner input from the live hull. {@code ta/tl} local (forward / LEFT); {@code phi} NaN = none. */
@@ -1450,6 +1482,7 @@ public final class VehicleDriver {
         Maneuver m = ManeuverPlanner.planMultiPoint(in, check);
         PathingPerf.maneuverNanos += System.nanoTime() - t0;
         PathingPerf.maneuverCalls++;
+        if (m == null && this.hull.isWheeled()) m = planKPoint(in, check);
         if (m == null) this.maneuverCooldown = pathFailCooldown();
         if (SewvDiag.groundPathingVerbose()) {
             SewvDiag.pathing("multipoint {} unit={}#{} vehicle={}#{} why={} pos={} target=({},{}) phi={} rMin={} -> {}",
@@ -1459,6 +1492,26 @@ public final class VehicleDriver {
                     this.vehicle.blockPosition(), in.ta(), in.tl(), in.phi(), in.rMin(), m);
         }
         return m;
+    }
+
+    /**
+     * The three-point search found nothing: a wheeled hull wedged by its turning circle gets a k-point turn of short
+     * arcs ({@link KPointPlanner}). Same plan slot, so {@code PathBudget} and the fail cooldown bound it.
+     */
+    private Maneuver planKPoint(ManeuverPlanner.Input in, SweepCheck check) {
+        long t0 = System.nanoTime();
+        KPointPlanner.Result r = KPointPlanner.plan(in, check,
+                KPointPlanner.Limits.forHull(HullDims.of(this.vehicle).halfLength()));
+        PathingPerf.kpointNanos += System.nanoTime() - t0;
+        PathingPerf.kpointCalls++;
+        if (SewvDiag.groundPathingVerbose()) {
+            SewvDiag.pathing("kpoint {} unit={}#{} vehicle={}#{} pos={} nodes={} checks={} -> {}",
+                    r.maneuver() == null ? "NONE" : "PLAN",
+                    this.unit.getClass().getSimpleName(), this.unit.getId(),
+                    this.vehicle.getName().getString(), this.vehicle.getId(),
+                    this.vehicle.blockPosition(), r.nodes(), r.checks(), r.maneuver());
+        }
+        return r.maneuver();
     }
 
     /** Plan a route multi-point turn toward the real target and start it. True when inputs are set. */
@@ -1475,7 +1528,7 @@ public final class VehicleDriver {
         if (m == null) return false;
         this.wheelReverseTicks = 0;
         this.wheelReverseTotal = 0;
-        this.routeRun = new ManeuverRun(m, this.vehicle.getYRot());
+        this.routeRun = new ManeuverRun(m, this.vehicle.getYRot(), in);
         int status = runManeuver(this.routeRun);
         if (status != RUN_ACTIVE) {
             this.routeRun = null;
@@ -1526,7 +1579,7 @@ public final class VehicleDriver {
         this.arrivalPlans++;
         Maneuver m = runPlanner(in, "shuffle");
         if (m == null) { stop(); return; }
-        this.arrivalRun = new ManeuverRun(m, this.vehicle.getYRot());
+        this.arrivalRun = new ManeuverRun(m, this.vehicle.getYRot(), in);
         tickArrivalRun();
     }
 

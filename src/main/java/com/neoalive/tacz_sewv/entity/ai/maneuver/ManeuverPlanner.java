@@ -46,7 +46,7 @@ public final class ManeuverPlanner {
     private static final double GN_H = 1.0E-4;
     static final double TIE_EPS = 1.0E-9;
     private static final int MAX_CLEARANCE_CANDIDATES = 3;
-    private static final double[] SAMPLE_SPEEDS = {PLAN_SPEED_MIN, PLAN_SPEED_MAX};
+    static final double[] SAMPLE_SPEEDS = {PLAN_SPEED_MIN, PLAN_SPEED_MAX};
 
     public enum State { HOLD, ALIGN, STRAIGHT, ARC, MULTI_POINT }
 
@@ -137,7 +137,7 @@ public final class ManeuverPlanner {
     private record Cand(int order, int[] dirs, boolean[] left, double a1, double a2, double a3,
                         double score, double ticks, double ea, double el) {}
 
-    private static final class Tables {
+    static final class Tables {
         final Table[] byStart = new Table[3];
 
         Tables(Input in, double v) {
@@ -287,7 +287,7 @@ public final class ManeuverPlanner {
     }
 
     /** Compose one segment onto pose {@code p}. */
-    private static boolean advance(double[] p, Table t, double sweep, int dir, boolean bowLeft) {
+    static boolean advance(double[] p, Table t, double sweep, int dir, boolean bowLeft) {
         double[] e = WheelTurnModel.segmentEnd(t, sweep, dir < 0, bowLeft);
         if (e == null) return false;
         double c = StrictMath.cos(p[2]);
@@ -373,39 +373,50 @@ public final class ManeuverPlanner {
     public static double[][][] worldSamples(Input in, Maneuver m) {
         int segs = m.dirs().length;
         double[][][] out = new double[SAMPLE_SPEEDS.length * segs][][];
-        // left = (fz, -fx): positive l is the side signedAngleTo calls positive
-        double lx = in.fz;
-        double lz = -in.fx;
         for (int sp = 0; sp < SAMPLE_SPEEDS.length; sp++) {
             Tables t = new Tables(in, SAMPLE_SPEEDS[sp]);
             double[] p = {0.0, 0.0, 0.0, 0.0};
             for (int i = 0; i < segs; i++) {
-                Table table = t.forSegment(m.dirs(), m.left(), i);
+                Table table = m.tight() ? t.byStart[Start.SAME.ordinal()] : t.forSegment(m.dirs(), m.left(), i);
                 boolean reverse = m.dirs()[i] < 0;
-                double[][] local = WheelTurnModel.segmentSamples(table, m.sweep()[i], reverse, m.left()[i]);
-                if (local == null) return null;
-                double c = StrictMath.cos(p[2]);
-                double s = StrictMath.sin(p[2]);
-                int n = m.sweep()[i] == 0.0 ? 0 : local[0].length;
-                double[] wx = new double[n];
-                double[] wz = new double[n];
-                double[] hx = new double[n];
-                double[] hz = new double[n];
-                for (int k = 0; k < n; k++) {
-                    double a = p[0] + c * local[0][k] - s * local[1][k];
-                    double l = p[1] + s * local[0][k] + c * local[1][k];
-                    double psi = p[2] + local[2][k];
-                    wx[k] = in.x + a * in.fx + l * lx;
-                    wz[k] = in.z + a * in.fz + l * lz;
-                    double ch = StrictMath.cos(psi);
-                    double sh = StrictMath.sin(psi);
-                    hx[k] = ch * in.fx + sh * lx;
-                    hz[k] = ch * in.fz + sh * lz;
-                }
-                out[sp * segs + i] = new double[][] {wx, wz, hx, hz};
+                double[][] world = segmentWorldSamples(in, table, p, m.sweep()[i], reverse, m.left()[i]);
+                if (world == null) return null;
+                out[sp * segs + i] = world;
                 if (!advance(p, table, m.sweep()[i], m.dirs()[i], m.left()[i])) return null;
             }
         }
         return out;
+    }
+
+    /**
+     * One segment's clearance samples in world space, {@code {x[], z[], hx[], hz[]}}, starting from the local pose
+     * {@code p} ({@code a, l, psi}). Null if the sweep is unreachable. A zero sweep has no samples.
+     */
+    static double[][] segmentWorldSamples(Input in, Table table, double[] p, double sweep, boolean reverse,
+                                          boolean bowLeft) {
+        double[][] local = WheelTurnModel.segmentSamples(table, sweep, reverse, bowLeft);
+        if (local == null) return null;
+        // left = (fz, -fx): positive l is the side signedAngleTo calls positive
+        double lx = in.fz;
+        double lz = -in.fx;
+        double c = StrictMath.cos(p[2]);
+        double s = StrictMath.sin(p[2]);
+        int n = sweep == 0.0 ? 0 : local[0].length;
+        double[] wx = new double[n];
+        double[] wz = new double[n];
+        double[] hx = new double[n];
+        double[] hz = new double[n];
+        for (int k = 0; k < n; k++) {
+            double a = p[0] + c * local[0][k] - s * local[1][k];
+            double l = p[1] + s * local[0][k] + c * local[1][k];
+            double psi = p[2] + local[2][k];
+            wx[k] = in.x + a * in.fx + l * lx;
+            wz[k] = in.z + a * in.fz + l * lz;
+            double ch = StrictMath.cos(psi);
+            double sh = StrictMath.sin(psi);
+            hx[k] = ch * in.fx + sh * lx;
+            hz[k] = ch * in.fz + sh * lz;
+        }
+        return new double[][] {wx, wz, hx, hz};
     }
 }

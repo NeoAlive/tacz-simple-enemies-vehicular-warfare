@@ -443,7 +443,9 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
             node.costMalus += OFF_ROAD_PENALTY;
         }
         node.costMalus += peerSpacingMalus(node);
+        long tr0 = System.nanoTime();
         node.costMalus += turnRoomMalus(node);
+        PathingPerf.turnRoomNanos += System.nanoTime() - tr0;
         if (this.mob != null && this.mob.level() instanceof net.minecraft.server.level.ServerLevel server) {
             double cx = node.x + this.entityWidth * 0.5;
             double cz = node.z + this.entityDepth * 0.5;
@@ -513,9 +515,11 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
     }
 
     /**
-     * Blocked columns in the ring between the width footprint and the hull-length square around the node's hull
-     * centre. A column counts when the cell one above the node's floor is impassable, so a wall or a house counts
-     * and a gentle slope does not.
+     * Blocked share of the ring between the width footprint and the hull-length square around the node's hull centre,
+     * sampled rather than counted: the outer square's 8 corner and mid-side points first (open ground stops there),
+     * then 16 points evenly round that square. A column counts when the cell one above the node's floor is
+     * impassable, so a wall or a house counts and a gentle slope does not. Every accepted node pays this, so it
+     * reads at most 16 columns instead of the whole ring (56 for a Leopard).
      */
     private float turnRoomMalus(Node node) {
         int k = this.shift;
@@ -524,17 +528,36 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
         int cx = node.x + k;
         int cz = node.z + k;
         int y = node.y + 1;
-        int blocked = 0;
-        int ring = 0;
-        for (int dx = -kt; dx <= kt; dx++) {
-            for (int dz = -kt; dz <= kt; dz++) {
-                if (Math.abs(dx) <= k && Math.abs(dz) <= k) continue;
-                ring++;
-                if (turnColumnBlocked(cx + dx, y, cz + dz)) blocked++;
+        boolean any = false;
+        for (int[] o : OUTER_8) {
+            if (turnColumnBlocked(cx + o[0] * kt, y, cz + o[1] * kt)) {
+                any = true;
+                break;
             }
         }
-        return GroundMobility.turnRoomMalus(blocked, ring);
+        if (!any) return 0.0F;
+        int side = 2 * kt;
+        int blocked = 0;
+        for (int i = 0; i < RING_SAMPLES; i++) {
+            // walk the outer square's perimeter (length 4 * side) in RING_SAMPLES even steps
+            int t = (int) ((long) i * 4 * side / RING_SAMPLES);
+            int leg = t / side;
+            int along = t % side;
+            int dx;
+            int dz;
+            switch (leg) {
+                case 0 -> { dx = -kt + along; dz = -kt; }
+                case 1 -> { dx = kt; dz = -kt + along; }
+                case 2 -> { dx = kt - along; dz = kt; }
+                default -> { dx = -kt; dz = kt - along; }
+            }
+            if (turnColumnBlocked(cx + dx, y, cz + dz)) blocked++;
+        }
+        return GroundMobility.turnRoomMalus(blocked, RING_SAMPLES);
     }
+
+    private static final int RING_SAMPLES = 16;
+    private static final int[][] OUTER_8 = {{-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}};
 
     private boolean turnColumnBlocked(int x, int y, int z) {
         long key = BlockPos.asLong(x, y, z);

@@ -106,6 +106,9 @@ public final class GroundTerrainSensor extends TerrainSensor {
     private int hullTop = 1;
     /** Real hull extents ({@link HullDims}), not the entity box: probes start at the bow or stern. */
     private HullDims dims = HullDims.square(1.0, 1.0);
+    /** {@link #refreshDims} re-reads at most this often: a hull's size does not change, only its first read can. */
+    private static final long DIMS_REFRESH_TICKS = 20;
+    private long dimsCheckAt = Long.MIN_VALUE;
 
     private long lastBlockedDiagTick = Long.MIN_VALUE;
     private long lastSteerDiagTick = Long.MIN_VALUE;
@@ -201,6 +204,8 @@ public final class GroundTerrainSensor extends TerrainSensor {
         this.selfFoot = VehicleOrca.Footprint.round(dims.halfWidth());
         this.peerScanTick = Long.MIN_VALUE;
         for (int i = 0; i < N; i++) this.slotCenterProbes[i] = null;
+        for (ClearMemo m : this.clearMemo) m.tick = Long.MIN_VALUE;
+        this.dimsCheckAt = Long.MIN_VALUE;
     }
 
     /**
@@ -428,6 +433,50 @@ public final class GroundTerrainSensor extends TerrainSensor {
     @Override
     public boolean headingClear(Vec3 dir, double distance) {
         ensureCenter();
+        long now = this.unit.level().getGameTime();
+        int bin = (int) Math.round(Math.atan2(dir.z, dir.x) / CLEAR_MEMO_BIN_RAD);
+        for (ClearMemo m : this.clearMemo) {
+            if (m.tick == now && m.bin == bin && m.distance == distance && m.legacy == this.legacyWalls) {
+                this.lastStepDelta = m.stepDelta;
+                this.lastWaterDepth = m.waterDepth;
+                return m.clear;
+            }
+        }
+        boolean clear = headingClearProbe(dir, distance);
+        ClearMemo slot = this.clearMemo[this.clearMemoNext];
+        this.clearMemoNext = (this.clearMemoNext + 1) % this.clearMemo.length;
+        slot.tick = now;
+        slot.bin = bin;
+        slot.distance = distance;
+        slot.legacy = this.legacyWalls;
+        slot.clear = clear;
+        slot.stepDelta = this.lastStepDelta;
+        slot.waterDepth = this.lastWaterDepth;
+        return clear;
+    }
+
+    /**
+     * One {@link #headingClear} answer, kept for the rest of the tick. Several callers ask the same thing within one
+     * tick (the stern from five recovery paths and the gearbox; the facing and the fan short-circuit), and each
+     * answer is a full-width walk. Keyed by game tick, a {@link #CLEAR_MEMO_BIN_RAD} direction bin, the distance and
+     * the wall rule, so a new tick, a different heading or the escape toggling always probes afresh.
+     */
+    private static final class ClearMemo {
+        long tick = Long.MIN_VALUE;
+        int bin;
+        double distance;
+        boolean legacy;
+        boolean clear;
+        double stepDelta;
+        int waterDepth;
+    }
+
+    private static final double CLEAR_MEMO_BIN_RAD = Math.toRadians(2.0);
+    private final ClearMemo[] clearMemo = {new ClearMemo(), new ClearMemo(), new ClearMemo(), new ClearMemo(),
+            new ClearMemo(), new ClearMemo()};
+    private int clearMemoNext;
+
+    private boolean headingClearProbe(Vec3 dir, double distance) {
         // Width-validated (beam), not a bare centerline probe: this answers "is it safe to move
         // the FULL HULL this way" for retreat/reverse and the forward-translate gate alike, and a
         // centerline-only check let a hull back along a narrow shoreline where the middle line
@@ -458,13 +507,26 @@ public final class GroundTerrainSensor extends TerrainSensor {
      * walked again here at beam density.
      */
     private Probe probeHeadingBeam(Vec3 dir, double distance, Probe centerline) {
+        long t0 = System.nanoTime();
+        try {
+            return probeHeadingBeamTimed(dir, distance, centerline);
+        } finally {
+            PathingPerf.beamNanos += System.nanoTime() - t0;
+            PathingPerf.beamCalls++;
+        }
+    }
+
+    private Probe probeHeadingBeamTimed(Vec3 dir, double distance, Probe centerline) {
         double half = this.dims.halfWidth();
         Vec3 side = sideOf(dir);
         Probe p = centerline != null ? copyProbe(centerline) : new Probe();
         if (p.hard >= GroundMobility.HARD_CAP) return finishProbe(dir, p);
+        obstacles(distance);
+        double reach = reachAlong(dir);
+        List<AABB> allies = alliesNear(dir, side, -half, half, reach - 0.5, reach + distance);
         int perSide = Math.max(1, Mth.ceil(half / BEAM_SPACING));
         for (int i = -perSide; i <= perSide; i++) {
-            Probe sample = probeLine(dir, half * i / perSide, distance, side, BEAM_SPACING);
+            Probe sample = probeLine(dir, half * i / perSide, distance, side, BEAM_SPACING, reach, allies);
             if (sample.hard >= GroundMobility.HARD_CAP) {
                 return finishProbe(dir, sample);
             }
@@ -499,26 +561,43 @@ public final class GroundTerrainSensor extends TerrainSensor {
     }
 
     private Probe probeLine(Vec3 dir, double lateral, double distance, Vec3 side) {
-        return probeLine(dir, lateral, distance, side, 1.0);
+        obstacles(distance);
+        double reach = reachAlong(dir);
+        List<AABB> allies = alliesNear(dir, side, lateral, lateral, reach - 0.5, reach + distance);
+        return probeLine(dir, lateral, distance, side, 1.0, reach, allies);
     }
 
     /**
      * One line from the hull's own edge along {@code dir}: the bow when the heading is ahead of the facing, the
      * stern when behind. The hull is modelled lying along the heading, which is how it will travel it.
      */
-    private Probe probeLine(Vec3 dir, double lateral, double distance, Vec3 side, double step) {
+    private Probe probeLine(Vec3 dir, double lateral, double distance, Vec3 side, double step, double reach,
+                            List<AABB> allies) {
         Level level = this.unit.level();
         double startX = this.vehicle.getX();
         double startZ = this.vehicle.getZ();
-        double reach = reachAlong(dir);
-        obstacles(distance);
         double seed = GroundMobility.lineSeedDistance(reach);
         Walk w = new Walk(trackFloor(level, startX + dir.x * seed + side.x * lateral,
-                startZ + dir.z * seed + side.z * lateral));
+                startZ + dir.z * seed + side.z * lateral), allies);
 
+        int lastCx = Integer.MIN_VALUE;
+        int lastCz = Integer.MIN_VALUE;
         for (double d = reach + step * 0.5; d <= reach + distance; d += step) {
             double sampleX = startX + dir.x * d + side.x * lateral;
             double sampleZ = startZ + dir.z * d + side.z * lateral;
+            int cx = Mth.floor(sampleX);
+            int cz = Mth.floor(sampleZ);
+            if (cx == lastCx && cz == lastCz) {
+                // Same column as the last sample: footing, step, water and grade cannot change, only the ally test.
+                if (!allies.isEmpty() && isBlockedByHull(allies, sampleX, sampleZ)) {
+                    w.out.hard = 1.0F;
+                    w.out.reason = "ally";
+                    return w.out;
+                }
+                continue;
+            }
+            lastCx = cx;
+            lastCz = cz;
             if (sampleStep(w, level, sampleX, sampleZ)) return w.out;
         }
         return w.out;
@@ -543,12 +622,52 @@ public final class GroundTerrainSensor extends TerrainSensor {
     private static final class Walk {
         final Probe out = new Probe();
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        /** Ally feet boxes near this walk only (prefiltered once per check). */
+        final List<AABB> allies;
         double floor;
         boolean crossedDrop;
 
-        Walk(double startFloor) {
+        Walk(double startFloor, List<AABB> allies) {
             this.floor = startFloor;
+            this.allies = allies;
         }
+    }
+
+    /**
+     * Ally boxes that can touch a corridor: {@code dir} from {@code d0} to {@code d1} past the hull centre, lateral
+     * {@code lat0..lat1}. One pass per check, so each sample tests only these (usually none).
+     */
+    private List<AABB> alliesNear(Vec3 dir, Vec3 side, double lat0, double lat1, double d0, double d1) {
+        List<AABB> all = this.allyFootObstacles;
+        if (all.isEmpty()) return all;
+        double cx = this.vehicle.getX();
+        double cz = this.vehicle.getZ();
+        double minX = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double minZ = Double.POSITIVE_INFINITY;
+        double maxZ = Double.NEGATIVE_INFINITY;
+        for (double d : new double[] {d0, d1}) {
+            for (double lat : new double[] {lat0, lat1}) {
+                double x = cx + dir.x * d + side.x * lat;
+                double z = cz + dir.z * d + side.z * lat;
+                minX = Math.min(minX, x);
+                maxX = Math.max(maxX, x);
+                minZ = Math.min(minZ, z);
+                maxZ = Math.max(maxZ, z);
+            }
+        }
+        return alliesIn(minX, minZ, maxX, maxZ);
+    }
+
+    private List<AABB> alliesIn(double minX, double minZ, double maxX, double maxZ) {
+        List<AABB> all = this.allyFootObstacles;
+        List<AABB> near = null;
+        for (AABB box : all) {
+            if (box.maxX < minX || box.minX > maxX || box.maxZ < minZ || box.minZ > maxZ) continue;
+            if (near == null) near = new java.util.ArrayList<>(2);
+            near.add(box);
+        }
+        return near == null ? List.of() : near;
     }
 
     /**
@@ -557,8 +676,10 @@ public final class GroundTerrainSensor extends TerrainSensor {
      * here. True when the walk is hard-blocked ({@code w.out} then says why).
      */
     private boolean sampleStep(Walk w, Level level, double sampleX, double sampleZ) {
+        PathingPerf.sensorSamples++;
+        PathingPerf.allyTests += w.allies.size();
         Probe out = w.out;
-        if (isBlockedByHull(this.allyFootObstacles, sampleX, sampleZ)) {
+        if (!w.allies.isEmpty() && isBlockedByHull(w.allies, sampleX, sampleZ)) {
             out.hard = 1.0F;
             out.reason = "ally";
             return true;
@@ -646,6 +767,16 @@ public final class GroundTerrainSensor extends TerrainSensor {
      * (staler peers, wrecks under 1.5 blocks drop out).
      */
     public boolean sweepClear(double[] x, double[] z, double[] hx, double[] hz, boolean reverse) {
+        long t0 = System.nanoTime();
+        try {
+            return sweepClearTimed(x, z, hx, hz, reverse);
+        } finally {
+            PathingPerf.sweepNanos += System.nanoTime() - t0;
+            PathingPerf.sweepCalls++;
+        }
+    }
+
+    private boolean sweepClearTimed(double[] x, double[] z, double[] hx, double[] hz, boolean reverse) {
         if (x.length == 0) return true;
         ensureCenter();
         Level level = this.unit.level();
@@ -658,13 +789,25 @@ public final class GroundTerrainSensor extends TerrainSensor {
             reach = Math.max(reach, Math.sqrt(dx * dx + dz * dz));
         }
         obstacles(reach + edge);
+        double pad = edge + half + 1.0;
+        double minX = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double minZ = Double.POSITIVE_INFINITY;
+        double maxZ = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < x.length; i++) {
+            minX = Math.min(minX, x[i]);
+            maxX = Math.max(maxX, x[i]);
+            minZ = Math.min(minZ, z[i]);
+            maxZ = Math.max(maxZ, z[i]);
+        }
+        List<AABB> allies = alliesIn(minX - pad, minZ - pad, maxX + pad, maxZ + pad);
         double lead = reverse ? -(edge + 0.5) : edge + 0.5;
         double seed = reverse ? -GroundMobility.lineSeedDistance(edge) : GroundMobility.lineSeedDistance(edge);
         int perSide = Math.max(1, Mth.ceil(half / BEAM_SPACING));
         for (int k = -perSide; k <= perSide; k++) {
             double lat = half * k / perSide;
             Walk w = new Walk(trackFloor(level, x[0] + hx[0] * seed - hz[0] * lat,
-                    z[0] + hz[0] * seed + hx[0] * lat));
+                    z[0] + hz[0] * seed + hx[0] * lat), allies);
             for (int i = 0; i < x.length; i++) {
                 // side = (-hz, hx), as sideOf
                 double sx = x[i] + hx[i] * lead - hz[i] * lat;
@@ -824,6 +967,11 @@ public final class GroundTerrainSensor extends TerrainSensor {
      * soon as it is there. Columns are measured up to {@link #hullTop}, so a size change drops them.
      */
     private void refreshDims() {
+        long tick = this.unit.level().getGameTime();
+        if (this.dimsCheckAt != Long.MIN_VALUE && tick >= this.dimsCheckAt && tick - this.dimsCheckAt < DIMS_REFRESH_TICKS) {
+            return;
+        }
+        this.dimsCheckAt = tick;
         HullDims now = HullDims.of(this.vehicle);
         if (now.equals(this.dims)) return;
         this.dims = now;

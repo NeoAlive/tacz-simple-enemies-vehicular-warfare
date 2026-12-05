@@ -12,6 +12,7 @@ import net.minecraft.world.entity.Entity;
 import org.joml.Vector3d;
 
 import com.neoalive.tacz_sewv.compat.lv.LvCompat;
+import com.neoalive.tacz_sewv.debug.PathingPerf;
 import com.neoalive.tacz_sewv.entity.ai.core.HullProfile;
 
 /**
@@ -47,6 +48,7 @@ public record HullDims(double halfWidth, double bow, double stern, double top) {
     }
 
     public static HullDims of(Entity hull) {
+        PathingPerf.dimsLookups++;
         HullProfile p = LvCompat.profileOf(hull);
         if (p != null) return square(p.width() * 0.5, p.height());
         HullDims cached = CACHE.get(hull);

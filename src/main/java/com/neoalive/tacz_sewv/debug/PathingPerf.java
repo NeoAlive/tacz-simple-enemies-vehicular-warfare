@@ -45,6 +45,22 @@ public final class PathingPerf {
     /** K-point searches ({@code KPointPlanner}), run when the three-point search found nothing. */
     public static long kpointNanos;
     public static int kpointCalls;
+    /** Full-width sensor checks ({@code probeHeadingBeam}: headingClear and fan winners). Overlaps fanNanos. */
+    public static long beamNanos;
+    public static int beamCalls;
+    /** Every sensor sample step, any probe. */
+    public static long sensorSamples;
+    /** Ally foot boxes tested across all samples. */
+    public static long allyTests;
+    /** Swept clearance checks ({@code sweepClear}) for planned maneuvers. */
+    public static long sweepNanos;
+    public static int sweepCalls;
+    /** Evaluator turn-room ring, inside pathNanos. */
+    public static long turnRoomNanos;
+    /** {@code HullDims.of} calls. */
+    public static long dimsLookups;
+    /** Ground drive ticks ({@code VehicleDriver.navigateTo}): the per-hull-tick denominator. */
+    public static long driveTicks;
     /** Gear decisions ({@code GearChoice}) and how many of them chose reverse. */
     public static long gearNanos;
     public static int gearCalls;
@@ -56,7 +72,8 @@ public final class PathingPerf {
         String s = String.format(
                 "pathing fan=%.2fms/%d refills=%d path=%.2fms/%d partial=%d wedge=%d deferred=%d restored=%d slotFlips=%d pathFlips=%d "
                         + "colCache=%d/%d gradeCache=%d/%d gradeSkip=%d cellCache=%d/%d"
-                        + " | trees=%.2fms/%d sectionsSkipped=%d | cover=%.2fms/%d chunks | pods=%.2fms/%d refreshes | maneuver=%.2fms/%d kpoint=%.2fms/%d | gear=%.3fms/%d rev=%d",
+                        + " | trees=%.2fms/%d sectionsSkipped=%d | cover=%.2fms/%d chunks | pods=%.2fms/%d refreshes | maneuver=%.2fms/%d kpoint=%.2fms/%d | gear=%.3fms/%d rev=%d"
+                        + " | sensor beam=%.2fms/%d samples=%d ally=%d sweep=%.2fms/%d turnRoom=%.2fms dims=%d driveTicks=%d",
                 fanNanos / 1.0e6, fanCalls, fanRefills, pathNanos / 1.0e6, pathCalls, pathPartial, wedgeEscapes, pathDeferred, pathRestored, slotFlips, pathFlips,
                 columnCacheHits, columnCacheHits + columnCacheMisses,
                 gradeCacheHits, gradeCacheHits + gradeCacheMisses, gradeSkipped,
@@ -64,10 +81,21 @@ public final class PathingPerf {
                 treeScanNanos / 1.0e6, treeScans, treeSectionsSkipped,
                 coverBakeNanos / 1.0e6, coverChunksBaked,
                 podQueryNanos / 1.0e6, podRefreshes, maneuverNanos / 1.0e6, maneuverCalls, kpointNanos / 1.0e6, kpointCalls,
-                gearNanos / 1.0e6, gearCalls, gearReverse);
+                gearNanos / 1.0e6, gearCalls, gearReverse,
+                beamNanos / 1.0e6, beamCalls, sensorSamples, allyTests, sweepNanos / 1.0e6, sweepCalls,
+                turnRoomNanos / 1.0e6, dimsLookups, driveTicks);
         fanNanos = 0;
         fanCalls = 0;
         fanRefills = 0;
+        beamNanos = 0;
+        beamCalls = 0;
+        sensorSamples = 0;
+        allyTests = 0;
+        sweepNanos = 0;
+        sweepCalls = 0;
+        turnRoomNanos = 0;
+        dimsLookups = 0;
+        driveTicks = 0;
         pathPartial = 0;
         wedgeEscapes = 0;
         pathNanos = 0;

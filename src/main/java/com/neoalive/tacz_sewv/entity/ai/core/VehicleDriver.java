@@ -244,6 +244,9 @@ public final class VehicleDriver {
     private HullProfile profile;
 
     private Path currentPath;
+    private static final long DIMS_REFRESH_TICKS = 20;
+    private HullDims dimsMemo;
+    private long dimsMemoAt;
     /** The route in hand is partial and walked to its end ({@link #getSteerTarget}): hold, do not ram. */
     private boolean atReachableLimit;
     private int pathRecalcCooldown;
@@ -361,6 +364,7 @@ public final class VehicleDriver {
 
     public void attach(VehicleEntity v) {
         if (this.sbw != v) forgetPath(); // a route kept over a goal stop belongs to the hull it was planned for
+        if (this.vehicle != v) this.dimsMemo = null;
         if (this.sbw != v || this.input == null) this.input = new SbwHullInput(v);
         this.vehicle = v;
         this.sbw = v;
@@ -371,7 +375,10 @@ public final class VehicleDriver {
     /** Drive a hull that is not an SBW {@code VehicleEntity}: steering through {@code in}, size
      * and mobility from {@code p}. SBW-only recovery hooks are skipped for it. */
     public void attach(Entity hull, HullInput in, HullProfile p) {
-        if (this.vehicle != hull) forgetPath();
+        if (this.vehicle != hull) {
+            forgetPath();
+            this.dimsMemo = null;
+        }
         this.vehicle = hull;
         this.sbw = null;
         this.input = in;
@@ -388,7 +395,17 @@ public final class VehicleDriver {
     }
 
     private double hullWidth() {
-        return HullDims.of(this.vehicle).width();
+        return dims().width();
+    }
+
+    /** {@link HullDims} for the attached hull, re-read at most every {@link #DIMS_REFRESH_TICKS}. */
+    private HullDims dims() {
+        long now = this.unit.level().getGameTime();
+        if (this.dimsMemo == null || now < this.dimsMemoAt || now - this.dimsMemoAt >= DIMS_REFRESH_TICKS) {
+            this.dimsMemo = HullDims.of(this.vehicle);
+            this.dimsMemoAt = now;
+        }
+        return this.dimsMemo;
     }
 
     /** Age the pathfinding throttles. Call once per game tick before any steering. */
@@ -408,6 +425,7 @@ public final class VehicleDriver {
      * which reset the turn ramp constantly and left the tank pivoting in place forever.
      */
     public void navigateTo(BlockPos dest, double distanceSq) {
+        PathingPerf.driveTicks++;
         // Route age counts driving ticks only: a hull parked for a while still holds a good route for a short
         // correction, and ageing it while parked forced a full search on every re-drive.
         this.pathAge++;
@@ -861,8 +879,8 @@ public final class VehicleDriver {
                         nextIndex(this.currentPath),
                         nodeCount(this.currentPath),
                         this.pathRecalcCooldown,
-                        HullDims.of(this.vehicle),
-                        GroundVehicleNodeEvaluator.footprintShift(this.vehicle));
+                        dims(),
+                        GroundMobility.footprintHalf(dims().halfWidth()));
             }
         }
 
@@ -915,7 +933,7 @@ public final class VehicleDriver {
     private boolean destWithinSearch(BlockPos pathDest) {
         double dx = pathDest.getX() + 0.5 - this.vehicle.getX();
         double dz = pathDest.getZ() + 0.5 - this.vehicle.getZ();
-        double inside = pathSearchRange() - HullDims.of(this.vehicle).halfLength() - 2.0;
+        double inside = pathSearchRange() - dims().halfLength() - 2.0;
         return dx * dx + dz * dz < inside * inside;
     }
 
@@ -1005,7 +1023,7 @@ public final class VehicleDriver {
             // Nodes are footprint corners: search to the corner whose footprint is centred on the target, then
             // move every node onto the hull centre, so everything downstream steers the centre where the search
             // cleared the footprint.
-            int k = GroundVehicleNodeEvaluator.footprintShift(this.vehicle);
+            int k = GroundMobility.footprintHalf(dims().halfWidth());
             // PathFinder.findPath() calls nodeEvaluator.prepare()/done() itself.
             Path path = this.pathFinder.findPath(
                     region, this.unit, Set.of(target.offset(-k, 0, -k)), range, 1, 1.0F);
@@ -1501,7 +1519,7 @@ public final class VehicleDriver {
     private Maneuver planKPoint(ManeuverPlanner.Input in, SweepCheck check) {
         long t0 = System.nanoTime();
         KPointPlanner.Result r = KPointPlanner.plan(in, check,
-                KPointPlanner.Limits.forHull(HullDims.of(this.vehicle).halfLength()));
+                KPointPlanner.Limits.forHull(dims().halfLength()));
         PathingPerf.kpointNanos += System.nanoTime() - t0;
         PathingPerf.kpointCalls++;
         if (SewvDiag.groundPathingVerbose()) {

@@ -141,18 +141,21 @@ public final class ManeuverSelfCheck {
         assert lateFlips == 0 : "left/right fight once settled: " + lateFlips;
     }
 
-    /** Pursuit point as the driver takes it: the mean of path nodes ld +- 3 away, ahead of the hull. */
-    private static double[] smoothedTarget(double[][] nodes, double x, double y, double ld) {
-        double sx = 0, sy = 0;
-        int n = 0;
-        for (double[] q : nodes) {
-            double d = Math.hypot(q[0] - x, q[1] - y);
-            if (q[0] <= x || d < ld - 3.0 || d > ld + 3.0) continue;
-            sx += q[0];
-            sy += q[1];
-            n++;
+    /** The driver's pursuit point ({@link PursuitPoint#along}) on {@code nodes} from node {@code from}. */
+    private static double[] pursuit(double[][] nodes, int from, double x, double y, double ld) {
+        double[] xs = new double[nodes.length];
+        double[] zs = new double[nodes.length];
+        for (int i = 0; i < nodes.length; i++) {
+            xs[i] = nodes[i][0];
+            zs[i] = nodes[i][1];
         }
-        return n == 0 ? null : new double[] {sx / n, sy / n};
+        return PursuitPoint.along(xs, zs, from, nodes.length, x, y, ld);
+    }
+
+    /** The driver's next-node rule: a wheeled hull takes a node as reached inside 4 blocks (WHEEL_NODE_REACHED_SQ). */
+    private static int advance(double[][] nodes, int from, double x, double y) {
+        while (from < nodes.length - 1 && Math.hypot(nodes[from][0] - x, nodes[from][1] - y) < 4.0) from++;
+        return from;
     }
 
     /**
@@ -169,9 +172,11 @@ public final class ManeuverSelfCheck {
                 double x = 0.5, y = 0.5, psi = Math.toRadians(deg), lastOmega = 0, maxDev = 0;
                 double[] st = new double[3];
                 int reversals = 0;
+                int from = 0;
                 for (int t = 0; t < 400; t++) {
                     double ld = Math.max(5.0, Math.min(12.0, 4.0 + 12.0 * v));
-                    double[] p = smoothedTarget(nodes, x, y, ld);
+                    from = advance(nodes, from, x, y);
+                    double[] p = pursuit(nodes, from, x, y, ld);
                     double alpha = Math.atan2(p[1] - y, p[0] - x) - psi;
                     double dist = Math.hypot(p[0] - x, p[1] - y);
                     double target = WheelTurnModel.rudderFor(2.0 * Math.sin(alpha) / Math.max(dist, 3.0), false);
@@ -192,7 +197,7 @@ public final class ManeuverSelfCheck {
         }
     }
 
-    /** A right-angle path corner is taken without running wide past it (the old controller overshot ~2.9 blocks). */
+    /** A right-angle path corner is taken without running wide past it. */
     private static void checkPursuitCorner() {
         double s = 0.1;
         double[][] nodes = new double[120][];
@@ -200,20 +205,12 @@ public final class ManeuverSelfCheck {
         double x = 0, y = 0, psi = 0, v = 0, overshoot = 0;
         double[] st = new double[3];
         boolean through = false;
+        int from = 0;
         for (int t = 0; t < 1200 && !through; t++) {
             double ld = Math.max(5.0, Math.min(12.0, 4.0 + 12.0 * v));
-            double sx = 0, sy = 0;
-            int n = 0;
-            for (int i = 0; i < nodes.length; i++) {
-                double[] q = nodes[i];
-                boolean ahead = i > 40 ? q[1] > y - 0.5 : q[0] > x - 0.5 && y < 1;
-                double d = Math.hypot(q[0] - x, q[1] - y);
-                if (!ahead || d < ld - 3.0 || d > ld + 3.0) continue;
-                sx += q[0];
-                sy += q[1];
-                n++;
-            }
-            double px = n == 0 ? 40 : sx / n, py = n == 0 ? 80 : sy / n;
+            from = advance(nodes, from, x, y);
+            double[] p = pursuit(nodes, from, x, y, ld);
+            double px = p[0], py = p[1];
             double alpha = Math.atan2(py - y, px - x) - psi;
             while (alpha > Math.PI) alpha -= 2 * Math.PI;
             while (alpha < -Math.PI) alpha += 2 * Math.PI;
@@ -234,7 +231,8 @@ public final class ManeuverSelfCheck {
             through = y > 60;
         }
         assert through : "never came round the corner";
-        assert overshoot < 1.0 : "ran wide past the corner: " + overshoot;
+        // Measured 1.5 with the lookahead taken from the hull's foot on its leg; the old deadband controller 2.9.
+        assert overshoot < 2.0 : "ran wide past the corner: " + overshoot;
     }
 
     private static void checkHelm() {

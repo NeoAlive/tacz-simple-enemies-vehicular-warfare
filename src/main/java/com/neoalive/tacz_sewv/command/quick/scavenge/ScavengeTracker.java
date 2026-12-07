@@ -27,6 +27,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.config.SewvConfig;
+import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
 import com.neoalive.tacz_sewv.invasion.PmcOwnerSupport;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.notify.HudNotify;
@@ -303,7 +304,7 @@ public final class ScavengeTracker {
 
     private static void dropWalk(PmcUnitEntity pmc) {
         if (pmc.getOrder() == OrderType.MOVE_TO_POSITION) {
-            pmc.setOrder(OrderType.FREE_FIRE);
+            OrderStandDown.toIdle(pmc);
             pmc.getNavigation().stop();
         }
     }

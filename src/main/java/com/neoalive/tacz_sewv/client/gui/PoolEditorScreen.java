@@ -83,6 +83,8 @@ public class PoolEditorScreen extends Screen {
     private final Map<TankFaction, Map<Category, List<String>>> defaults;
     private final List<String> catalog;
     private final Map<String, Integer> tags;
+    /** Role overrides being edited, id to {add, remove}; saved with the pools. */
+    private final Map<String, int[]> roleOverrides;
 
     private TankFaction faction = TankFaction.RU;
     private Category category = Category.GROUND;
@@ -115,12 +117,13 @@ public class PoolEditorScreen extends Screen {
 
     public PoolEditorScreen(Map<TankFaction, Map<Category, List<String>>> pools,
                             Map<TankFaction, Map<Category, List<String>>> defaults,
-                            List<String> catalog, Map<String, Integer> tags) {
+                            List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles) {
         super(Component.translatable("gui.tacz_sewv.pool.title"));
         this.pools = deepCopy(pools);
         this.defaults = deepCopy(defaults);
         this.catalog = List.copyOf(catalog);
         this.tags = Map.copyOf(tags);
+        this.roleOverrides = new java.util.TreeMap<>(roles);
 
         this.factionStrip = new TabStrip(50, i -> {
             this.faction = TankFaction.values()[i];
@@ -208,6 +211,7 @@ public class PoolEditorScreen extends Screen {
         // and hull class, checked against this pool the same way.
         String[] lv = LvCompat.describe(id);
         Integer mask = this.tags.get(id);
+        if (mask != null) mask = effectiveMask(id, mask);
         if (mask != null) {
             String name;
             String engineLabel;
@@ -367,15 +371,18 @@ public class PoolEditorScreen extends Screen {
         addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.add"), b -> addFromFilter())
                 .bounds(this.mainLeft + this.mainW - 84, addY, 84, 20).build(), "add"));
 
-        int bw = (this.mainW - 2 * 4) / 3;
+        int bw = (this.mainW - 3 * 4) / 4;
         addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.remove"), b -> removeSelected())
                 .bounds(this.mainLeft, buttonsY, bw, 20).build(), "remove"));
+        Button roles = tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.roles"), b -> openRoles())
+                .bounds(this.mainLeft + bw + 4, buttonsY, bw, 20).build(), "roles_edit");
+        addRenderableWidget(roles);
         addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.reset"), b -> resetCurrent())
-                .bounds(this.mainLeft + bw + 4, buttonsY, bw, 20).build(), "reset"));
+                .bounds(this.mainLeft + 2 * (bw + 4), buttonsY, bw, 20).build(), "reset"));
         addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.save"), b -> {
-            NetworkHandler.CHANNEL.sendToServer(new PacketUpdateVehiclePools(this.pools));
+            NetworkHandler.CHANNEL.sendToServer(new PacketUpdateVehiclePools(this.pools, this.roleOverrides));
             onClose();
-        }).bounds(this.mainLeft + 2 * (bw + 4), buttonsY, this.mainW - 2 * (bw + 4), 20).build(), "save"));
+        }).bounds(this.mainLeft + 3 * (bw + 4), buttonsY, this.mainW - 3 * (bw + 4), 20).build(), "save"));
 
         reloadCatalog();
         refreshCandidates();
@@ -511,6 +518,29 @@ public class PoolEditorScreen extends Screen {
             if (ResourceLocation.tryParse(typed) != null && typed.contains(":")) return typed;
         }
         return this.candidates.isEmpty() ? null : this.candidates.get(0);
+    }
+
+    /** The indexed mask with the role override being edited applied. */
+    private int effectiveMask(String id, int mask) {
+        int[] o = this.roleOverrides.get(id);
+        return o == null ? mask : VehicleTags.withOverride(mask, o[0], o[1]);
+    }
+
+    /** Role overrides for the selected row, on a small screen of its own; back here on Done. */
+    private void openRoles() {
+        List<String> pool = currentPool();
+        int sel = this.table.selected();
+        if (this.category.isItemPool() || sel < 0 || sel >= pool.size() || this.minecraft == null) return;
+        String id = pool.get(sel);
+        int[] o = this.roleOverrides.getOrDefault(id, new int[2]);
+        this.minecraft.setScreen(new PoolRoleScreen(this, id, this.tags.getOrDefault(id, 0), o, edited -> {
+            if (edited[0] == 0 && edited[1] == 0) {
+                this.roleOverrides.remove(id);
+            } else {
+                this.roleOverrides.put(id, edited);
+            }
+            this.infos.remove(id);
+        }));
     }
 
     private void removeSelected() {

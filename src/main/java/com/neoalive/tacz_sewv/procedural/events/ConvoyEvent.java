@@ -11,6 +11,7 @@ import com.neoalive.tacz_sewv.bridge.IEscort;
 import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.spawn.TankSpawner;
+import com.neoalive.tacz_sewv.util.VehicleTags;
 import com.neoalive.tacz_sewv.util.WorldVehiclePools;
 
 /**
@@ -72,9 +73,11 @@ public final class ConvoyEvent extends DynamicEvent {
             int offset = i * VEHICLE_SPACING * direction;
             BlockPos vehiclePos = alongX ? centerPos.offset(offset, 0, 0) : centerPos.offset(0, 0, offset);
             vehiclePos = TankSpawner.adjustHeight(level, vehiclePos);
-            // Ground only: a convoy is on the road; helicopters have their own event slots.
+            // Ground only: a convoy is on the road; helicopters have their own event slots. Fighting vehicles
+            // at the head and tail, transports between them, when the pool has them.
+            boolean end = i == 0 || i == desiredVehicles - 1;
             Entity vehicle = TankSpawner.spawnFromPool(level, vehiclePos, faction,
-                    WorldVehiclePools.Category.GROUND, null, null);
+                    WorldVehiclePools.Category.GROUND, null, null, end ? VehicleTags.Tag.IFV : VehicleTags.Tag.CARRIER);
             if (vehicle != null) {
                 spawnedVehicles++;
                 if (firstVehiclePos == null) {

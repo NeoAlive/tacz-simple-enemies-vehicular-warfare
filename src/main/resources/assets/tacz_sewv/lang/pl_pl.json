@@ -694,8 +694,8 @@
   "gui.tacz_sewv.wheel.desc.quick_move": "Zamknij koło i kliknij punkt w świecie. Jednostki idą tam i czekają na ciebie.",
   "gui.tacz_sewv.wheel.desc.quick_attack": "Zamknij koło i kliknij cel. Wszyscy z rozkazu kierują na niego ogień, aż padnie.",
   "gui.tacz_sewv.wheel.desc.quick_suppress": "Jednostki sypią ogniem w punkt pod celownikiem, żeby przycisnąć głowy, nawet gdy nikogo nie widać. Strzelcy w pojazdach dokładają z karabinów maszynowych.",
-  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "Ogień wstrzymany. Nikt nie strzela, dopóki nie powiesz, nawet pod ostrzałem. Przewiń, by ustawić czas, po którym wracają do swojego rozkazu.",
-  "gui.tacz_sewv.wheel.desc.quick_free_fire": "Ogień dowolny. Jednostki same wybierają cele i biją we wszystko wrogie, co widzą.",
+  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "Broń zabezpieczona. Nikt nie strzela, dopóki nie każesz, nawet pod ostrzałem. Rozkazy zostają bez zmian, więc mogą się przemieszczać bez strzelania. Przewiń, aby ustawić czas, po którym znów mogą strzelać.",
+  "gui.tacz_sewv.wheel.desc.quick_free_fire": "Ogień według uznania. Twoje jednostki same wybierają cele i atakują każdego wroga w zasięgu wzroku. Rozkazy zostają bez zmian; Anuluj usuwa rozkaz.",
   "gui.tacz_sewv.wheel.desc.escort": "Zamknij koło i kliknij pojazd. Piechota trzyma się go jako ochrona i walczy z boku.",
   "gui.tacz_sewv.wheel.desc.set_guard": "Zamknij koło i kliknij blok, żeby dać pojazdom posterunek. Będą tam trzymać, gdy odeślesz je z powrotem.",
   "gui.tacz_sewv.wheel.desc.reach_guard": "Pojazdy wracają na dany posterunek i go trzymają.",
@@ -2880,5 +2880,13 @@
   "message.tacz_sewv.heli.retrim.done": "skierowane na nowy pułap.",
   "message.tacz_sewv.heli.retrim.none": "brak maszyn w powietrzu.",
   "message.tacz_sewv.unload.done": "wysiadają z pojazdów.",
-  "message.tacz_sewv.unload.none": "brak żołnierzy w pojazdach naziemnych."
+  "message.tacz_sewv.unload.none": "brak żołnierzy w pojazdach naziemnych.",
+  "message.tacz_sewv.unload.afloat": "Pojazdy na wodzie (%s) nie mogą wysadzić żołnierzy, dopóki nie dotrą do brzegu.",
+  "command.tacz_sewv.spawn.bad_role": "Nieznana rola '%s'. Role: ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious.",
+  "gui.tacz_sewv.pool.roles": "Role",
+  "gui.tacz_sewv.pool.tip.roles_edit": "Popraw role wybranego wpisu (IFV, transporter, przeciwlotniczy...), gdy dane pojazdu się mylą. Zdarzenia proszące o rolę czytają poprawioną odpowiedź.",
+  "gui.tacz_sewv.pool.roles.title": "Role: %s",
+  "gui.tacz_sewv.pool.roles.auto": "Auto (%s)",
+  "gui.tacz_sewv.pool.roles.on": "Wymuszone tak",
+  "gui.tacz_sewv.pool.roles.off": "Wymuszone nie"
 }

@@ -301,13 +301,13 @@ public abstract class MixinPmcUnitEntity
     }
 
     /**
-     * SEM's target filter reads {@code isFireAllowed()} ({@code order != CEASE_FIRE}). A UNIT formation
-     * follower keeps its FORM_* order while its leader is under a cease-fire, so the posture it heard from the
-     * leader is folded in here — the same filter then stops it picking anyone.
+     * SEM's target filter reads {@code isFireAllowed()} ({@code order != CEASE_FIRE}). Cease Fire is a
+     * {@link com.neoalive.tacz_sewv.order.FireStance} now, not an order, so it is folded in here and the same
+     * filter stops the unit picking anyone.
      */
     @Inject(method = "isFireAllowed", at = @At("RETURN"), cancellable = true, remap = false)
     private void tacz_sewv$formationHoldFire(CallbackInfoReturnable<Boolean> cir) {
-        if (cir.getReturnValueZ() && ((IFormationMember) this).sewv$getFormationHoldFire()) {
+        if (cir.getReturnValueZ() && com.neoalive.tacz_sewv.order.FireStance.held((PmcUnitEntity) (Object) this)) {
             cir.setReturnValue(false);
         }
     }

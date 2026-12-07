@@ -27,6 +27,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.goal.VehicleTargetScanGoal;
+import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
 import com.neoalive.tacz_sewv.order.OrderReport;
 
 /**
@@ -139,7 +140,7 @@ public final class SignalTasks {
             } else {
                 t.batch.clear++;
             }
-            pmc.setOrder(OrderType.FREE_FIRE);
+            OrderStandDown.toIdle(pmc);
             if (pmc.getVehicle() == null) pmc.getNavigation().stop();
             t.batch.members--;
             it.remove();

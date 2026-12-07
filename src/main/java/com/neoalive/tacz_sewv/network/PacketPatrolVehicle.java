@@ -14,7 +14,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.network.NetworkEvent;
-import net.nekoyuni.SimpleEnemyMod.entity.ai.orders.OrderType;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import org.jetbrains.annotations.Nullable;
 
@@ -144,7 +143,7 @@ public class PacketPatrolVehicle {
                 OrderStandDown.clearForNewOrder(pmc, "PacketPatrolVehicle");
                 // Last order wins: an area task outranks the SEM order queue, so a stale
                 // MOVE_TO_POSITION left under it would spring back the moment the task ends.
-                pmc.setOrder(OrderType.FREE_FIRE);
+                OrderStandDown.toIdle(pmc);
                 if (search) {
                     PatrolSupport.beginSearch(pmc, origin, radius, i, crews.size());
                 } else {
@@ -185,7 +184,7 @@ public class PacketPatrolVehicle {
         int ordered = 0;
         for (PmcUnitEntity pmc : crews) {
             OrderStandDown.clearForNewOrder(pmc, "PacketPatrolVehicle.cruise");
-            pmc.setOrder(OrderType.FREE_FIRE);
+            OrderStandDown.toIdle(pmc);
             PatrolSupport.beginCruise(pmc, route);
             ordered++;
         }

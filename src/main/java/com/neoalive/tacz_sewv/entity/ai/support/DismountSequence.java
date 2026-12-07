@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.entity.ai.support;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 import javax.annotation.Nullable;
 
@@ -116,6 +117,12 @@ public final class DismountSequence {
      */
     public boolean begin(AbstractUnit driver, VehicleEntity hull, Set<Integer> crewSeats,
                          @Nullable LivingEntity target, boolean issueAt) {
+        return begin(driver, hull, crewSeats, target, issueAt, (h, rider) -> true);
+    }
+
+    /** As above, putting out only the riders {@code who} accepts (an ordered unload takes cargo seats only). */
+    public boolean begin(AbstractUnit driver, VehicleEntity hull, Set<Integer> crewSeats,
+                         @Nullable LivingEntity target, boolean issueAt, BiPredicate<VehicleEntity, Entity> who) {
         if (active()) return true;
         long now = driver.level().getGameTime();
         if (now < this.cooldownUntil) return false;
@@ -125,7 +132,7 @@ public final class DismountSequence {
         for (Entity passenger : hull.getPassengers()) {
             if (!(passenger instanceof AbstractUnit rider) || passenger == driver) continue;
             int seat = hull.getSeatIndex(rider);
-            if (seat < 0 || crewSeats.contains(seat)) continue;
+            if (seat < 0 || crewSeats.contains(seat) || !who.test(hull, rider)) continue;
             riders.add(new int[] {seat, rider.getId()});
         }
         if (riders.isEmpty()) {

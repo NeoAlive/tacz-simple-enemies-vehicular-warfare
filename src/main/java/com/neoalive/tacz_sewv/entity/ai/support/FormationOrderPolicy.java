@@ -51,18 +51,6 @@ public final class FormationOrderPolicy {
         };
     }
 
-    /**
-     * The fire posture an order sets on a UNIT formation's followers, who keep their formation order and so
-     * never see CEASE_FIRE themselves: TRUE to hold fire, FALSE to fire freely, null to leave it as it is.
-     */
-    public static Boolean followerHoldFire(OrderType order) {
-        return switch (order) {
-            case CEASE_FIRE -> Boolean.TRUE;
-            case FREE_FIRE -> Boolean.FALSE;
-            default -> null;
-        };
-    }
-
     /** Whether an order the leader takes also turns the formation to face along the leader's new course. */
     public static boolean reheads(OrderType order) {
         return order == OrderType.MOVE_TO_POSITION;

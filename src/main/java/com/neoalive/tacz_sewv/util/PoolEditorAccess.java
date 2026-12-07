@@ -59,7 +59,7 @@ public final class PoolEditorAccess {
         NetworkHandler.CHANNEL.send(
                 PacketDistributor.PLAYER.with(() -> player),
                 new PacketOpenPoolEditor(snapshot, defaults, catalog,
-                        VehicleIndex.tags(player.serverLevel(), indexed)));
+                        VehicleIndex.tags(player.serverLevel(), indexed), data.roleOverrides()));
         return 1;
     }
 

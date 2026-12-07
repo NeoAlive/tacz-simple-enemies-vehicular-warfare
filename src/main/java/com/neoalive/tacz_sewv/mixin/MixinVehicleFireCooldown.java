@@ -31,7 +31,6 @@ import com.neoalive.tacz_sewv.entity.ai.navigation.VehiclePathObstacles;
 import com.neoalive.tacz_sewv.entity.ai.sensor.Acquisition;
 import com.neoalive.tacz_sewv.entity.ai.support.FireHesitation;
 import com.neoalive.tacz_sewv.entity.ai.support.FireRhythm;
-import com.neoalive.tacz_sewv.entity.ai.support.FormationSubjects;
 import com.neoalive.tacz_sewv.entity.ai.support.TowRecoverySupport;
 import com.neoalive.tacz_sewv.entity.ai.suppression.SuppressionBus;
 import com.neoalive.tacz_sewv.entity.ai.utility.TacticalPosture;
@@ -112,7 +111,7 @@ public abstract class MixinVehicleFireCooldown implements IAiFireTracker {
             return true;
         }
 
-        if (living instanceof PmcUnitEntity pmc && FormationSubjects.ceaseFire(pmc)) {
+        if (living instanceof PmcUnitEntity pmc && com.neoalive.tacz_sewv.order.FireStance.held(pmc)) {
             return true;
         }
 
@@ -264,7 +263,7 @@ public abstract class MixinVehicleFireCooldown implements IAiFireTracker {
             return;
         }
 
-        if (living instanceof PmcUnitEntity pmc && FormationSubjects.ceaseFire(pmc)) {
+        if (living instanceof PmcUnitEntity pmc && com.neoalive.tacz_sewv.order.FireStance.held(pmc)) {
             ci.cancel();
             return;
         }

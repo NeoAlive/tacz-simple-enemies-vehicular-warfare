@@ -41,6 +41,21 @@ public final class VehicleTags {
         return (mask & t.bit()) != 0;
     }
 
+    /** Every role bit: the tags a pool entry's override may set or clear. Hull class is the data's and never overridden. */
+    public static int roleBits() {
+        int m = 0;
+        for (Tag t : Tag.values()) {
+            if (!t.hullClass()) m |= t.bit();
+        }
+        return m;
+    }
+
+    /** {@code mask} with an entry's role override applied: {@code add} forced on, {@code remove} forced off, roles only. */
+    public static int withOverride(int mask, int add, int remove) {
+        int roles = roleBits();
+        return (mask & ~(remove & roles)) | (add & roles);
+    }
+
     /**
      * The hull class bits. {@code tube} is a seatless indirect fire weapon by class (SBW mortar,
      * Type 63), which the mortar pool accepts whatever its engine data says. 0 = unknown.

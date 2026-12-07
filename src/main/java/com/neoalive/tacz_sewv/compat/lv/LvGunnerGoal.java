@@ -32,7 +32,6 @@ import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons.TargetCategory;
-import com.neoalive.tacz_sewv.entity.ai.support.FormationSubjects;
 
 /**
  * Lays and fires the weapon station of whichever LV seat this unit sits in — the turret on seat 0
@@ -189,7 +188,7 @@ final class LvGunnerGoal extends Goal {
 
     private boolean mayFire() {
         if (this.unit.level().getGameTime() < this.nextShotTime) return false;
-        return !(this.unit instanceof PmcUnitEntity pmc && FormationSubjects.ceaseFire(pmc));
+        return !(this.unit instanceof PmcUnitEntity pmc && com.neoalive.tacz_sewv.order.FireStance.held(pmc));
     }
 
     private static boolean laid(WeaponUnit unit) {

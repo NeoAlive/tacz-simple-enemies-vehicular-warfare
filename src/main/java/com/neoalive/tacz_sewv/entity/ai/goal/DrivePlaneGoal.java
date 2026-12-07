@@ -1448,7 +1448,7 @@ public class DrivePlaneGoal extends Goal {
                 || order == OrderType.FORM_WEDGE
                 || order == OrderType.FORM_COLUMN
                 || order == OrderType.HOLD_POSITION
-                || order == OrderType.CEASE_FIRE;
+                || com.neoalive.tacz_sewv.order.FireStance.held(pmc);
     }
 
     // --- Takeoff ------------------------------------------------------------------------------

@@ -1401,6 +1401,24 @@ public class SewvCommand {
         SpawnDeny.clear();
         ServerLevel level = source.getLevel();
 
+        // role:<tag> asks for any pool entry with that role (the pool's own fallback applies) instead of an id.
+        com.neoalive.tacz_sewv.util.VehicleTags.Tag role = null;
+        if (vehicleId != null && vehicleId.startsWith("role:")) {
+            String name = vehicleId.substring(5).trim().toUpperCase(java.util.Locale.ROOT);
+            try {
+                role = com.neoalive.tacz_sewv.util.VehicleTags.Tag.valueOf(name);
+            } catch (IllegalArgumentException e) {
+                role = null;
+            }
+            if (role == null || role.hullClass()) {
+                source.sendFailure(Component.translatable("command.tacz_sewv.spawn.bad_role", vehicleId.substring(5)));
+                return 0;
+            }
+            vehicleId = null;
+        }
+        final com.neoalive.tacz_sewv.util.VehicleTags.Tag wanted = role;
+        final String pickedId = vehicleId;
+
         // A specific id is only honored if the world pool actually contains it — catch
         // it here so the operator gets a clear reason rather than the generic failure.
         if (vehicleId != null && !pool.apply(faction, level).contains(vehicleId)) {
@@ -1424,7 +1442,7 @@ public class SewvCommand {
                 : BlockPos.containing(source.getPosition());
         // Through the pool: an SBW id or a Limitless Vehicles id, whichever the pool entry is.
         net.minecraft.world.entity.Entity hull = com.neoalive.tacz_sewv.spawn.SupportSpawner.withoutCompanions(
-                () -> TankSpawner.spawnFromPool(level, pos, faction, spawner, ownerId, vehicleId));
+                () -> TankSpawner.spawnFromPool(level, pos, faction, spawner, ownerId, pickedId, wanted));
 
         if (hull == null) return failSpawn(source);
         if (hull instanceof VehicleEntity sbwHull) VehicleDrops.markCrewAndHull(sbwHull);

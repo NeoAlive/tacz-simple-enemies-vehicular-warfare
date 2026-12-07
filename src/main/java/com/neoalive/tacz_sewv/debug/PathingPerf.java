@@ -71,6 +71,10 @@ public final class PathingPerf {
     public static int helmExhausted;
     public static int shiftBrakes;
     public static int segmentContacts;
+    /** Route straightening: time, routes, nodes dropped. */
+    public static long straightenNanos;
+    public static int straightenCalls;
+    public static int straightenDropped;
 
     private PathingPerf() {}
 
@@ -80,6 +84,7 @@ public final class PathingPerf {
                         + "colCache=%d/%d gradeCache=%d/%d gradeSkip=%d cellCache=%d/%d"
                         + " | trees=%.2fms/%d sectionsSkipped=%d | cover=%.2fms/%d chunks | pods=%.2fms/%d refreshes | maneuver=%.2fms/%d kpoint=%.2fms/%d | gear=%.3fms/%d rev=%d"
                         + " | helm grant=%d refuse=%d exhausted=%d brakes=%d contacts=%d"
+                        + " | straighten=%.2fms/%d dropped=%d"
                         + " | sensor beam=%.2fms/%d samples=%d ally=%d sweep=%.2fms/%d turnRoom=%.2fms dims=%d driveTicks=%d",
                 fanNanos / 1.0e6, fanCalls, fanRefills, pathNanos / 1.0e6, pathCalls, pathPartial, wedgeEscapes, pathDeferred, pathRestored, slotFlips, pathFlips,
                 columnCacheHits, columnCacheHits + columnCacheMisses,
@@ -90,6 +95,7 @@ public final class PathingPerf {
                 podQueryNanos / 1.0e6, podRefreshes, maneuverNanos / 1.0e6, maneuverCalls, kpointNanos / 1.0e6, kpointCalls,
                 gearNanos / 1.0e6, gearCalls, gearReverse,
                 helmGranted, helmRefused, helmExhausted, shiftBrakes, segmentContacts,
+                straightenNanos / 1.0e6, straightenCalls, straightenDropped,
                 beamNanos / 1.0e6, beamCalls, sensorSamples, allyTests, sweepNanos / 1.0e6, sweepCalls,
                 turnRoomNanos / 1.0e6, dimsLookups, driveTicks);
         fanNanos = 0;
@@ -138,6 +144,9 @@ public final class PathingPerf {
         helmExhausted = 0;
         shiftBrakes = 0;
         segmentContacts = 0;
+        straightenNanos = 0;
+        straightenCalls = 0;
+        straightenDropped = 0;
         return s;
     }
 }

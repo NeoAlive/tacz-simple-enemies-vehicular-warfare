@@ -9,6 +9,7 @@ import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.spawn.EmplacementSpawner;
 import com.neoalive.tacz_sewv.spawn.TankSpawner;
+import com.neoalive.tacz_sewv.util.VehicleTags;
 import com.neoalive.tacz_sewv.util.WorldVehiclePools;
 
 /**
@@ -97,8 +98,10 @@ public final class AsymmetricInvasionEvent extends DynamicEvent {
             BlockPos pos = alongX
                     ? centerPos.offset(approach, 0, abreast)
                     : centerPos.offset(abreast, 0, approach);
+            // An assault brings its infantry: troop carriers and IFVs first, when the pool has them.
+            VehicleTags.Tag role = i % 2 == 0 ? VehicleTags.Tag.IFV : VehicleTags.Tag.CARRIER;
             if (TankSpawner.spawnFromPool(level, TankSpawner.adjustHeight(level, pos), attacker,
-                    WorldVehiclePools.Category.GROUND, null, null) != null) {
+                    WorldVehiclePools.Category.GROUND, null, null, role) != null) {
                 spawned++;
             }
         }

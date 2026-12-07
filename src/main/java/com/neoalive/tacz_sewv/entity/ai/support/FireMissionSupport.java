@@ -247,7 +247,7 @@ public final class FireMissionSupport {
                         ? new FireMission(posTarget, level.getGameTime() + ARTILLERY_MISSION_TICKS)
                         : FireMission.standing(posTarget));
                 if (support.unit instanceof PmcUnitEntity pmc) {
-                    pmc.setOrder(OrderType.FREE_FIRE);
+                    OrderStandDown.toIdle(pmc);
                     pmc.setAttackTargetId(-1);
                 } else {
                     support.unit.setTarget(null);
@@ -334,7 +334,7 @@ public final class FireMissionSupport {
             if (!hadOrder && !hadMark) continue;
 
             if (crew instanceof PmcUnitEntity pmc) {
-                pmc.setOrder(OrderType.FREE_FIRE);
+                OrderStandDown.toIdle(pmc);
                 pmc.setAttackTargetId(-1);
             }
             if (crew instanceof IMortarCrew mortar) {

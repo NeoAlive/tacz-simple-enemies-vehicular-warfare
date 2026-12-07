@@ -694,8 +694,8 @@
   "gui.tacz_sewv.wheel.desc.quick_move": "Cierra la rueda y haz clic en un punto del mundo. Tus unidades van allí y te esperan.",
   "gui.tacz_sewv.wheel.desc.quick_attack": "Cierra la rueda y haz clic en un objetivo. Todos concentran el fuego en él hasta que caiga.",
   "gui.tacz_sewv.wheel.desc.quick_suppress": "Tus unidades castigan con fuego el punto de tu mira durante un rato, obligando al enemigo a agachar la cabeza aunque no lo vean. Los artilleros de los vehículos se suman con sus ametralladoras.",
-  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "Alto el fuego. Nadie dispara hasta que tú lo digas, aunque les disparen. Desplaza para fijar un tiempo; después vuelven a su orden.",
-  "gui.tacz_sewv.wheel.desc.quick_free_fire": "Fuego a discreción. Tus unidades eligen sus blancos y atacan a cualquier hostil que vean.",
+  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "Armas en seguro. Nadie dispara hasta que lo digas, aunque les disparen. Sus órdenes siguen igual, así que pueden moverse sin disparar. Desplaza para fijar un tiempo, tras el cual podrán volver a disparar.",
+  "gui.tacz_sewv.wheel.desc.quick_free_fire": "Fuego a discreción. Tus unidades eligen sus blancos y atacan a cualquier hostil que vean. Sus órdenes siguen igual; usa Cancelar para borrar una orden.",
   "gui.tacz_sewv.wheel.desc.escort": "Cierra la rueda y haz clic en un vehículo. Tu infantería se mantiene pegada a él como escolta y combate a su lado.",
   "gui.tacz_sewv.wheel.desc.set_guard": "Cierra la rueda y haz clic en un bloque para dar a tus vehículos un puesto de guardia. Lo mantendrán cuando los mandes de vuelta.",
   "gui.tacz_sewv.wheel.desc.reach_guard": "Tus vehículos vuelven al puesto de guardia que les diste y lo mantienen.",
@@ -2880,5 +2880,13 @@
   "message.tacz_sewv.heli.retrim.done": "enviadas a una nueva altitud.",
   "message.tacz_sewv.heli.retrim.none": "ninguna aeronave en vuelo.",
   "message.tacz_sewv.unload.done": "bajan de sus vehículos.",
-  "message.tacz_sewv.unload.none": "ninguna tropa a bordo de vehículos terrestres."
+  "message.tacz_sewv.unload.none": "ninguna tropa a bordo de vehículos terrestres.",
+  "message.tacz_sewv.unload.afloat": "%s vehículos están a flote y no pueden desembarcar hasta llegar a tierra.",
+  "command.tacz_sewv.spawn.bad_role": "Rol desconocido '%s'. Roles: ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious.",
+  "gui.tacz_sewv.pool.roles": "Roles",
+  "gui.tacz_sewv.pool.tip.roles_edit": "Corrige los roles de la entrada elegida (IFV, transporte de tropas, antiaéreo...) cuando los datos del vehículo fallan. Los eventos que piden un rol leen la respuesta corregida.",
+  "gui.tacz_sewv.pool.roles.title": "Roles: %s",
+  "gui.tacz_sewv.pool.roles.auto": "Auto (%s)",
+  "gui.tacz_sewv.pool.roles.on": "Forzado sí",
+  "gui.tacz_sewv.pool.roles.off": "Forzado no"
 }

@@ -694,8 +694,8 @@
   "gui.tacz_sewv.wheel.desc.quick_move": "Close the wheel and click a spot in the world. Your units head there and wait for you.",
   "gui.tacz_sewv.wheel.desc.quick_attack": "Close the wheel and click a target. Everyone in the order turns their fire on it until it is down.",
   "gui.tacz_sewv.wheel.desc.quick_suppress": "Your units pour fire onto the spot under your crosshair for a while, keeping heads down even if they cannot see anyone. Gunners in vehicles join in with their machine guns.",
-  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "Weapons tight. Nobody fires until you say otherwise, even if they are shot at. Scroll to set a time, after which they go back to their order.",
-  "gui.tacz_sewv.wheel.desc.quick_free_fire": "Weapons free. Your units pick their own targets and engage anything hostile they see.",
+  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "Weapons tight. Nobody fires until you say otherwise, even if they are shot at. Their orders stay as they are, so they can move while holding fire. Scroll to set a time, after which they are free to fire again.",
+  "gui.tacz_sewv.wheel.desc.quick_free_fire": "Weapons free. Your units pick their own targets and engage anything hostile they see. Their orders stay as they are; use Cancel to clear an order.",
   "gui.tacz_sewv.wheel.desc.escort": "Close the wheel and click a vehicle. Your infantry sticks close to it as bodyguards and fights from beside it.",
   "gui.tacz_sewv.wheel.desc.set_guard": "Close the wheel and click a block to give your vehicles a guard post. They will hold there when you send them back.",
   "gui.tacz_sewv.wheel.desc.reach_guard": "Your vehicles drive back to the guard post you gave them and hold it.",
@@ -2880,5 +2880,13 @@
   "message.tacz_sewv.heli.retrim.done": "ordered to a new altitude.",
   "message.tacz_sewv.heli.retrim.none": "no aircraft in the air.",
   "message.tacz_sewv.unload.done": "ordered out of their vehicles.",
-  "message.tacz_sewv.unload.none": "no troops riding in ground vehicles."
+  "message.tacz_sewv.unload.none": "no troops riding in ground vehicles.",
+  "message.tacz_sewv.unload.afloat": "%s vehicles are afloat and cannot unload until ashore.",
+  "command.tacz_sewv.spawn.bad_role": "Unknown role '%s'. Roles: ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious.",
+  "gui.tacz_sewv.pool.roles": "Roles",
+  "gui.tacz_sewv.pool.tip.roles_edit": "Correct the selected entry's roles (IFV, troop carrier, anti-air...) where the vehicle data gets them wrong. Events that ask for a role read the corrected answer.",
+  "gui.tacz_sewv.pool.roles.title": "Roles: %s",
+  "gui.tacz_sewv.pool.roles.auto": "Auto (%s)",
+  "gui.tacz_sewv.pool.roles.on": "Forced on",
+  "gui.tacz_sewv.pool.roles.off": "Forced off"
 }

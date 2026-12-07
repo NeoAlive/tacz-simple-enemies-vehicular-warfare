@@ -46,9 +46,14 @@ public final class FormationSubjectSelfCheck {
     }
 
     private static void firePosture() {
-        assert FormationOrderPolicy.followerHoldFire(OrderType.CEASE_FIRE) == Boolean.TRUE;
-        assert FormationOrderPolicy.followerHoldFire(OrderType.FREE_FIRE) == Boolean.FALSE;
-        assert FormationOrderPolicy.followerHoldFire(OrderType.MOVE_TO_POSITION) == null;
+        // Cease and Free Fire are a stance, every other order leaves it as it is.
+        assert com.neoalive.tacz_sewv.order.FireStance.fromOrder(OrderType.CEASE_FIRE) == Boolean.TRUE;
+        assert com.neoalive.tacz_sewv.order.FireStance.fromOrder(OrderType.FREE_FIRE) == Boolean.FALSE;
+        for (OrderType o : OrderType.values()) {
+            if (o != OrderType.CEASE_FIRE && o != OrderType.FREE_FIRE) {
+                assert com.neoalive.tacz_sewv.order.FireStance.fromOrder(o) == null : o;
+            }
+        }
     }
 
     private static void election() {

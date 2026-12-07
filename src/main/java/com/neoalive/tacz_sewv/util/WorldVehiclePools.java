@@ -89,6 +89,9 @@ public class WorldVehiclePools extends SavedData {
     }
 
     private final Map<TankFaction, Map<Category, List<String>>> pools = new EnumMap<>(TankFaction.class);
+    /** Per-world role corrections by id, {add, remove} masks over {@link VehicleTags#roleBits}. */
+    private final Map<String, int[]> roleOverrides = new java.util.TreeMap<>();
+    private static final String ROLE_OVERRIDES = "role_overrides";
 
     public WorldVehiclePools() {
         seedInitialDefaults();
@@ -120,6 +123,11 @@ public class WorldVehiclePools extends SavedData {
                 migrateHelisFromGround(byCat);
             }
             data.pools.put(faction, byCat);
+        }
+        CompoundTag roles = nbt.getCompound(ROLE_OVERRIDES);
+        for (String id : roles.getAllKeys()) {
+            int[] o = roles.getIntArray(id);
+            if (o.length == 2) data.roleOverrides.put(id, o);
         }
         data.setDirty(); // persist ROTOR / SURFACE keys and migrations even if nothing else changed
         return data;
@@ -162,6 +170,9 @@ public class WorldVehiclePools extends SavedData {
                 nbt.put(key(faction, cat), tags);
             }
         }
+        CompoundTag roles = new CompoundTag();
+        this.roleOverrides.forEach((id, o) -> roles.putIntArray(id, o));
+        nbt.put(ROLE_OVERRIDES, roles);
         return nbt;
     }
 
@@ -178,6 +189,32 @@ public class WorldVehiclePools extends SavedData {
         }
         // Client / missing overworld: ephemeral defaults, never persisted.
         return new WorldVehiclePools();
+    }
+
+    /** Every role override, id to {add, remove}. A copy. */
+    public Map<String, int[]> roleOverrides() {
+        Map<String, int[]> out = new java.util.TreeMap<>();
+        this.roleOverrides.forEach((id, o) -> out.put(id, o.clone()));
+        return out;
+    }
+
+    /** Replace the role overrides; entries that change nothing are dropped. */
+    public void setRoleOverrides(Map<String, int[]> overrides) {
+        this.roleOverrides.clear();
+        int roles = VehicleTags.roleBits();
+        overrides.forEach((id, o) -> {
+            if (o == null || o.length != 2) return;
+            int add = o[0] & roles;
+            int remove = o[1] & roles & ~add;
+            if (add != 0 || remove != 0) this.roleOverrides.put(id, new int[] {add, remove});
+        });
+        setDirty();
+    }
+
+    /** {@code mask} with this world's role override for {@code id}, if any. */
+    public int applyRoleOverride(String id, int mask) {
+        int[] o = this.roleOverrides.get(id);
+        return o == null ? mask : VehicleTags.withOverride(mask, o[0], o[1]);
     }
 
     public List<String> list(TankFaction faction, Category category) {

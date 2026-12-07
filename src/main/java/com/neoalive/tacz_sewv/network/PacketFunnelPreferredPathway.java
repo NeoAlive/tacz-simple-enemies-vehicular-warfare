@@ -9,7 +9,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.network.NetworkEvent;
-import net.nekoyuni.SimpleEnemyMod.entity.ai.orders.OrderType;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.crew.OrderAuth;
@@ -89,7 +88,7 @@ public class PacketFunnelPreferredPathway {
 
     private static void funnelOne(PmcUnitEntity pmc, List<net.minecraft.core.BlockPos> route, String pathId) {
         OrderStandDown.clearForPathwayAssign(pmc);
-        pmc.setOrder(OrderType.FREE_FIRE);
+        OrderStandDown.toIdle(pmc);
         if (pmc.getVehicle() instanceof VehicleEntity hull && hull.getFirstPassenger() == pmc) {
             PatrolSupport.beginFunnelRoute(pmc, route);
         } else {

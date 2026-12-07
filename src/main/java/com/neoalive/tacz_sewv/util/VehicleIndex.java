@@ -52,6 +52,11 @@ public final class VehicleIndex {
         return out;
     }
 
+    /** {@link #tagsOf} with the world's per-entry role override applied: what a spawn asking for a role reads. */
+    public static int rolesOf(ServerLevel level, String id) {
+        return WorldVehiclePools.get(level).applyRoleOverride(id, tagsOf(level, id));
+    }
+
     public static int tagsOf(ServerLevel level, String id) {
         try {
             if (LvCompat.describe(id) != null) return lvTags(id);

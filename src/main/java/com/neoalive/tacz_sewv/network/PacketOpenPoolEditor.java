@@ -26,14 +26,17 @@ public class PacketOpenPoolEditor {
     private final List<String> catalog;
     /** Vehicle id to {@code VehicleTags} mask, from the server's index. An id missing here is unindexed. */
     private final Map<String, Integer> tags;
+    /** The world's role overrides, id to {add, remove}. */
+    private final Map<String, int[]> roles;
 
     public PacketOpenPoolEditor(Map<TankFaction, Map<Category, List<String>>> pools,
                                 Map<TankFaction, Map<Category, List<String>>> defaults,
-                                List<String> catalog, Map<String, Integer> tags) {
+                                List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles) {
         this.pools = pools;
         this.defaults = defaults;
         this.catalog = catalog;
         this.tags = tags;
+        this.roles = roles;
     }
 
     public PacketOpenPoolEditor(FriendlyByteBuf buf) {
@@ -41,6 +44,7 @@ public class PacketOpenPoolEditor {
         this.defaults = readPools(buf);
         this.catalog = readCatalogList(buf);
         this.tags = readTags(buf);
+        this.roles = readRoles(buf);
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -48,12 +52,33 @@ public class PacketOpenPoolEditor {
         writePools(buf, this.defaults);
         writeCatalogList(buf, this.catalog);
         writeTags(buf, this.tags);
+        writeRoles(buf, this.roles);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> () -> PoolEditorClient.openScreen(this.pools, this.defaults, this.catalog, this.tags)));
+                () -> () -> PoolEditorClient.openScreen(this.pools, this.defaults, this.catalog, this.tags, this.roles)));
         ctx.get().setPacketHandled(true);
+    }
+
+    static void writeRoles(FriendlyByteBuf buf, Map<String, int[]> roles) {
+        int n = Math.min(roles.size(), MAX_STRING_LIST);
+        buf.writeVarInt(n);
+        int written = 0;
+        for (Map.Entry<String, int[]> e : roles.entrySet()) {
+            if (written++ >= n) break;
+            buf.writeUtf(e.getKey(), MAX_STRING_LEN);
+            buf.writeVarInt(e.getValue()[0]);
+            buf.writeVarInt(e.getValue()[1]);
+        }
+    }
+
+    static Map<String, int[]> readRoles(FriendlyByteBuf buf) {
+        int n = buf.readVarInt();
+        if (n < 0 || n > MAX_STRING_LIST) throw new IllegalArgumentException("role map size out of range: " + n);
+        Map<String, int[]> out = new java.util.TreeMap<>();
+        for (int i = 0; i < n; i++) out.put(buf.readUtf(MAX_STRING_LEN), new int[] {buf.readVarInt(), buf.readVarInt()});
+        return out;
     }
 
     private static void writeTags(FriendlyByteBuf buf, Map<String, Integer> tags) {

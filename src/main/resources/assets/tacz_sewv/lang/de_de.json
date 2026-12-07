@@ -694,8 +694,8 @@
   "gui.tacz_sewv.wheel.desc.quick_move": "Schließ das Rad und klick auf eine Stelle in der Welt. Deine Einheiten gehen hin und warten dort auf dich.",
   "gui.tacz_sewv.wheel.desc.quick_attack": "Schließ das Rad und klick auf ein Ziel. Alle richten ihr Feuer darauf, bis es fällt.",
   "gui.tacz_sewv.wheel.desc.quick_suppress": "Deine Einheiten decken die Stelle unter deinem Fadenkreuz eine Weile mit Feuer ein und halten den Gegner unten, auch wenn sie niemanden sehen. Bordschützen in Fahrzeugen machen mit ihren MGs mit.",
-  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "Feuer einstellen. Niemand schießt, bis du es sagst, selbst wenn er beschossen wird. Scrolle, um eine Zeit festzulegen, danach kehren sie zu ihrem Befehl zurück.",
-  "gui.tacz_sewv.wheel.desc.quick_free_fire": "Feuer frei. Deine Einheiten suchen sich ihre Ziele selbst und bekämpfen alles Feindliche in Sicht.",
+  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "Waffen sichern. Niemand schießt, bis du es sagst, auch nicht unter Beschuss. Ihre Befehle bleiben bestehen, sie können also mit gesicherten Waffen marschieren. Scrollen setzt eine Zeit, danach dürfen sie wieder feuern.",
+  "gui.tacz_sewv.wheel.desc.quick_free_fire": "Feuer frei. Deine Einheiten wählen ihre Ziele selbst und bekämpfen jeden Feind in Sicht. Ihre Befehle bleiben bestehen; Abbrechen löscht einen Befehl.",
   "gui.tacz_sewv.wheel.desc.escort": "Schließ das Rad und klick auf ein Fahrzeug. Deine Infanterie bleibt als Begleitschutz dicht daran und kämpft an seiner Seite.",
   "gui.tacz_sewv.wheel.desc.set_guard": "Schließ das Rad und klick auf einen Block, um deinen Fahrzeugen einen Wachposten zu geben. Dort halten sie, wenn du sie zurückschickst.",
   "gui.tacz_sewv.wheel.desc.reach_guard": "Deine Fahrzeuge fahren zu ihrem Wachposten zurück und halten ihn.",
@@ -2880,5 +2880,13 @@
   "message.tacz_sewv.heli.retrim.done": "auf neue Höhe befohlen.",
   "message.tacz_sewv.heli.retrim.none": "keine Luftfahrzeuge in der Luft.",
   "message.tacz_sewv.unload.done": "zum Aussteigen befohlen.",
-  "message.tacz_sewv.unload.none": "keine Truppen in Bodenfahrzeugen."
+  "message.tacz_sewv.unload.none": "keine Truppen in Bodenfahrzeugen.",
+  "message.tacz_sewv.unload.afloat": "%s Fahrzeuge schwimmen und können erst an Land absitzen lassen.",
+  "command.tacz_sewv.spawn.bad_role": "Unbekannte Rolle '%s'. Rollen: ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious.",
+  "gui.tacz_sewv.pool.roles": "Rollen",
+  "gui.tacz_sewv.pool.tip.roles_edit": "Korrigiere die Rollen des gewählten Eintrags (IFV, Truppentransporter, Flugabwehr...), wo die Fahrzeugdaten falsch liegen. Ereignisse, die eine Rolle verlangen, lesen die korrigierte Antwort.",
+  "gui.tacz_sewv.pool.roles.title": "Rollen: %s",
+  "gui.tacz_sewv.pool.roles.auto": "Auto (%s)",
+  "gui.tacz_sewv.pool.roles.on": "Erzwungen an",
+  "gui.tacz_sewv.pool.roles.off": "Erzwungen aus"
 }

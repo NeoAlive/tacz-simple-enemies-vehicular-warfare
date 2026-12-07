@@ -50,10 +50,12 @@ import com.neoalive.tacz_sewv.entity.ai.support.FireMissionSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.GuardSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleGroupSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.RappelSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SuppressOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.SuppressiveFire;
 import com.neoalive.tacz_sewv.entity.ai.support.TowRecoverySupport;
 import com.neoalive.tacz_sewv.entity.ai.support.TreeFellingSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.UnloadOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.VehicleMortarSupport;
 import com.neoalive.tacz_sewv.entity.ai.utility.Action;
 import com.neoalive.tacz_sewv.entity.ai.utility.Facts;
@@ -146,6 +148,8 @@ public class DriveVehicleGoal extends Goal {
     private final DismountSequence dismount = new DismountSequence();
     /** Ground carrier: picks the squad back up once the dismount's target is gone. */
     private final CarrierRecall recall = new CarrierRecall();
+    /** The running dismount was a player's Quick Unload: its riders stand down when they are out. */
+    private boolean orderedUnload;
     /** Target that started the running dismount sequence. */
     @javax.annotation.Nullable private LivingEntity dismountOrigin;
 
@@ -207,6 +211,7 @@ public class DriveVehicleGoal extends Goal {
         if (SuppressOrders.active(this.unit, this.unit.level().getGameTime()) != null) return true;
         if (CoverHoldOrders.has(this.unit)) return true;
         if (this.recall.pending(this.unit, v)) return true;
+        if (UnloadOrders.pending(v)) return true;
         return getTargetPos() != null; // only drive if there's somewhere to go
     }
 
@@ -227,6 +232,7 @@ public class DriveVehicleGoal extends Goal {
                         || seekCoverWantsDrive()
                         || SuppressOrders.active(this.unit, this.unit.level().getGameTime()) != null
                         || CoverHoldOrders.has(this.unit)
+                        || UnloadOrders.pending(this.vehicle)
                         || getTargetPos() != null);
     }
 
@@ -248,6 +254,7 @@ public class DriveVehicleGoal extends Goal {
         this.engaged = false; // a crew that leaves the seat mid-fight earns nothing for it
         this.dismount.abort(this.unit.level().getGameTime());
         this.dismountOrigin = null;
+        this.orderedUnload = false;
         this.recall.onGoalStop(this.unit.level());
         this.driver.stop();
         this.vehicle.setDecoyInputDown(false);
@@ -340,7 +347,7 @@ public class DriveVehicleGoal extends Goal {
         // purpose: once the halt has started, nothing may drive the hull off until the last man
         // is out. Deliberately NOT screened with smoke first: it would fire on every such contact,
         // and the battlefield would end up permanently fogged.
-        if (this.dismount.active() || maybeBeginDismount(target)) {
+        if (this.dismount.active() || maybeBeginDismount(target) || maybeBeginUnload()) {
             dismountTick(target);
             return;
         }
@@ -1131,6 +1138,21 @@ public class DriveVehicleGoal extends Goal {
         return true;
     }
 
+    /**
+     * A player's Quick Unload ({@link UnloadOrders}): the same halt and rear-corner exit as the IFV dismount, but
+     * only cargo seats (weaponless, the Paratroop rule), no launchers and no recall. Afloat it waits, like the
+     * IFV dismount, until the request runs out.
+     */
+    private boolean maybeBeginUnload() {
+        if (this.vehicle.isInWater() || !UnloadOrders.take(this.vehicle)) return false;
+        if (!this.dismount.begin(this.unit, this.vehicle, this.hull.crewSeats(), null, false,
+                RappelSupport::isRappelEligible)) {
+            return false;
+        }
+        this.orderedUnload = true;
+        return true;
+    }
+
     /** Hold still for the recalled squad. Turret keeps working through IdleCrewGoal. */
     private void recallTick() {
         this.driver.stop();
@@ -1160,6 +1182,14 @@ public class DriveVehicleGoal extends Goal {
         if (!this.dismount.active()) {
             if (this.hull.carrierKind() == HullFacts.CarrierKind.GROUND && this.dismountOrigin != null) {
                 this.recall.arm(this.dismountOrigin, this.dismount.exited(), this.vehicle, this.unit.level());
+            }
+            if (this.orderedUnload) {
+                for (int id : this.dismount.exited()) {
+                    if (this.unit.level().getEntity(id) instanceof PmcUnitEntity pmc) {
+                        com.neoalive.tacz_sewv.command.quick.QuickDismountPipeline.dismount(pmc, "QuickUnload");
+                    }
+                }
+                this.orderedUnload = false;
             }
             this.dismountOrigin = null;
         }

@@ -9,13 +9,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.network.NetworkEvent;
-import net.nekoyuni.SimpleEnemyMod.entity.ai.orders.OrderType;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.bridge.IEscort;
 import com.neoalive.tacz_sewv.bridge.ITowRecovery;
 import com.neoalive.tacz_sewv.bridge.IVehicleBoarder;
 import com.neoalive.tacz_sewv.config.SewvConfig;
+import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
 import com.neoalive.tacz_sewv.entity.ai.support.TowRecoverySupport;
 import com.neoalive.tacz_sewv.order.OrderFailure;
 import com.neoalive.tacz_sewv.order.OrderGuard;
@@ -113,7 +113,7 @@ public class PacketTowRecovery {
             IVehicleBoarder boarder = (IVehicleBoarder) driver;
             boarder.tacz_sewv$setBoarding(false);
             boarder.tacz_sewv$setMountTargetId(-1);
-            driver.setOrder(OrderType.FREE_FIRE);
+            OrderStandDown.toIdle(driver);
 
             OrderReport.ok(player, NetworkHandler.orderLine("tow", tower.getDisplayName(),
                     net.minecraft.network.chat.Component.translatable("message.tacz_sewv.tow.ordered",

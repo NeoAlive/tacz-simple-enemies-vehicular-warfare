@@ -246,17 +246,7 @@ public final class FormationSubjects {
 
         applySemOrder(leader, order, targetPos, targetEntityId);
         if (group == 0L) return;
-        Boolean holdFire = FormationOrderPolicy.followerHoldFire(order);
         List<PmcUnitEntity> followers = followersOf(leader.level(), group);
-        if (holdFire != null) {
-            for (PmcUnitEntity f : followers) {
-                ((IFormationMember) f).sewv$setFormationHoldFire(holdFire);
-                if (holdFire) {
-                    f.setTarget(null);
-                    f.setAttackTargetId(-1);
-                }
-            }
-        }
         if (FormationOrderPolicy.reheads(order) && targetPos != null && !targetPos.equals(Vec3.ZERO)) {
             Vec3 from = leader.getRootVehicle().position();
             float yaw = FormationOrderPolicy.bearingYaw(from.x, from.z, targetPos.x, targetPos.z);
@@ -334,6 +324,18 @@ public final class FormationSubjects {
         return leader == null ? null : leader.getRootVehicle().position();
     }
 
+    /** The unit and, if it leads or follows a UNIT formation, every loaded member of it. */
+    public static List<PmcUnitEntity> formationOf(PmcUnitEntity pmc) {
+        long leads = ((IFormationMember) pmc).sewv$getFormationLeads();
+        PmcUnitEntity leader = leads != 0L ? pmc : VehicleFormation.isUnitFollower(pmc) ? leaderOf(pmc) : null;
+        if (leader == null) return List.of(pmc);
+        long group = ((IFormationMember) leader).sewv$getFormationLeads();
+        List<PmcUnitEntity> out = new ArrayList<>(followersOf(leader.level(), group));
+        if (!out.contains(leader)) out.add(0, leader);
+        if (!out.contains(pmc)) out.add(pmc);
+        return out;
+    }
+
     private static List<PmcUnitEntity> followersOf(Level level, long group) {
         List<PmcUnitEntity> out = new ArrayList<>();
         for (int id : FormationReform.members(group)) {
@@ -343,26 +345,6 @@ public final class FormationSubjects {
             }
         }
         return out;
-    }
-
-    // ---------------------------------------------------------------- fire posture
-
-    /** Ends a timed cease fire: a leader lifts it for its whole formation, anyone else just takes the order. */
-    public static void resumeFire(PmcUnitEntity pmc, OrderType order) {
-        long leads = ((IFormationMember) pmc).sewv$getFormationLeads();
-        if (leads != 0L) {
-            leaderTakes(pmc, leads, order, null, -1);
-            return;
-        }
-        pmc.setOrder(order);
-        if (pmc.getVehicle() instanceof VehicleEntity hull && hull.getFirstPassenger() == pmc) {
-            CrewRadio.play(hull, CrewRadio.Line.ORDER_DISPATCH);
-        }
-    }
-
-    /** Whether this unit is under a cease-fire: its own CEASE_FIRE order, or its formation leader's. */
-    public static boolean ceaseFire(PmcUnitEntity pmc) {
-        return pmc.getOrder() == OrderType.CEASE_FIRE || ((IFormationMember) pmc).sewv$getFormationHoldFire();
     }
 
     // ---------------------------------------------------------------- rejoin
@@ -388,7 +370,7 @@ public final class FormationSubjects {
         if (leaderOf(pmc) == null && uuid != null && level.getEntity(uuid) instanceof PmcUnitEntity other
                 && other.isAlive()) {
             VehicleFormation.clear(pmc);
-            pmc.setOrder(OrderType.FREE_FIRE);
+            OrderStandDown.toIdle(pmc);
             return;
         }
         OrderType want = VehicleFormation.formationOrderOf(pmc);
@@ -420,7 +402,7 @@ public final class FormationSubjects {
     private static void dissolve(Level level, long group) {
         for (PmcUnitEntity f : followersOf(level, group)) {
             VehicleFormation.clear(f);
-            f.setOrder(OrderType.FREE_FIRE);
+            OrderStandDown.toIdle(f);
             if (f.getVehicle() == null) f.getNavigation().stop();
         }
         LOST.remove(group);
@@ -488,7 +470,7 @@ public final class FormationSubjects {
         if (holders.isEmpty()) {
             for (PmcUnitEntity pmc : survivors) {
                 VehicleFormation.clear(pmc);
-                pmc.setOrder(OrderType.FREE_FIRE);
+                OrderStandDown.toIdle(pmc);
             }
             survivors.clear();
             riders.clear();

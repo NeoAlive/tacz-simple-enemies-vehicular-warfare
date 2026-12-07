@@ -21,9 +21,11 @@ import com.neoalive.tacz_sewv.util.WorldVehiclePools.Category;
 public class PacketUpdateVehiclePools {
 
     private final Map<TankFaction, Map<Category, List<String>>> pools;
+    private final Map<String, int[]> roles;
 
-    public PacketUpdateVehiclePools(Map<TankFaction, Map<Category, List<String>>> pools) {
+    public PacketUpdateVehiclePools(Map<TankFaction, Map<Category, List<String>>> pools, Map<String, int[]> roles) {
         this.pools = pools;
+        this.roles = roles;
     }
 
     public PacketUpdateVehiclePools(FriendlyByteBuf buf) {
@@ -35,6 +37,7 @@ public class PacketUpdateVehiclePools {
             }
             this.pools.put(faction, byCat);
         }
+        this.roles = PacketOpenPoolEditor.readRoles(buf);
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -43,6 +46,7 @@ public class PacketUpdateVehiclePools {
                 PacketOpenPoolEditor.writeStringList(buf, this.pools.get(faction).get(cat));
             }
         }
+        PacketOpenPoolEditor.writeRoles(buf, this.roles);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
@@ -62,6 +66,11 @@ public class PacketUpdateVehiclePools {
                     data.set(faction, cat, cleaned);
                 }
             }
+            Map<String, int[]> roles = new java.util.TreeMap<>();
+            this.roles.forEach((id, o) -> {
+                if (ResourceLocation.tryParse(id) != null) roles.put(id, o);
+            });
+            data.setRoleOverrides(roles);
             player.displayClientMessage(Component.translatable("message.tacz_sewv.pool.saved"), true);
             for (ServerPlayer p : player.server.getPlayerList().getPlayers()) PacketMinePool.sendTo(p);
         });

@@ -175,7 +175,8 @@ public class NetworkHandler {
     // 121: PacketOpenTargetStack / PacketUpdateTargetStack replace the target priority allow list
     //      packets in the same slots: per faction an ordered priority list and an excluded list.
     // 129: PacketHelicopterCommand carries HELI_CMD_RETRIM.
-    private static final String PROTOCOL_VERSION = "129";
+    // 130: PacketOpenPoolEditor and PacketUpdateVehiclePools carry the world's role overrides.
+    private static final String PROTOCOL_VERSION = "130";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),

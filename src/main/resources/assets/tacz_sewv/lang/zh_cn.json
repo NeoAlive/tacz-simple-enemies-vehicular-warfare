@@ -694,8 +694,8 @@
   "gui.tacz_sewv.wheel.desc.quick_move": "关闭轮盘，点击世界中的一个位置。你的单位会过去等你。",
   "gui.tacz_sewv.wheel.desc.quick_attack": "关闭轮盘，点击一个目标。所有人集中火力打它，直到它倒下。",
   "gui.tacz_sewv.wheel.desc.quick_suppress": "你的单位会朝准星下的位置倾泻一阵火力，就算看不到人也能压得敌人抬不起头。载具上的射手也会用机枪一起打。",
-  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "禁止开火。没有你的命令谁也不开枪，就算挨打也一样。滚动设置时间，到时后恢复原来的命令。",
-  "gui.tacz_sewv.wheel.desc.quick_free_fire": "自由开火。你的单位自己挑目标，看到敌人就打。",
+  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "禁止开火。即使遭到射击，没有你的命令也无人开火。命令保持不变，因此可以在不开火的情况下移动。滚动以设置时间，到时后可以再次开火。",
+  "gui.tacz_sewv.wheel.desc.quick_free_fire": "自由开火。你的部队自行选择目标，攻击视野内的任何敌人。命令保持不变；使用取消来清除命令。",
   "gui.tacz_sewv.wheel.desc.escort": "关闭轮盘，点击一辆载具。你的步兵会贴身护卫它，在它旁边作战。",
   "gui.tacz_sewv.wheel.desc.set_guard": "关闭轮盘，点击一个方块，给你的载具设定警戒点。之后让他们回去时，他们会守在那里。",
   "gui.tacz_sewv.wheel.desc.reach_guard": "你的载具开回你设定的警戒点并守住它。",
@@ -2880,5 +2880,13 @@
   "message.tacz_sewv.heli.retrim.done": "已前往新高度。",
   "message.tacz_sewv.heli.retrim.none": "没有在空中的飞机。",
   "message.tacz_sewv.unload.done": "已下车。",
-  "message.tacz_sewv.unload.none": "地面载具中没有搭乘的部队。"
+  "message.tacz_sewv.unload.none": "地面载具中没有搭乘的部队。",
+  "message.tacz_sewv.unload.afloat": "%s 辆载具在水上，上岸前无法下车。",
+  "command.tacz_sewv.spawn.bad_role": "未知角色 '%s'。角色：ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious。",
+  "gui.tacz_sewv.pool.roles": "角色",
+  "gui.tacz_sewv.pool.tip.roles_edit": "在载具数据有误时修正所选条目的角色（IFV、运兵车、防空等）。请求某一角色的事件会读取修正后的结果。",
+  "gui.tacz_sewv.pool.roles.title": "角色：%s",
+  "gui.tacz_sewv.pool.roles.auto": "自动（%s）",
+  "gui.tacz_sewv.pool.roles.on": "强制开启",
+  "gui.tacz_sewv.pool.roles.off": "强制关闭"
 }

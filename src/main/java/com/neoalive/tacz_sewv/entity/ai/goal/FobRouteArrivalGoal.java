@@ -12,10 +12,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.nekoyuni.SimpleEnemyMod.entity.ai.orders.OrderType;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
+import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
 import com.neoalive.tacz_sewv.entity.ai.support.PmcDownedSupport;
 import com.neoalive.tacz_sewv.fob.FobDebug;
 import com.neoalive.tacz_sewv.fob.FobInstance;
@@ -118,7 +118,7 @@ public class FobRouteArrivalGoal extends Goal {
             FobSupport.clearScrambleBoarded(passenger);
             FobSupport.clearRoutePending(passenger);
             if (passenger instanceof PmcUnitEntity crew) {
-                crew.setOrder(OrderType.FREE_FIRE);
+                OrderStandDown.toIdle(crew);
             }
             if (scrambled) markStoodDownIfScrambling(passenger, fob);
         }
@@ -145,7 +145,7 @@ public class FobRouteArrivalGoal extends Goal {
     private void finishRoute(FobInstance fob) {
         FobSupport.clearRoutePending(this.unit);
         markStoodDownIfScrambling(this.unit, fob);
-        this.unit.setOrder(OrderType.FREE_FIRE);
+        OrderStandDown.toIdle(this.unit);
         FobDebug.logEntity(this.unit, "route finished: order reset to FREE_FIRE");
     }
 

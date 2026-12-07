@@ -1,5 +1,7 @@
 package com.neoalive.tacz_sewv.entity.ai.core;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
@@ -26,12 +28,14 @@ import com.neoalive.tacz_sewv.entity.ai.formation.DrivableGround;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.KPointPlanner;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.Maneuver;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.ManeuverPlanner;
+import com.neoalive.tacz_sewv.entity.ai.maneuver.PursuitPoint;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.SweepCheck;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.WheelTurnModel;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.WheeledHelm;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundMobility;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundVehicleNodeEvaluator;
 import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
+import com.neoalive.tacz_sewv.entity.ai.navigation.PathStraightener;
 import com.neoalive.tacz_sewv.entity.ai.sensor.GroundTerrainSensor;
 import com.neoalive.tacz_sewv.entity.ai.support.RepairLockSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.TowRecoverySupport;
@@ -88,9 +92,9 @@ public final class VehicleDriver {
     private static final double WHEEL_LOOKAHEAD_MAX = 12.0;
     // A bend taken over 1.3 x the speed it allows brakes rather than coasts.
     private static final double TURN_OVERSPEED = 1.3;
-    // Path nodes within this many blocks of the lookahead distance are averaged into the pursuit point, so a
-    // diagonal's one-block grid steps read as the straight line they approximate.
-    private static final double PURSUIT_SMOOTH = 3.0;
+    // Route straightening: longest straight leg, and clearance tests per route.
+    private static final double STRAIGHTEN_MAX_LEN = 24.0;
+    private static final int STRAIGHTEN_MAX_TESTS = 64;
     // The LEGACY back-and-fill's own "lined up again" test, and nothing else. Which maneuver to
     // start is ManeuverPlanner.classify's job (its ARC_MAX_BEARING_RAD happens to share the value);
     // this stays so the legacy fallback ends exactly where it always did. Tuning one must not move
@@ -975,25 +979,17 @@ public final class VehicleDriver {
      * polyline so the car rolls through a corner instead of trying to face each node in place.
      * Tracked hulls keep the next node (they can pivot onto it).
      */
-    /** The mean of the path nodes about {@code ld} away, or null when there are none. */
-    private Vec3 smoothedPursuitPoint(int from, int count, double ld) {
-        double lo = Math.max(0.0, ld - PURSUIT_SMOOTH);
-        double hi = ld + PURSUIT_SMOOTH;
-        double sx = 0.0;
-        double sz = 0.0;
-        int n = 0;
-        for (int i = from; i < count; i++) {
+    /** The {@link PursuitPoint} on the rest of the route, or null when there is none. */
+    private Vec3 pursuitAlong(int from, int count, double ld) {
+        double[] xs = new double[count];
+        double[] zs = new double[count];
+        for (int i = Math.max(0, from - 1); i < count; i++) {
             var node = this.currentPath.getNode(i);
-            double dx = node.x + 0.5 - this.vehicle.getX();
-            double dz = node.z + 0.5 - this.vehicle.getZ();
-            double d = Math.sqrt(dx * dx + dz * dz);
-            if (d > hi) break;
-            if (d < lo) continue;
-            sx += node.x + 0.5;
-            sz += node.z + 0.5;
-            n++;
+            xs[i] = node.x + 0.5;
+            zs[i] = node.z + 0.5;
         }
-        return n == 0 ? null : new Vec3(sx / n, this.vehicle.getY(), sz / n);
+        double[] p = PursuitPoint.along(xs, zs, from, count, this.vehicle.getX(), this.vehicle.getZ(), ld);
+        return p == null ? null : new Vec3(p[0], this.vehicle.getY(), p[1]);
     }
 
     private BlockPos lookAheadSteer(BlockPos nextNode, BlockPos dest) {
@@ -1034,7 +1030,7 @@ public final class VehicleDriver {
                 notePathNode(p);
                 logSteerTarget("wheelLookahead", p);
                 this.steerIsFinal = i == count - 1;
-                this.pursuitPoint = smoothedPursuitPoint(idx, count, ld);
+                this.pursuitPoint = pursuitAlong(idx, count, ld);
                 return p;
             }
         }
@@ -1084,10 +1080,65 @@ public final class VehicleDriver {
                 }
             }
             if (path != null && !path.canReach()) PathingPerf.pathPartial++;
+            if (path != null) path = straightened(path);
             this.currentPath = path;
         } catch (Exception e) {
             this.currentPath = null;
         }
+    }
+
+    /**
+     * The route pulled taut ({@link PathStraightener}): a run of grid nodes the hull can drive straight through
+     * becomes one leg, so a tracked hull stops turning at every staircase step. A leg must sweep clear for the
+     * real hull ({@link GroundTerrainSensor#sweepClear}: width, step wall, water, peers) and keep every dropped
+     * node within a block of the straight line's height.
+     */
+    private Path straightened(Path path) {
+        int n = path.getNodeCount();
+        if (n < 3 || !this.sensor.enabled()) return path;
+        long t0 = System.nanoTime();
+        double[] xs = new double[n];
+        double[] zs = new double[n];
+        for (int i = 0; i < n; i++) {
+            Node node = path.getNode(i);
+            xs[i] = node.x + 0.5;
+            zs[i] = node.z + 0.5;
+        }
+        int[] tests = new int[1];
+        int[] kept = PathStraightener.straighten(xs, zs, STRAIGHTEN_MAX_LEN, STRAIGHTEN_MAX_TESTS,
+                (a, b) -> legClear(path, xs, zs, a, b), tests);
+        PathingPerf.straightenNanos += System.nanoTime() - t0;
+        PathingPerf.straightenCalls++;
+        PathingPerf.straightenDropped += n - kept.length;
+        if (kept.length == n) return path;
+        List<Node> nodes = new ArrayList<>(kept.length);
+        for (int i : kept) nodes.add(path.getNode(i));
+        return new Path(nodes, path.getTarget(), path.canReach());
+    }
+
+    private boolean legClear(Path path, double[] xs, double[] zs, int a, int b) {
+        int ya = path.getNode(a).y;
+        int yb = path.getNode(b).y;
+        for (int k = a + 1; k < b; k++) {
+            double t = (double) (k - a) / (b - a);
+            if (Math.abs(path.getNode(k).y - (ya + (yb - ya) * t)) > 1.0) return false;
+        }
+        double len = Math.hypot(xs[b] - xs[a], zs[b] - zs[a]);
+        if (len < 1.0E-6) return true;
+        double hx = (xs[b] - xs[a]) / len;
+        double hz = (zs[b] - zs[a]) / len;
+        int steps = Math.max(1, (int) Math.ceil(len));
+        double[] x = new double[steps + 1];
+        double[] z = new double[steps + 1];
+        double[] fx = new double[steps + 1];
+        double[] fz = new double[steps + 1];
+        for (int s = 0; s <= steps; s++) {
+            x[s] = xs[a] + hx * len * s / steps;
+            z[s] = zs[a] + hz * len * s / steps;
+            fx[s] = hx;
+            fz[s] = hz;
+        }
+        return this.sensor.sweepClear(x, z, fx, fz, false);
     }
 
     /**
@@ -1358,7 +1409,7 @@ public final class VehicleDriver {
      * A wheeled SBW hull rolling ahead onto a clear steer point: pure pursuit for the curvature, the key that
      * brings the hull's own rudder onto it ({@link WheelTurnModel#chooseKey}), and a speed the bend allows.
      * The bang-bang it replaces held a full key outside a deadband while SBW's rudder was still building:
-     * in the self-check model it ran 2.9 blocks wide on a right-angle corner (0.6 now) and settled half a
+     * in the self-check model it ran 2.9 blocks wide on a right-angle corner (1.5 now) and settled half a
      * block off a straight line.
      */
     private void pursue(double angle, double dist) {

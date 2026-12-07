@@ -37,7 +37,6 @@ import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.diplomacy.DiplomacyData;
 import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
 import com.neoalive.tacz_sewv.entity.ai.support.EntrenchSupport;
-import com.neoalive.tacz_sewv.entity.ai.support.FormationSubjects;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.MarchObjective;
 import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
@@ -1052,7 +1051,7 @@ public final class VehicleTargeting {
     public static boolean ordersAllowAutoTargets(AbstractUnit unit) {
         if (!(unit instanceof PmcUnitEntity pmc)) return true;
         // A UNIT formation follower hears its leader's cease-fire as a posture, not an order.
-        return !FormationSubjects.ceaseFire(pmc) && pmc.getOrder() != OrderType.ATTACK_THAT_TARGET;
+        return !com.neoalive.tacz_sewv.order.FireStance.held(pmc) && pmc.getOrder() != OrderType.ATTACK_THAT_TARGET;
     }
 
     /**

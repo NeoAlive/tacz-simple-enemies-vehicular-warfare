@@ -43,7 +43,6 @@ public final class OrderStandDown {
         SuppressOrders.clear(pmc);
         com.neoalive.tacz_sewv.fpas.SignalTasks.clear(pmc);
         CoverHoldOrders.clear(pmc);
-        TimedCeaseFire.clear(pmc);
         com.neoalive.tacz_sewv.command.quick.GearSearchTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.MinefieldTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.scavenge.ScavengeTracker.release(pmc);
@@ -74,6 +73,15 @@ public final class OrderStandDown {
         return MortarSupport.hasMortarClaim(pmc) || FobSupport.hasRoutePending(pmc);
     }
 
+    /**
+     * No order. SEM has no such value, so the unit is left on FREE_FIRE, which has no movement of its own; fire
+     * is the {@link com.neoalive.tacz_sewv.order.FireStance}'s business and is not touched. Every mod task hands
+     * a unit back through here.
+     */
+    public static void toIdle(PmcUnitEntity pmc) {
+        pmc.setOrder(OrderType.FREE_FIRE);
+    }
+
     public static void clearAll(PmcUnitEntity pmc, String reason) {
         // A downed unit cannot stand on a slot or lead one.
         FormationSubjects.onDowned(pmc);
@@ -85,7 +93,8 @@ public final class OrderStandDown {
         com.neoalive.tacz_sewv.command.quick.GearSearchTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.MinefieldTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.scavenge.ScavengeTracker.release(pmc);
-        pmc.setOrder(OrderType.CEASE_FIRE);
+        toIdle(pmc);
+        com.neoalive.tacz_sewv.order.FireStance.set(pmc, true);
 
         PatrolSupport.clearSweepMembership(pmc, reason);
         TerritorySupport.dropPost(pmc); // stand-down always wins over a Territory post
@@ -129,7 +138,6 @@ public final class OrderStandDown {
         SuppressOrders.clear(pmc);
         com.neoalive.tacz_sewv.fpas.SignalTasks.clear(pmc);
         CoverHoldOrders.clear(pmc);
-        TimedCeaseFire.clear(pmc);
         ((IEscort) pmc).tacz_sewv$setEscortTargetId(-1);
         PatrolSupport.clearSweepMembership(pmc, "BailOutSupport");
         TerritorySupport.dropPost(pmc);

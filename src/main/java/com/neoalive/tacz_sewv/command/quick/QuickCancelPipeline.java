@@ -4,7 +4,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.nekoyuni.SimpleEnemyMod.entity.ai.orders.OrderType;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.bridge.ICaptureOrder;
@@ -24,6 +23,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.FlightOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationSubjects;
 import com.neoalive.tacz_sewv.entity.ai.support.GuardSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.MortarSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
 import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.TerritorySupport;
 import com.neoalive.tacz_sewv.entity.ai.support.TowRecoverySupport;
@@ -89,7 +89,6 @@ public final class QuickCancelPipeline implements QuickCommandPipeline {
         }
         FobSupport.clearRoutePending(pmc);
         com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders.clear(pmc);
-        com.neoalive.tacz_sewv.entity.ai.support.TimedCeaseFire.clear(pmc);
         com.neoalive.tacz_sewv.fpas.SignalTasks.clear(pmc);
 
         IVehicleBoarder boarder = (IVehicleBoarder) pmc;
@@ -107,7 +106,7 @@ public final class QuickCancelPipeline implements QuickCommandPipeline {
         }
 
         pmc.setTarget(null);
-        pmc.setOrder(OrderType.FREE_FIRE);
+        OrderStandDown.toIdle(pmc);
         if (pmc.getVehicle() == null) {
             pmc.getNavigation().stop();
         }

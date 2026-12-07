@@ -34,7 +34,7 @@ public final class QuickDismountPipeline implements QuickCommandPipeline {
     }
 
     /** Off the seat and out of every task that would walk it back. True if it was riding. */
-    static boolean dismount(PmcUnitEntity pmc, String why) {
+    public static boolean dismount(PmcUnitEntity pmc, String why) {
         boolean wasMounted = pmc.getVehicle() != null;
         if (wasMounted) {
             pmc.stopRiding();

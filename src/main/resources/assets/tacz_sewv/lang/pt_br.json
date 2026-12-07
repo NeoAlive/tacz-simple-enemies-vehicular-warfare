@@ -694,8 +694,8 @@
   "gui.tacz_sewv.wheel.desc.quick_move": "Feche a roda e clique em um ponto do mundo. Suas unidades vão para lá e esperam por você.",
   "gui.tacz_sewv.wheel.desc.quick_attack": "Feche a roda e clique em um alvo. Todos na ordem concentram o fogo nele até cair.",
   "gui.tacz_sewv.wheel.desc.quick_suppress": "Suas unidades despejam fogo sobre o ponto sob a sua mira por um tempo, mantendo as cabeças baixas mesmo sem ver ninguém. Os atiradores em veículos entram junto com as metralhadoras.",
-  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "Armas travadas. Ninguém atira até você dizer o contrário, mesmo sob fogo. Role para definir um tempo; depois voltam à ordem anterior.",
-  "gui.tacz_sewv.wheel.desc.quick_free_fire": "Fogo livre. Suas unidades escolhem os próprios alvos e atacam tudo o que for hostil e virem.",
+  "gui.tacz_sewv.wheel.desc.quick_cease_fire": "Armas travadas. Ninguém atira até você mandar, mesmo sob fogo. As ordens continuam as mesmas, então podem se mover sem atirar. Role para definir um tempo, após o qual podem voltar a atirar.",
+  "gui.tacz_sewv.wheel.desc.quick_free_fire": "Fogo à vontade. Suas unidades escolhem os alvos e atacam qualquer hostil à vista. As ordens continuam as mesmas; use Cancelar para limpar uma ordem.",
   "gui.tacz_sewv.wheel.desc.escort": "Feche a roda e clique em um veículo. Sua infantaria fica junto dele como guarda-costas e luta ao seu lado.",
   "gui.tacz_sewv.wheel.desc.set_guard": "Feche a roda e clique em um bloco para dar um posto de guarda aos seus veículos. Eles ficam lá quando você os mandar de volta.",
   "gui.tacz_sewv.wheel.desc.reach_guard": "Seus veículos voltam ao posto de guarda que você deu a eles e o mantêm.",
@@ -2880,5 +2880,13 @@
   "message.tacz_sewv.heli.retrim.done": "enviadas a uma nova altitude.",
   "message.tacz_sewv.heli.retrim.none": "nenhuma aeronave em voo.",
   "message.tacz_sewv.unload.done": "descem dos veículos.",
-  "message.tacz_sewv.unload.none": "nenhuma tropa a bordo de veículos terrestres."
+  "message.tacz_sewv.unload.none": "nenhuma tropa a bordo de veículos terrestres.",
+  "message.tacz_sewv.unload.afloat": "%s veículos estão na água e não podem desembarcar até chegar à terra.",
+  "command.tacz_sewv.spawn.bad_role": "Papel desconhecido '%s'. Papéis: ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious.",
+  "gui.tacz_sewv.pool.roles": "Papéis",
+  "gui.tacz_sewv.pool.tip.roles_edit": "Corrija os papéis da entrada selecionada (IFV, transporte de tropas, antiaéreo...) quando os dados do veículo erram. Eventos que pedem um papel leem a resposta corrigida.",
+  "gui.tacz_sewv.pool.roles.title": "Papéis: %s",
+  "gui.tacz_sewv.pool.roles.auto": "Auto (%s)",
+  "gui.tacz_sewv.pool.roles.on": "Forçado sim",
+  "gui.tacz_sewv.pool.roles.off": "Forçado não"
 }

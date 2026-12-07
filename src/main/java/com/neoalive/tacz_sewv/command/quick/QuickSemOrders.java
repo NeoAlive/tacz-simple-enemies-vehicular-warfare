@@ -14,8 +14,7 @@ import com.neoalive.tacz_sewv.bridge.IPmcDowned;
 import com.neoalive.tacz_sewv.crew.CrewRadio;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationSubjects;
 import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
-import com.neoalive.tacz_sewv.entity.ai.support.TimedCeaseFire;
-import com.neoalive.tacz_sewv.entity.ai.support.VehicleFormation;
+import com.neoalive.tacz_sewv.order.FireStance;
 import com.neoalive.tacz_sewv.order.OrderFailure;
 import com.neoalive.tacz_sewv.order.OrderReport;
 
@@ -44,10 +43,10 @@ public final class QuickSemOrders {
         };
     }
 
-    /** Told which unit an order lands on (a UNIT follower's leader, else the unit) and its order before it. */
+    /** Told each unit whose fire stance a Cease or Free Fire changed. */
     @FunctionalInterface
     public interface Landing {
-        void landed(PmcUnitEntity target, OrderType before);
+        void landed(PmcUnitEntity unit);
     }
 
     /** @return how many units accepted the order */
@@ -66,14 +65,22 @@ public final class QuickSemOrders {
                 OrderReport.fail(issuer, OrderFailure.UNIT_DOWNED, pmc);
                 continue;
             }
-            PmcUnitEntity target = VehicleFormation.isUnitFollower(pmc) ? FormationSubjects.leaderOf(pmc) : pmc;
-            OrderType before = target != null ? TimedCeaseFire.priorOrder(target) : null;
-            OrderType ownBefore = TimedCeaseFire.priorOrder(pmc);
+            // Cease and Free Fire set the fire stance only, as from SEM's own packet (MixinPacketIssueOrder).
+            Boolean hold = FireStance.fromOrder(order);
+            if (hold != null) {
+                for (PmcUnitEntity u : FireStance.order(pmc, hold)) {
+                    if (landing != null) landing.landed(u);
+                }
+                if (pmc.getVehicle() instanceof VehicleEntity hull && hull.getFirstPassenger() == pmc) {
+                    CrewRadio.play(hull, CrewRadio.Line.ORDER_DISPATCH);
+                }
+                ok++;
+                continue;
+            }
             OrderStandDown.clearForNewOrder(pmc, "QuickSemOrder");
             // The same formation policy SEM's own order packet goes through: a player formation survives
             // FOLLOW and is dropped by the rest, a UNIT formation's orders go to its leader.
             if (FormationSubjects.routeOrder(issuer, pmc, order, null, -1, false)) {
-                if (landing != null && target != null) landing.landed(target, before);
                 ok++;
                 continue;
             }
@@ -81,7 +88,6 @@ public final class QuickSemOrders {
             if (pmc.getVehicle() instanceof VehicleEntity hull && hull.getFirstPassenger() == pmc) {
                 CrewRadio.play(hull, CrewRadio.Line.ORDER_DISPATCH);
             }
-            if (landing != null) landing.landed(pmc, ownBefore);
             ok++;
         }
         return ok;

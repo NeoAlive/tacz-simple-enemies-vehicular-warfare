@@ -54,6 +54,8 @@ import com.neoalive.tacz_sewv.init.ModGameRules;
 import com.neoalive.tacz_sewv.skin.VehicleSkinSupport;
 import com.neoalive.tacz_sewv.util.LoadedTerrain;
 import com.neoalive.tacz_sewv.util.VehicleEngineLoot;
+import com.neoalive.tacz_sewv.util.VehicleIndex;
+import com.neoalive.tacz_sewv.util.VehicleTags;
 import com.neoalive.tacz_sewv.util.WorldVehiclePools;
 import com.neoalive.tacz_sewv.zone.SpawnZones;
 
@@ -271,17 +273,44 @@ public final class TankSpawner {
     public static Entity spawnFromPool(ServerLevel level, BlockPos requestedPos, TankFaction faction,
                                        WorldVehiclePools.Category category, @Nullable UUID ownerId,
                                        @Nullable String vehicleId) {
+        return spawnFromPool(level, requestedPos, faction, category, ownerId, vehicleId, null);
+    }
+
+    /**
+     * As above, preferring pool entries that carry {@code role} ({@link VehicleIndex#rolesOf}, the world's
+     * overrides included). A role nothing in the pool carries falls back to the whole pool: a preference, never
+     * a reason not to spawn.
+     */
+    @Nullable
+    public static Entity spawnFromPool(ServerLevel level, BlockPos requestedPos, TankFaction faction,
+                                       WorldVehiclePools.Category category, @Nullable UUID ownerId,
+                                       @Nullable String vehicleId, @Nullable VehicleTags.Tag role) {
         if (!acceptsFaction(level, faction)) return null;
         List<? extends String> pool = faction.pool(level, category);
         if (vehicleId != null && !pool.contains(vehicleId)) return null;
-        String id = vehicleId != null ? vehicleId : pickSpawnable(level, pool, faction, category);
+        VehicleTags.Tag dealt = null;
+        String id = vehicleId;
+        if (id == null && role != null) {
+            id = pickSpawnable(level, withRole(level, pool, role), faction, category, role);
+            if (id != null) dealt = role;
+        }
+        if (id == null) id = vehicleId != null ? vehicleId : pickSpawnable(level, pool, faction, category, null);
         if (id == null) {
             SpawnDeny.set(SpawnDeny.Why.POOL);
             return null;
         }
         Entity spawned = spawnPicked(level, requestedPos, faction, category, ownerId, id);
-        if (spawned == null && vehicleId == null) SpawnBags.of(faction, category).putBack(id);
+        if (spawned == null && vehicleId == null) SpawnBags.of(faction, category, dealt).putBack(id);
         return spawned;
+    }
+
+    /** The entries of {@code pool} carrying {@code role}. */
+    private static List<String> withRole(ServerLevel level, List<? extends String> pool, VehicleTags.Tag role) {
+        List<String> out = new ArrayList<>();
+        for (String id : pool) {
+            if (VehicleTags.has(VehicleIndex.rolesOf(level, id), role)) out.add(id);
+        }
+        return out;
     }
 
     @Nullable
@@ -312,7 +341,7 @@ public final class TankSpawner {
     /** The faction pool's shuffle bag, dealt over the entries of {@code pool} that could be spawned now, SBW or LV. */
     @Nullable
     private static String pickSpawnable(ServerLevel level, List<? extends String> pool, TankFaction faction,
-                                        WorldVehiclePools.Category category) {
+                                        WorldVehiclePools.Category category, @Nullable VehicleTags.Tag role) {
         List<String> ok = new ArrayList<>(pool.size());
         boolean lv = LvCompat.aiEnabled();
         for (String id : pool) {
@@ -326,7 +355,7 @@ public final class TankSpawner {
             EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(rl);
             if (type != null && isVehicleEntityType(level, rl, type)) ok.add(id);
         }
-        return SpawnBags.of(faction, category).next(ok, level.random::nextInt);
+        return SpawnBags.of(faction, category, role).next(ok, level.random::nextInt);
     }
 
     /**

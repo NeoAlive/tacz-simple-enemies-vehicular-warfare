@@ -11,6 +11,7 @@ import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.spawn.EmplacementSpawner;
 import com.neoalive.tacz_sewv.spawn.TankSpawner;
+import com.neoalive.tacz_sewv.util.VehicleTags;
 import com.neoalive.tacz_sewv.util.WorldVehiclePools;
 
 /**
@@ -116,12 +117,14 @@ public final class LargeCombatEvent extends DynamicEvent {
 
     /** {@code wanted} crewed vehicles of one pool class abreast, {@code back} blocks behind the anchor. */
     private static int deployLine(ServerLevel level, BlockPos anchor, TankSpawner.TankFaction faction,
-                                  boolean alongX, int back, int wanted, WorldVehiclePools.Category category) {
+                                  boolean alongX, int back, int wanted, WorldVehiclePools.Category category,
+                                  @javax.annotation.Nullable VehicleTags.Tag firstRole) {
         int spawned = 0;
         for (int i = 0; i < wanted; i++) {
             int along = (i - wanted / 2) * VEHICLE_SPACING;
             BlockPos pos = alongX ? anchor.offset(back, 0, along) : anchor.offset(along, 0, back);
-            if (TankSpawner.spawnFromPool(level, TankSpawner.adjustHeight(level, pos), faction, category, null, null) != null) {
+            if (TankSpawner.spawnFromPool(level, TankSpawner.adjustHeight(level, pos), faction, category, null, null,
+                    i == 0 ? firstRole : null) != null) {
                 spawned++;
             }
         }
@@ -140,13 +143,19 @@ public final class LargeCombatEvent extends DynamicEvent {
 
         int spawned = 0;
         if (TankSpawner.groundEventsAllowed(level, faction)) {
+            // Facing helicopters, one hull of the line is an air-defence one when the pool has any.
+            TankSpawner.TankFaction other = faction == TankSpawner.TankFaction.RU
+                    ? TankSpawner.TankFaction.US : TankSpawner.TankFaction.RU;
+            boolean enemyRotors = TankSpawner.rotorEventsAllowed(level, other)
+                    && SewvConfig.LARGE_COMBAT_ROTOR_VEHICLES.get() > 0;
             spawned += deployLine(level, anchor, faction, alongX, VEHICLE_BACKSET * facing,
-                    SewvConfig.LARGE_COMBAT_GROUND_VEHICLES.get(), WorldVehiclePools.Category.GROUND);
+                    SewvConfig.LARGE_COMBAT_GROUND_VEHICLES.get(), WorldVehiclePools.Category.GROUND,
+                    enemyRotors ? VehicleTags.Tag.ANTI_AIR : null);
         }
         // Helicopters form a second line further back, so they lift off behind the armour.
         if (TankSpawner.rotorEventsAllowed(level, faction)) {
             spawned += deployLine(level, anchor, faction, alongX, (VEHICLE_BACKSET + ROTOR_BACKSET) * facing,
-                    SewvConfig.LARGE_COMBAT_ROTOR_VEHICLES.get(), WorldVehiclePools.Category.ROTOR);
+                    SewvConfig.LARGE_COMBAT_ROTOR_VEHICLES.get(), WorldVehiclePools.Category.ROTOR, null);
         }
 
         if (level.random.nextDouble() < SewvConfig.LARGE_COMBAT_EMPLACEMENT_CHANCE.get()) {

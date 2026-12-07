@@ -6,6 +6,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.nekoyuni.SimpleEnemyMod.entity.ai.orders.OrderType;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
+import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
+
 /**
  * Carries a PMC's ATTACK_THAT_TARGET order across a reload.
  *
@@ -51,6 +53,6 @@ public final class AttackOrderRestore {
         // tickCount restarts at 0 on every load, so this is "since the unit came back".
         if (saved && pmc.tickCount < GRACE_TICKS) return;
         pmc.getPersistentData().remove(TAG);
-        pmc.setOrder(OrderType.FREE_FIRE);
+        OrderStandDown.toIdle(pmc);
     }
 }

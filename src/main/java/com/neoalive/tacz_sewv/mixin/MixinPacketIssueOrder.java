@@ -114,6 +114,16 @@ public abstract class MixinPacketIssueOrder {
         }
         String feedbackId = com.neoalive.tacz_sewv.command.quick.QuickSemOrders.feedbackId(order);
         OrderReport.okEach(sender, feedbackId, "message.tacz_sewv.sem_order." + feedbackId, ChatFormatting.GREEN);
+        // Cease and Free Fire set the fire stance only: the order, its tasks and its formation are left as they are.
+        Boolean hold = com.neoalive.tacz_sewv.order.FireStance.fromOrder(order);
+        if (hold != null) {
+            com.neoalive.tacz_sewv.order.FireStance.order(pmc, hold);
+            if (pmc.getVehicle() instanceof VehicleEntity hull && hull.getFirstPassenger() == pmc) {
+                CrewRadio.play(hull, CrewRadio.Line.ORDER_DISPATCH);
+            }
+            ci.cancel();
+            return;
+        }
         com.neoalive.tacz_sewv.order.OrderBatch.stamp(pmc);
 
         // Cleared for any ordered unit, mounted or not: an area task only means anything to a
@@ -126,7 +136,6 @@ public abstract class MixinPacketIssueOrder {
         com.neoalive.tacz_sewv.entity.ai.support.SuppressOrders.clear(pmc);
         com.neoalive.tacz_sewv.fpas.SignalTasks.clear(pmc);
         com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders.clear(pmc);
-        com.neoalive.tacz_sewv.entity.ai.support.TimedCeaseFire.clear(pmc);
         com.neoalive.tacz_sewv.command.quick.GearSearchTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.scavenge.ScavengeTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.MinefieldTracker.release(pmc);

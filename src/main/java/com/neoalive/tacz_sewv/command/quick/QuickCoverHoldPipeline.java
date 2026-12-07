@@ -12,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.nekoyuni.SimpleEnemyMod.entity.ai.orders.OrderType;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.config.SewvConfig;
@@ -85,7 +84,7 @@ public final class QuickCoverHoldPipeline implements QuickCommandPipeline {
         takers.addAll(drivers);
         for (PmcUnitEntity pmc : takers) {
             OrderStandDown.clearForNewOrder(pmc, "CoverHold");
-            pmc.setOrder(OrderType.FREE_FIRE);
+            OrderStandDown.toIdle(pmc);
         }
         CoverHoldOrders.beginBatch(takers, issuer.getUUID());
 

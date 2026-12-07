@@ -64,6 +64,20 @@ public final class VehicleTagsSelfCheck {
         // Wire order: appended tags must not shift existing bits.
         assert Tag.GROUND.bit() == 1 && Tag.NO_POOL.bit() == 1 << 6 && Tag.UNARMED.bit() == 1 << 13;
 
+        // Role overrides: add forces a role on, remove forces it off, hull class is never touched.
+        int truck = VehicleTags.Tag.GROUND.bit() | VehicleTags.Tag.UNARMED.bit();
+        int ifv = VehicleTags.Tag.IFV.bit();
+        int carrier = VehicleTags.Tag.CARRIER.bit();
+        assert VehicleTags.withOverride(truck, 0, 0) == truck;
+        assert VehicleTags.has(VehicleTags.withOverride(truck, carrier, 0), VehicleTags.Tag.CARRIER);
+        assert !VehicleTags.has(VehicleTags.withOverride(truck, 0, VehicleTags.Tag.UNARMED.bit()), VehicleTags.Tag.UNARMED);
+        int both = VehicleTags.withOverride(truck | ifv, carrier, ifv);
+        assert VehicleTags.has(both, VehicleTags.Tag.CARRIER) && !VehicleTags.has(both, VehicleTags.Tag.IFV);
+        int hull = VehicleTags.withOverride(truck, VehicleTags.Tag.ROTOR.bit(), VehicleTags.Tag.GROUND.bit());
+        assert VehicleTags.has(hull, VehicleTags.Tag.GROUND) && !VehicleTags.has(hull, VehicleTags.Tag.ROTOR) : "hull class is not a role";
+        assert (VehicleTags.roleBits() & VehicleTags.Tag.GROUND.bit()) == 0;
+        assert (VehicleTags.roleBits() & VehicleTags.Tag.ANTI_AIR.bit()) != 0;
+
         System.out.println("VehicleTagsSelfCheck OK");
     }
 

@@ -79,6 +79,25 @@ public final class SignalAssignSelfCheck {
         double[] onto = SignalAssign.standoff(-100, 0, 3, 4, 0);
         assert Math.abs(onto[0] - 3) < 1e-9 && Math.abs(onto[1] - 4) < 1e-9;
 
+        // settle: an open raw point is kept
+        double[] keep = SignalAssign.settle(-100, 0, 0, 0, 40, (x, z) -> true);
+        assert keep[0] == west[0] && keep[1] == west[1];
+        // a blocked raw point slides along the ring to the first open bearing (+10 deg is z < 0 here)
+        double[] slid = SignalAssign.settle(-100, 0, 0, 0, 40, (x, z) -> z < -1);
+        double r = 40 * SignalAssign.STANDOFF_FRACTION;
+        assert Math.abs(Math.hypot(slid[0], slid[1]) - r) < 1e-9 : slid[0] + "," + slid[1];
+        assert Math.abs(Math.toDegrees(Math.atan2(slid[1], slid[0])) - (-170)) < 1e-6 : slid[0] + "," + slid[1];
+        assert java.util.Arrays.equals(slid, SignalAssign.settle(-100, 0, 0, 0, 40, (x, z) -> z < -1));
+        // the whole ring blocked: step back toward the unit
+        double[] back = SignalAssign.settle(-100, 0, 0, 0, 40, (x, z) -> x < -r - 1);
+        assert Math.abs(back[0] - (-r - 4)) < 1e-9 && Math.abs(back[1]) < 1e-9 : back[0] + "," + back[1];
+        // nothing passes: the raw point
+        double[] fallback = SignalAssign.settle(-100, 0, 0, 0, 40, (x, z) -> false);
+        assert fallback[0] == west[0] && fallback[1] == west[1];
+        // in range: the unit's own spot, never tested
+        double[] stay = SignalAssign.settle(20, 5, 0, 0, 40, (x, z) -> false);
+        assert stay[0] == 20 && stay[1] == 5;
+
         System.out.println("SignalAssignSelfCheck OK");
     }
 }

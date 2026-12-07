@@ -13,6 +13,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
 import com.neoalive.tacz_sewv.util.LoadedTerrain;
 
 /**
@@ -60,6 +61,11 @@ public final class AirTerrainSensor extends TerrainSensor {
         int yBottom = Mth.floor(this.vehicle.getY()) - 1;
         int yTop = Mth.floor(this.vehicle.getY() + this.vehicle.getBbHeight()) + 1;
         double half = halfWidth();
+        // The bounding box is much narrower than a wingspan; the OBBs know the real width.
+        double side = Math.max(half, HullDims.of(this.vehicle).halfWidth());
+        double sideX = -dir.z * side;
+        double sideZ = dir.x * side;
+        boolean wide = side >= 1.0;
         List<AABB> traffic = obstacles(distance);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
@@ -69,16 +75,26 @@ public final class AirTerrainSensor extends TerrainSensor {
             double sampleZ = startZ + dir.z * d;
             if (isBlockedByAircraft(traffic, sampleX, sampleZ, yBottom, yTop)) return false;
 
-            int px = Mth.floor(sampleX);
-            int pz = Mth.floor(sampleZ);
-            // Never getBlockState into an unloaded chunk — that path managedBlock's the server.
-            if (!LoadedTerrain.loaded(level, px >> 4, pz >> 4)) return false;
-
-            if (!Double.isNaN(slabTop(level, pos, px, pz, yBottom, yTop))) return false;
+            if (blockedAt(level, pos, sampleX, sampleZ, yBottom, yTop)) return false;
+            // Wingtips every FAR_STEP blocks: a tower beside the centreline still meets the wing.
+            if (wide && Math.round(along) % 2 == 0
+                    && (blockedAt(level, pos, sampleX + sideX, sampleZ + sideZ, yBottom, yTop)
+                            || blockedAt(level, pos, sampleX - sideX, sampleZ - sideZ, yBottom, yTop))) {
+                return false;
+            }
 
             d += along <= NEAR_BAND ? 1.0 : FAR_STEP;
         }
         return true;
+    }
+
+    private static boolean blockedAt(Level level, BlockPos.MutableBlockPos pos, double x, double z,
+                                     int yBottom, int yTop) {
+        int px = Mth.floor(x);
+        int pz = Mth.floor(z);
+        // Never getBlockState into an unloaded chunk; that path managedBlocks the server.
+        if (!LoadedTerrain.loaded(level, px >> 4, pz >> 4)) return true;
+        return !Double.isNaN(slabTop(level, pos, px, pz, yBottom, yTop));
     }
 
     /**

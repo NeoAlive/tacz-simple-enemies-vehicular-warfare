@@ -40,7 +40,8 @@ import com.neoalive.tacz_sewv.entity.ai.support.HeliArmament;
  */
 public class TurretGunnerGoal extends Goal {
 
-    private static final int WEAPON_SWITCH_COOLDOWN_TICKS = 5;
+    // Goal ticks; the goal runs every game tick so the RPM instants in VehicleWeapons are never skipped.
+    private static final int WEAPON_SWITCH_COOLDOWN_TICKS = 10;
 
     private final AbstractUnit unit;
     private final HullFacts hull = new HullFacts();
@@ -76,6 +77,11 @@ public class TurretGunnerGoal extends Goal {
         this.vehicle = v;
         this.seatIndex = seat;
         return this.unit.getTarget() != null;
+    }
+
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
     }
 
     @Override

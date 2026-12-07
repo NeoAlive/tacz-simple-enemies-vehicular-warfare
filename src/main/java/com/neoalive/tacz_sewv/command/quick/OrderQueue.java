@@ -155,6 +155,7 @@ public final class OrderQueue {
         if (QuickCommandRegistry.ID_QUICK_COVER_HOLD.equals(e.pipelineId)) return !anyCoverHold(player, e);
         switch (e.pipelineId) {
             case QuickCommandRegistry.ID_QUICK_DISMOUNT:
+            case QuickCommandRegistry.ID_QUICK_UNLOAD:
             case QuickCommandRegistry.ID_BAIL_OUT:
             case QuickCommandRegistry.ID_PARATROOP:
             case QuickCommandRegistry.ID_DISMISS:
@@ -170,6 +171,7 @@ public final class OrderQueue {
             case QuickCommandRegistry.ID_QUICK_BOARD:
             case QuickCommandRegistry.ID_BOARD_PASSENGER:
             case QuickCommandRegistry.ID_QUICK_TAKEOFF:
+            case QuickCommandRegistry.ID_QUICK_RETRIM:
             case QuickCommandRegistry.ID_QUICK_LANDING:
             case QuickCommandRegistry.ID_QUICK_LAND_HELIPAD:
             case QuickCommandRegistry.ID_QUICK_EMERGENCY_LAND:

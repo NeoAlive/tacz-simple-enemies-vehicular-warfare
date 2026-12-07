@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.network.NetworkEvent;
@@ -196,8 +197,16 @@ public class PacketHelicopterCommand {
                 }
 
                 IHelicopterPilot pilot = (IHelicopterPilot) pmc;
+                // Takeoff and Retrim split the old dual use: each skips the aircraft the other is for.
                 if (this.command == IHelicopterPilot.HELI_CMD_TAKEOFF) {
+                    if (airborne(pilot, v)) continue;
                     FlightOrders.takeoff(pmc, v, this.altitude);
+                    ordered++;
+                    continue;
+                }
+                if (this.command == IHelicopterPilot.HELI_CMD_RETRIM) {
+                    if (!airborne(pilot, v)) continue;
+                    pilot.sewv$setCruiseAltitude(Mth.clamp(this.altitude, MIN_ALTITUDE, MAX_ALTITUDE));
                     ordered++;
                     continue;
                 }
@@ -248,11 +257,17 @@ public class PacketHelicopterCommand {
                 sp.displayClientMessage(Component.translatable("message.tacz_sewv.heli.land.helicopter")
                         .withStyle(ChatFormatting.RED), true);
             }
-            String order = emergency ? "emergency_land" : landing ? "land" : "takeoff";
+            String order = emergency ? "emergency_land" : landing ? "land"
+                    : this.command == IHelicopterPilot.HELI_CMD_RETRIM ? "retrim" : "takeoff";
             NetworkHandler.orderFeedback(player, order, "message.tacz_sewv.heli." + order, ordered,
                     ChatFormatting.GREEN, ordered);
         });
         ctx.get().setPacketHandled(true);
+    }
+
+    /** In the air, and not parked: a landed hull keeps LANDED even if it rocks off the ground a tick. */
+    private static boolean airborne(IHelicopterPilot pilot, VehicleEntity v) {
+        return !v.onGround() && pilot.sewv$getHeliCommand() != IHelicopterPilot.HELI_CMD_LANDED;
     }
 
     /**

@@ -37,7 +37,7 @@ public final class PlaneTerrain {
     /** Whisker reach: this many ticks of travel ahead, floored and capped. */
     private static final double PROBE_LOOKAHEAD_TICKS = 30.0;
     private static final double PROBE_MIN = 32.0;
-    private static final double PROBE_MAX = 96.0;
+    private static final double PROBE_MAX = 128.0;
 
     /** Heading offsets the corridor search may consider, nearest deflection first. */
     private static final double[] FAN_DEG = {
@@ -58,6 +58,10 @@ public final class PlaneTerrain {
     private static final double WHISKER_HEADING_BUCKET_DEG = 5.0;
     /** Speed buckets so a climb/dive that changes airspeed refreshes the reach. */
     private static final double WHISKER_SPEED_BUCKET = 0.5;
+    /** A cached whisker answer is dropped once the hull has flown this far from where it was probed. */
+    private static final double WHISKER_MAX_DRIFT = 16.0;
+    /** A detour bearing counts only if the turn onto it is done within this share of the probe. */
+    private static final double TURN_REACH_SHARE = 0.5;
 
     // Corridor cache — one goal per pilot, so instance state is per aircraft by construction.
     private long cacheTick = Long.MIN_VALUE;
@@ -72,6 +76,8 @@ public final class PlaneTerrain {
     private int whiskerHeadingQ;
     private int whiskerSpeedQ;
     private Vec3 whiskerCacheDir;
+    private double whiskerCacheX;
+    private double whiskerCacheZ;
     private boolean whiskerCacheValid;
     private int whiskerTtl = AirLod.NEAR_WHISKER_TTL;
 
@@ -230,25 +236,51 @@ public final class PlaneTerrain {
      * <p>Cached a few ticks by quantized heading and speed so an orbiting hold does not re-fan
      * the block whisker every tick — the corridor already does the same for heightmap routing.
      */
-    public Vec3 clearBearing(AirTerrainSensor sensor, Vec3 desired, double speed) {
+    public Vec3 clearBearing(AirTerrainSensor sensor, Vec3 desired, PlaneKinematics kinematics) {
+        double speed = kinematics.speed();
         Vec3 desiredN = desired.lengthSqr() > 1.0E-8 ? desired.normalize() : desired;
         int headingQ = desiredN.lengthSqr() > 1.0E-8
                 ? Mth.floor(Math.toDegrees(Math.atan2(desiredN.x, desiredN.z)) / WHISKER_HEADING_BUCKET_DEG)
                 : 0;
         int speedQ = Mth.floor(Math.max(speed, 0.0) / WHISKER_SPEED_BUCKET);
         long gameTime = sensor.gameTime();
+        Vec3 at = sensor.hull().position();
+        double drift = Math.hypot(at.x - this.whiskerCacheX, at.z - this.whiskerCacheZ);
         if (this.whiskerCacheValid && gameTime - this.whiskerCacheTick < this.whiskerTtl
-                && headingQ == this.whiskerHeadingQ && speedQ == this.whiskerSpeedQ) {
+                && headingQ == this.whiskerHeadingQ && speedQ == this.whiskerSpeedQ
+                && drift <= WHISKER_MAX_DRIFT) {
             return this.whiskerCacheDir;
         }
 
-        Vec3 found = sensor.chooseClearBearing(desired, probeDistance(speed));
+        double probe = probeDistance(speed);
+        Vec3 found = sensor.chooseClearBearing(desired, probe);
+        // A detour the airframe cannot turn onto before the obstacle is no detour: null makes the
+        // caller climb instead.
+        if (found != null && found.normalize().dot(desiredN) < 0.9999
+                && !turnReachable(kinematics.forwardFlat(), found, probe, kinematics.turnRadius())) {
+            found = null;
+        }
         this.whiskerCacheValid = true;
         this.whiskerCacheTick = gameTime;
         this.whiskerHeadingQ = headingQ;
         this.whiskerSpeedQ = speedQ;
+        this.whiskerCacheX = at.x;
+        this.whiskerCacheZ = at.z;
         this.whiskerCacheDir = found;
         return found;
+    }
+
+    /**
+     * Whether a hull flying {@code forward} can come round onto {@code bearing} within
+     * {@link #TURN_REACH_SHARE} of {@code probe} at {@code turnRadius}: the arc length that turn
+     * needs is {@code radius * angle}. An unknown radius answers true, the old behaviour.
+     */
+    public static boolean turnReachable(Vec3 forward, Vec3 bearing, double probe, double turnRadius) {
+        if (!(turnRadius > 0.0) || Double.isInfinite(turnRadius)) return true;
+        double a = Math.atan2(forward.z, forward.x);
+        double b = Math.atan2(bearing.z, bearing.x);
+        double turn = Math.abs(Mth.wrapDegrees(Math.toDegrees(b - a)));
+        return Math.toRadians(turn) * turnRadius <= TURN_REACH_SHARE * probe;
     }
 
     /** Highest surface on the leg to a point, including a lateral band — the cruise hold floor. */

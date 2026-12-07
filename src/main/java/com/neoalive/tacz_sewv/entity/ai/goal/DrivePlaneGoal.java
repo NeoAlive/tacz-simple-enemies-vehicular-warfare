@@ -1508,7 +1508,7 @@ public class DrivePlaneGoal extends Goal {
         this.control.throttleUp();
         this.control.gear(true);
         Vec3 ahead = this.kinematics.forwardFlat();
-        Vec3 clear = this.terrain.clearBearing(this.sensor, ahead, this.kinematics.speed());
+        Vec3 clear = this.terrain.clearBearing(this.sensor, ahead, this.kinematics);
         this.control.steerYaw(clear != null ? clear : ahead, TURN_YAW_SCALE);
         this.control.commandPitch(atCeiling() ? 0.0F : -TAKEOFF_PITCH_DEG);
     }
@@ -1627,7 +1627,7 @@ public class DrivePlaneGoal extends Goal {
         this.control.throttleUp();
         // FAR transit: heightmap corridor already ran via other paths; skip the block whisker.
         Vec3 clear = this.farLod ? steer
-                : this.terrain.clearBearing(this.sensor, steer, this.kinematics.speed());
+                : this.terrain.clearBearing(this.sensor, steer, this.kinematics);
         if (clear == null) {
             avoidBlocked(steer, desiredY);
             return;
@@ -1681,7 +1681,7 @@ public class DrivePlaneGoal extends Goal {
         // FAR transit: heightmap corridor only — whisker reaches past the ticket and is the
         // expensive half; combat / land / takeoff keep farLod false and still whisker.
         Vec3 travelDir = this.farLod ? desiredBearing
-                : this.terrain.clearBearing(this.sensor, desiredBearing, this.kinematics.speed());
+                : this.terrain.clearBearing(this.sensor, desiredBearing, this.kinematics);
         if (travelDir == null) {
             avoidBlocked(desiredBearing, desiredY);
             return;
@@ -2171,7 +2171,7 @@ public class DrivePlaneGoal extends Goal {
                 this.vehicle.getX(), this.vehicle.getZ(), dir, recoverY, TERRAIN_LOOKAHEAD,
                 this.unit.level().getGameTime());
         Vec3 wanted = corridor != null ? corridor : dir;
-        Vec3 clear = this.terrain.clearBearing(this.sensor, wanted, this.kinematics.speed());
+        Vec3 clear = this.terrain.clearBearing(this.sensor, wanted, this.kinematics);
         if (clear == null) {
             avoidBlocked(wanted, recoverY);
             return;
@@ -2505,7 +2505,7 @@ public class DrivePlaneGoal extends Goal {
         // an arc has no notion of another aircraft sharing the same approach, so two planes each
         // flying their own perfectly-solved Dubins entry could still fly straight into each other.
         // The deviation check above is what turns an avoidance detour back into a fresh, valid arc.
-        Vec3 clear = this.terrain.clearBearing(this.sensor, desiredBearing, this.kinematics.speed());
+        Vec3 clear = this.terrain.clearBearing(this.sensor, desiredBearing, this.kinematics);
         if (clear == null) {
             avoidBlocked(desiredBearing, transitY);
         } else {

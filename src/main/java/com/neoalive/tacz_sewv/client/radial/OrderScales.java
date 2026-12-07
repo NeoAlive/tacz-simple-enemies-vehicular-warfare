@@ -93,7 +93,7 @@ public final class OrderScales {
         return switch (pipelineId) {
             case QuickCommandRegistry.ID_QUICK_PATROL -> Scale.PATROL;
             case QuickCommandRegistry.ID_QUICK_SEARCH -> Scale.SEARCH;
-            case QuickCommandRegistry.ID_QUICK_TAKEOFF -> Scale.ALTITUDE;
+            case QuickCommandRegistry.ID_QUICK_TAKEOFF, QuickCommandRegistry.ID_QUICK_RETRIM -> Scale.ALTITUDE;
             case QuickCommandRegistry.ID_QUICK_COVER_HOLD -> Scale.HOLD;
             case QuickCommandRegistry.ID_QUICK_CEASE_FIRE -> Scale.CEASE_FIRE;
             default -> null;

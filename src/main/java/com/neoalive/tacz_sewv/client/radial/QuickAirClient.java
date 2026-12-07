@@ -39,6 +39,7 @@ public final class QuickAirClient {
         return QuickCommandRegistry.ID_RAPPEL_SELF.equals(pipelineId)
                 || QuickCommandRegistry.ID_RAPPEL_CREW.equals(pipelineId)
                 || QuickCommandRegistry.ID_QUICK_TAKEOFF.equals(pipelineId)
+                || QuickCommandRegistry.ID_QUICK_RETRIM.equals(pipelineId)
                 || QuickCommandRegistry.ID_QUICK_LANDING.equals(pipelineId)
                 || QuickCommandRegistry.ID_QUICK_LAND_HELIPAD.equals(pipelineId)
                 || QuickCommandRegistry.ID_QUICK_EMERGENCY_LAND.equals(pipelineId);
@@ -55,6 +56,7 @@ public final class QuickAirClient {
             return flyingHelicopter(mc) || !findPilots(mc, false).isEmpty();
         }
         if (QuickCommandRegistry.ID_QUICK_TAKEOFF.equals(pipelineId)
+                || QuickCommandRegistry.ID_QUICK_RETRIM.equals(pipelineId)
                 || QuickCommandRegistry.ID_QUICK_EMERGENCY_LAND.equals(pipelineId)) {
             return !findPilots(mc, null).isEmpty();
         }
@@ -98,10 +100,15 @@ public final class QuickAirClient {
                     pilots, IHelicopterPilot.HELI_CMD_LAND_HELIPAD, null, 0));
             return true;
         }
-        // Takeoff on an aircraft already flying retrims it to the new cruise altitude.
+        // Takeoff only lifts aircraft on the ground; Retrim only re-heights ones already flying.
         if (QuickCommandRegistry.ID_QUICK_TAKEOFF.equals(pipelineId)) {
             NetworkHandler.CHANNEL.sendToServer(new PacketHelicopterCommand(
                     pilots, IHelicopterPilot.HELI_CMD_TAKEOFF, null, OrderScales.heliAltitude()));
+            return true;
+        }
+        if (QuickCommandRegistry.ID_QUICK_RETRIM.equals(pipelineId)) {
+            NetworkHandler.CHANNEL.sendToServer(new PacketHelicopterCommand(
+                    pilots, IHelicopterPilot.HELI_CMD_RETRIM, null, OrderScales.heliAltitude()));
             return true;
         }
         // No pad — server picks flat ground next to each aircraft.

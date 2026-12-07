@@ -2,6 +2,7 @@ package com.neoalive.tacz_sewv.fpas;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiPredicate;
 
 /**
  * Who shoots what. Rounds of nearest pairing: each round every ally takes its nearest enemy nobody
@@ -93,6 +94,35 @@ public final class SignalAssign {
         double r = range * STANDOFF_FRACTION;
         if (d <= range) return new double[] {ux, uz};
         return new double[] {tx + dx / d * r, tz + dz / d * r};
+    }
+
+    /** Ring offsets tried around a blocked standoff bearing, nearest first. */
+    private static final double[] RING_STEPS_DEG = {10, -10, 20, -20, 30, -30, 45, -45, 60, -60};
+    private static final double INWARD_STEP = 4.0;
+    private static final int INWARD_STEPS = 5;
+
+    /**
+     * {@link #standoff}, moved to the nearest point {@code ok} accepts: along the ring first, then
+     * back toward the unit. The raw point when nothing passes, or when the unit is already in range.
+     */
+    public static double[] settle(double ux, double uz, double tx, double tz, double range,
+                                  BiPredicate<Double, Double> ok) {
+        double[] raw = standoff(ux, uz, tx, tz, range);
+        if ((raw[0] == ux && raw[1] == uz) || ok.test(raw[0], raw[1])) return raw;
+        double r = range * STANDOFF_FRACTION;
+        double base = Math.atan2(raw[1] - tz, raw[0] - tx);
+        for (double deg : RING_STEPS_DEG) {
+            double a = base + Math.toRadians(deg);
+            double x = tx + Math.cos(a) * r, z = tz + Math.sin(a) * r;
+            if (ok.test(x, z)) return new double[] {x, z};
+        }
+        double dx = ux - raw[0], dz = uz - raw[1];
+        double d = Math.hypot(dx, dz);
+        for (int i = 1; i <= INWARD_STEPS && i * INWARD_STEP < d; i++) {
+            double x = raw[0] + dx / d * i * INWARD_STEP, z = raw[1] + dz / d * i * INWARD_STEP;
+            if (ok.test(x, z)) return new double[] {x, z};
+        }
+        return raw;
     }
 
     static double d2(double[] p, double[] q) {

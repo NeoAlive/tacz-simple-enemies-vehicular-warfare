@@ -8,6 +8,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
 
+import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.support.BailOutSupport;
 
 /**
@@ -37,8 +38,10 @@ public final class PacketParatroop {
             if (player == null) return;
             if (com.neoalive.tacz_sewv.command.quick.OrderQueue.capture(player, () -> handle(ctx))) return;
 
-            int queued = BailOutSupport.requestManualBailExpanded(
-                    player, this.unitIds, BailOutSupport.rappelEligible());
+            // Aircraft only: on a ground hull the same cargo is Quick Unload's.
+            int queued = BailOutSupport.requestManualBailExpanded(player, this.unitIds,
+                    BailOutSupport.rappelEligible().and((hull, passenger) ->
+                            HullFacts.isPlaneHull(hull) || HullFacts.isHelicopterHull(hull)));
 
             NetworkHandler.orderFeedback(player, "paratroop", "message.tacz_sewv.paratroop", queued,
                     ChatFormatting.GREEN, queued);

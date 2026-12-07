@@ -27,19 +27,24 @@ public final class QuickDismountPipeline implements QuickCommandPipeline {
             if (!OrderAuth.check(issuer, pmc, "QuickDismount")) continue;
             if (pmc.distanceToSqr(issuer) > r2) continue;
             if (OrderGuard.rejectIfDowned(issuer, pmc)) continue;
-            boolean wasMounted = pmc.getVehicle() != null;
-            if (wasMounted) {
-                pmc.stopRiding();
-            }
-            IVehicleBoarder boarder = (IVehicleBoarder) pmc;
-            boarder.tacz_sewv$setBoarding(false);
-            boarder.tacz_sewv$setMountTargetId(-1);
-            MortarSupport.releaseClaim(pmc);
-            // Entrench included: a sandbag post would otherwise walk the unit straight back to its seat.
-            OrderStandDown.clearForNewOrder(pmc, "QuickDismount");
-            if (wasMounted) dismounted++;
+            if (dismount(pmc, "QuickDismount")) dismounted++;
         }
         NetworkHandler.orderFeedback(issuer, "dismount", "message.tacz_sewv.dismount", dismounted,
                 ChatFormatting.YELLOW, dismounted);
+    }
+
+    /** Off the seat and out of every task that would walk it back. True if it was riding. */
+    static boolean dismount(PmcUnitEntity pmc, String why) {
+        boolean wasMounted = pmc.getVehicle() != null;
+        if (wasMounted) {
+            pmc.stopRiding();
+        }
+        IVehicleBoarder boarder = (IVehicleBoarder) pmc;
+        boarder.tacz_sewv$setBoarding(false);
+        boarder.tacz_sewv$setMountTargetId(-1);
+        MortarSupport.releaseClaim(pmc);
+        // Entrench included: a sandbag post would otherwise walk the unit straight back to its seat.
+        OrderStandDown.clearForNewOrder(pmc, why);
+        return wasMounted;
     }
 }

@@ -153,6 +153,11 @@ public abstract class TerrainSensor {
                 : com.neoalive.tacz_sewv.entity.ai.navigation.VehiclePeerSpacing.footprintOf(this.vehicle);
     }
 
+    /** The hull this sensor is attached to. */
+    public final Entity hull() {
+        return this.vehicle;
+    }
+
     protected final double halfWidth() {
         return (this.profile != null ? this.profile.width() : this.vehicle.getBbWidth()) / 2.0;
     }

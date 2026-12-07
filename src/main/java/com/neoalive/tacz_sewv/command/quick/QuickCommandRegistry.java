@@ -32,6 +32,7 @@ public final class QuickCommandRegistry {
     public static final String ID_QUICK_PATROL = "quick_patrol";
     public static final String ID_QUICK_SEARCH = "quick_search";
     public static final String ID_QUICK_TAKEOFF = "quick_takeoff";
+    public static final String ID_QUICK_RETRIM = "quick_retrim";
     public static final String ID_QUICK_LANDING = "quick_landing";
     public static final String ID_QUICK_EMERGENCY_LAND = "quick_emergency_land";
     public static final String ID_QUICK_LAND_HELIPAD = "quick_land_helipad";
@@ -58,6 +59,7 @@ public final class QuickCommandRegistry {
     public static final String ID_QUICK_CANCEL = "quick_cancel";
     public static final String ID_QUICK_FOLLOW = "quick_follow";
     public static final String ID_QUICK_DISMOUNT = "quick_dismount";
+    public static final String ID_QUICK_UNLOAD = "quick_unload";
     public static final String ID_QUICK_HOLD = "quick_hold";
     public static final String ID_QUICK_CEASE_FIRE = "quick_cease_fire";
     public static final String ID_QUICK_FREE_FIRE = "quick_free_fire";
@@ -144,6 +146,7 @@ public final class QuickCommandRegistry {
         }
         register(ID_QUICK_FREE_FIRE, new QuickSemOrderPipeline(OrderType.FREE_FIRE));
         register(ID_QUICK_DISMOUNT, new QuickDismountPipeline());
+        register(ID_QUICK_UNLOAD, new QuickUnloadPipeline());
         register(ID_QUICK_ATTACK, (issuer, ctx) -> {}); // client-armed; server no-op
         register(ID_QUICK_ROUTE_FOB, new QuickRouteFobPipeline());
         register(ID_REVIVE_CALL, new QuickReviveCallPipeline());
@@ -187,12 +190,14 @@ public final class QuickCommandRegistry {
                         leaf(ID_QUICK_ENTRENCH, "\u26F0", 0x6BA84A),
                         leaf(ID_QUICK_SCAVENGE, "\u21BB", 0x6BA84A),
                         leaf(ID_QUICK_ROUTE_FOB, "\u2302", 0x6BA84A),
+                        leaf(ID_QUICK_UNLOAD, "\u21D3", 0x6BA84A),
                         leaf(ID_QUICK_SEARCH_GEAR, "\u2315", 0x6BA84A),
                         leaf(ID_QUICK_SWAP_ROLE, "\u21C6", 0x6BA84A),
                         leaf(ID_QUICK_DEPLOY_EQUIPMENT, "\u2692", 0x6BA84A),
                         leaf(ID_QUICK_MINEFIELD, "\u2622", 0x6BA84A))),
                 category("air", "\u2708", 0x4AB8E8, List.of(
                         leaf(ID_QUICK_TAKEOFF, "\u2191", 0x4AB8E8),
+                        leaf(ID_QUICK_RETRIM, "\u21D5", 0x4AB8E8),
                         leaf(ID_QUICK_LANDING, "\u2193", 0x4AB8E8),
                         leaf(ID_QUICK_LAND_HELIPAD, "\u25A3", 0x4AB8E8),
                         leaf(ID_QUICK_EMERGENCY_LAND, "\u26A0", 0x4AB8E8),

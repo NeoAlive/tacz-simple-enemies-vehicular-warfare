@@ -7,6 +7,7 @@ import java.util.Map;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,6 +27,7 @@ import com.neoalive.tacz_sewv.entity.ai.sensor.CombatantIndex;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationSubjects;
 import com.neoalive.tacz_sewv.entity.ai.support.MortarSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
+import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
 import com.neoalive.tacz_sewv.entity.ai.utility.Facts;
 import com.neoalive.tacz_sewv.util.LoadedTerrain;
@@ -37,6 +39,9 @@ import com.neoalive.tacz_sewv.util.LoadedTerrain;
  * Shared by the FPAS dashboard and the quickwheel Signal leaves.
  */
 public final class SignalOrders {
+
+    /** A standoff column this far above or below the unit is a roof or a pit, not a position. */
+    private static final double MAX_STANDOFF_RISE = 6.0;
 
     private SignalOrders() {}
 
@@ -93,7 +98,7 @@ public final class SignalOrders {
             RadarContact c = enemies.get(plan.get(i).get(0));
             PmcUnitEntity pmc = units.get(i);
             Vec3 at = pmc.getRootVehicle().position();
-            double[] p = SignalAssign.standoff(at.x, at.z, c.x(), c.z(), standoffRange(pmc, cls));
+            double[] p = settledStandoff(pmc, at, c, standoffRange(pmc, cls));
             OrderStandDown.clearForNewOrder(pmc, "SignalOrders");
             // A split engagement has no formation: each unit goes its own way.
             FormationSubjects.release(pmc);
@@ -116,6 +121,21 @@ public final class SignalOrders {
         }
         double r = SewvConfig.SIGNAL_INFANTRY_RANGE.get();
         return SmallArmsSupport.holdsAntiArmor(pmc) ? r * 1.5 : r;
+    }
+
+    /**
+     * The standoff point on ground the unit can stand or drive on, at about its own height (a roof is
+     * not a firing position). Aircraft fly onto the contact and boats stay on the water, so both
+     * keep the raw point.
+     */
+    private static double[] settledStandoff(PmcUnitEntity pmc, Vec3 at, RadarContact c, double range) {
+        boolean raw = range <= 0.0 || (pmc.getVehicle() instanceof VehicleEntity v && HullFacts.isShipHull(v));
+        if (raw) return SignalAssign.standoff(at.x, at.z, c.x(), c.z(), range);
+        Level level = pmc.level();
+        return SignalAssign.settle(at.x, at.z, c.x(), c.z(), range, (x, z) -> {
+            BlockPos col = PatrolSupport.drivableColumn(level, (int) Math.floor(x), (int) Math.floor(z));
+            return col != null && Math.abs(col.getY() - at.y) <= MAX_STANDOFF_RISE;
+        });
     }
 
     private static double groundY(Level level, double x, double z, double fallback) {

@@ -633,10 +633,22 @@ public final class PlaneGuidanceSelfCheck {
         double cruise = PlaneTerrain.probeDistance(2.0);
         double fast = PlaneTerrain.probeDistance(10.0);
         assert cruise > slow : "faster must look further ahead";
-        assert slow >= 32.0 && fast <= 96.0 : "probe must stay in its band: " + slow + ".." + fast;
+        assert slow >= 32.0 && fast <= 128.0 : "probe must stay in its band: " + slow + ".." + fast;
         // The whole point: at cruise the probe covers more than the old flat 48 blocks, which a jet
         // crossed in well under a second.
         assert cruise >= 48.0 : "cruise probe is shorter than the constant it replaced: " + cruise;
+
+        // A detour is only real if the airframe can turn onto it before the obstacle.
+        net.minecraft.world.phys.Vec3 north = new net.minecraft.world.phys.Vec3(0, 0, 1);
+        net.minecraft.world.phys.Vec3 east = new net.minecraft.world.phys.Vec3(1, 0, 0);
+        net.minecraft.world.phys.Vec3 slight = new net.minecraft.world.phys.Vec3(0.17, 0, 0.98);
+        assert PlaneTerrain.turnReachable(north, north, 96.0, 400.0) : "no turn is always reachable";
+        assert PlaneTerrain.turnReachable(north, slight, 96.0, 100.0) : "10 degrees at r=100 fits in 48 blocks";
+        assert !PlaneTerrain.turnReachable(north, east, 96.0, 100.0) : "90 degrees at r=100 needs 157 blocks";
+        assert PlaneTerrain.turnReachable(north, east, 128.0, 24.0) : "a nimble airframe makes the same turn";
+        assert PlaneTerrain.turnReachable(north, east, 96.0, Double.NaN) : "unknown radius keeps the old answer";
+        assert PlaneTerrain.turnReachable(north, east.scale(-1), 96.0, 24.0)
+                == PlaneTerrain.turnReachable(north, east, 96.0, 24.0) : "left and right must agree";
     }
 
     private static void checkPitchSign() {

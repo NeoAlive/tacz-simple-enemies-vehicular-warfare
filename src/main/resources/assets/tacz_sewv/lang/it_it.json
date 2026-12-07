@@ -2882,7 +2882,6 @@
   "message.tacz_sewv.unload.done": "fatti scendere dai veicoli.",
   "message.tacz_sewv.unload.none": "nessuna truppa a bordo di veicoli terrestri.",
   "message.tacz_sewv.unload.afloat": "%s veicoli sono in acqua e non possono sbarcare finché non tornano a riva.",
-  "command.tacz_sewv.spawn.bad_role": "Ruolo sconosciuto '%s'. Ruoli: ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious.",
   "gui.tacz_sewv.pool.roles": "Ruoli",
   "gui.tacz_sewv.pool.tip.roles_edit": "Correggi i ruoli della voce selezionata (IFV, trasporto truppe, contraerea...) dove i dati del veicolo sbagliano. Gli eventi che chiedono un ruolo leggono la risposta corretta.",
   "gui.tacz_sewv.pool.roles.title": "Ruoli: %s",

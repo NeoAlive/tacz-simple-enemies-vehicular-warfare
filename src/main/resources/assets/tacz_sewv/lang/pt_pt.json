@@ -2882,7 +2882,6 @@
   "message.tacz_sewv.unload.done": "descem dos veículos.",
   "message.tacz_sewv.unload.none": "nenhuma tropa a bordo de veículos terrestres.",
   "message.tacz_sewv.unload.afloat": "%s veículos estão na água e não podem desembarcar até chegarem a terra.",
-  "command.tacz_sewv.spawn.bad_role": "Papel desconhecido '%s'. Papéis: ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious.",
   "gui.tacz_sewv.pool.roles": "Papéis",
   "gui.tacz_sewv.pool.tip.roles_edit": "Corrija os papéis da entrada selecionada (IFV, transporte de tropas, antiaéreo...) quando os dados do veículo erram. Eventos que pedem um papel leem a resposta corrigida.",
   "gui.tacz_sewv.pool.roles.title": "Papéis: %s",

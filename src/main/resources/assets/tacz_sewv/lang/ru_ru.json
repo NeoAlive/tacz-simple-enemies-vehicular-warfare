@@ -2882,7 +2882,6 @@
   "message.tacz_sewv.unload.done": "высаживаются из машин.",
   "message.tacz_sewv.unload.none": "нет пехоты в наземных машинах.",
   "message.tacz_sewv.unload.afloat": "Машин на плаву: %s. Высадка возможна только на берегу.",
-  "command.tacz_sewv.spawn.bad_role": "Неизвестная роль '%s'. Роли: ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious.",
   "gui.tacz_sewv.pool.roles": "Роли",
   "gui.tacz_sewv.pool.tip.roles_edit": "Исправьте роли выбранной записи (IFV, транспорт пехоты, ПВО...), если данные машины ошибаются. События, запрашивающие роль, читают исправленный ответ.",
   "gui.tacz_sewv.pool.roles.title": "Роли: %s",

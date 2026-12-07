@@ -1305,12 +1305,12 @@ public class SewvCommand {
                         .executes(ctx -> spawnEmplacement(ctx.getSource(), faction, type, pool, null,
                                 BlockPosArgument.getLoadedBlockPos(ctx, "pos")))
                         .then(Commands.argument("vehicle", StringArgumentType.greedyString())
-                                .suggests((c, b) -> suggestPool(c.getSource(), pool, faction, b))
+                                .suggests((c, b) -> suggestPool(c.getSource(), pool, faction, null, b))
                                 .executes(ctx -> spawnEmplacement(ctx.getSource(), faction, type, pool,
                                         StringArgumentType.getString(ctx, "vehicle"),
                                         BlockPosArgument.getLoadedBlockPos(ctx, "pos")))))
                 .then(Commands.argument("vehicle", StringArgumentType.greedyString())
-                        .suggests((c, b) -> suggestPool(c.getSource(), pool, faction, b))
+                        .suggests((c, b) -> suggestPool(c.getSource(), pool, faction, null, b))
                         .executes(ctx -> spawnEmplacement(ctx.getSource(), faction, type, pool,
                                 StringArgumentType.getString(ctx, "vehicle"), null)));
     }
@@ -1345,11 +1345,14 @@ public class SewvCommand {
         return 1;
     }
 
-    // Each vehicle literal takes an OPTIONAL spawn position and an OPTIONAL vehicle id:
+    // Each vehicle literal takes an OPTIONAL role, an OPTIONAL spawn position and an OPTIONAL vehicle id:
     //   /sewv spawn us tank                     random vehicle at the source (ground-snapped)
     //   /sewv spawn us tank <id>                that vehicle at the source
     //   /sewv spawn us tank <x y z>             random vehicle at the coordinates (given Y)
     //   /sewv spawn us tank <x y z> <id>        that vehicle at the coordinates
+    //   /sewv spawn us tank ifv [pos] [id]      the same, picking only among pool entries with that role
+    // A role is a literal (ifv, carrier, anti_air, ...), so it never parses as a position or an id. With
+    // no entry carrying it the pick falls back to the whole pool, as every role spawn does.
     // The pos branch is registered BEFORE the vehicle branch so numeric input parses
     // as coordinates; a namespaced vehicle id can't parse as a BlockPos, so it falls
     // through to the greedy vehicle branch. The id stays a greedy string (a ':' needs
@@ -1365,24 +1368,58 @@ public class SewvCommand {
             String literal, TankFaction faction,
             BiFunction<TankFaction, ServerLevel, List<? extends String>> pool,
             WorldVehiclePools.Category spawner, boolean snapToGround, boolean reportActualPos) {
-        return Commands.literal(literal)
+        var root = vehicleSpawnArgs(Commands.literal(literal), faction, pool, spawner, snapToGround,
+                reportActualPos, null);
+        for (com.neoalive.tacz_sewv.util.VehicleTags.Tag role : com.neoalive.tacz_sewv.util.VehicleTags.Tag.values()) {
+            if (role.hullClass()) continue;
+            root.then(vehicleSpawnArgs(Commands.literal(role.name().toLowerCase(java.util.Locale.ROOT)), faction,
+                    pool, spawner, snapToGround, reportActualPos, role));
+        }
+        return root;
+    }
+
+    /** {@code [pos] [vehicle]} under {@code node}, picking with {@code role} when it is not null. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> vehicleSpawnArgs(
+            com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> node, TankFaction faction,
+            BiFunction<TankFaction, ServerLevel, List<? extends String>> pool,
+            WorldVehiclePools.Category spawner, boolean snapToGround, boolean reportActualPos,
+            @Nullable com.neoalive.tacz_sewv.util.VehicleTags.Tag role) {
+        return node
                 .executes(ctx -> spawnVehicle(ctx.getSource(), faction, pool, spawner,
-                        snapToGround, reportActualPos, null, null))
+                        snapToGround, reportActualPos, null, null, role))
                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
                         .executes(ctx -> spawnVehicle(ctx.getSource(), faction, pool, spawner,
                                 snapToGround, reportActualPos, null,
-                                BlockPosArgument.getLoadedBlockPos(ctx, "pos")))
+                                BlockPosArgument.getLoadedBlockPos(ctx, "pos"), role))
                         .then(Commands.argument("vehicle", StringArgumentType.greedyString())
-                                .suggests((c, b) -> suggestPool(c.getSource(), pool, faction, b))
+                                .suggests((c, b) -> suggestPool(c.getSource(), pool, faction, role, b))
                                 .executes(ctx -> spawnVehicle(ctx.getSource(), faction, pool,
                                         spawner, snapToGround, reportActualPos,
                                         StringArgumentType.getString(ctx, "vehicle"),
-                                        BlockPosArgument.getLoadedBlockPos(ctx, "pos")))))
+                                        BlockPosArgument.getLoadedBlockPos(ctx, "pos"), role))))
                 .then(Commands.argument("vehicle", StringArgumentType.greedyString())
-                        .suggests((c, b) -> suggestPool(c.getSource(), pool, faction, b))
+                        .suggests((c, b) -> suggestPool(c.getSource(), pool, faction, role, b))
                         .executes(ctx -> spawnVehicle(ctx.getSource(), faction, pool, spawner,
                                 snapToGround, reportActualPos,
-                                StringArgumentType.getString(ctx, "vehicle"), null)));
+                                StringArgumentType.getString(ctx, "vehicle"), null, role)));
+    }
+
+    /** Pool suggestions, narrowed to the entries carrying {@code role} when one was typed (all of them if none do). */
+    private static CompletableFuture<Suggestions> suggestPool(CommandSourceStack source,
+                                                              BiFunction<TankFaction, ServerLevel, List<? extends String>> pool,
+                                                              TankFaction faction,
+                                                              @Nullable com.neoalive.tacz_sewv.util.VehicleTags.Tag role,
+                                                              SuggestionsBuilder builder) {
+        List<? extends String> ids = pool.apply(faction, source.getLevel());
+        if (role != null) {
+            List<String> withRole = ids.stream()
+                    .filter(id -> com.neoalive.tacz_sewv.util.VehicleTags.has(
+                            com.neoalive.tacz_sewv.util.VehicleIndex.rolesOf(source.getLevel(), id), role))
+                    .map(String::valueOf)
+                    .toList();
+            if (!withRole.isEmpty()) return SharedSuggestionProvider.suggest(withRole, builder);
+        }
+        return SharedSuggestionProvider.suggest(ids.stream().map(String::valueOf), builder);
     }
 
     private static CompletableFuture<Suggestions> suggestPool(CommandSourceStack source,
@@ -1397,27 +1434,10 @@ public class SewvCommand {
                                     BiFunction<TankFaction, ServerLevel, List<? extends String>> pool,
                                     WorldVehiclePools.Category spawner, boolean snapToGround,
                                     boolean reportActualPos,
-                                    @Nullable String vehicleId, @Nullable BlockPos explicitPos) {
+                                    @Nullable String vehicleId, @Nullable BlockPos explicitPos,
+                                    @Nullable com.neoalive.tacz_sewv.util.VehicleTags.Tag role) {
         SpawnDeny.clear();
         ServerLevel level = source.getLevel();
-
-        // role:<tag> asks for any pool entry with that role (the pool's own fallback applies) instead of an id.
-        com.neoalive.tacz_sewv.util.VehicleTags.Tag role = null;
-        if (vehicleId != null && vehicleId.startsWith("role:")) {
-            String name = vehicleId.substring(5).trim().toUpperCase(java.util.Locale.ROOT);
-            try {
-                role = com.neoalive.tacz_sewv.util.VehicleTags.Tag.valueOf(name);
-            } catch (IllegalArgumentException e) {
-                role = null;
-            }
-            if (role == null || role.hullClass()) {
-                source.sendFailure(Component.translatable("command.tacz_sewv.spawn.bad_role", vehicleId.substring(5)));
-                return 0;
-            }
-            vehicleId = null;
-        }
-        final com.neoalive.tacz_sewv.util.VehicleTags.Tag wanted = role;
-        final String pickedId = vehicleId;
 
         // A specific id is only honored if the world pool actually contains it — catch
         // it here so the operator gets a clear reason rather than the generic failure.
@@ -1442,7 +1462,7 @@ public class SewvCommand {
                 : BlockPos.containing(source.getPosition());
         // Through the pool: an SBW id or a Limitless Vehicles id, whichever the pool entry is.
         net.minecraft.world.entity.Entity hull = com.neoalive.tacz_sewv.spawn.SupportSpawner.withoutCompanions(
-                () -> TankSpawner.spawnFromPool(level, pos, faction, spawner, ownerId, pickedId, wanted));
+                () -> TankSpawner.spawnFromPool(level, pos, faction, spawner, ownerId, vehicleId, role));
 
         if (hull == null) return failSpawn(source);
         if (hull instanceof VehicleEntity sbwHull) VehicleDrops.markCrewAndHull(sbwHull);

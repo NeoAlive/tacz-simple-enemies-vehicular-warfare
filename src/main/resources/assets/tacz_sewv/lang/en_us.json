@@ -2882,7 +2882,6 @@
   "message.tacz_sewv.unload.done": "ordered out of their vehicles.",
   "message.tacz_sewv.unload.none": "no troops riding in ground vehicles.",
   "message.tacz_sewv.unload.afloat": "%s vehicles are afloat and cannot unload until ashore.",
-  "command.tacz_sewv.spawn.bad_role": "Unknown role '%s'. Roles: ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious.",
   "gui.tacz_sewv.pool.roles": "Roles",
   "gui.tacz_sewv.pool.tip.roles_edit": "Correct the selected entry's roles (IFV, troop carrier, anti-air...) where the vehicle data gets them wrong. Events that ask for a role read the corrected answer.",
   "gui.tacz_sewv.pool.roles.title": "Roles: %s",

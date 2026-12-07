@@ -2882,7 +2882,6 @@
   "message.tacz_sewv.unload.done": "wysiadają z pojazdów.",
   "message.tacz_sewv.unload.none": "brak żołnierzy w pojazdach naziemnych.",
   "message.tacz_sewv.unload.afloat": "Pojazdy na wodzie (%s) nie mogą wysadzić żołnierzy, dopóki nie dotrą do brzegu.",
-  "command.tacz_sewv.spawn.bad_role": "Nieznana rola '%s'. Role: ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious.",
   "gui.tacz_sewv.pool.roles": "Role",
   "gui.tacz_sewv.pool.tip.roles_edit": "Popraw role wybranego wpisu (IFV, transporter, przeciwlotniczy...), gdy dane pojazdu się mylą. Zdarzenia proszące o rolę czytają poprawioną odpowiedź.",
   "gui.tacz_sewv.pool.roles.title": "Role: %s",

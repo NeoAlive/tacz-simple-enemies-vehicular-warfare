@@ -2882,7 +2882,6 @@
   "message.tacz_sewv.unload.done": "zum Aussteigen befohlen.",
   "message.tacz_sewv.unload.none": "keine Truppen in Bodenfahrzeugen.",
   "message.tacz_sewv.unload.afloat": "%s Fahrzeuge schwimmen und können erst an Land absitzen lassen.",
-  "command.tacz_sewv.spawn.bad_role": "Unbekannte Rolle '%s'. Rollen: ifv, carrier, anti_air, artillery, missile_system, unarmed, amphibious.",
   "gui.tacz_sewv.pool.roles": "Rollen",
   "gui.tacz_sewv.pool.tip.roles_edit": "Korrigiere die Rollen des gewählten Eintrags (IFV, Truppentransporter, Flugabwehr...), wo die Fahrzeugdaten falsch liegen. Ereignisse, die eine Rolle verlangen, lesen die korrigierte Antwort.",
   "gui.tacz_sewv.pool.roles.title": "Rollen: %s",

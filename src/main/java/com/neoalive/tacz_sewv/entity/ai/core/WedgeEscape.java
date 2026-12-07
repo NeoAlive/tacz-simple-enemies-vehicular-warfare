@@ -45,6 +45,13 @@ public final class WedgeEscape {
         return false;
     }
 
+    /** Open the window now, without waiting out the watch: the helm has run out of reverses. */
+    public void open(long now, double x, double z) {
+        reset(now, x, z);
+        this.lastTick = now;
+        this.escapeUntil = now + ESCAPE_TICKS;
+    }
+
     public boolean active() {
         return this.escapeUntil != Long.MIN_VALUE;
     }

@@ -28,6 +28,15 @@ public final class SbwHullInput implements HullInput {
         this.vehicle.setBackInputDown(back);
         this.vehicle.setLeftInputDown(left);
         this.vehicle.setRightInputDown(right);
+        // Only brake() raises it, so every other write releases it and it can never stay latched.
+        this.vehicle.setUpInputDown(false);
+    }
+
+    /** SBW's wheeled brake is the up key: power x0.6 per tick, which keeps its sign while it drains. */
+    @Override
+    public void brake(boolean left, boolean right) {
+        setInputs(false, false, left, right);
+        this.vehicle.setUpInputDown(true);
     }
 
     @Override

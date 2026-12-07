@@ -22,6 +22,11 @@ public interface HullInput {
     /** The hull's facing; only x/z are read. */
     Vector3f forwardDirection();
 
+    /** Brake with no throttle, steering keys as given. A hull with no brake just coasts. */
+    default void brake(boolean left, boolean right) {
+        setInputs(false, false, left, right);
+    }
+
     default void release() {
         setInputs(false, false, false, false);
     }

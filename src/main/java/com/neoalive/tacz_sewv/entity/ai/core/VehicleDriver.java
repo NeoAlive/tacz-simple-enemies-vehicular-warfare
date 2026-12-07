@@ -28,6 +28,7 @@ import com.neoalive.tacz_sewv.entity.ai.maneuver.Maneuver;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.ManeuverPlanner;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.SweepCheck;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.WheelTurnModel;
+import com.neoalive.tacz_sewv.entity.ai.maneuver.WheeledHelm;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundMobility;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundVehicleNodeEvaluator;
 import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
@@ -81,7 +82,15 @@ public final class VehicleDriver {
     // Wheeled hulls overshoot grid corners; consume nodes a touch earlier and aim further along
     // the polyline so the car rolls an arc instead of trying to pivot onto each vertex.
     private static final double WHEEL_NODE_REACHED_SQ = 16.0;
-    private static final double WHEEL_LOOKAHEAD_SQ = 100.0; // ~10 blocks along the path
+    // Pursuit lookahead along the path: 4 + 12 x speed blocks, clamped. Long at speed so the line is smooth, short
+    // when slow so a corner is not cut through a building.
+    private static final double WHEEL_LOOKAHEAD_MIN = 5.0;
+    private static final double WHEEL_LOOKAHEAD_MAX = 12.0;
+    // A bend taken over 1.3 x the speed it allows brakes rather than coasts.
+    private static final double TURN_OVERSPEED = 1.3;
+    // Path nodes within this many blocks of the lookahead distance are averaged into the pursuit point, so a
+    // diagonal's one-block grid steps read as the straight line they approximate.
+    private static final double PURSUIT_SMOOTH = 3.0;
     // The LEGACY back-and-fill's own "lined up again" test, and nothing else. Which maneuver to
     // start is ManeuverPlanner.classify's job (its ARC_MAX_BEARING_RAD happens to share the value);
     // this stays so the legacy fallback ends exactly where it always did. Tuning one must not move
@@ -365,7 +374,10 @@ public final class VehicleDriver {
     public void attach(VehicleEntity v) {
         if (this.sbw != v) forgetPath(); // a route kept over a goal stop belongs to the hull it was planned for
         if (this.vehicle != v) this.dimsMemo = null;
-        if (this.sbw != v || this.input == null) this.input = new SbwHullInput(v);
+        if (this.sbw != v || this.input == null) {
+            this.input = new ShiftGuard(new SbwHullInput(v), () -> this.hull.isWheeled() && v.onGround());
+            this.helm.reset();
+        }
         this.vehicle = v;
         this.sbw = v;
         this.profile = null;
@@ -436,6 +448,11 @@ public final class VehicleDriver {
             return;
         }
         if (checkSubmergedFailsafe()) return;
+        if (helmApplies()) {
+            long now = this.unit.level().getGameTime();
+            this.helm.observe(runningEpisode(), now);
+            this.helm.track(now, dest.getX() + 0.5, dest.getZ() + 0.5, Math.sqrt(horizontalDistSq(dest)));
+        }
         if (tickArrivalHysteresis(dest)) {
             endWedgeEscape();
             return;
@@ -556,6 +573,11 @@ public final class VehicleDriver {
             }
             if (settleFromPerch()) return;
             if (this.sbw != null) TowRecoverySupport.onStuckThresholdReached(this.sbw);
+            if (!helmGrant(WheeledHelm.Kind.UNSTICK)) {
+                this.stuckTicks = 0;
+                stop();
+                return;
+            }
             this.unstickTicksLeft = UNSTICK_DURATION;
             this.stuckTicks = 0;
             if (SewvDiag.groundPathingVerbose()) {
@@ -761,6 +783,7 @@ public final class VehicleDriver {
         this.pathWaitingSince = Long.MIN_VALUE;
         this.speedCap = Double.NaN;
         this.sensor.clear();
+        this.helm.reset();
         clearRecovery();
     }
 
@@ -781,6 +804,7 @@ public final class VehicleDriver {
      * not "stop", because stopping kills the turn ramp.
      */
     private BlockPos getSteerTarget(BlockPos dest) {
+        this.pursuitPoint = null;
         BlockPos pathDest = quantize(dest, pathDestQuantum());
         double targetDriftSq = this.lastPathTarget == null
                 ? Double.MAX_VALUE
@@ -951,7 +975,29 @@ public final class VehicleDriver {
      * polyline so the car rolls through a corner instead of trying to face each node in place.
      * Tracked hulls keep the next node (they can pivot onto it).
      */
+    /** The mean of the path nodes about {@code ld} away, or null when there are none. */
+    private Vec3 smoothedPursuitPoint(int from, int count, double ld) {
+        double lo = Math.max(0.0, ld - PURSUIT_SMOOTH);
+        double hi = ld + PURSUIT_SMOOTH;
+        double sx = 0.0;
+        double sz = 0.0;
+        int n = 0;
+        for (int i = from; i < count; i++) {
+            var node = this.currentPath.getNode(i);
+            double dx = node.x + 0.5 - this.vehicle.getX();
+            double dz = node.z + 0.5 - this.vehicle.getZ();
+            double d = Math.sqrt(dx * dx + dz * dz);
+            if (d > hi) break;
+            if (d < lo) continue;
+            sx += node.x + 0.5;
+            sz += node.z + 0.5;
+            n++;
+        }
+        return n == 0 ? null : new Vec3(sx / n, this.vehicle.getY(), sz / n);
+    }
+
     private BlockPos lookAheadSteer(BlockPos nextNode, BlockPos dest) {
+        this.pursuitPoint = null;
         // Final = the destination or the path's LAST node (a quantised path's last node counts).
         // Only a final steer point may plan a multi-point maneuver — see ManeuverPlanner.
         if (!this.hull.isWheeled() || this.currentPath == null || this.currentPath.isDone()) {
@@ -964,6 +1010,9 @@ public final class VehicleDriver {
         this.steerIsFinal = idx == count - 1;
         double vx = this.vehicle.getX();
         double vz = this.vehicle.getZ();
+        double ld = Mth.clamp(4.0 + 12.0 * this.vehicle.getDeltaMovement().horizontalDistance(),
+                WHEEL_LOOKAHEAD_MIN, WHEEL_LOOKAHEAD_MAX);
+        double lookaheadSq = ld * ld;
         BlockPos best = nextNode;
         for (int i = idx; i < count; i++) {
             var n = this.currentPath.getNode(i);
@@ -972,7 +1021,7 @@ public final class VehicleDriver {
             double dz = p.getZ() + 0.5 - vz;
             double dsq = dx * dx + dz * dz;
             best = p;
-            if (dsq >= WHEEL_LOOKAHEAD_SQ) {
+            if (dsq >= lookaheadSq) {
                 // Skip the chord only when the terrain sensor says the cut is clear; otherwise
                 // keep the nearer node so we do not drive through a building corner.
                 if (i > idx && this.sensor.enabled()) {
@@ -985,6 +1034,7 @@ public final class VehicleDriver {
                 notePathNode(p);
                 logSteerTarget("wheelLookahead", p);
                 this.steerIsFinal = i == count - 1;
+                this.pursuitPoint = smoothedPursuitPoint(idx, count, ld);
                 return p;
             }
         }
@@ -1128,8 +1178,8 @@ public final class VehicleDriver {
                     // corridor astern and can shuffle out of a pocket the blind reverse below cannot.
                     if (tryRoutePlan(fwd, targetPos, distanceSq)) return;
                     Vec3 stern = new Vec3(-fwd.x, 0, -fwd.z);
-                    if (!avoidance || this.sensor.headingClear(stern, this.sensor.lookahead())) {
-                        beginWheelReverse(VehicleTargeting.signedAngleTo(fwd, desired));
+                    if ((!avoidance || this.sensor.headingClear(stern, this.sensor.lookahead()))
+                            && beginWheelReverse(VehicleTargeting.signedAngleTo(fwd, desired))) {
                         backAndFillWheeled(targetPos);
                         return;
                     }
@@ -1182,6 +1232,20 @@ public final class VehicleDriver {
         boolean facingClear = !avoidance
                 || this.sensor.headingClear(horizontalFacing(forward), this.sensor.lookahead());
 
+        if (facingClear && this.hull.isWheeled() && this.sbw != null && this.hull.steeringSpeed() > 0.0) {
+            // The smoothed point only while the fan kept our bearing; a detour steers on the bearing it chose.
+            Vec3 p = this.pursuitPoint;
+            if (p != null && steer.dot(desired) > 0.9999) {
+                Vec3 to = new Vec3(p.x - this.vehicle.getX(), 0.0, p.z - this.vehicle.getZ());
+                if (to.lengthSqr() > 1.0E-6) {
+                    pursue(VehicleTargeting.signedAngleTo(forward, to.normalize()), to.length());
+                    return;
+                }
+            }
+            pursue(angle, Math.sqrt(horizontalDistSq(targetPos)));
+            return;
+        }
+
         if (Math.abs(angle) < angleThreshold) {
             if (facingClear) {
                 boolean throttle = underSpeedCap();
@@ -1217,6 +1281,59 @@ public final class VehicleDriver {
         }
     }
 
+    // ------------------------------------------------------------------ wheeled helm
+
+    private final WheeledHelm helm = new WheeledHelm();
+    /** Wheeled pursuit: the smoothed path point {@link #lookAheadSteer} found this tick, or null. */
+    private Vec3 pursuitPoint;
+
+    /** The helm governs wheeled SBW hulls; everything else reverses as it always did. */
+    private boolean helmApplies() {
+        return this.sbw != null && this.hull.isWheeled();
+    }
+
+    /** The reverse episode running this tick, read off the writers' own countdowns. */
+    private WheeledHelm.Kind runningEpisode() {
+        if (this.bankLipReverseTicksLeft > 0) return WheeledHelm.Kind.BANK_LIP;
+        if (this.unstickTicksLeft > 0) return WheeledHelm.Kind.UNSTICK;
+        if (this.hullFanReverseTicksLeft > 0) return WheeledHelm.Kind.FAN_REVERSE;
+        if (this.routeRun != null) return WheeledHelm.Kind.PLAN;
+        if (this.wheelReverseTicks > 0) return WheeledHelm.Kind.BACK_AND_FILL;
+        return null;
+    }
+
+    /**
+     * May a reverse episode start? Out of budget the route is dropped and the scrape-out window opened
+     * instead of yet another reverse.
+     */
+    private boolean helmGrant(WheeledHelm.Kind kind) {
+        if (!helmApplies()) return true;
+        long now = this.unit.level().getGameTime();
+        WheeledHelm.Verdict verdict = this.helm.request(kind, now);
+        if (verdict == WheeledHelm.Verdict.GRANT) {
+            PathingPerf.helmGranted++;
+            SewvDiag.pathingEvent("helm GRANT {} unit={}#{} vehicle={}#{} left={} pos={}", kind,
+                    this.unit.getClass().getSimpleName(), this.unit.getId(),
+                    this.vehicle.getName().getString(), this.vehicle.getId(), this.helm.left(),
+                    this.vehicle.blockPosition());
+            return true;
+        }
+        if (verdict == WheeledHelm.Verdict.REFUSE) {
+            PathingPerf.helmRefused++;
+            return false;
+        }
+        PathingPerf.helmExhausted++;
+        if (!this.wedge.active()) {
+            SewvDiag.pathingEvent("helm EXHAUSTED {} unit={}#{} vehicle={}#{} pos={}: drop route, scrape out", kind,
+                    this.unit.getClass().getSimpleName(), this.unit.getId(),
+                    this.vehicle.getName().getString(), this.vehicle.getId(), this.vehicle.blockPosition());
+            this.wedge.open(now, this.vehicle.getX(), this.vehicle.getZ());
+            this.sensor.setLegacyWalls(true);
+            this.currentPath = null;
+        }
+        return false;
+    }
+
     // ------------------------------------------------------------------ reverse gear support
 
     /** Blocks still to drive: the rest of the route from the next node, or straight-line when there is none. */
@@ -1237,14 +1354,41 @@ public final class VehicleDriver {
         return total;
     }
 
+    /**
+     * A wheeled SBW hull rolling ahead onto a clear steer point: pure pursuit for the curvature, the key that
+     * brings the hull's own rudder onto it ({@link WheelTurnModel#chooseKey}), and a speed the bend allows.
+     * The bang-bang it replaces held a full key outside a deadband while SBW's rudder was still building:
+     * in the self-check model it ran 2.9 blocks wide on a right-angle corner (0.6 now) and settled half a
+     * block off a straight line.
+     */
+    private void pursue(double angle, double dist) {
+        VehicleEntity v = this.sbw;
+        double kappa = 2.0 * Math.sin(angle) / Math.max(dist, 3.0);
+        boolean fluid = v.isInFluidType() && !v.onGround();
+        double rudder = WheelTurnModel.rudderFor(kappa, fluid);
+        double speed = v.getDeltaMovement().horizontalDistance();
+        int key = WheelTurnModel.chooseKey(v.getRudderRot(), v.getDeltaRot(), v.getHoldTick(), rudder,
+                this.hull.steeringSpeed(), speed);
+        boolean left = key == WheelTurnModel.KEY_LEFT;
+        boolean right = key == WheelTurnModel.KEY_RIGHT;
+        double turnCap = WheelTurnModel.turnSpeed(rudder);
+        if (speed > TURN_OVERSPEED * turnCap) {
+            this.input.brake(left, right);
+            return;
+        }
+        this.input.setInputs(underSpeedCap() && speed < turnCap, false, left, right);
+    }
+
     /** Pulse throttle on wheeled turns — same duty idea as {@link DriveShipGoal}, ground-side. */
     private boolean wheelThrottleTick(double angle) {
         int duty = angle >= WHEEL_HARD_TURN_RAD ? WHEEL_HARD_TURN_DUTY : WHEEL_TURN_DUTY;
         return this.wheelThrottlePhase++ % duty == 0;
     }
 
-    private void beginWheelReverse(double angle) {
+    /** Arm a back-and-fill episode, if the helm allows one. True when one is running. */
+    private boolean beginWheelReverse(double angle) {
         if (this.wheelReverseTicks <= 0) {
+            if (!helmGrant(WheeledHelm.Kind.BACK_AND_FILL)) return false;
             this.wheelReverseTicks = WHEEL_REVERSE_TICKS;
             this.wheelReverseSwingLeft = angle > 0;
             if (SewvDiag.groundPathingVerbose()) {
@@ -1254,6 +1398,7 @@ public final class VehicleDriver {
                         Math.toDegrees(angle), this.wheelReverseSwingLeft);
             }
         }
+        return true;
     }
 
     /**
@@ -1325,8 +1470,8 @@ public final class VehicleDriver {
     private void legacyBehindBeam(Vector3f forward, Vec3 steer, double angle, BlockPos targetPos, boolean avoidance) {
         if (this.hull.isWheeled()) {
             Vec3 stern = new Vec3(-forward.x, 0, -forward.z);
-            if (!avoidance || this.sensor.headingClear(stern, this.sensor.lookahead())) {
-                beginWheelReverse(angle);
+            if ((!avoidance || this.sensor.headingClear(stern, this.sensor.lookahead()))
+                    && beginWheelReverse(angle)) {
                 backAndFillWheeled(targetPos);
                 return;
             }
@@ -1348,6 +1493,17 @@ public final class VehicleDriver {
     private static final int RUN_TIGHT_RECHECK_TICKS = 10;
     /** A running maneuver yields to a peer it would touch within this many ticks (see VehicleOrca#yieldsTo). */
     static final double RUN_YIELD_TICKS = 20.0;
+    /**
+     * Segment contact watch: after {@link #SEG_WATCH_GRACE} ticks into a segment (presteer, the brake before a
+     * shift and the rudder swing all fit inside), a window of {@link #SEG_WATCH_TICKS} that gains under
+     * {@link #SEG_WATCH_YAW_RAD} and moves under {@link #SEG_WATCH_MOVE} blocks means the hull is pressed on
+     * something. The segment ends there and the next, which runs the other way, takes over; before this a
+     * stalled segment sat out the whole plan's tick cap.
+     */
+    private static final int SEG_WATCH_GRACE = 20;
+    private static final int SEG_WATCH_TICKS = 20;
+    private static final double SEG_WATCH_YAW_RAD = Math.toRadians(2.0);
+    private static final double SEG_WATCH_MOVE = 0.3;
 
     /** One planned maneuver being driven: segment cursor plus the measured net yaw of the segment. */
     private static final class ManeuverRun {
@@ -1361,6 +1517,12 @@ public final class VehicleDriver {
         int presteerLeft;
         /** Tight plans: the plan's own swept samples ({@code worldSamples}), re-swept while it runs. */
         final double[][][] samples;
+        /** Contact watch: the segment and window being judged, and where the window started. */
+        int watchSeg = -1;
+        int watchFrom;
+        double watchProgress;
+        double watchX;
+        double watchZ;
 
         ManeuverRun(Maneuver maneuver, float yaw, ManeuverPlanner.Input in) {
             this.maneuver = maneuver;
@@ -1397,6 +1559,17 @@ public final class VehicleDriver {
             if (run.seg < segs) run.progress = m.left()[run.seg] == wasLeft ? over : -over;
         }
         if (run.seg >= segs) return RUN_DONE;
+        if (segmentInContact(run)) {
+            PathingPerf.segmentContacts++;
+            if (SewvDiag.groundPathingVerbose()) {
+                SewvDiag.pathing("multipoint CONTACT unit={}#{} vehicle={}#{} seg={}: next segment",
+                        this.unit.getClass().getSimpleName(), this.unit.getId(),
+                        this.vehicle.getName().getString(), this.vehicle.getId(), run.seg);
+            }
+            run.seg++;
+            run.progress = 0.0;
+            if (run.seg >= segs) return RUN_DONE;
+        }
 
         boolean reverse = m.dirs()[run.seg] < 0;
         if (this.sensor.enabled()) {
@@ -1438,6 +1611,32 @@ public final class VehicleDriver {
         }
         this.input.setInputs(!reverse, reverse, keyLeft, !keyLeft);
         return RUN_ACTIVE;
+    }
+
+    /** One tick of the contact watch for the running segment; true when it has stalled on something. */
+    private boolean segmentInContact(ManeuverRun run) {
+        if (run.watchSeg != run.seg) {
+            run.watchSeg = run.seg;
+            run.watchFrom = run.ticks + SEG_WATCH_GRACE;
+            return false;
+        }
+        if (run.ticks < run.watchFrom) return false;
+        if (run.ticks == run.watchFrom) {
+            run.watchProgress = run.progress;
+            run.watchX = this.vehicle.getX();
+            run.watchZ = this.vehicle.getZ();
+            return false;
+        }
+        if (run.ticks < run.watchFrom + SEG_WATCH_TICKS) return false;
+        double dx = this.vehicle.getX() - run.watchX;
+        double dz = this.vehicle.getZ() - run.watchZ;
+        boolean stalled = run.progress - run.watchProgress < SEG_WATCH_YAW_RAD
+                && dx * dx + dz * dz < SEG_WATCH_MOVE * SEG_WATCH_MOVE;
+        run.watchFrom = run.ticks;
+        run.watchProgress = run.progress;
+        run.watchX = this.vehicle.getX();
+        run.watchZ = this.vehicle.getZ();
+        return stalled;
     }
 
     /** The current segment of a tight plan, at every sample speed, still sweeps clear. */
@@ -1534,7 +1733,11 @@ public final class VehicleDriver {
 
     /** Plan a route multi-point turn toward the real target and start it. True when inputs are set. */
     private boolean tryRoutePlan(Vector3f forward, BlockPos targetPos, double distanceSq) {
-        if (!acquirePlanSlot()) return false;
+        if (!helmGrant(WheeledHelm.Kind.PLAN)) return false;
+        if (!acquirePlanSlot()) {
+            this.helm.refund(WheeledHelm.Kind.PLAN);
+            return false;
+        }
         double dx = targetPos.getX() - this.vehicle.getX();
         double dz = targetPos.getZ() - this.vehicle.getZ();
         double n = Math.sqrt(forward.x * forward.x + forward.z * forward.z);
@@ -1543,7 +1746,10 @@ public final class VehicleDriver {
         ManeuverPlanner.Input in = maneuverInput(forward, dx * fx + dz * fz, dx * fz - dz * fx, Double.NaN,
                 -1.0, true, false, getRotationStopAngle(distanceSq));
         Maneuver m = runPlanner(in, "route");
-        if (m == null) return false;
+        if (m == null) {
+            this.helm.refund(WheeledHelm.Kind.PLAN);
+            return false;
+        }
         this.wheelReverseTicks = 0;
         this.wheelReverseTotal = 0;
         this.routeRun = new ManeuverRun(m, this.vehicle.getYRot(), in);
@@ -1661,6 +1867,10 @@ public final class VehicleDriver {
         if (this.lastBankLipPos == null) this.lastBankLipPos = pos;
         this.bankLipFanBlockedTicks++;
         if (this.bankLipFanBlockedTicks < BANK_LIP_BLOCK_TICKS) return false;
+        if (!helmGrant(WheeledHelm.Kind.BANK_LIP)) {
+            this.bankLipFanBlockedTicks = 0;
+            return false;
+        }
 
         this.bankLipReverseAway = desired;
         this.bankLipReverseTicksLeft = BANK_LIP_REVERSE_DURATION;
@@ -1724,6 +1934,7 @@ public final class VehicleDriver {
             return false;
         }
 
+        if (!helmGrant(WheeledHelm.Kind.FAN_REVERSE)) return false;
         // Face opposite the cleared retreat so reverse translation follows that bearing
         // (straight -desired when that probe won; a ±25° diagonal otherwise).
         this.hullFanFaceDesired = chosenRetreat.scale(-1.0).normalize();

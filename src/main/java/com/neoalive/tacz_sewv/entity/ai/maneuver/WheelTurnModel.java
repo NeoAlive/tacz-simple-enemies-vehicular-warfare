@@ -99,6 +99,77 @@ public final class WheelTurnModel {
         return StrictMath.toRadians(gainDeg(fluid) * v * st[0]);
     }
 
+    /** Steering key for {@link #step}: bow left, nothing, bow right (driving ahead). */
+    public static final int KEY_LEFT = 1;
+    public static final int KEY_NONE = 0;
+    public static final int KEY_RIGHT = -1;
+    /** Ticks {@link #chooseKey} looks ahead: one tick on the key, then coasting. */
+    static final int CHOOSE_HORIZON = 4;
+    /**
+     * A settled rudder this close to the target is left alone. Without it the key chases every
+     * one-block step of a grid path and the wheel never rests (measured on a staircase: 50 to 98
+     * yaw reversals per 350 ticks, 0 to 3 with it).
+     */
+    static final double HOLD_BAND = 0.05;
+    static final double HOLD_RATE = 0.02;
+
+    /**
+     * One SBW steering tick ({@code wheelEngine}): the right key wins when both are held, no key
+     * resets the hold count, and the rate decay and rudder clamp run every tick. {@code st} =
+     * {rudder, deltaRot, hold}, the hull's own {@code getRudderRot / getDeltaRot / getHoldTick}.
+     */
+    public static void step(double[] st, int key, double s, double v) {
+        if (key == KEY_NONE) {
+            st[2] = 0.0;
+        } else {
+            st[2] += 1.0;
+            st[1] -= key * s * 0.12 * Math.min(st[2], 10.0);
+        }
+        st[1] *= decay(v);
+        st[0] = Math.max(-0.8, Math.min(0.8, st[0] - st[1])) * 0.75;
+    }
+
+    /** Rudder that holds curvature {@code kappa} (1/blocks, left positive), clamped to full lock. */
+    public static double rudderFor(double kappa, boolean fluid) {
+        double r = kappa * 180.0 / (StrictMath.PI * gainDeg(fluid));
+        return Math.max(-RUDDER_LIMIT, Math.min(RUDDER_LIMIT, r));
+    }
+
+    /**
+     * The key that brings the rudder closest to {@code target} over the next few ticks, pressing it
+     * once and then coasting, so the rate already built up is counted and the rudder is not driven
+     * past the target. Ties keep the wheel still.
+     */
+    public static int chooseKey(double rudder, double deltaRot, double hold, double target, double s, double v) {
+        if (Math.abs(rudder - target) < HOLD_BAND && Math.abs(deltaRot) < HOLD_RATE) return KEY_NONE;
+        int best = KEY_NONE;
+        double bestCost = Double.MAX_VALUE;
+        for (int key : new int[] {KEY_NONE, KEY_LEFT, KEY_RIGHT}) {
+            double[] st = {rudder, deltaRot, hold};
+            double cost = 0.0;
+            for (int t = 0; t < CHOOSE_HORIZON; t++) {
+                step(st, t == 0 ? key : KEY_NONE, s, v);
+                double e = st[0] - target;
+                cost += e * e;
+            }
+            if (cost < bestCost - 1.0E-12) {
+                bestCost = cost;
+                best = key;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Top speed (blocks/tick) for a bend needing {@code rudder}: free below three quarters of full
+     * lock, then falling to a crawl at full lock, so a hard bend is taken slowly instead of pulsed.
+     */
+    public static double turnSpeed(double rudder) {
+        double frac = Math.abs(rudder) / RUDDER_LIMIT;
+        if (frac < 0.75) return Double.POSITIVE_INFINITY;
+        return Math.max(0.15, 0.5 * (1.0 - frac) + 0.15);
+    }
+
     public static Table table(double s, double v, boolean fluid, Start start) {
         double[] st = new double[3];
         if (start != Start.REST) {

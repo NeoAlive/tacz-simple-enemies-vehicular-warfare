@@ -63,7 +63,237 @@ public final class ManeuverSelfCheck {
         checkKPointVillagePockets();     // 19
         checkKPointSealed();             // 20
         checkKPointDeterminism();        // 21
+        checkSteerStep();                // 22
+        checkChooseKeyConverges();       // 23
+        checkPursuitNoWeave();           // 24
+        checkPursuitStaircase();         // 24b
+        checkPursuitCorner();            // 24c
+        checkHelm();                     // 25
+        checkShiftBrake();               // 26
         System.out.println("ManeuverSelfCheck OK — r_min=" + R_MIN);
+    }
+
+    // ------------------------------------------------------------------ steering and helm
+
+    /** {@code step} is the same recurrence the tables are built from: a held left key settles on the table's yaw rate. */
+    private static void checkSteerStep() {
+        double s = 0.1, v = 0.4;
+        double[] st = new double[3];
+        for (int i = 0; i < 200; i++) WheelTurnModel.step(st, WheelTurnModel.KEY_LEFT, s, v);
+        WheelTurnModel.Table t = WheelTurnModel.table(s, v, false, WheelTurnModel.Start.REST);
+        double omegaFromStep = StrictMath.toRadians(12.0 * v * st[0]);
+        assert Math.abs(omegaFromStep - t.omega) < 1.0E-9 : omegaFromStep + " vs " + t.omega;
+        // right is the exact mirror
+        double[] r = new double[3];
+        for (int i = 0; i < 200; i++) WheelTurnModel.step(r, WheelTurnModel.KEY_RIGHT, s, v);
+        assert Math.abs(r[0] + st[0]) < 1.0E-12;
+        // no key: SBW resets the hold count and the rudder runs back to centre
+        WheelTurnModel.step(st, WheelTurnModel.KEY_NONE, s, v);
+        assert st[2] == 0.0;
+        for (int i = 0; i < 20; i++) WheelTurnModel.step(st, WheelTurnModel.KEY_NONE, s, v);
+        assert Math.abs(st[0]) < 0.01 : "rudder did not centre: " + st[0];
+    }
+
+    /** Held on a fixed target, the chosen keys bring the rudder there and keep it on the target's side. */
+    private static void checkChooseKeyConverges() {
+        double s = 0.1, v = 0.4;
+        for (double target : new double[] {0.3, -0.2, 0.0}) {
+            double[] st = {target == 0.0 ? 0.6 : 0.0, 0.0, 0.0};
+            for (int i = 0; i < 60; i++) {
+                int key = WheelTurnModel.chooseKey(st[0], st[1], st[2], target, s, v);
+                WheelTurnModel.step(st, key, s, v);
+                if (i >= 30) {
+                    assert Math.abs(st[0] - target) < 0.12 : "target " + target + " rudder " + st[0] + " at " + i;
+                }
+            }
+        }
+    }
+
+    /**
+     * The weave regression: a hull 3 blocks off a straight line closes onto it under pursuit with at most one
+     * overshoot, and once on it never fights itself left against right.
+     */
+    private static void checkPursuitNoWeave() {
+        double s = 0.1, v = 0.4;
+        double x = 0, y = 3, psi = 0;
+        double[] st = new double[3];
+        int crossings = 0;
+        int lateFlips = 0;
+        int lastKey = 0;
+        double lastY = y;
+        for (int i = 0; i < 600; i++) {
+            double ld = Math.max(5.0, Math.min(12.0, 4.0 + 12.0 * v));
+            double alpha = Math.atan2(-y, ld) - psi;
+            double kappa = 2.0 * Math.sin(alpha) / ld;
+            int key = WheelTurnModel.chooseKey(st[0], st[1], st[2], WheelTurnModel.rudderFor(kappa, false), s, v);
+            WheelTurnModel.step(st, key, s, v);
+            psi += StrictMath.toRadians(12.0 * v * st[0]);
+            x += v * Math.cos(psi);
+            y += v * Math.sin(psi);
+            if (Math.signum(y) != Math.signum(lastY) && lastY != 0) crossings++;
+            if (i >= 400 && key != 0 && lastKey != 0 && key != lastKey) lateFlips++;
+            if (key != 0) lastKey = key;
+            lastY = y;
+        }
+        // The hold band leaves a small standing offset (0.36 here; the old deadband controller sat 0.43 off).
+        assert Math.abs(y) < 0.4 : "did not settle on the line: " + y;
+        assert crossings <= 1 : "weaves across the line " + crossings + " times";
+        assert lateFlips == 0 : "left/right fight once settled: " + lateFlips;
+    }
+
+    /** Pursuit point as the driver takes it: the mean of path nodes ld +- 3 away, ahead of the hull. */
+    private static double[] smoothedTarget(double[][] nodes, double x, double y, double ld) {
+        double sx = 0, sy = 0;
+        int n = 0;
+        for (double[] q : nodes) {
+            double d = Math.hypot(q[0] - x, q[1] - y);
+            if (q[0] <= x || d < ld - 3.0 || d > ld + 3.0) continue;
+            sx += q[0];
+            sy += q[1];
+            n++;
+        }
+        return n == 0 ? null : new double[] {sx / n, sy / n};
+    }
+
+    /**
+     * Grid A* walks a diagonal as one-block steps. Chasing each step made the wheel chatter (50 to 98 yaw
+     * reversals in this run before the smoothing and the hold band); it must now track the line calmly.
+     */
+    private static void checkPursuitStaircase() {
+        double s = 0.1;
+        for (double v : new double[] {0.3, 0.6}) {
+            for (double deg : new double[] {10.0, 30.0}) {
+                double[][] nodes = new double[400][];
+                double tan = Math.tan(Math.toRadians(deg));
+                for (int i = 0; i < nodes.length; i++) nodes[i] = new double[] {i + 0.5, Math.floor(i * tan) + 0.5};
+                double x = 0.5, y = 0.5, psi = Math.toRadians(deg), lastOmega = 0, maxDev = 0;
+                double[] st = new double[3];
+                int reversals = 0;
+                for (int t = 0; t < 400; t++) {
+                    double ld = Math.max(5.0, Math.min(12.0, 4.0 + 12.0 * v));
+                    double[] p = smoothedTarget(nodes, x, y, ld);
+                    double alpha = Math.atan2(p[1] - y, p[0] - x) - psi;
+                    double dist = Math.hypot(p[0] - x, p[1] - y);
+                    double target = WheelTurnModel.rudderFor(2.0 * Math.sin(alpha) / Math.max(dist, 3.0), false);
+                    WheelTurnModel.step(st, WheelTurnModel.chooseKey(st[0], st[1], st[2], target, s, v), s, v);
+                    double omega = StrictMath.toRadians(12.0 * v * st[0]);
+                    if (t > 50 && Math.abs(omega) > 1e-4 && Math.abs(lastOmega) > 1e-4
+                            && Math.signum(omega) != Math.signum(lastOmega)) reversals++;
+                    if (Math.abs(omega) > 1e-4) lastOmega = omega;
+                    psi += omega;
+                    x += v * Math.cos(psi);
+                    y += v * Math.sin(psi);
+                    double rad = Math.toRadians(deg);
+                    if (t > 50) maxDev = Math.max(maxDev, Math.abs(-Math.sin(rad) * x + Math.cos(rad) * y));
+                }
+                assert reversals <= 5 : "chatters on a " + deg + " degree staircase at v=" + v + ": " + reversals;
+                assert maxDev < 0.8 : "drifts off a " + deg + " degree staircase at v=" + v + ": " + maxDev;
+            }
+        }
+    }
+
+    /** A right-angle path corner is taken without running wide past it (the old controller overshot ~2.9 blocks). */
+    private static void checkPursuitCorner() {
+        double s = 0.1;
+        double[][] nodes = new double[120][];
+        for (int i = 0; i < nodes.length; i++) nodes[i] = i <= 40 ? new double[] {i, 0} : new double[] {40, i - 40};
+        double x = 0, y = 0, psi = 0, v = 0, overshoot = 0;
+        double[] st = new double[3];
+        boolean through = false;
+        for (int t = 0; t < 1200 && !through; t++) {
+            double ld = Math.max(5.0, Math.min(12.0, 4.0 + 12.0 * v));
+            double sx = 0, sy = 0;
+            int n = 0;
+            for (int i = 0; i < nodes.length; i++) {
+                double[] q = nodes[i];
+                boolean ahead = i > 40 ? q[1] > y - 0.5 : q[0] > x - 0.5 && y < 1;
+                double d = Math.hypot(q[0] - x, q[1] - y);
+                if (!ahead || d < ld - 3.0 || d > ld + 3.0) continue;
+                sx += q[0];
+                sy += q[1];
+                n++;
+            }
+            double px = n == 0 ? 40 : sx / n, py = n == 0 ? 80 : sy / n;
+            double alpha = Math.atan2(py - y, px - x) - psi;
+            while (alpha > Math.PI) alpha -= 2 * Math.PI;
+            while (alpha < -Math.PI) alpha += 2 * Math.PI;
+            double target = WheelTurnModel.rudderFor(2.0 * Math.sin(alpha) / Math.max(Math.hypot(px - x, py - y), 3.0), false);
+            double cap = WheelTurnModel.turnSpeed(target);
+            boolean throttle = v < Math.min(cap, 0.6);
+            if (v > 1.3 * cap) {
+                v *= 0.85;
+                throttle = false;
+            }
+            v = throttle ? Math.min(0.6, v + 0.02) : v * 0.97;
+            double sv = Math.max(v, 0.05);
+            WheelTurnModel.step(st, WheelTurnModel.chooseKey(st[0], st[1], st[2], target, s, sv), s, sv);
+            psi += StrictMath.toRadians(12.0 * v * st[0]);
+            x += v * Math.cos(psi);
+            y += v * Math.sin(psi);
+            overshoot = Math.max(overshoot, x - 40);
+            through = y > 60;
+        }
+        assert through : "never came round the corner";
+        assert overshoot < 1.0 : "ran wide past the corner: " + overshoot;
+    }
+
+    private static void checkHelm() {
+        WheeledHelm h = new WheeledHelm();
+        long t = 1000;
+        h.track(t, 100, 0, 100);
+        assert h.request(WheeledHelm.Kind.PLAN, t) == WheeledHelm.Verdict.GRANT;
+        h.observe(WheeledHelm.Kind.PLAN, t + 1);
+        // one episode at a time
+        assert h.request(WheeledHelm.Kind.BACK_AND_FILL, t + 1) == WheeledHelm.Verdict.REFUSE;
+        // the end is seen by observe and opens the settle window
+        h.observe(null, t + 10);
+        assert h.active() == null;
+        assert h.request(WheeledHelm.Kind.BACK_AND_FILL, t + 11) == WheeledHelm.Verdict.REFUSE : "settle window";
+        // contact still gets an answer inside it
+        assert h.request(WheeledHelm.Kind.UNSTICK, t + 12) == WheeledHelm.Verdict.GRANT;
+        h.observe(null, t + 40);
+        assert h.request(WheeledHelm.Kind.FAN_REVERSE, t + 40 + WheeledHelm.SETTLE_TICKS) == WheeledHelm.Verdict.GRANT;
+        h.observe(null, t + 100);
+        // third spent: the budget is gone
+        assert h.left() == 0;
+        assert h.request(WheeledHelm.Kind.PLAN, t + 200) == WheeledHelm.Verdict.EXHAUSTED;
+        // real progress gives it back
+        h.track(t + 210, 100, 0, 100 - WheeledHelm.PROGRESS_BLOCKS - 0.5);
+        assert h.request(WheeledHelm.Kind.PLAN, t + 211) == WheeledHelm.Verdict.GRANT;
+        // a refund costs nothing
+        h.refund(WheeledHelm.Kind.PLAN);
+        assert h.active() == null && h.left() == WheeledHelm.BUDGET;
+        // a new destination gives it back, and so does the window running out
+        WheeledHelm g = new WheeledHelm();
+        g.track(0, 0, 0, 50);
+        for (int i = 0; i < WheeledHelm.BUDGET; i++) {
+            long at = i * 100L;
+            assert g.request(WheeledHelm.Kind.PLAN, at) == WheeledHelm.Verdict.GRANT;
+            g.observe(null, at + 1);
+        }
+        assert g.request(WheeledHelm.Kind.PLAN, 400) == WheeledHelm.Verdict.EXHAUSTED;
+        g.track(401, 50, 0, 50);
+        assert g.request(WheeledHelm.Kind.PLAN, 402) == WheeledHelm.Verdict.GRANT;
+        g.observe(null, 403);
+        g.request(WheeledHelm.Kind.PLAN, 500);
+        g.observe(null, 501);
+        g.request(WheeledHelm.Kind.PLAN, 600);
+        g.observe(null, 601);
+        assert g.request(WheeledHelm.Kind.PLAN, 700) == WheeledHelm.Verdict.EXHAUSTED;
+        g.track(402 + WheeledHelm.BUDGET_TICKS, 50, 0, 50);
+        assert g.request(WheeledHelm.Kind.PLAN, 403 + WheeledHelm.BUDGET_TICKS) == WheeledHelm.Verdict.GRANT;
+    }
+
+    private static void checkShiftBrake() {
+        // rolling ahead and asked for astern: brake
+        assert WheeledHelm.mustBrake(-1, 0.3, 0);
+        assert WheeledHelm.mustBrake(1, -0.3, 0);
+        // same direction, stopped, or no drive request: no brake
+        assert !WheeledHelm.mustBrake(1, 0.3, 0);
+        assert !WheeledHelm.mustBrake(-1, 0.01, 0);
+        assert !WheeledHelm.mustBrake(0, 0.3, 0);
+        // never forever
+        assert !WheeledHelm.mustBrake(-1, 0.3, WheeledHelm.MAX_BRAKE_TICKS);
     }
 
     // ------------------------------------------------------------------ k-point

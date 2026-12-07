@@ -92,6 +92,12 @@ public final class MiscPackPresetsSelfCheck {
         }
         check(sbwArmorRows == 6, "sbw armor rows across factions");
         check(MiscPackPresets.armorCount(Pack.DRAGONRISE) > 0, "dr armor");
+        check(MiscPackPresets.armorCount(Pack.MARBLEDS_ARSENAL) == 14, "marbled armor");
+        check(VehiclePackPresets.allIds(Pack.MARBLEDS_ARSENAL).isEmpty(), "marbled no vehicles");
+        for (Pack p : new Pack[] {Pack.BRIMM, Pack.FRACTURE_POINT, Pack.LES_RAISINS, Pack.RECON_OMEGA, Pack.YULS_ARMOR}) {
+            check(MiscPackPresets.armorCount(p) > 0, p + " armor");
+            check(VehiclePackPresets.allIds(p).isEmpty(), p + " no vehicles");
+        }
         for (String id : MiscPackPresets.allArmorIds(Pack.DRAGONRISE)) {
             check(!id.contains("kr06"), "dr omits fictional kr06: " + id);
         }

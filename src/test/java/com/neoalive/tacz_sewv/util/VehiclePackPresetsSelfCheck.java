@@ -86,7 +86,9 @@ public final class VehiclePackPresetsSelfCheck {
                 check(counts.get(f) == expected, pack + " count " + f);
                 check(VehiclePackPresets.factionCount(pack, f) == expected, pack + " factionCount " + f);
             }
-            check(!VehiclePackPresets.allIds(pack).isEmpty(), pack + " must list at least one id");
+            if (MiscPackPresets.armorCount(pack) == 0) {
+                check(!VehiclePackPresets.allIds(pack).isEmpty(), pack + " must list at least one id");
+            }
         }
     }
 
@@ -98,7 +100,7 @@ public final class VehiclePackPresetsSelfCheck {
         check(Pack.NEO_ARMS.modId.equals("neoarms"), "neoarms modId");
         check(Pack.LIMITLESS_VEHICLES.modId.equals("ywzj_vehicle"), "limitless modId");
         check(Pack.DRAGONRISE_HISTORICAL.modId.equals("dragonrise_reforge"), "dr historical modId");
-        check(VehiclePackPresets.packs().length == 7, "seven packs");
+        check(VehiclePackPresets.packs().length == 13, "thirteen packs");
         // LV ids go in the ground / surface / rotor pools only — never plane, TOW or mortar.
         Map<TankFaction, Map<Category, List<String>>> lv = VehiclePackPresets.tables(Pack.LIMITLESS_VEHICLES);
         for (TankFaction f : TankFaction.values()) {

@@ -79,6 +79,12 @@ public final class MiscPackPresets {
         out.put(Pack.ULTIMA_RATIO, ultima());
         out.put(Pack.NEO_ARMS, empty());
         out.put(Pack.LIMITLESS_VEHICLES, empty()); // vehicles only: no armour items, no class cues
+        out.put(Pack.MARBLEDS_ARSENAL, marbled());
+        out.put(Pack.BRIMM, brimm());
+        out.put(Pack.FRACTURE_POINT, fracturePoint());
+        out.put(Pack.LES_RAISINS, lesRaisins());
+        out.put(Pack.RECON_OMEGA, reconOmega());
+        out.put(Pack.YULS_ARMOR, yuls());
         return Collections.unmodifiableMap(out);
     }
 
@@ -179,6 +185,96 @@ public final class MiscPackPresets {
                         "ocean07_helmet", "ocean07_chest", "ocean07_pants", "un_helmet")
                 .armor(TankFaction.PMC, ns,
                         "fast_helmet", "t21_helmet", "sniper21_helmet", "med21_chest", "pants21", "gorka3")
+                .freeze();
+    }
+
+    private static Tables marbled() {
+        String ns = "marbledsarsenal";
+        // Military sets lock via ArmorSets. Juggernaut, riot, SWAT, hazmat, ghillie, UN and gas masks
+        // are left out: not line infantry kit.
+        return new Builder()
+                .armor(TankFaction.RU, ns,
+                        "winter_military_armor_helmet", "winter_military_armor_chestplate",
+                        "winter_military_armor_leggings", "winter_military_armor_boots",
+                        "olive_combat_helmet", "olive_plate_carrier_light", "olive_plate_carrier_heavy")
+                .armor(TankFaction.US, ns,
+                        "desert_military_armor_helmet", "desert_military_armor_chestplate",
+                        "desert_military_armor_leggings", "desert_military_armor_boots",
+                        "combat_helmet", "olive_plate_carrier_light", "olive_plate_carrier_heavy")
+                .armor(TankFaction.PMC, ns,
+                        "combat_helmet", "black_plate_carrier_light", "black_plate_carrier_heavy")
+                .freeze();
+    }
+
+    private static Tables brimm() {
+        String ns = "brimm";
+        // _h head, _p kneepads, _b boots, bare id the vest. Police, civilian, hazard and named
+        // character kits are left out.
+        return new Builder()
+                .armor(TankFaction.RU, ns,
+                        "ratnik", "six_b_four_seven_dark_h", "ratnik_basic_p", "ratnik_b",
+                        "ratnik_mobilized", "ratnik_mobilized_h", "ratnik_mobilized_p", "ratnik_mobilized_b",
+                        "ratnik_veteran", "ratnik_veteran_h", "ratnik_veteran_p", "ratnik_veteran_b")
+                .armor(TankFaction.US, ns,
+                        "us", "us_h", "us_p", "us_b",
+                        "us_mobilized", "us_mobilized_h", "us_mobilized_p", "us_mobilized_b",
+                        "us_veteran", "us_veteran_h", "us_veteran_p", "us_veteran_b")
+                .armor(TankFaction.PMC, ns,
+                        "pmc", "pmc_h", "generic_dark_tan_p", "generic_dark_tan_b",
+                        "cqb_kit", "cqb_kit_h", "cqb_kit_p", "cqb_kit_b")
+                .freeze();
+    }
+
+    private static Tables fracturePoint() {
+        // PackEngine registers Fracture Point gear under its own namespace.
+        String ns = "packengine";
+        return new Builder()
+                .armor(TankFaction.RU, ns,
+                        "fracturepoint_ratnik_helmet", "fracturepoint_ratnik_chestplate",
+                        "fracturepoint_ratnik_leggings", "fracturepoint_ratnik_boots",
+                        "fracturepoint_ratnik_chestplate_variant", "fracturepoint_rys_t_olive_helmet",
+                        "fracturepoint_shturmovik_ru_chestplate", "fracturepoint_mashinegunner_ru_chestplate")
+                .armor(TankFaction.US, ns,
+                        "fracturepoint_nato_helmet", "fracturepoint_nato_helmet_woodland",
+                        "fracturepoint_nato_shturmovik_chestplate", "fracturepoint_nato_shturmovik_chestplate_woodland",
+                        "fracturepoint_nato_mg_chestplate", "fracturepoint_nato_mg_chestplate_woodland")
+                .armor(TankFaction.PMC, ns,
+                        "fracturepoint_iz_helmet_ops", "fracturepoint_iz_chestplate_ops",
+                        "fracturepoint_iz_leggings_ops", "fracturepoint_iz_boots_ops",
+                        "fracturepoint_rys_t_black_helmet")
+                .freeze();
+    }
+
+    private static Tables lesRaisins() {
+        String ns = "lrarmor";
+        // No faction cues in the pack (all khaki), so the military sets are split arbitrarily.
+        // Agency and chemical kits are left out.
+        return new Builder()
+                .armor(TankFaction.RU, ns,
+                        "defender_helmet", "defender_chestplate", "defender_leggings", "defender_boots")
+                .armor(TankFaction.US, ns,
+                        "attacker_helmet", "attacker_chestplate", "attacker_leggings", "attacker_boots")
+                .armor(TankFaction.PMC, ns,
+                        "scout_helmet", "scout_chestplate", "scout_leggings", "scout_boots")
+                .freeze();
+    }
+
+    private static Tables reconOmega() {
+        String ns = "omegarecon";
+        return new Builder()
+                .armor(TankFaction.RU, ns,
+                        "arctic_helmet_helmet", "arctic_vest_chestplate", "arctic_pants_leggings", "arctic_boots_boots")
+                .armor(TankFaction.US, ns,
+                        "kevlar_helmet_helmet", "kevlar_vest_chestplate", "kevlar_chinguard_leggings", "combat_boots_boots")
+                .armor(TankFaction.PMC, ns,
+                        "blackout_helmet_helmet", "blackout_vest_chestplate", "blackout_pants_leggings", "blackout_boots_boots",
+                        "viper_helmet_helmet", "viper_vest_chestplate", "viper_pants_leggings", "viper_boots_boots")
+                .freeze();
+    }
+
+    private static Tables yuls() {
+        return new Builder()
+                .armor(TankFaction.PMC, "yulsarmormod", "wanderershelmet_helmet", "wandererschestplate_chestplate")
                 .freeze();
     }
 

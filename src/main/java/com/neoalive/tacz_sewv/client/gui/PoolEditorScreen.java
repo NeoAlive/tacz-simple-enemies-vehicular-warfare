@@ -36,6 +36,7 @@ import com.neoalive.tacz_sewv.util.VehicleClassify;
 import com.neoalive.tacz_sewv.util.VehiclePackIndex;
 import com.neoalive.tacz_sewv.util.VehiclePackIndex.Assessment;
 import com.neoalive.tacz_sewv.util.VehiclePackIndex.Entry;
+import com.neoalive.tacz_sewv.util.VehiclePackPresets;
 import com.neoalive.tacz_sewv.util.VehiclePackPresets.Pack;
 import com.neoalive.tacz_sewv.util.VehiclePoolCatalogSource;
 import com.neoalive.tacz_sewv.util.VehicleTags;
@@ -390,6 +391,7 @@ public class PoolEditorScreen extends Screen {
         int y = 46;
         for (Entry entry : VehiclePackIndex.present()) {
             Pack pack = entry.pack();
+            if (VehiclePackPresets.allIds(pack).isEmpty()) continue;
             Assessment a = entry.assessment();
             String full = assessmentText(pack, a);
             String shortLabel = this.font.plainSubstrByWidth(full, RAIL_W - 8);

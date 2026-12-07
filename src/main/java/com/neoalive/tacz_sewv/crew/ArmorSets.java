@@ -15,6 +15,11 @@ import java.util.List;
 public final class ArmorSets {
 
     private static final String DR = "dragonrise_reforge:";
+    private static final String MA = "marbledsarsenal:";
+    private static final String BR = "brimm:";
+    private static final String FP = "packengine:fracturepoint_";
+    private static final String LR = "lrarmor:";
+    private static final String RO = "omegarecon:";
 
     /**
      * Matching groups. One piece per slot per set; overlapping ids across sets are allowed
@@ -29,7 +34,37 @@ public final class ArmorSets {
             List.of(DR + "gorka3", DR + "gorka3_leggings"),
             // DragonRise — Type 21 family (CN rifleman + medic variant share pants)
             List.of(DR + "cn21", DR + "cnchest", DR + "pants21"),
-            List.of(DR + "med21_chest", DR + "pants21")
+            List.of(DR + "med21_chest", DR + "pants21"),
+            // Marbled's Arsenal military kits
+            List.of(MA + "winter_military_armor_helmet", MA + "winter_military_armor_chestplate",
+                    MA + "winter_military_armor_leggings", MA + "winter_military_armor_boots"),
+            List.of(MA + "desert_military_armor_helmet", MA + "desert_military_armor_chestplate",
+                    MA + "desert_military_armor_leggings", MA + "desert_military_armor_boots"),
+            // Brimm Armors
+            List.of(BR + "ratnik", BR + "six_b_four_seven_dark_h", BR + "ratnik_basic_p", BR + "ratnik_b"),
+            List.of(BR + "ratnik_mobilized", BR + "ratnik_mobilized_h", BR + "ratnik_mobilized_p", BR + "ratnik_mobilized_b"),
+            List.of(BR + "ratnik_veteran", BR + "ratnik_veteran_h", BR + "ratnik_veteran_p", BR + "ratnik_veteran_b"),
+            List.of(BR + "us", BR + "us_h", BR + "us_p", BR + "us_b"),
+            List.of(BR + "us_mobilized", BR + "us_mobilized_h", BR + "us_mobilized_p", BR + "us_mobilized_b"),
+            List.of(BR + "us_veteran", BR + "us_veteran_h", BR + "us_veteran_p", BR + "us_veteran_b"),
+            List.of(BR + "pmc", BR + "pmc_h", BR + "generic_dark_tan_p", BR + "generic_dark_tan_b"),
+            List.of(BR + "cqb_kit", BR + "cqb_kit_h", BR + "cqb_kit_p", BR + "cqb_kit_b"),
+            // Fracture Point
+            List.of(FP + "ratnik_helmet", FP + "ratnik_chestplate", FP + "ratnik_leggings", FP + "ratnik_boots"),
+            List.of(FP + "iz_helmet_ops", FP + "iz_chestplate_ops", FP + "iz_leggings_ops", FP + "iz_boots_ops"),
+            List.of(FP + "nato_helmet", FP + "nato_shturmovik_chestplate"),
+            List.of(FP + "nato_helmet_woodland", FP + "nato_shturmovik_chestplate_woodland"),
+            // LesRaisinsArmor
+            List.of(LR + "defender_helmet", LR + "defender_chestplate", LR + "defender_leggings", LR + "defender_boots"),
+            List.of(LR + "attacker_helmet", LR + "attacker_chestplate", LR + "attacker_leggings", LR + "attacker_boots"),
+            List.of(LR + "scout_helmet", LR + "scout_chestplate", LR + "scout_leggings", LR + "scout_boots"),
+            // Recon Omega
+            List.of(RO + "arctic_helmet_helmet", RO + "arctic_vest_chestplate", RO + "arctic_pants_leggings", RO + "arctic_boots_boots"),
+            List.of(RO + "kevlar_helmet_helmet", RO + "kevlar_vest_chestplate", RO + "kevlar_chinguard_leggings", RO + "combat_boots_boots"),
+            List.of(RO + "blackout_helmet_helmet", RO + "blackout_vest_chestplate", RO + "blackout_pants_leggings", RO + "blackout_boots_boots"),
+            List.of(RO + "viper_helmet_helmet", RO + "viper_vest_chestplate", RO + "viper_pants_leggings", RO + "viper_boots_boots"),
+            // Yul's Armor
+            List.of("yulsarmormod:wanderershelmet_helmet", "yulsarmormod:wandererschestplate_chestplate")
     );
 
     private ArmorSets() {}

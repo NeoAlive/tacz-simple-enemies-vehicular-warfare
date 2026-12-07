@@ -129,6 +129,13 @@ public class LoadoutEditorScreen extends Screen {
     private record Cell(boolean inherited, String tag, int tagColor, String file, LoadoutRow row,
                         int state, String pct) {}
 
+    private final Screen back = PoolMenuScreen.backFrom(net.minecraft.client.Minecraft.getInstance().screen);
+
+    @Override
+    public void onClose() {
+        this.minecraft.setScreen(this.back);
+    }
+
     public LoadoutEditorScreen(PacketOpenLoadoutEditor.Data data) {
         super(Component.translatable("gui.tacz_sewv.loadout.title"));
         this.data = data;

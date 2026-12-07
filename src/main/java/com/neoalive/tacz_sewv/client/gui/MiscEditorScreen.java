@@ -106,6 +106,13 @@ public class MiscEditorScreen extends Screen {
     private int labelY;
     private int candTop;
 
+    private final Screen back = PoolMenuScreen.backFrom(net.minecraft.client.Minecraft.getInstance().screen);
+
+    @Override
+    public void onClose() {
+        this.minecraft.setScreen(this.back);
+    }
+
     public MiscEditorScreen(Map<CueKind, List<String>> cues,
                             Map<CueKind, List<String>> cueDefaults,
                             Map<TankFaction, List<String>> armor,

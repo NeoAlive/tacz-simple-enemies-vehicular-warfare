@@ -2887,5 +2887,9 @@
   "gui.tacz_sewv.pool.roles.title": "Роли: %s",
   "gui.tacz_sewv.pool.roles.auto": "Авто (%s)",
   "gui.tacz_sewv.pool.roles.on": "Принудительно да",
-  "gui.tacz_sewv.pool.roles.off": "Принудительно нет"
+  "gui.tacz_sewv.pool.roles.off": "Принудительно нет",
+  "gui.tacz_sewv.pool_menu.title": "Пулы",
+  "gui.tacz_sewv.pool_menu.vehicles": "Техника",
+  "gui.tacz_sewv.pool_menu.weapons": "Оружие",
+  "gui.tacz_sewv.pool_menu.misc": "Прочее"
 }

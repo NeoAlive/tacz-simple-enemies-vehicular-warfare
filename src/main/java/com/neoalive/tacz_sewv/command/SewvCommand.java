@@ -125,7 +125,7 @@ public class SewvCommand {
                         .executes(ctx -> openConfigUI(ctx.getSource())))
                 .then(Commands.literal("pool")
                         .requires(source -> source.hasPermission(2))
-                        .executes(ctx -> openPoolEditor(ctx.getSource()))
+                        .executes(ctx -> openPoolMenu(ctx.getSource()))
                         .then(Commands.literal("vehicles")
                                 .executes(ctx -> openPoolEditor(ctx.getSource())))
                         .then(Commands.literal("misc")
@@ -463,6 +463,17 @@ public class SewvCommand {
             return 0;
         }
         return com.neoalive.tacz_sewv.util.PoolEditorAccess.open(player);
+    }
+
+    private static int openPoolMenu(CommandSourceStack source) {
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            source.sendFailure(Component.translatable("command.tacz_sewv.pool.player_only"));
+            return 0;
+        }
+        com.neoalive.tacz_sewv.network.NetworkHandler.CHANNEL.send(
+                net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> player),
+                new com.neoalive.tacz_sewv.network.PacketOpenPoolMenu());
+        return 1;
     }
 
     private static int openMiscEditor(CommandSourceStack source) {

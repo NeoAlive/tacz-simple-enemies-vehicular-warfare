@@ -2887,5 +2887,9 @@
   "gui.tacz_sewv.pool.roles.title": "Ruoli: %s",
   "gui.tacz_sewv.pool.roles.auto": "Auto (%s)",
   "gui.tacz_sewv.pool.roles.on": "Forzato sì",
-  "gui.tacz_sewv.pool.roles.off": "Forzato no"
+  "gui.tacz_sewv.pool.roles.off": "Forzato no",
+  "gui.tacz_sewv.pool_menu.title": "Pool",
+  "gui.tacz_sewv.pool_menu.vehicles": "Veicoli",
+  "gui.tacz_sewv.pool_menu.weapons": "Armi",
+  "gui.tacz_sewv.pool_menu.misc": "Varie"
 }

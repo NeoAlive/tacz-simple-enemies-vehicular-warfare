@@ -176,7 +176,8 @@ public class NetworkHandler {
     //      packets in the same slots: per faction an ordered priority list and an excluded list.
     // 129: PacketHelicopterCommand carries HELI_CMD_RETRIM.
     // 130: PacketOpenPoolEditor and PacketUpdateVehiclePools carry the world's role overrides.
-    private static final String PROTOCOL_VERSION = "130";
+    // 131: PacketOpenPoolMenu (S->C), the /sewv pool chooser.
+    private static final String PROTOCOL_VERSION = "131";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),
@@ -885,6 +886,13 @@ public class NetworkHandler {
                 PacketDoctrinePreview::encode,
                 PacketDoctrinePreview::new,
                 PacketDoctrinePreview::handle
+        );
+        CHANNEL.registerMessage(
+                nextId(),
+                PacketOpenPoolMenu.class,
+                PacketOpenPoolMenu::encode,
+                PacketOpenPoolMenu::new,
+                PacketOpenPoolMenu::handle
         );
     }
 }

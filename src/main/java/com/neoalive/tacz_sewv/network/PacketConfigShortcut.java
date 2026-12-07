@@ -33,6 +33,7 @@ public class PacketConfigShortcut {
             switch (this.action) {
                 case "pool" -> PoolEditorAccess.open(player);
                 case "misc" -> MiscEditorAccess.open(player);
+                case "weapons" -> com.neoalive.tacz_sewv.loadout.LoadoutEditorAccess.open(player);
                 case "target_priority" -> TargetPriorityAccess.open(player);
                 default -> { }
             }

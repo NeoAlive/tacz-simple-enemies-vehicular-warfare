@@ -115,6 +115,13 @@ public class PoolEditorScreen extends Screen {
     private int badCount;
     private int warnCount;
 
+    private final Screen back = PoolMenuScreen.backFrom(net.minecraft.client.Minecraft.getInstance().screen);
+
+    @Override
+    public void onClose() {
+        this.minecraft.setScreen(this.back);
+    }
+
     public PoolEditorScreen(Map<TankFaction, Map<Category, List<String>>> pools,
                             Map<TankFaction, Map<Category, List<String>>> defaults,
                             List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles) {

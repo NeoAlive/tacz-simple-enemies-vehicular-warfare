@@ -114,6 +114,9 @@ final class WingManeuverChecks {
 
     /** K11: gun passes on a target among towers: the hull never enters one. */
     private static void towers(WingAirframe af) {
+        // A column taller than the run (a floating island beside the target) is not a rooftop.
+        assert com.neoalive.tacz_sewv.wing.avoid.FloorSampler.localTop(0.0, 0.0, 100.0, 6.0, 200.0,
+                (x, z) -> x < -50.0 ? 243.0 : 63.0) == 63.0 : "K11: localTop ignores columns above the run";
         Random rnd = new Random(11L);
         for (int k = 0; k < 4; k++) {
             CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, 0.0, 160.0, -300.0);

@@ -876,6 +876,7 @@ public class DrivePlaneGoal extends Goal {
         }
         WingSituation sit = buildSituation(runtime, now);
         fillCombat(sit, runtime, target, mark);
+        sampleLocalTop(sit, runtime, now);
         runtime.setGuidance(sit, WingModeSelector.select(sit));
         this.mode = planeModeOf(active, this.mode);
         wingWeapons(runtime, active, target, mark);
@@ -1098,14 +1099,25 @@ public class DrivePlaneGoal extends Goal {
             return h == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : h;
         };
         com.neoalive.tacz_sewv.wing.avoid.FloorSampler.fill(sit, x, z, dir.x, dir.z, vh * 20.0, turnRate, height);
-        // Rooftops all round, a sparse disc refreshed every 4 ticks (about 900 reads at 100 blocks).
+        return sit;
+    }
+
+    /**
+     * Rooftops all round, a sparse disc refreshed every 4 ticks (about 900 reads at 100 blocks).
+     * In combat only what is lower than the run counts; after {@link #fillCombat}, which sets it.
+     */
+    private void sampleLocalTop(WingSituation sit, WingRuntime runtime, long now) {
         if (now - this.localTopTick >= 4 || Double.isNaN(this.localTop)) {
-            this.localTop = com.neoalive.tacz_sewv.wing.avoid.FloorSampler.localTop(x, z,
-                    LOCAL_TOP_TURNS * runtime.turnRadius(), LOCAL_TOP_SPACING, height);
+            Level level = this.unit.level();
+            this.localTop = com.neoalive.tacz_sewv.wing.avoid.FloorSampler.localTop(this.vehicle.getX(), this.vehicle.getZ(),
+                    LOCAL_TOP_TURNS * runtime.turnRadius(), LOCAL_TOP_SPACING,
+                    sit.targetValid ? sit.runY : Double.POSITIVE_INFINITY, (hx, hz) -> {
+                        int h = AirframeSupport.surfaceAtLoaded(level, Mth.floor(hx), Mth.floor(hz));
+                        return h == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : h;
+                    });
             this.localTopTick = now;
         }
         sit.localTop = this.localTop;
-        return sit;
     }
 
     /** Modes allowed to cheapen when no player is nearby. Combat / land / takeoff stay full. */

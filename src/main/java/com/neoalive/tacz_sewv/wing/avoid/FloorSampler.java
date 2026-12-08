@@ -69,10 +69,21 @@ public final class FloorSampler {
      * ahead. A dive into a street lined with towers otherwise ends at street level.
      */
     public static double localTop(double x, double z, double radius, double spacing, DoubleBinaryOperator height) {
+        return localTop(x, z, radius, spacing, Double.POSITIVE_INFINITY, height);
+    }
+
+    /**
+     * As above, skipping columns at or above {@code cap}. A run flown at a height cannot be among
+     * rooftops taller than it: a cliff or floating island beside the target is the corridor's and
+     * the terrain guard's job, and counting it voids every dive (the floor ends up above the entry).
+     */
+    public static double localTop(double x, double z, double radius, double spacing, double cap, DoubleBinaryOperator height) {
         double best = Double.NEGATIVE_INFINITY;
         for (double dx = -radius; dx <= radius + 1.0E-6; dx += spacing) {
             for (double dz = -radius; dz <= radius + 1.0E-6; dz += spacing) {
-                if (dx * dx + dz * dz <= radius * radius) best = Math.max(best, height.applyAsDouble(x + dx, z + dz));
+                if (dx * dx + dz * dz > radius * radius) continue;
+                double h = height.applyAsDouble(x + dx, z + dz);
+                if (h < cap) best = Math.max(best, h);
             }
         }
         return best;

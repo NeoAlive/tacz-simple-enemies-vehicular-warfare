@@ -44,8 +44,8 @@ import com.neoalive.tacz_sewv.entity.ai.utility.TacticalPosture;
  * stops two tanks swapping sides every tick. Hard vetoes use the contact disc only; soft
  * clearance is graded skirt. Infantry on foot stay an AABB. Terrain stays on the maps.
  *
- * <p>Any water at all is a hard cap for a non-amphibious hull, unconditionally — no grading, no
- * already-wet exception. SBW gives a zero-buoyancy hull no way to recover once it loses ground
+ * <p>Water deeper than a ford ({@link GroundMobility#FORD_MAX_DEPTH}) is a hard cap for a
+ * non-amphibious hull; a ford is only a soft danger. SBW gives a zero-buoyancy hull no way to recover once it loses ground
  * contact over water (gravity keeps pulling it down, thrust and turn rate are both cut to a
  * fraction), so steering can never be trusted to out-fight that after the fact — the only
  * reliable answer is to never let the hull get close enough to leave the ground in the first
@@ -216,7 +216,7 @@ public final class GroundTerrainSensor extends TerrainSensor {
         return this.vehicle != null
                 && !this.amphibious
                 && !this.vehicle.isInWater()
-                && this.cachedCenterWater > 0;
+                && GroundMobility.waterBlocked(this.cachedCenterWater, false);
     }
 
     public boolean isLastFanHullDominated() {

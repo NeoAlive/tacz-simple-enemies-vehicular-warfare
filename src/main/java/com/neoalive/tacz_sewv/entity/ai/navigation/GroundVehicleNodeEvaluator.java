@@ -44,8 +44,8 @@ import com.neoalive.tacz_sewv.entity.ai.utility.TacticalPosture;
  * <ul>
  * <li><b>Footprint.</b> {@link #prepare} swaps the mob's dimensions for the hull's, so the
  *     whole inherited machinery searches for tank-sized clearance.</li>
- * <li><b>Water.</b> Any water at all is BLOCKED for a non-amphibious hull — no fording, no
- *     already-wet exception. Dry nodes next to water take a soft margin cost, never a hard
+ * <li><b>Water.</b> A non-amphibious hull fords one block of water at a cost; anything deeper
+ *     is BLOCKED. Dry nodes next to unfordable water take a soft margin cost, never a hard
  *     block, so the route still avoids hugging a shoreline it isn't crossing.</li>
  * <li><b>Slope.</b> Accepted nodes whose unfloored rise approaches the hull's
  *     {@code maxUpStep} take a smoothstep cost; over that limit they are rejected.</li>
@@ -412,7 +412,7 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
         scan:
         for (int cx = minX; cx <= maxX; cx++) {
             for (int cz = minZ; cz <= maxZ; cz++) {
-                if (waterDepth(this.level, cx, y, cz) > 0) {
+                if (GroundMobility.waterBlocked(waterDepth(this.level, cx, y, cz), false)) {
                     near = true;
                     break scan;
                 }

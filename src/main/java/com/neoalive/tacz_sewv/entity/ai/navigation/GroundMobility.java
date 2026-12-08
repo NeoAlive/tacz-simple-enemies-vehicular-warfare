@@ -64,6 +64,9 @@ public final class GroundMobility {
     /** Amphibious still slightly prefers land when the dry detour is equal. */
     public static final float AMPHIBIOUS_WATER_COST = 0.5F;
 
+    /** Soft fan danger for a fordable column: prefer dry, never boxed in by a shallow. */
+    public static final float FORD_DANGER = 0.3F;
+
     /** Context-map slots, angular order around the desired bearing. */
     public static final double[] SLOTS_DEG = {-75.0, -50.0, -25.0, 0.0, 25.0, 50.0, 75.0};
     public static final int SLOT_COUNT = SLOTS_DEG.length;
@@ -95,14 +98,20 @@ public final class GroundMobility {
         return smoothstep((t - 0.5F) / 0.5F);
     }
 
+    /** One block of water over a floor keeps the tracks on the ground, so it is fordable. */
+    public static final int FORD_MAX_DEPTH = 1;
+
+    /** A ford costs more than the amphibious hull's swim, so a dry detour of similar length wins. */
+    public static final float FORD_COST = 2.0F;
+
     public static boolean waterBlocked(int depth, boolean amphibious) {
-        return !amphibious && depth > 0;
+        return !amphibious && depth > FORD_MAX_DEPTH;
     }
 
     public static float fordMalus(int depth, boolean amphibious) {
         if (depth <= 0) return 0.0F;
         if (amphibious) return AMPHIBIOUS_WATER_COST;
-        return Float.POSITIVE_INFINITY;
+        return depth <= FORD_MAX_DEPTH ? FORD_COST : Float.POSITIVE_INFINITY;
     }
 
     public static float slopeMalus(double rise, float maxUpStep) {
@@ -206,7 +215,8 @@ public final class GroundMobility {
     }
 
     public static float waterDanger(int depth, boolean amphibious) {
-        return waterBlocked(depth, amphibious) ? 1.0F : 0.0F;
+        if (waterBlocked(depth, amphibious)) return 1.0F;
+        return !amphibious && depth > 0 ? FORD_DANGER : 0.0F;
     }
 
     public static float maxUpStepOf(VehicleEntity v) {
@@ -225,8 +235,8 @@ public final class GroundMobility {
         }
     }
 
-    /** Consecutive water cells from {@code y} downward, capped at 3 (diagnostic value only —
-     * any depth above 0 is equally blocked). */
+    /** Consecutive water cells from {@code y} downward, capped at 4. Up to
+     * {@link #FORD_MAX_DEPTH} is a ford, anything deeper is blocked. */
     public static int waterDepth(BlockGetter level, BlockPos.MutableBlockPos pos, int x, int y, int z) {
         int depth = 0;
         for (int dy = 0; dy <= 3; dy++) {

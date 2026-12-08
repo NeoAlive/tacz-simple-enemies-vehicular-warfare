@@ -48,15 +48,18 @@ public final class GroundMobilitySelfCheck {
 
     private static void fordGate() {
         assert !GroundMobility.waterBlocked(0, false) : "dry is never blocked";
-        assert GroundMobility.waterBlocked(1, false) : "any water at all is blocked";
+        assert !GroundMobility.waterBlocked(1, false) : "one block is a ford";
+        assert GroundMobility.waterBlocked(2, false) : "two blocks is blocked";
         assert GroundMobility.waterBlocked(4, false) : "deep water is blocked";
         assert !GroundMobility.waterBlocked(4, true) : "amphibious is never blocked";
         assertClose(0.0F, GroundMobility.fordMalus(0, false), "dry ford malus");
-        assert Float.isInfinite(GroundMobility.fordMalus(1, false)) : "any water malus is inf";
+        assertClose(GroundMobility.FORD_COST, GroundMobility.fordMalus(1, false), "ford malus");
+        assert Float.isInfinite(GroundMobility.fordMalus(2, false)) : "deep water malus is inf";
         assertClose(GroundMobility.AMPHIBIOUS_WATER_COST, GroundMobility.fordMalus(4, true),
                 "amphibious water cost");
         assertClose(0.0F, GroundMobility.waterDanger(0, false), "dry danger");
-        assertClose(1.0F, GroundMobility.waterDanger(1, false), "any water is a hard wall");
+        assert GroundMobility.waterDanger(1, false) < GroundMobility.HARD_CAP : "a ford is soft";
+        assertClose(1.0F, GroundMobility.waterDanger(2, false), "deep water is a hard wall");
         assertClose(0.0F, GroundMobility.waterDanger(4, true), "amphibious water danger");
     }
 

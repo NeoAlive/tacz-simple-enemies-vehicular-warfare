@@ -2891,5 +2891,9 @@
   "gui.tacz_sewv.pool_menu.title": "Пулы",
   "gui.tacz_sewv.pool_menu.vehicles": "Техника",
   "gui.tacz_sewv.pool_menu.weapons": "Оружие",
-  "gui.tacz_sewv.pool_menu.misc": "Прочее"
+  "gui.tacz_sewv.pool_menu.misc": "Прочее",
+  "config.tacz_sewv.wheeledHybridPlanner": "Резервный маршрут (колёса)",
+  "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Когда колёсная машина застревает там, где обычные маршруты и развороты не помогают, она ищет полностью проходимый маршрут, включая задний ход. Затратно, поэтому только как резерв.",
+  "config.tacz_sewv.wheeledHybridLodGate": "Резерв только рядом с игроками",
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Экономия производительности: пропускает резервный маршрут, пока машина простаивает вдали от всех игроков (наземный LoD). Требует заданной дистанции наземного LoD."
 }

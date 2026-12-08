@@ -2891,5 +2891,9 @@
   "gui.tacz_sewv.pool_menu.title": "Pools",
   "gui.tacz_sewv.pool_menu.vehicles": "Veículos",
   "gui.tacz_sewv.pool_menu.weapons": "Armas",
-  "gui.tacz_sewv.pool_menu.misc": "Diversos"
+  "gui.tacz_sewv.pool_menu.misc": "Diversos",
+  "config.tacz_sewv.wheeledHybridPlanner": "Rota reserva (rodas)",
+  "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Quando um veículo de rodas fica preso onde as rotas e manobras normais falham, ele busca uma rota completa e transitável, incluindo ré. Custoso, então só como reserva.",
+  "config.tacz_sewv.wheeledHybridLodGate": "Reserva só perto de jogadores",
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Economia de desempenho: ignora a rota reserva enquanto o veículo está ocioso longe de todos os jogadores (LoD terrestre). Exige a distância de LoD terrestre definida."
 }

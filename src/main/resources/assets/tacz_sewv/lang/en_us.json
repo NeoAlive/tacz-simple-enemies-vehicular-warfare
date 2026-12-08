@@ -2891,5 +2891,9 @@
   "gui.tacz_sewv.pool_menu.title": "Pools",
   "gui.tacz_sewv.pool_menu.vehicles": "Vehicles",
   "gui.tacz_sewv.pool_menu.weapons": "Weapons",
-  "gui.tacz_sewv.pool_menu.misc": "Misc"
+  "gui.tacz_sewv.pool_menu.misc": "Misc",
+  "config.tacz_sewv.wheeledHybridPlanner": "Wheeled Route Fallback",
+  "config.tacz_sewv.wheeledHybridPlanner.tooltip": "When a wheeled vehicle is stuck where the normal routes and turns fail, it searches a full drivable route, reversing included. Costly, so only as a fallback.",
+  "config.tacz_sewv.wheeledHybridLodGate": "Route Fallback Only Near Players",
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Performance saver: skip the wheeled route fallback while the vehicle is idle far from every player (the ground LoD). Needs the ground LoD distance set."
 }

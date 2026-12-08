@@ -2891,5 +2891,9 @@
   "gui.tacz_sewv.pool_menu.title": "Pule",
   "gui.tacz_sewv.pool_menu.vehicles": "Pojazdy",
   "gui.tacz_sewv.pool_menu.weapons": "Broń",
-  "gui.tacz_sewv.pool_menu.misc": "Różne"
+  "gui.tacz_sewv.pool_menu.misc": "Różne",
+  "config.tacz_sewv.wheeledHybridPlanner": "Trasa awaryjna (koła)",
+  "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Gdy pojazd kołowy utknie tam, gdzie zwykłe trasy i zawracanie zawodzą, szuka pełnej przejezdnej trasy, także z cofaniem. Kosztowne, więc tylko awaryjnie.",
+  "config.tacz_sewv.wheeledHybridLodGate": "Trasa awaryjna tylko przy graczach",
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Oszczędność wydajności: pomija trasę awaryjną, gdy pojazd stoi bezczynnie daleko od wszystkich graczy (LoD naziemny). Wymaga ustawionego dystansu LoD naziemnego."
 }

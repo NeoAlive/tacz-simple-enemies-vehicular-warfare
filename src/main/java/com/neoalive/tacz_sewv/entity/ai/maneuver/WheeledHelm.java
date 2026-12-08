@@ -20,7 +20,8 @@ package com.neoalive.tacz_sewv.entity.ai.maneuver;
  */
 public final class WheeledHelm {
 
-    public enum Kind { BANK_LIP, UNSTICK, FAN_REVERSE, PLAN, BACK_AND_FILL }
+    /** {@code HYBRID} is never requested: it is what an exhausted helm escalates to, and is only observed. */
+    public enum Kind { BANK_LIP, UNSTICK, FAN_REVERSE, PLAN, BACK_AND_FILL, HYBRID }
 
     public enum Verdict { GRANT, REFUSE, EXHAUSTED }
 

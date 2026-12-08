@@ -75,6 +75,11 @@ public final class PathingPerf {
     public static long straightenNanos;
     public static int straightenCalls;
     public static int straightenDropped;
+    /** Hybrid A* fallback: search time, searches, routes found, runs aborted. */
+    public static long hybridNanos;
+    public static int hybridCalls;
+    public static int hybridFound;
+    public static int hybridAborted;
 
     private PathingPerf() {}
 
@@ -84,7 +89,7 @@ public final class PathingPerf {
                         + "colCache=%d/%d gradeCache=%d/%d gradeSkip=%d cellCache=%d/%d"
                         + " | trees=%.2fms/%d sectionsSkipped=%d | cover=%.2fms/%d chunks | pods=%.2fms/%d refreshes | maneuver=%.2fms/%d kpoint=%.2fms/%d | gear=%.3fms/%d rev=%d"
                         + " | helm grant=%d refuse=%d exhausted=%d brakes=%d contacts=%d"
-                        + " | straighten=%.2fms/%d dropped=%d"
+                        + " | straighten=%.2fms/%d dropped=%d | hybrid=%.2fms/%d found=%d aborted=%d"
                         + " | sensor beam=%.2fms/%d samples=%d ally=%d sweep=%.2fms/%d turnRoom=%.2fms dims=%d driveTicks=%d",
                 fanNanos / 1.0e6, fanCalls, fanRefills, pathNanos / 1.0e6, pathCalls, pathPartial, wedgeEscapes, pathDeferred, pathRestored, slotFlips, pathFlips,
                 columnCacheHits, columnCacheHits + columnCacheMisses,
@@ -96,6 +101,7 @@ public final class PathingPerf {
                 gearNanos / 1.0e6, gearCalls, gearReverse,
                 helmGranted, helmRefused, helmExhausted, shiftBrakes, segmentContacts,
                 straightenNanos / 1.0e6, straightenCalls, straightenDropped,
+                hybridNanos / 1.0e6, hybridCalls, hybridFound, hybridAborted,
                 beamNanos / 1.0e6, beamCalls, sensorSamples, allyTests, sweepNanos / 1.0e6, sweepCalls,
                 turnRoomNanos / 1.0e6, dimsLookups, driveTicks);
         fanNanos = 0;
@@ -147,6 +153,10 @@ public final class PathingPerf {
         straightenNanos = 0;
         straightenCalls = 0;
         straightenDropped = 0;
+        hybridNanos = 0;
+        hybridCalls = 0;
+        hybridFound = 0;
+        hybridAborted = 0;
         return s;
     }
 }

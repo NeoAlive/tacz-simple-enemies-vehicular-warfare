@@ -2891,5 +2891,9 @@
   "gui.tacz_sewv.pool_menu.title": "Pools",
   "gui.tacz_sewv.pool_menu.vehicles": "Fahrzeuge",
   "gui.tacz_sewv.pool_menu.weapons": "Waffen",
-  "gui.tacz_sewv.pool_menu.misc": "Sonstiges"
+  "gui.tacz_sewv.pool_menu.misc": "Sonstiges",
+  "config.tacz_sewv.wheeledHybridPlanner": "Ausweichroute (Räder)",
+  "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Steckt ein Radfahrzeug fest, wo normale Routen und Wendemanöver scheitern, sucht es eine vollständig fahrbare Route, Rückwärtsfahrt inklusive. Teuer, daher nur als Ausweichlösung.",
+  "config.tacz_sewv.wheeledHybridLodGate": "Ausweichroute nur nahe Spielern",
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Leistungssparer: überspringt die Ausweichroute, solange das Fahrzeug fern aller Spieler untätig ist (Boden-LoD). Benötigt eine gesetzte Boden-LoD-Distanz."
 }

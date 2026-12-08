@@ -30,7 +30,7 @@ public final class PursuitPoint {
      * hull's foot on the leg it is on (previous node to {@code from}), not from the hull: measured from the hull,
      * a hull that cut inside a corner was sent back to the corner node before the next leg.
      */
-    static double[] at(double[] xs, double[] zs, int from, int to, double hx, double hz, double d) {
+    public static double[] at(double[] xs, double[] zs, int from, int to, double hx, double hz, double d) {
         double px = hx;
         double pz = hz;
         if (from > 0) {

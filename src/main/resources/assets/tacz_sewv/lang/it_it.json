@@ -2891,5 +2891,9 @@
   "gui.tacz_sewv.pool_menu.title": "Pool",
   "gui.tacz_sewv.pool_menu.vehicles": "Veicoli",
   "gui.tacz_sewv.pool_menu.weapons": "Armi",
-  "gui.tacz_sewv.pool_menu.misc": "Varie"
+  "gui.tacz_sewv.pool_menu.misc": "Varie",
+  "config.tacz_sewv.wheeledHybridPlanner": "Percorso di riserva (ruote)",
+  "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Quando un veicolo a ruote è bloccato dove i percorsi e le manovre normali falliscono, cerca un percorso guidabile completo, retromarcia compresa. Costoso, quindi solo come riserva.",
+  "config.tacz_sewv.wheeledHybridLodGate": "Riserva solo vicino ai giocatori",
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Risparmio prestazioni: salta il percorso di riserva mentre il veicolo è inattivo lontano da ogni giocatore (LoD terrestre). Richiede la distanza LoD terrestre impostata."
 }

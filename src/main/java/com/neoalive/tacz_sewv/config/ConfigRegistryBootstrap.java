@@ -801,6 +801,10 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.SEM_LOS_CACHE_TICKS, SewvConfig.SEM_LOS_CACHE_TICKS::set);
         b.bool(ConfigScope.SERVER, "crew_ai", "suppressiveFireEnabled",
                 SewvConfig.SUPPRESSIVE_FIRE_ENABLED, SewvConfig.SUPPRESSIVE_FIRE_ENABLED::set);
+        b.bool(ConfigScope.SERVER, "crew_ai", "wheeledHybridPlanner",
+                SewvConfig.WHEELED_HYBRID_PLANNER, SewvConfig.WHEELED_HYBRID_PLANNER::set);
+        b.bool(ConfigScope.SERVER, "crew_ai", "wheeledHybridLodGate",
+                SewvConfig.WHEELED_HYBRID_LOD_GATE, SewvConfig.WHEELED_HYBRID_LOD_GATE::set);
         b.bool(ConfigScope.SERVER, "crew_ai", "reverseGearEnabled",
                 SewvConfig.REVERSE_GEAR_ENABLED, SewvConfig.REVERSE_GEAR_ENABLED::set);
         b.intRange(ConfigScope.SERVER, "crew_ai", "reverseMaxBlocks", 4, 96,

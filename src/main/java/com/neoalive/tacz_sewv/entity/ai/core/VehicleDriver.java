@@ -25,6 +25,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.debug.PathingPerf;
 import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.entity.ai.formation.DrivableGround;
+import com.neoalive.tacz_sewv.entity.ai.maneuver.HybridPlanner;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.KPointPlanner;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.Maneuver;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.ManeuverPlanner;
@@ -452,6 +453,7 @@ public final class VehicleDriver {
             return;
         }
         if (checkSubmergedFailsafe()) return;
+        this.navDest = dest;
         if (helmApplies()) {
             long now = this.unit.level().getGameTime();
             this.helm.observe(runningEpisode(), now);
@@ -460,6 +462,18 @@ public final class VehicleDriver {
         if (tickArrivalHysteresis(dest)) {
             endWedgeEscape();
             return;
+        }
+        // A Hybrid A* route in progress owns the hull until it ends; then the normal stack routes from where it is.
+        if (this.hybridRun != null) {
+            int status = runHybrid(this.hybridRun);
+            if (status == RUN_ACTIVE) return;
+            this.hybridRun = null;
+            this.currentPath = null;
+            this.pathRecalcCooldown = 0;
+            if (status == RUN_ABORTED) {
+                stop();
+                return;
+            }
         }
         tickWedgeEscape();
         // Bank-lip reverse: face the blocked destination (usually into the water) and reverse off
@@ -597,6 +611,13 @@ public final class VehicleDriver {
 
         this.gearbox.setGoal(dest);
         BlockPos steer = getSteerTarget(dest);
+        if (this.noRouteNear) {
+            this.noRouteNear = false;
+            if (tryHybrid(dest, "no_route")) {
+                stop();
+                return;
+            }
+        }
         if (this.atReachableLimit && horizontalDistSq(steer) <= NODE_REACHED_SQ * 4.0) {
             // At the end of what is reachable: a real stop, and no stuck count for standing still on purpose.
             this.stuckTicks = 0;
@@ -788,6 +809,7 @@ public final class VehicleDriver {
         this.speedCap = Double.NaN;
         this.sensor.clear();
         this.helm.reset();
+        this.hybridRun = null;
         clearRecovery();
     }
 
@@ -1080,6 +1102,9 @@ public final class VehicleDriver {
                 }
             }
             if (path != null && !path.canReach()) PathingPerf.pathPartial++;
+            // The grid search found no way to a destination close enough for a hybrid search to reach.
+            this.noRouteNear = (path == null || !path.canReach()) && this.hull.isWheeled()
+                    && horizontalDistSq(target) <= HYBRID_TRIGGER_RANGE * HYBRID_TRIGGER_RANGE;
             if (path != null) path = straightened(path);
             this.currentPath = path;
         } catch (Exception e) {
@@ -1332,6 +1357,188 @@ public final class VehicleDriver {
         }
     }
 
+    // ------------------------------------------------------------------ hybrid A* fallback
+
+    // A destination within this many blocks that the grid search cannot reach asks for a hybrid search.
+    private static final double HYBRID_TRIGGER_RANGE = 40.0;
+    // A failed search is not repeated toward the same spot (within 4 blocks) for this long.
+    private static final long HYBRID_RETRY_TICKS = 400;
+    private static final int HYBRID_MAX_TICKS = 1200;
+    // Tight places: a crawl, and a short pursuit lookahead so the hull follows the planned arcs closely.
+    private static final double HYBRID_SPEED = 0.25;
+    private static final double HYBRID_LEG_DONE = 1.2;
+    private static final double HYBRID_MAX_DEVIATION = 2.5;
+    private static final int HYBRID_STALL_TICKS = 40;
+    private static final double HYBRID_STALL_MOVE = 0.3;
+
+    private HybridRun hybridRun;
+    private BlockPos navDest;
+    private boolean noRouteNear;
+    private long hybridRetryAt = Long.MIN_VALUE;
+    private BlockPos hybridLastGoal;
+    private long hybridWaitingSince = Long.MIN_VALUE;
+
+    /** A planned hybrid route being driven: leg cursor, point cursor on the leg, and the stall watch. */
+    private static final class HybridRun {
+        final List<HybridPlanner.Leg> legs;
+        int leg;
+        int point;
+        int ticks;
+        int watchFrom;
+        double watchX;
+        double watchZ;
+
+        HybridRun(List<HybridPlanner.Leg> legs, double x, double z) {
+            this.legs = legs;
+            this.watchX = x;
+            this.watchZ = z;
+        }
+    }
+
+    /**
+     * The fallback is for wheeled SBW hulls, behind its switch, and (opt-in perf saver) never while the hull sits in
+     * the ground LoD ({@link #setFarIdle}): idle, no order, no player near.
+     */
+    private boolean hybridAllowed() {
+        if (this.sbw == null || !this.hull.isWheeled() || !this.sensor.enabled()) return false;
+        if (!(this.hull.steeringSpeed() > 0.0)) return false;
+        try {
+            if (!SewvConfig.WHEELED_HYBRID_PLANNER.get()) return false;
+            if (SewvConfig.WHEELED_HYBRID_LOD_GATE.get() && this.farIdle) return false;
+        } catch (Throwable unbaked) {
+            return false;
+        }
+        return true;
+    }
+
+    /** The real destination when a search can reach it, else the nearer point the caller steers at. */
+    private BlockPos hybridGoal(BlockPos near) {
+        BlockPos d = this.navDest;
+        return d != null && horizontalDistSq(d) <= HYBRID_TRIGGER_RANGE * HYBRID_TRIGGER_RANGE ? d : near;
+    }
+
+    /** Search a hybrid route to {@code goal} and start driving it. True when a run started. */
+    private boolean tryHybrid(BlockPos goal, String why) {
+        if (!hybridAllowed()) return false;
+        long now = this.unit.level().getGameTime();
+        if (now < this.hybridRetryAt && this.hybridLastGoal != null
+                && this.hybridLastGoal.distSqr(goal) <= 16.0) {
+            return false;
+        }
+        if (!PathBudget.tryAcquire(this.unit.level(), this.hybridWaitingSince, this.farIdle)) {
+            if (this.hybridWaitingSince == Long.MIN_VALUE) this.hybridWaitingSince = now;
+            return false;
+        }
+        this.hybridWaitingSince = Long.MIN_VALUE;
+        this.hybridRetryAt = now + HYBRID_RETRY_TICKS;
+        this.hybridLastGoal = goal;
+        Vector3f f = this.input.forwardDirection();
+        boolean finalGoal = goal.equals(this.navDest);
+        double arrive = finalGoal ? Math.max(2.0, VehicleTargeting.arrivalDistance(this.unit, hullWidth())) : 3.0;
+        boolean fluid = this.vehicle.isInFluidType() && !this.vehicle.onGround();
+        HybridPlanner.Input in = new HybridPlanner.Input(this.vehicle.getX(), this.vehicle.getZ(), f.x, f.z,
+                goal.getX() + 0.5, goal.getZ() + 0.5, arrive, WheelTurnModel.rMin(this.hull.steeringSpeed(), fluid));
+        long t0 = System.nanoTime();
+        HybridPlanner.Result r = HybridPlanner.plan(in, this.sensor::sweepClear, HybridPlanner.Limits.standard());
+        PathingPerf.hybridNanos += System.nanoTime() - t0;
+        PathingPerf.hybridCalls++;
+        SewvDiag.pathingEvent("hybrid {} why={} unit={}#{} vehicle={}#{} pos={} goal={} nodes={} checks={} legs={}",
+                r.found() ? "PLAN" : "NONE", why, this.unit.getClass().getSimpleName(), this.unit.getId(),
+                this.vehicle.getName().getString(), this.vehicle.getId(), this.vehicle.blockPosition(), goal,
+                r.nodes(), r.checks(), r.found() ? r.legs().size() : 0);
+        if (!r.found() || r.legs().isEmpty()) return false;
+        PathingPerf.hybridFound++;
+        this.routeRun = null;
+        this.wheelReverseTicks = 0;
+        this.wheelReverseTotal = 0;
+        this.unstickTicksLeft = 0;
+        this.hullFanReverseTicksLeft = 0;
+        this.bankLipReverseTicksLeft = 0;
+        endWedgeEscape();
+        this.hybridRun = new HybridRun(r.legs(), this.vehicle.getX(), this.vehicle.getZ());
+        return true;
+    }
+
+    /**
+     * One tick of a hybrid route: pure pursuit along the current leg, ahead or astern, on the hull's real rudder.
+     * Closed-loop, unlike the full-lock maneuvers, because a hybrid route is long enough for an open-loop drift to
+     * matter. Astern the rudder target is negated: SBW turns the bow by the sign of engine power, so the same
+     * rudder swings the bow the other way when backing. A direction change is braked out by {@link ShiftGuard}.
+     */
+    private int runHybrid(HybridRun run) {
+        if (++run.ticks > HYBRID_MAX_TICKS) return hybridEnd(run, RUN_ABORTED, "timeout");
+        if (this.sensor.maneuverMustYield(RUN_YIELD_TICKS)) return hybridEnd(run, RUN_ABORTED, "yield");
+        double hx = this.vehicle.getX();
+        double hz = this.vehicle.getZ();
+        HybridPlanner.Leg leg = run.legs.get(run.leg);
+        int n = leg.x().length;
+        // Move the cursor on while the next point is nearer, or the current one is in reach.
+        while (run.point < n - 1 && (Math.hypot(leg.x()[run.point] - hx, leg.z()[run.point] - hz) < 1.0
+                || Math.hypot(leg.x()[run.point + 1] - hx, leg.z()[run.point + 1] - hz)
+                        < Math.hypot(leg.x()[run.point] - hx, leg.z()[run.point] - hz))) {
+            run.point++;
+        }
+        if (run.point >= n - 1 && Math.hypot(leg.x()[n - 1] - hx, leg.z()[n - 1] - hz) < HYBRID_LEG_DONE) {
+            run.leg++;
+            run.point = 0;
+            if (run.leg >= run.legs.size()) return hybridEnd(run, RUN_DONE, "done");
+            leg = run.legs.get(run.leg);
+            n = leg.x().length;
+        }
+        int a = Math.max(0, run.point - 1);
+        if (distToSegment(hx, hz, leg.x()[a], leg.z()[a], leg.x()[run.point], leg.z()[run.point]) > HYBRID_MAX_DEVIATION) {
+            return hybridEnd(run, RUN_ABORTED, "deviation");
+        }
+        if (run.ticks - run.watchFrom >= HYBRID_STALL_TICKS) {
+            boolean stalled = Math.hypot(hx - run.watchX, hz - run.watchZ) < HYBRID_STALL_MOVE;
+            run.watchFrom = run.ticks;
+            run.watchX = hx;
+            run.watchZ = hz;
+            if (stalled) return hybridEnd(run, RUN_ABORTED, "stalled");
+        }
+
+        double speed = this.vehicle.getDeltaMovement().horizontalDistance();
+        double ld = Mth.clamp(2.0 + 6.0 * speed, 2.5, 6.0);
+        double[] p = PursuitPoint.at(leg.x(), leg.z(), run.point, n, hx, hz, ld);
+        Vector3f f = this.input.forwardDirection().normalize();
+        boolean astern = leg.dir() < 0;
+        Vector3f travel = astern ? new Vector3f(-f.x, 0.0F, -f.z) : f;
+        Vec3 to = new Vec3(p[0] - hx, 0.0, p[1] - hz);
+        double dist = to.length();
+        double beta = dist > 1.0E-6 ? VehicleTargeting.signedAngleTo(travel, to.normalize()) : 0.0;
+        boolean fluid = this.vehicle.isInFluidType() && !this.vehicle.onGround();
+        double rudder = WheelTurnModel.rudderFor(2.0 * Math.sin(beta) / Math.max(dist, 1.5), fluid);
+        if (astern) rudder = -rudder;
+        int key = WheelTurnModel.chooseKey(this.sbw.getRudderRot(), this.sbw.getDeltaRot(), this.sbw.getHoldTick(),
+                rudder, this.hull.steeringSpeed(), speed);
+        boolean left = key == WheelTurnModel.KEY_LEFT;
+        boolean right = key == WheelTurnModel.KEY_RIGHT;
+        double cap = Math.min(HYBRID_SPEED, WheelTurnModel.turnSpeed(rudder));
+        if (speed > TURN_OVERSPEED * cap) {
+            this.input.brake(left, right);
+            return RUN_ACTIVE;
+        }
+        boolean throttle = speed < cap;
+        this.input.setInputs(throttle && !astern, throttle && astern, left, right);
+        return RUN_ACTIVE;
+    }
+
+    private int hybridEnd(HybridRun run, int status, String why) {
+        if (status == RUN_ABORTED) PathingPerf.hybridAborted++;
+        SewvDiag.pathingEvent("hybrid END {} unit={}#{} vehicle={}#{} leg={}/{} ticks={} pos={}", why,
+                this.unit.getClass().getSimpleName(), this.unit.getId(), this.vehicle.getName().getString(),
+                this.vehicle.getId(), run.leg, run.legs.size(), run.ticks, this.vehicle.blockPosition());
+        return status;
+    }
+
+    private static double distToSegment(double px, double pz, double ax, double az, double bx, double bz) {
+        double lx = bx - ax;
+        double lz = bz - az;
+        double len2 = lx * lx + lz * lz;
+        double t = len2 < 1.0E-9 ? 0.0 : Mth.clamp(((px - ax) * lx + (pz - az) * lz) / len2, 0.0, 1.0);
+        return Math.hypot(px - (ax + lx * t), pz - (az + lz * t));
+    }
+
     // ------------------------------------------------------------------ wheeled helm
 
     private final WheeledHelm helm = new WheeledHelm();
@@ -1345,6 +1552,7 @@ public final class VehicleDriver {
 
     /** The reverse episode running this tick, read off the writers' own countdowns. */
     private WheeledHelm.Kind runningEpisode() {
+        if (this.hybridRun != null) return WheeledHelm.Kind.HYBRID;
         if (this.bankLipReverseTicksLeft > 0) return WheeledHelm.Kind.BANK_LIP;
         if (this.unstickTicksLeft > 0) return WheeledHelm.Kind.UNSTICK;
         if (this.hullFanReverseTicksLeft > 0) return WheeledHelm.Kind.FAN_REVERSE;
@@ -1374,6 +1582,7 @@ public final class VehicleDriver {
             return false;
         }
         PathingPerf.helmExhausted++;
+        if (this.navDest != null && tryHybrid(hybridGoal(this.navDest), "exhausted")) return false;
         if (!this.wedge.active()) {
             SewvDiag.pathingEvent("helm EXHAUSTED {} unit={}#{} vehicle={}#{} pos={}: drop route, scrape out", kind,
                     this.unit.getClass().getSimpleName(), this.unit.getId(),
@@ -1799,6 +2008,10 @@ public final class VehicleDriver {
         Maneuver m = runPlanner(in, "route");
         if (m == null) {
             this.helm.refund(WheeledHelm.Kind.PLAN);
+            if (tryHybrid(hybridGoal(targetPos), "no_turn")) {
+                stop();
+                return true;
+            }
             return false;
         }
         this.wheelReverseTicks = 0;
@@ -1821,6 +2034,7 @@ public final class VehicleDriver {
      * {@code facing} null = no heading to hold, which is a plain stop.
      */
     public void holdStation(Vec3 facing) {
+        this.hybridRun = null;
         if (repairLocked()) { stop(); return; }
         if (this.arrivalRun != null) {
             tickArrivalRun();

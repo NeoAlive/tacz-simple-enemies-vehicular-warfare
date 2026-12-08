@@ -70,6 +70,10 @@ public final class ManeuverSelfCheck {
         checkPursuitCorner();            // 24c
         checkHelm();                     // 25
         checkShiftBrake();               // 26
+        checkHybridOpen();               // 27
+        checkHybridCorridor();           // 28
+        checkHybridSealed();             // 29
+        checkHybridFollowAstern();       // 30
         System.out.println("ManeuverSelfCheck OK — r_min=" + R_MIN);
     }
 
@@ -292,6 +296,101 @@ public final class ManeuverSelfCheck {
         assert !WheeledHelm.mustBrake(0, 0.3, 0);
         // never forever
         assert !WheeledHelm.mustBrake(-1, 0.3, WheeledHelm.MAX_BRAKE_TICKS);
+    }
+
+    // ------------------------------------------------------------------ hybrid A*
+
+    /** Every swept sample of every leg passes {@code check}: the route handed out is the one that was cleared. */
+    private static void assertRouteClear(HybridPlanner.Result r, java.util.function.BiPredicate<Double, Double> free) {
+        for (HybridPlanner.Leg leg : r.legs()) {
+            for (int i = 0; i < leg.x().length; i++) {
+                assert free.test(leg.x()[i], leg.z()[i]) : "route leaves the clear area at " + leg.x()[i] + "," + leg.z()[i];
+            }
+        }
+    }
+
+    private static SweepCheck pointCheck(java.util.function.BiPredicate<Double, Double> free) {
+        return (x, z, hx, hz, reverse) -> {
+            for (int i = 0; i < x.length; i++) if (!free.test(x[i], z[i])) return false;
+            return true;
+        };
+    }
+
+    private static double[] legEnd(HybridPlanner.Result r) {
+        HybridPlanner.Leg last = r.legs().get(r.legs().size() - 1);
+        return new double[] {last.x()[last.x().length - 1], last.z()[last.z().length - 1]};
+    }
+
+    /** Open ground, goal ahead: found, one leg ahead, ending inside the arrival radius. */
+    private static void checkHybridOpen() {
+        HybridPlanner.Input in = new HybridPlanner.Input(0, 0, 1, 0, 20, 4, 2.0, 8.0);
+        HybridPlanner.Result r = HybridPlanner.plan(in, pointCheck((x, z) -> true), HybridPlanner.Limits.standard());
+        assert r.found() : "no route on open ground";
+        assert r.legs().size() == 1 && r.legs().get(0).dir() > 0 : "open ground needs no reversing";
+        double[] e = legEnd(r);
+        assert Math.hypot(e[0] - 20, e[1] - 4) <= 2.0 + 1e-9;
+        HybridPlanner.Result again = HybridPlanner.plan(in, pointCheck((x, z) -> true), HybridPlanner.Limits.standard());
+        assert again.nodes() == r.nodes() && again.checks() == r.checks() : "not deterministic";
+    }
+
+    /**
+     * A corridor 2 blocks wide, goal behind the hull: no room to turn on an 8-block radius, so the only route is
+     * astern, and it must stay in the corridor.
+     */
+    private static void checkHybridCorridor() {
+        java.util.function.BiPredicate<Double, Double> corridor = (x, z) -> Math.abs(z) <= 1.0 && x > -40 && x < 10;
+        HybridPlanner.Input in = new HybridPlanner.Input(0, 0, 1, 0, -20, 0, 2.0, 8.0);
+        HybridPlanner.Result r = HybridPlanner.plan(in, pointCheck(corridor), HybridPlanner.Limits.standard());
+        assert r.found() : "no route out of the corridor";
+        boolean astern = false;
+        for (HybridPlanner.Leg leg : r.legs()) astern |= leg.dir() < 0;
+        assert astern : "a corridor too narrow to turn in must be left astern";
+        assertRouteClear(r, corridor);
+    }
+
+    /** Walled in: no route, and the search stays inside its caps. */
+    private static void checkHybridSealed() {
+        java.util.function.BiPredicate<Double, Double> box = (x, z) -> Math.abs(x) <= 3 && Math.abs(z) <= 3;
+        HybridPlanner.Limits lim = HybridPlanner.Limits.standard();
+        HybridPlanner.Result r = HybridPlanner.plan(new HybridPlanner.Input(0, 0, 1, 0, 30, 0, 2.0, 8.0),
+                pointCheck(box), lim);
+        assert !r.found() : "found a way out of a sealed box";
+        assert r.nodes() <= lim.maxNodes() + 1 && r.checks() <= lim.maxChecks();
+    }
+
+    /**
+     * The executor's control law (VehicleDriver.runHybrid), ahead and astern, on SBW's steering model: a hull
+     * 1.5 blocks off a straight leg closes onto it. Astern the rudder target is negated because SBW turns the bow
+     * by the sign of engine power; with the wrong sign this diverges.
+     */
+    private static void checkHybridFollowAstern() {
+        double s = 0.1, v = 0.2;
+        for (int dir : new int[] {1, -1}) {
+            double x = 0, z = 1.5, psi = 0;
+            double[] st = new double[3];
+            double[] lx = new double[201];
+            double[] lz = new double[201];
+            for (int i = 0; i < lx.length; i++) {
+                lx[i] = dir * i * 0.5;
+                lz[i] = 0;
+            }
+            int point = 0;
+            for (int t = 0; t < 300; t++) { // 60 blocks of a 100-block leg
+                while (point < lx.length - 1 && Math.abs(lx[point]) < Math.abs(x) + 0.5) point++;
+                double[] p = PursuitPoint.at(lx, lz, point, lx.length, x, z, Math.max(2.5, Math.min(6.0, 2.0 + 6.0 * v)));
+                double tx = dir * Math.cos(psi), tz = dir * Math.sin(psi);
+                double bx = p[0] - x, bz = p[1] - z;
+                double beta = Math.atan2(tx * bz - tz * bx, tx * bx + tz * bz);
+                double rudder = WheelTurnModel.rudderFor(2.0 * Math.sin(beta) / Math.max(Math.hypot(bx, bz), 1.5), false);
+                if (dir < 0) rudder = -rudder;
+                WheelTurnModel.step(st, WheelTurnModel.chooseKey(st[0], st[1], st[2], rudder, s, v), s, v);
+                // SBW: yRot -= gain * v * rudder * sign(power); left-positive heading gains it
+                psi += StrictMath.toRadians(12.0 * v * st[0]) * dir;
+                x += dir * v * Math.cos(psi);
+                z += dir * v * Math.sin(psi);
+            }
+            assert Math.abs(z) < 0.5 : (dir < 0 ? "astern" : "ahead") + " pursuit did not close on the leg: " + z;
+        }
     }
 
     // ------------------------------------------------------------------ k-point

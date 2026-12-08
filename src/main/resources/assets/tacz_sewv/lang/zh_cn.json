@@ -2891,5 +2891,9 @@
   "gui.tacz_sewv.pool_menu.title": "池",
   "gui.tacz_sewv.pool_menu.vehicles": "载具",
   "gui.tacz_sewv.pool_menu.weapons": "武器",
-  "gui.tacz_sewv.pool_menu.misc": "杂项"
+  "gui.tacz_sewv.pool_menu.misc": "杂项",
+  "config.tacz_sewv.wheeledHybridPlanner": "轮式备用路线",
+  "config.tacz_sewv.wheeledHybridPlanner.tooltip": "当轮式载具在常规路线和掉头都失败的地方卡住时，它会搜索一条完全可行驶的路线，包括倒车。开销较大，因此仅作为备用。",
+  "config.tacz_sewv.wheeledHybridLodGate": "仅在玩家附近使用备用路线",
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "性能节省：当载具在远离所有玩家处闲置时（地面 LoD）跳过轮式备用路线。需要设置地面 LoD 距离。"
 }

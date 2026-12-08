@@ -2891,5 +2891,9 @@
   "gui.tacz_sewv.pool_menu.title": "Pools",
   "gui.tacz_sewv.pool_menu.vehicles": "Véhicules",
   "gui.tacz_sewv.pool_menu.weapons": "Armes",
-  "gui.tacz_sewv.pool_menu.misc": "Divers"
+  "gui.tacz_sewv.pool_menu.misc": "Divers",
+  "config.tacz_sewv.wheeledHybridPlanner": "Itinéraire de secours (roues)",
+  "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Quand un véhicule à roues est bloqué là où les itinéraires et demi-tours normaux échouent, il cherche un itinéraire entièrement praticable, marche arrière comprise. Coûteux, donc seulement en secours.",
+  "config.tacz_sewv.wheeledHybridLodGate": "Secours seulement près des joueurs",
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Économie de performances : ignore l'itinéraire de secours tant que le véhicule est inactif loin de tout joueur (LoD terrestre). Nécessite une distance LoD terrestre définie."
 }

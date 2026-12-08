@@ -2891,5 +2891,9 @@
   "gui.tacz_sewv.pool_menu.title": "Grupos",
   "gui.tacz_sewv.pool_menu.vehicles": "Vehículos",
   "gui.tacz_sewv.pool_menu.weapons": "Armas",
-  "gui.tacz_sewv.pool_menu.misc": "Varios"
+  "gui.tacz_sewv.pool_menu.misc": "Varios",
+  "config.tacz_sewv.wheeledHybridPlanner": "Ruta de reserva (ruedas)",
+  "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Cuando un vehículo con ruedas se atasca donde fallan las rutas y giros normales, busca una ruta transitable completa, marcha atrás incluida. Costoso, así que solo como reserva.",
+  "config.tacz_sewv.wheeledHybridLodGate": "Reserva solo cerca de jugadores",
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Ahorro de rendimiento: omite la ruta de reserva mientras el vehículo está inactivo lejos de todo jugador (LoD terrestre). Requiere fijar la distancia LoD terrestre."
 }

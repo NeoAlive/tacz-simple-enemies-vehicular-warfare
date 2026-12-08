@@ -279,6 +279,8 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.BooleanValue SEM_SCAN_SHARE;
     public static final ForgeConfigSpec.IntValue SEM_LOS_CACHE_TICKS;
     public static final ForgeConfigSpec.BooleanValue SUPPRESSIVE_FIRE_ENABLED;
+    public static final ForgeConfigSpec.BooleanValue WHEELED_HYBRID_PLANNER;
+    public static final ForgeConfigSpec.BooleanValue WHEELED_HYBRID_LOD_GATE;
     public static final ForgeConfigSpec.BooleanValue REVERSE_GEAR_ENABLED;
     public static final ForgeConfigSpec.IntValue REVERSE_MAX_BLOCKS;
 
@@ -1240,6 +1242,15 @@ public final class SewvConfig {
                         "For a few seconds after losing sight of an enemy, a crew machine gun may rake the spot it",
                         "vanished from (one gun per lost enemy). Also gates the player's Suppress Area order.")
                 .define("suppressiveFireEnabled", true);
+        WHEELED_HYBRID_PLANNER = builder.comment(
+                        "A wheeled hull the normal route and turn planners cannot get through (no route to a nearby",
+                        "destination, no three-point or k-point turn, out of reverses) searches a drivable route over",
+                        "position and heading (Hybrid A*), reversing included. Costly, so only as that fallback.")
+                .define("wheeledHybridPlanner", true);
+        WHEELED_HYBRID_LOD_GATE = builder.comment(
+                        "PERF. Skip that fallback search while the hull is in the ground LoD (idle, no order, no player",
+                        "within groundFarLodBlocks). Off by default; does nothing while groundFarLodBlocks is 0.")
+                .define("wheeledHybridLodGate", false);
         REVERSE_GEAR_ENABLED = builder.comment(
                         "Ground crews drive a short leg astern when that arrives sooner than turning round:",
                         "a pivot or three-point turn costed against the hull's own forward and reverse speed.")

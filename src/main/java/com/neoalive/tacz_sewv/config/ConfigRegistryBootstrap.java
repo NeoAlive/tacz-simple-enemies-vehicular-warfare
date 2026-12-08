@@ -876,7 +876,7 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.PLANE_CHUNK_LOADING, SewvConfig.PLANE_CHUNK_LOADING::set);
         b.bool(ConfigScope.SERVER, "flight", "planeParkedAirBail",
                 SewvConfig.PLANE_PARKED_AIR_BAIL, SewvConfig.PLANE_PARKED_AIR_BAIL::set);
-        b.bool(ConfigScope.SERVER, "flight", "wingFlightModel",
+        b.bool(ConfigScope.SERVER, "flight", "fixedWingFlightModel",
                 SewvConfig.WING_FLIGHT_MODEL, SewvConfig.WING_FLIGHT_MODEL::set);
         b.doubleRange(ConfigScope.SERVER, "flight", "planeFarLodBlocks", 64.0, 1024.0,
                 SewvConfig.PLANE_FAR_LOD_BLOCKS, SewvConfig.PLANE_FAR_LOD_BLOCKS::set);

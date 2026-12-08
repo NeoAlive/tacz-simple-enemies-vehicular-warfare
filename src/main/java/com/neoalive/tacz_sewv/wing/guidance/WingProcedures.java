@@ -1,7 +1,9 @@
 package com.neoalive.tacz_sewv.wing.guidance;
 
+import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
+import com.neoalive.tacz_sewv.heli.physics.McPose;
 import com.neoalive.tacz_sewv.wing.avoid.TerrainGuard;
 import com.neoalive.tacz_sewv.wing.physics.AeroModel;
 import com.neoalive.tacz_sewv.wing.physics.WingAirframe;
@@ -145,10 +147,11 @@ public final class WingProcedures {
         }
     }
 
-    /** Circle the destination when there is one, else the hold centre. Never completes. */
+    /** Circle the destination when there is one, else the hold centre, at a size drawn per sortie. Never completes. */
     static final class Orbit implements WingProcedure {
 
         private final WingAirframe af;
+        private double scale = 1.0;
 
         Orbit(WingAirframe af, double g) {
             this.af = af;
@@ -160,13 +163,15 @@ public final class WingProcedures {
         }
 
         @Override
-        public void begin(WingState s, WingSituation sit, double t) {}
+        public void begin(WingState s, WingSituation sit, double t) {
+            scale = 0.9 + 0.6 * draw(sit, 30);
+        }
 
         @Override
         public WingReference refAt(double t, WingState s, WingSituation sit) {
             double cx = sit.hasDestination ? sit.destX : sit.holdX;
             double cz = sit.hasDestination ? sit.destZ : sit.holdZ;
-            return circle(t, s, cx, cz, sit.orbitRadius, WingProcedures.altitude(s, sit), af.cruiseSpeed, sit.clockwise);
+            return circle(t, s, cx, cz, scale * sit.orbitRadius, WingProcedures.altitude(s, sit), af.cruiseSpeed, sit.clockwise);
         }
 
         @Override
@@ -177,7 +182,7 @@ public final class WingProcedures {
 
     /**
      * RU/US with nobody to answer to: legs between waypoints around the hold centre, each chosen
-     * by a hash of the pilot and the leg number, so it is varied but reproducible. Never completes.
+     * by a hash of the pilot, the leg number and the sortie seed. Never completes.
      */
     static final class Patrol implements WingProcedure {
 
@@ -201,7 +206,7 @@ public final class WingProcedures {
         }
 
         private void waypoint(WingSituation sit) {
-            long h = mix(Integer.toUnsignedLong(sit.pilotId) << 32 ^ Integer.toUnsignedLong(leg));
+            long h = mix(Integer.toUnsignedLong(sit.pilotId) << 32 ^ Integer.toUnsignedLong(leg) ^ sit.sortie);
             double angle = ((h >>> 11) * 0x1.0p-53) * 2.0 * Math.PI;
             double r = sit.orbitRadius * (1.0 + 1.5 * (((h >>> 3) & 0xFF) / 255.0));
             wx = sit.holdX + r * StrictMath.cos(angle);
@@ -299,18 +304,32 @@ public final class WingProcedures {
         return Math.min(Double.isNaN(sit.runY) ? s.p.y : sit.runY, sit.ceilingY);
     }
 
+    /** Inbound leg past the engage bubble: at least two L1 lengths, 2.5 turn radii, or this much flight, s. */
+    private static final double SETTLE_SECONDS = 5.0;
+    /** Approach axis offset from the straight-in bearing, rad. */
+    private static final double IP_OFFSET_MIN = StrictMath.toRadians(15.0), IP_OFFSET_MAX = StrictMath.toRadians(60.0);
+    /** Already in the inbound corridor within this heading error: no need to fly to the IP first. */
+    private static final double CORRIDOR_ALIGN = StrictMath.toRadians(30.0);
+
+    /** The L1 distance the controller tracks a line with at cruise, m. */
+    static double l1Distance(WingAirframe af) {
+        return Math.max(20.0, af.l1Period * af.l1Zeta * af.cruiseSpeed / Math.PI);
+    }
+
     /**
-     * Closing on the target at the height the run is flown from. Inside the bubble but not lined up,
-     * it holds its own heading outbound until clear of the bubble and then comes back in on a long
-     * straight leg (circling aligns nothing: an orbit's tangent is never radial). Inside, lined up,
-     * but the run is unsafe: circle the target while the geometry changes. Never completes: the
-     * selector moves it on to a run.
+     * Closing on the target through an initial point (IP): a point on a run-in axis drawn per sortie
+     * (offset 15 to 60 degrees either side of straight in), far enough out that the aircraft is
+     * settled on the line before the bubble. Flown to the IP, then along the line through the aim
+     * point (the led bomb point for a level delivery), so a run always starts lined up and every pass
+     * comes from a different direction. Overflying the aim without a run re-plans on a new axis.
+     * Never completes: the selector moves it on to a run.
      */
     static final class Ingress implements WingProcedure {
 
         private final WingAirframe af;
-        private boolean outbound;
-        private double ox, oz;
+        private double ux, uz, ipDist;
+        private boolean captured;
+        private int attempt;
 
         Ingress(WingAirframe af, double g) {
             this.af = af;
@@ -328,28 +347,62 @@ public final class WingProcedures {
 
         @Override
         public void begin(WingState s, WingSituation sit, double t) {
-            outbound = false;
+            attempt = 0;
+            plan(s, sit);
+        }
+
+        static double aimX(WingSituation sit) {
+            return sit.levelDelivery ? sit.bombAimX : sit.targetX;
+        }
+
+        static double aimZ(WingSituation sit) {
+            return sit.levelDelivery ? sit.bombAimZ : sit.targetZ;
+        }
+
+        private void plan(WingState s, WingSituation sit) {
+            double ax = aimX(sit), az = aimZ(sit);
+            double bx = s.p.x - ax, bz = s.p.z - az, b = StrictMath.sqrt(bx * bx + bz * bz);
+            if (b < 1.0E-3) {
+                double vh = StrictMath.sqrt(s.v.x * s.v.x + s.v.z * s.v.z);
+                bx = vh > 1.0E-3 ? -s.v.x / vh : 0.0;
+                bz = vh > 1.0E-3 ? -s.v.z / vh : -1.0;
+            } else {
+                bx /= b;
+                bz /= b;
+            }
+            int k = 10 + 3 * attempt;
+            double side = draw(sit, k) < 0.5 ? -1.0 : 1.0;
+            double off = side * (IP_OFFSET_MIN + (IP_OFFSET_MAX - IP_OFFSET_MIN) * draw(sit, k + 1));
+            double c = StrictMath.cos(off), sn = StrictMath.sin(off);
+            ux = -(bx * c - bz * sn);
+            uz = -(bx * sn + bz * c);
+            double settle = Math.max(Math.max(2.0 * l1Distance(af), SETTLE_SECONDS * af.cruiseSpeed), 2.5 * sit.orbitRadius);
+            ipDist = sit.engageRange + settle * (1.0 + 0.5 * draw(sit, k + 2));
+            captured = false;
         }
 
         @Override
         public WingReference refAt(double t, WingState s, WingSituation sit) {
+            double ax = aimX(sit), az = aimZ(sit);
             double y = runAltitude(s, sit);
-            double d = distance(s, sit.targetX, sit.targetZ);
-            if (outbound && d > 1.5 * sit.engageRange) outbound = false;
-            if (!outbound && d < sit.engageRange && !sit.established) {
-                double vh = StrictMath.sqrt(s.v.x * s.v.x + s.v.z * s.v.z);
-                ox = vh > 1.0E-3 ? s.v.x / vh : 0.0;
-                oz = vh > 1.0E-3 ? s.v.z / vh : 1.0;
-                outbound = true;
+            double along = (s.p.x - ax) * ux + (s.p.z - az) * uz;
+            if (captured && along > sit.overflyMargin) {
+                attempt++;
+                plan(s, sit);
+                along = (s.p.x - ax) * ux + (s.p.z - az) * uz;
             }
-            if (outbound) {
-                double out = 2.0 * sit.engageRange;
-                return toward(t, s, s.p.x + ox * out, s.p.z + oz * out, y, af.cruiseSpeed);
+            if (!captured) {
+                double ipx = ax - ux * ipDist, ipz = az - uz * ipDist;
+                double cross = Math.abs((s.p.x - ax) * -uz + (s.p.z - az) * ux);
+                double capture = Math.max(1.5 * sit.orbitRadius, 0.3 * (ipDist - sit.engageRange));
+                boolean atIp = distance(s, ipx, ipz) < capture;
+                boolean inCorridor = along < -sit.engageRange && along > -1.2 * ipDist && cross < capture
+                        && headingError(s, ax, az) < CORRIDOR_ALIGN;
+                captured = atIp || inCorridor;
+                if (!captured) return toward(t, s, ipx, ipz, y, af.cruiseSpeed);
             }
-            if (d < sit.engageRange) {
-                return circle(t, s, sit.targetX, sit.targetZ, sit.orbitRadius, y, af.cruiseSpeed, sit.clockwise);
-            }
-            return toward(t, s, sit.targetX, sit.targetZ, y, af.cruiseSpeed);
+            return WingReference.flypath(t, new Vector3d(ax + ux * along, y, az + uz * along),
+                    new Vector3d(ux * af.cruiseSpeed, 0.0, uz * af.cruiseSpeed), new Vector3d());
         }
 
         @Override
@@ -428,6 +481,11 @@ public final class WingProcedures {
      */
     static final class AttackDive extends Run {
 
+        /** Boresight error that starts a roll-in, and the one it hands back to nose aiming at, rad. */
+        private static final double ROLL_IN_ENTER = StrictMath.toRadians(40.0), ROLL_IN_EXIT = StrictMath.toRadians(18.0);
+        private static final Vector3d FORWARD = new Vector3d(0.0, 0.0, 1.0);
+        private boolean rollIn;
+
         AttackDive(WingAirframe af, double g) {
             super(af, g);
         }
@@ -465,7 +523,20 @@ public final class WingProcedures {
         @Override
         public WingReference refAt(double t, WingState s, WingSituation sit) {
             Vector3d a = aim(s, sit);
-            return WingReference.noseAim(t, new Vector3d(s.p), new Vector3d(axisX * af.runSpeed, 0.0, axisZ * af.runSpeed), a);
+            Vector3d v = new Vector3d(axisX * af.runSpeed, 0.0, axisZ * af.runSpeed);
+            if (af.nMax >= 3.0) {
+                // Far off the nose: put the lift vector on the aim point and pull (a roll-in), rather
+                // than pushing the nose round on negative g. Inverted when the target is below.
+                Vector3d ab = new Quaterniond(s.q).conjugate().transform(new Vector3d(a));
+                double off = ab.angle(FORWARD);
+                rollIn = off > (rollIn ? ROLL_IN_EXIT : ROLL_IN_ENTER);
+                if (rollIn) {
+                    double phi = StrictMath.toRadians(McPose.toEuler(s.q, null).rollDeg());
+                    double n = Math.min(Math.min(0.8 * af.nMax, af.breakG), 1.0 + 3.0 * off);
+                    return WingReference.attitude(t, new Vector3d(s.p), v, phi + StrictMath.atan2(-ab.x, ab.y), n);
+                }
+            }
+            return WingReference.noseAim(t, new Vector3d(s.p), v, a);
         }
 
         @Override
@@ -519,26 +590,45 @@ public final class WingProcedures {
     }
 
     /**
-     * Reverse for the next pass: extend along the exit track, climbing to buy back height (a low hard
-     * turn is how a heavy hull ends in the trees), until far enough out that the next run gets a
-     * full run-in, then turn back onto the target. Turning back straight away from overhead puts
-     * the target inside the turn circle, and pursuit of a point inside your own turn circle is an
-     * orbit around it that never closes. Over when back toward the target at the height the next
-     * run starts from (or the ceiling).
+     * Reverse for the next pass. Extend along the exit track, climbing to buy back height, with a few
+     * hard jinks first when the airframe can pull them; then reverse by a manoeuvre drawn per sortie:
+     * <ul>
+     * <li><b>Split-S</b>: roll inverted, pull through the vertical, level out the other way. Needs
+     *     the height the pull-through loses plus a margin, and a fighter's g.</li>
+     * <li><b>Wingover</b>: pull up, roll past ninety and let the nose slice down onto the target side.
+     *     Needs speed and room under the ceiling.</li>
+     * <li><b>Hard turn</b>: the max-performance level turn back (L1 saturates the bank).</li>
+     * </ul>
+     * Turning back straight away from overhead puts the target inside the turn circle, so the
+     * extension comes first whatever the reversal. Every aerobatic phase has a time cap that falls
+     * back to the hard turn, and the terrain guard overrides all of it. Over when headed back at the
+     * target at the height the next run starts from (or the ceiling).
      */
     static final class Break implements WingProcedure {
 
-        /** Extend to this multiple of the engage range before turning back. */
-        private static final double EXTEND = 1.1;
+        private enum Phase { EXTEND, ROLL, PULL, CLIMB, SLICE, TURN }
+
+        /** Extend to this multiple of the engage range before turning back (drawn in [MIN, MIN+SPAN]). */
+        private static final double EXTEND_MIN = 0.9, EXTEND_SPAN = 0.6;
         /** Never extend longer than this, s (a target that keeps pace must not drag us off). */
         private static final double EXTEND_MAX = 15.0;
+        /** Aerobatic phases end on this cap, s, and fall back to the hard turn. */
+        private static final double PHASE_MAX = 8.0;
+        private static final double SPLIT_S_ROLLED = StrictMath.toRadians(150.0);
+        private static final double SPLIT_S_DIPPED = StrictMath.toRadians(-25.0), SPLIT_S_OUT = StrictMath.toRadians(-3.0);
+        private static final double WINGOVER_PITCH = StrictMath.toRadians(35.0), WINGOVER_BANK = StrictMath.toRadians(110.0);
+
         private final WingAirframe af;
-        private double began;
-        private double tx, tz, ex, ez;
-        private boolean turning;
+        private final double g;
+        private double began, phaseBegan;
+        private double tx, tz, ex, ez, extend;
+        private double side, jinkBank, jinkPeriod, jinkEnd, pick;
+        private boolean dipped, wantSplitS;
+        private Phase phase;
 
         Break(WingAirframe af, double g) {
             this.af = af;
+            this.g = g;
         }
 
         @Override
@@ -553,19 +643,62 @@ public final class WingProcedures {
 
         @Override
         public void begin(WingState s, WingSituation sit, double t) {
-            began = t;
+            began = phaseBegan = t;
             tx = sit.targetX;
             tz = sit.targetZ;
             double vh = StrictMath.sqrt(s.v.x * s.v.x + s.v.z * s.v.z);
             ex = vh > 1.0E-3 ? s.v.x / vh : 0.0;
             ez = vh > 1.0E-3 ? s.v.z / vh : 1.0;
-            turning = false;
+            extend = EXTEND_MIN + EXTEND_SPAN * draw(sit, 20);
+            side = draw(sit, 21) < 0.5 ? -1.0 : 1.0;
+            int jinks = af.nMax >= 3.0 ? (int) (4.0 * draw(sit, 22)) : 0;
+            jinkPeriod = 0.8 + 0.6 * draw(sit, 23);
+            jinkBank = StrictMath.toRadians(55.0 + 25.0 * draw(sit, 24));
+            jinkEnd = began + jinks * jinkPeriod;
+            pick = draw(sit, 25);
+            wantSplitS = af.nMax >= 4.0 && pick < 0.4;
+            dipped = false;
+            phase = Phase.EXTEND;
         }
 
         private double recoverY(WingSituation sit) {
             double y = Double.isNaN(sit.cruiseY) ? Double.NEGATIVE_INFINITY : sit.cruiseY;
             if (!Double.isInfinite(sit.groundBelow)) y = Math.max(y, sit.groundBelow + sit.entryAgl);
             return Math.min(y, sit.ceilingY);
+        }
+
+        private double pullG() {
+            return Math.min(0.85 * af.nMax, af.breakG);
+        }
+
+        /**
+         * Height above ground a split-S needs: the half loop at the pull g and the roll's sink, sized
+         * at the top speed since the dive accelerates through the bottom, plus a margin. Inverted, the
+         * terrain guard has to roll upright before it can pull, so it cannot save one begun too low.
+         */
+        private double splitSNeed() {
+            double n = Math.max(1.5, pullG());
+            return 2.0 * af.vMax * af.vMax / (g * (n - 1.0)) + 0.5 * af.vMax + 3.0 * TerrainGuard.CLEARANCE;
+        }
+
+        private void to(Phase next, double t) {
+            phase = next;
+            phaseBegan = t;
+        }
+
+        /** The reversal for this pass, drawn once the extension is over and the height is known. */
+        private Phase reversal(WingState s, WingSituation sit, double t) {
+            double v = s.v.length();
+            boolean splitS = wantSplitS && agl(s, sit) >= splitSNeed() && !Double.isInfinite(sit.groundBelow);
+            boolean wingover = af.nMax >= 3.0 && v >= 0.9 * af.cruiseSpeed && s.p.y + 60.0 < sit.ceilingY;
+            if (splitS) return Phase.ROLL;
+            if (wingover && pick < 0.75) {
+                // Slice toward the target's side of the extension track.
+                double cross = ex * (tz - s.p.z) - ez * (tx - s.p.x);
+                side = cross > 0.0 ? 1.0 : -1.0;
+                return Phase.CLIMB;
+            }
+            return Phase.TURN;
         }
 
         @Override
@@ -575,25 +708,77 @@ public final class WingProcedures {
                 tz = sit.targetZ;
             }
             double y = Math.max(recoverY(sit), Math.min(s.p.y, sit.ceilingY));
-            if (!turning) {
-                boolean far = distance(s, tx, tz) >= EXTEND * sit.engageRange;
-                boolean climbed = agl(s, sit) >= 0.5 * sit.entryAgl || s.p.y >= sit.ceilingY - 2.0;
-                turning = (far && climbed) || t - began > EXTEND_MAX;
+            // A split-S is drawn before the height for it exists: the extension climbs to it.
+            boolean splitRoom = !wantSplitS || Double.isInfinite(sit.groundBelow) || agl(s, sit) >= splitSNeed();
+            if (wantSplitS && !Double.isInfinite(sit.groundBelow)) {
+                y = Math.max(y, Math.min(sit.groundBelow + splitSNeed() + 5.0, sit.ceilingY));
             }
-            if (!turning) return toward(t, s, s.p.x + ex * 500.0, s.p.z + ez * 500.0, y, af.cruiseSpeed);
-            return toward(t, s, tx, tz, y, af.cruiseSpeed);
+            double v = s.v.length();
+            double gamma = StrictMath.asin(Math.max(-1.0, Math.min(1.0, s.v.y / Math.max(v, 1.0))));
+            Vector3d here = new Vector3d(s.p);
+            Vector3d vel = new Vector3d(s.v).normalize(af.cruiseSpeed);
+            if (phase == Phase.EXTEND) {
+                boolean far = distance(s, tx, tz) >= extend * sit.engageRange;
+                boolean climbed = agl(s, sit) >= 0.5 * sit.entryAgl || s.p.y >= sit.ceilingY - 2.0;
+                if ((far && climbed && splitRoom && t >= jinkEnd) || t - began > EXTEND_MAX) to(reversal(s, sit, t), t);
+            } else if (phase != Phase.TURN && t - phaseBegan > PHASE_MAX) {
+                to(Phase.TURN, t);
+            }
+            switch (phase) {
+                case EXTEND -> {
+                    if (t < jinkEnd) {
+                        double sign = ((int) ((t - began) / jinkPeriod) % 2 == 0) ? side : -side;
+                        double bank = sign * jinkBank;
+                        double n = Math.min(0.8 * af.nMax, 1.15 / StrictMath.cos(jinkBank));
+                        return WingReference.attitude(t, here, vel, bank, n);
+                    }
+                    return toward(t, s, s.p.x + ex * 500.0, s.p.z + ez * 500.0, y, af.cruiseSpeed);
+                }
+                case ROLL -> {
+                    double roll = StrictMath.toRadians(McPose.toEuler(s.q, null).rollDeg());
+                    if (Math.abs(roll) >= SPLIT_S_ROLLED) to(Phase.PULL, t);
+                    return WingReference.attitude(t, here, vel, side * Math.PI, 0.3);
+                }
+                case PULL -> {
+                    if (gamma < SPLIT_S_DIPPED) dipped = true;
+                    if (dipped && gamma > SPLIT_S_OUT) {
+                        to(Phase.TURN, t);
+                        return toward(t, s, tx, tz, y, af.cruiseSpeed);
+                    }
+                    return WingReference.attitude(t, here, vel, Double.NaN, pullG());
+                }
+                case CLIMB -> {
+                    if (gamma >= WINGOVER_PITCH) to(Phase.SLICE, t);
+                    return WingReference.attitude(t, here, vel, 0.0, Math.min(0.8 * af.nMax, pullG()));
+                }
+                case SLICE -> {
+                    if (gamma < 0.0 && headingError(s, tx, tz) < StrictMath.toRadians(70.0)) {
+                        to(Phase.TURN, t);
+                        return toward(t, s, tx, tz, y, af.cruiseSpeed);
+                    }
+                    return WingReference.attitude(t, here, vel, side * WINGOVER_BANK, 1.5);
+                }
+                default -> {
+                    return toward(t, s, tx, tz, y, af.cruiseSpeed);
+                }
+            }
         }
 
         @Override
         public boolean isComplete(WingState s, WingSituation sit, double t) {
             boolean high = agl(s, sit) >= sit.entryAgl || s.p.y >= sit.ceilingY - 2.0;
-            return turning && high && headingError(s, tx, tz) < TURN_ALIGN;
+            return phase == Phase.TURN && high && headingError(s, tx, tz) < TURN_ALIGN;
         }
 
         @Override
         public boolean fireWindow(WingState s, WingSituation sit) {
             return false;
         }
+    }
+
+    /** A draw in [0, 1) from the sortie seed; each salt is an independent stream. */
+    static double draw(WingSituation sit, int salt) {
+        return (mix(sit.sortie ^ (0xD1B54A32D192ED03L * salt)) >>> 11) * 0x1.0p-53;
     }
 
     static double distance(WingState s, double x, double z) {

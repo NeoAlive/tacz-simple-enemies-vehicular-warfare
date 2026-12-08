@@ -19,7 +19,7 @@ import com.neoalive.tacz_sewv.wing.physics.WingAirframe;
  * plane drive goal calls {@link #attach}/{@link #detach}.
  *
  * <p>A hull is ours only while it holds a runtime attached by its CURRENT seat-0 pilot and
- * {@code wingFlightModel} is on. Anything else leaves the hull to SBW's {@code aircraftEngine}.
+ * {@code fixedWingFlightModel} is on. Anything else leaves the hull to SBW's {@code aircraftEngine}.
  */
 public final class WingFlight {
 

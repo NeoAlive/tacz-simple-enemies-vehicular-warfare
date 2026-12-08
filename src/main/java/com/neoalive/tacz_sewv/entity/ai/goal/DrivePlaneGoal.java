@@ -457,6 +457,8 @@ public class DrivePlaneGoal extends Goal {
     /** The procedure the fixed-wing runtime was running on the previous tick (run begin/end edges). */
     @Nullable
     private WingProcedureId lastWingActive;
+    /** The wing stack's per-sortie seed (WingSituation.sortie), rerolled at start and at each break. */
+    private long sortie;
 
     // Takeoff roll heading, NaN until the roll begins.
     private double takeoffDirX = Double.NaN;
@@ -601,6 +603,7 @@ public class DrivePlaneGoal extends Goal {
             pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_LANDED);
         }
         this.mode = PlaneMode.GROUNDED;
+        this.sortie = this.unit.getRandom().nextLong();
     }
 
     @Override
@@ -845,6 +848,10 @@ public class DrivePlaneGoal extends Goal {
         boolean inRun = WingModeSelector.isRun(active);
         if (inRun && !WingModeSelector.isRun(this.lastWingActive)) beginWingRun(target, mark);
         if (!inRun && WingModeSelector.isRun(this.lastWingActive)) resetRun();
+        // A fresh draw for the next pass: its ingress axis and break are new.
+        if (active == WingProcedureId.BREAK && this.lastWingActive != WingProcedureId.BREAK) {
+            this.sortie = this.unit.getRandom().nextLong();
+        }
         WingSituation sit = buildSituation(runtime, now);
         fillCombat(sit, runtime, target, mark);
         runtime.setGuidance(sit, WingModeSelector.select(sit));
@@ -945,15 +952,20 @@ public class DrivePlaneGoal extends Goal {
             sit.runLength = Math.max(sit.runLength, sit.engageRange + OVERFLY_MARGIN);
         }
         sit.maxDive = Math.toRadians(deliveryPitchLimit());
-        Vec3 dir = dist > 1.0E-4 ? new Vec3((tx - this.vehicle.getX()) / dist, 0.0, (tz - this.vehicle.getZ()) / dist)
-                : this.kinematics.forwardFlat();
-        sit.established = PlaneNav.headingErrorDeg(this.kinematics.forwardFlat(), dir) <= RUN_ALIGN_DEG;
-        sit.runSafe = target != null ? runWouldBeSafe(target, dir) : runWouldBeSafe(mark, dir);
         if (sit.levelDelivery) {
             Vec3 ga = target != null ? this.weapons.bombGroundAim(target) : this.weapons.bombGroundAim(mark);
             sit.bombAimX = ga.x;
             sit.bombAimZ = ga.z;
-        } else if (target != null) {
+        }
+        // Lined up on what the run steers over: the led bomb point for a level delivery, else the
+        // target. Against a crossing mover the two bearings differ by more than the alignment.
+        double ax = sit.levelDelivery ? sit.bombAimX : tx, az = sit.levelDelivery ? sit.bombAimZ : tz;
+        double ad = Math.hypot(ax - this.vehicle.getX(), az - this.vehicle.getZ());
+        Vec3 dir = ad > 1.0E-4 ? new Vec3((ax - this.vehicle.getX()) / ad, 0.0, (az - this.vehicle.getZ()) / ad)
+                : this.kinematics.forwardFlat();
+        sit.established = PlaneNav.headingErrorDeg(this.kinematics.forwardFlat(), dir) <= RUN_ALIGN_DEG;
+        sit.runSafe = target != null ? runWouldBeSafe(target, dir) : runWouldBeSafe(mark, dir);
+        if (!sit.levelDelivery && target != null) {
             // The nose direction that puts the weapon's own line on the led aim point: rotate the
             // muzzle-to-aim vector by the measured gun-line-to-nose offset.
             Vec3 toAim = this.weapons.toAim(this.weapons.aimPoint(target));
@@ -984,6 +996,7 @@ public class DrivePlaneGoal extends Goal {
         sit.underOrders = flightPinnedByOrder();
         sit.autonomous = !(this.unit instanceof PmcUnitEntity);
         sit.pilotId = this.unit.getId();
+        sit.sortie = this.sortie;
         sit.clockwise = orbitClockwise();
         sit.orbitRadius = runtime.orbitRadius();
         sit.healthFrac = this.vehicle.getMaxHealth() > 0.0F ? this.vehicle.getHealth() / this.vehicle.getMaxHealth() : 1.0;

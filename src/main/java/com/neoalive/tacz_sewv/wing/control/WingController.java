@@ -54,6 +54,8 @@ public final class WingController {
     private static final double AIM_BANK_GAIN = 2.5;
     /** Roll attitude bandwidth as a multiple of {@code control.att} (roll may be a little brisker than pitch). */
     public static final double ROLL_ATT = 1.2;
+    /** Extra roll bandwidth in ATTITUDE mode: an aerobatic roll is flown at the stop, not eased in. */
+    private static final double AERO_ROLL = 2.0;
     /**
      * Integrator bounds: gamma in rad, throttle as a fraction. Belt and braces under the
      * back-calculation, so no transient can leave a large integrator behind.
@@ -165,6 +167,26 @@ public final class WingController {
             wv = 1.0;
             gammaCmd = gamma;
             thetaCmd = theta + epsUp;
+        } else if (r.mode() == WingReference.Mode.ATTITUDE) {
+            // --- Aerobatic: commanded bank and load factor, throttle holds speed -------------------
+            // NaN bank = hold the roll where it is: through the vertical the Euler roll flips by 180,
+            // so a split-S pulls through on a frozen roll rather than chasing a bank that jumped.
+            phiCmd = Double.isNaN(r.phi()) ? phi : r.phi();
+            pCmd = Double.isNaN(r.phi()) ? 0.0
+                    : af.bwAtt * ROLL_ATT * AERO_ROLL * StrictMath.IEEEremainder(phiCmd - phi, 2.0 * Math.PI);
+            double nCmd = clamp(r.n(), af.nMin, Math.max(1.0, nAvail));
+            double alphaCmd = (nCmd * weight / (qbarE * af.area) - af.cl0 - af.flapCl * s.flap) / af.clAlpha;
+            alphaLimited = alphaCmd > af.alphaMax;
+            alphaCmd = clamp(alphaCmd, -0.6 * af.alphaMax, af.alphaMax);
+            qCmd = g / vAir * (nCmd - StrictMath.cos(gamma) * StrictMath.cos(phi)) + 2.0 * af.bwAtt * (alphaCmd - alpha);
+            rCmd = 0.0;
+            speedCmd = Math.max(vRef, SPEED_FLOOR * vStall);
+            hdotDem = hdot;
+            vdotDem = clamp(af.bwTecs * (speedCmd - vAir), -0.3 * g, 0.3 * g);
+            wh = 0.0;
+            wv = 1.0;
+            gammaCmd = gamma;
+            thetaCmd = theta;
         } else {
             // --- Lateral: L1 on the reference line ------------------------------------------------
             double tx = r.v().x(), tz = r.v().z();
@@ -265,7 +287,7 @@ public final class WingController {
         // Overspeed: the airbrake, once the throttle is already closed and still too fast; in a
         // nose-aimed dive as soon as it runs over the run speed (dive brakes: gravity, not the
         // engine, is what accelerates a dive, so waiting for the throttle to close is too late).
-        boolean dive = r.mode() == WingReference.Mode.NOSE_AIM;
+        boolean dive = r.mode() != WingReference.Mode.FLYPATH;
         double over = Math.max(vAir - af.vMax, thr <= 0.0 || dive ? vAir - speedCmd - (dive ? 1.0 : 2.0) : 0.0);
         u.brake = Math.max(u.brakeCmd, clamp(over / 6.0, 0.0, 1.0));
 

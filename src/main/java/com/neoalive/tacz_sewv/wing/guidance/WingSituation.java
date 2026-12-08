@@ -22,6 +22,12 @@ public final class WingSituation {
     public int pilotId;
     /** Orbit direction (entity-id parity, so two aircraft on one anchor turn opposite ways). */
     public boolean clockwise;
+    /**
+     * Random per sortie, rolled by the goal at the start and again at every break: approach axis,
+     * break manoeuvre, jinks, orbit size and patrol legs are all drawn from it, so no two passes
+     * fly the same geometry. Procedures latch their draws at begin.
+     */
+    public long sortie;
 
     public boolean hasDestination;
     public double destX, destY, destZ, destDistance;

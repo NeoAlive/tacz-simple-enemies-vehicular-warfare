@@ -1351,12 +1351,14 @@ public final class SewvConfig {
                         "A parked plane whose hull is hit by an enemy aircraft puts its crew out to take cover,",
                         "instead of sitting on the ground with the pilot aboard. Off keeps parked crews aboard.")
                 .define("planeParkedAirBail", true);
+        // Renamed from wingFlightModel without a ConfigKeyMigration line, on purpose: every existing
+        // toml holds the old default false, and migrating it would keep planes on SBW's engine.
         WING_FLIGHT_MODEL = builder.comment(
-                        "Fly AI-crewed planes with this mod's own fixed-wing flight model (aerodynamics,",
-                        "TECS/attitude controller, procedures) instead of SBW's engine, from liftoff to",
-                        "touchdown; SBW keeps the ground roll and taxi. Experimental while it is built out:",
-                        "default false. Player-flown planes are never affected.")
-                .define("wingFlightModel", false);
+                        "Fly AI-crewed planes with this mod's own 6DoF fixed-wing flight model (aerodynamics,",
+                        "TECS/attitude controller, banked turns, aerobatic breaks, IP run-ins) instead of",
+                        "SBW's engine while airborne; SBW keeps takeoff, landing and taxi. Off falls back to",
+                        "the legacy rudder-steered path. Player-flown planes are never affected.")
+                .define("fixedWingFlightModel", true);
         PLANE_FAR_LOD_BLOCKS = builder.comment(
                         "Past this distance (blocks) from every player, a ticketed plane in cruise/hold/",
                         "RTB/ingress uses cheaper terrain and ally scans. Combat, takeoff and landing",

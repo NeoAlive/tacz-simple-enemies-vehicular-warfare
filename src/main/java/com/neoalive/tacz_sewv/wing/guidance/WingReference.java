@@ -11,17 +11,26 @@ import org.joml.Vector3dc;
  * is {@code |v|}). {@link Mode#NOSE_AIM} instead points the weapon boresight along {@code aim}
  * (a world-frame unit vector, already boresight-corrected by whoever built it) while holding the
  * speed {@code |v|}; position is ignored, which is what an attack run's final seconds want.
+ * {@link Mode#ATTITUDE} flies a bank angle {@code phi} (rad, any value, inverted included) and a
+ * load factor {@code n} while the throttle holds {@code |v|}: the aerobatic mode, for the manoeuvres
+ * a coordinated turn cannot express (split-S, wingover, roll-in, jinks). The terrain guard still
+ * overrides it.
  */
-public record WingReference(double t, Vector3dc p, Vector3dc v, Vector3dc a, Mode mode, Vector3dc aim) {
+public record WingReference(double t, Vector3dc p, Vector3dc v, Vector3dc a, Mode mode, Vector3dc aim,
+                            double phi, double n) {
 
-    public enum Mode { FLYPATH, NOSE_AIM }
+    public enum Mode { FLYPATH, NOSE_AIM, ATTITUDE }
 
     public static WingReference flypath(double t, Vector3dc p, Vector3dc v, Vector3dc a) {
-        return new WingReference(t, p, v, a, Mode.FLYPATH, null);
+        return new WingReference(t, p, v, a, Mode.FLYPATH, null, Double.NaN, Double.NaN);
     }
 
     public static WingReference noseAim(double t, Vector3dc p, Vector3dc v, Vector3dc aim) {
-        return new WingReference(t, p, v, ZERO, Mode.NOSE_AIM, aim);
+        return new WingReference(t, p, v, ZERO, Mode.NOSE_AIM, aim, Double.NaN, Double.NaN);
+    }
+
+    public static WingReference attitude(double t, Vector3dc p, Vector3dc v, double phi, double n) {
+        return new WingReference(t, p, v, ZERO, Mode.ATTITUDE, null, phi, n);
     }
 
     private static final Vector3dc ZERO = new org.joml.Vector3d();

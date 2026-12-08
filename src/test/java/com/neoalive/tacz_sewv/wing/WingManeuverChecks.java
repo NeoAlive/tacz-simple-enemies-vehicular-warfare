@@ -1,0 +1,196 @@
+package com.neoalive.tacz_sewv.wing;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import org.joml.Vector3d;
+
+import com.neoalive.tacz_sewv.heli.physics.McPose;
+import com.neoalive.tacz_sewv.wing.guidance.WingProcedureId;
+import com.neoalive.tacz_sewv.wing.guidance.WingProcedures;
+import com.neoalive.tacz_sewv.wing.guidance.WingSituation;
+import com.neoalive.tacz_sewv.wing.physics.WingAirframe;
+
+/**
+ * K7-K9: what the sortie seed buys. K7 bombs from random approach geometry, against a static and a
+ * crossing target, with the goal's release gates; K8 banks and aerobatics without touching down;
+ * K9 different seeds fly different run axes.
+ */
+final class WingManeuverChecks {
+
+    private static final double RUN_ALIGN = StrictMath.toRadians(12.0);
+    /** SBW bomb gravity (0.06 blocks/tick^2) in m/s^2; bombs have no drag. */
+    private static final double BOMB_G = 0.06 * 400.0;
+    /** The goal's release gates: nose vs track, path angle, and the sight floor. */
+    private static final double SKID = StrictMath.toRadians(15.0), PATH = StrictMath.toRadians(20.0), WINDOW = 8.0;
+
+    private WingManeuverChecks() {}
+
+    static void run() {
+        for (WingAirframe af : WingSim.table().classes().values()) {
+            bombAccuracy(af, 0.0);
+            bombAccuracy(af, 5.0);
+        }
+        aerobatics(WingSim.table().classes().get("fighter_jet"), 150.0); // split-S
+        aerobatics(WingSim.table().classes().get("attack_jet"), 100.0); // wingover
+        variation(WingSim.table().classes().get("attack_jet"));
+    }
+
+    private static double fallTime(CtlSim sim) {
+        var s = sim.core.s;
+        return (s.v.y + StrictMath.sqrt(s.v.y * s.v.y + 2.0 * BOMB_G * Math.max(0.0, s.p.y))) / BOMB_G;
+    }
+
+    /** K7: every seed releases on target within two passes, and the bomb lands inside the window. */
+    private static void bombAccuracy(WingAirframe af, double crossSpeed) {
+        Random rnd = new Random(7L);
+        int hits = 0, seeds = 8;
+        double worst = 0.0;
+        for (int k = 0; k < seeds; k++) {
+            double bearing = rnd.nextDouble() * 2.0 * Math.PI, dist = 900.0 + 500.0 * rnd.nextDouble();
+            double heading = rnd.nextDouble() * 2.0 * Math.PI;
+            CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, dist * StrictMath.cos(bearing), 120.0, dist * StrictMath.sin(bearing));
+            sim.core.s.v.set(af.cruiseSpeed * StrictMath.sin(heading), 0.0, af.cruiseSpeed * StrictMath.cos(heading));
+            sim.core.s.q.set(McPose.toQuat(-StrictMath.toDegrees(heading), 0.0, 0.0));
+            WingSituation s = new WingSituation();
+            s.sortie = rnd.nextLong();
+            s.cruiseY = s.runY = 120.0;
+            s.groundBelow = 0.0;
+            s.targetValid = s.levelDelivery = true;
+            s.engageRange = 192.0;
+            s.runLength = 600.0;
+            double tx = 0.0, tz = 0.0;
+            int passes = 0;
+            boolean released = false;
+            WingProcedureId last = null;
+            for (int i = 0; i < 180 * 20 && !released && passes <= 2; i++) {
+                tx += crossSpeed / 20.0;
+                var p = sim.core.s.p;
+                double tf = fallTime(sim);
+                s.targetX = tx;
+                s.targetZ = tz;
+                s.bombAimX = tx + crossSpeed * tf;
+                s.bombAimZ = tz;
+                s.targetDistance = Math.hypot(tx - p.x, tz - p.z);
+                double ax = s.bombAimX - p.x, az = s.bombAimZ - p.z, vh = Math.hypot(sim.core.s.v.x, sim.core.s.v.z);
+                double c = (sim.core.s.v.x * ax + sim.core.s.v.z * az) / Math.max(1.0E-6, vh * Math.hypot(ax, az));
+                s.established = StrictMath.acos(Math.max(-1.0, Math.min(1.0, c))) <= RUN_ALIGN;
+                sim.fly(s, (x, z) -> 0.0);
+                WingProcedureId a = sim.core.stack.activeId();
+                if (a == WingProcedureId.ATTACK_LEVEL && last != WingProcedureId.ATTACK_LEVEL) passes++;
+                last = a;
+                if (a != WingProcedureId.ATTACK_LEVEL) continue;
+                var v = sim.core.s.v;
+                Vector3d nose = sim.core.s.q.transform(new Vector3d(0.0, 0.0, 1.0));
+                double skid = new Vector3d(nose.x, 0.0, nose.z).angle(new Vector3d(v.x, 0.0, v.z));
+                double path = StrictMath.atan2(Math.abs(v.y), Math.max(vh, 1.0E-6));
+                if (skid > SKID || path > PATH) continue;
+                tf = fallTime(sim);
+                double ix = p.x + v.x * tf, iz = p.z + v.z * tf;
+                double ux = v.x / vh, uz = v.z / vh, dx = ix - s.bombAimX, dz = iz - s.bombAimZ;
+                if (Math.abs(dx * -uz + dz * ux) <= WINDOW && Math.abs(dx * ux + dz * uz) <= WINDOW) {
+                    released = true;
+                    double miss = Math.hypot(ix - (tx + crossSpeed * tf), iz - tz);
+                    worst = Math.max(worst, miss);
+                    if (miss <= 1.5 * WINDOW) hits++;
+                }
+            }
+        }
+        assert hits == seeds : "K7: " + af.name + " (target " + crossSpeed + " m/s) hit on " + hits + "/" + seeds
+                + " sorties within two passes, worst " + worst;
+    }
+
+    /** K8: turns are banked, some sortie rolls past {@code peak} degrees, nobody touches the ground. */
+    private static void aerobatics(WingAirframe af, double peak) {
+        Random rnd = new Random(8L);
+        double maxRoll = 0.0, lowest = Double.POSITIVE_INFINITY;
+        String lowAt = "";
+        for (int k = 0; k < 12; k++) {
+            CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, 0.0, 320.0, 0.0);
+            WingSituation s = gunTarget(af, rnd.nextLong());
+            double seedMax = 0.0;
+            int breaks = 0;
+            WingProcedureId last = null;
+            for (int i = 0; i < 120 * 20 && breaks < 2; i++) {
+                gunFacts(sim, s);
+                sim.fly(s, (x, z) -> 0.0);
+                WingProcedureId a = sim.core.stack.activeId();
+                if (a == WingProcedureId.BREAK && last != WingProcedureId.BREAK) {
+                    breaks++;
+                    s.sortie = rnd.nextLong(); // the goal rerolls at each break
+                }
+                last = a;
+                seedMax = Math.max(seedMax, Math.abs(sim.bankDeg()));
+                if (sim.core.s.p.y < lowest) {
+                    lowest = sim.core.s.p.y;
+                    lowAt = String.format(java.util.Locale.ROOT, " (sortie %d t=%.1f %s roll=%.0f vy=%.1f V=%.1f gcas=%b)", k, sim.t(), a,
+                            sim.bankDeg(), sim.core.s.v.y, sim.speed(), sim.core.guard.recovering());
+                }
+                assert sim.finite() : "K8: " + af.name + " went non-finite";
+            }
+            assert seedMax >= 55.0 : "K8: " + af.name + " never banked past " + seedMax + " (yawing round)";
+            maxRoll = Math.max(maxRoll, seedMax);
+        }
+        assert maxRoll >= peak : "K8: " + af.name + " never rolled past " + peak + " degrees in 12 sorties (" + maxRoll + ")";
+        assert lowest > 10.0 : "K8: " + af.name + " got down to " + lowest + " m" + lowAt;
+    }
+
+    /** K9: same start, different seeds: the first run axes spread over more than one direction. */
+    private static void variation(WingAirframe af) {
+        List<Double> axes = new ArrayList<>();
+        for (long seed = 1; seed <= 6; seed++) {
+            CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, 0.0, 200.0, 0.0);
+            WingSituation s = gunTarget(af, seed * 0x9E3779B97F4A7C15L);
+            s.targetX = 0.0;
+            s.targetZ = 1200.0;
+            for (int i = 0; i < 120 * 20; i++) {
+                gunFacts(sim, s);
+                sim.fly(s, (x, z) -> 0.0);
+                if (sim.core.stack.activeId() == WingProcedureId.ATTACK_DIVE) {
+                    axes.add(StrictMath.atan2(sim.core.s.v.x, sim.core.s.v.z));
+                    break;
+                }
+            }
+        }
+        assert axes.size() == 6 : "K9: only " + axes.size() + " of 6 sorties reached a run";
+        int distinct = 0;
+        for (int i = 0; i < axes.size(); i++) {
+            boolean unique = true;
+            for (int j = 0; j < i; j++) {
+                if (Math.abs(StrictMath.IEEEremainder(axes.get(i) - axes.get(j), 2.0 * Math.PI)) < StrictMath.toRadians(10.0)) unique = false;
+            }
+            if (unique) distinct++;
+        }
+        assert distinct >= 3 : "K9: six seeds flew only " + distinct + " distinct run axes";
+    }
+
+    private static WingSituation gunTarget(WingAirframe af, long sortie) {
+        WingSituation s = new WingSituation();
+        s.sortie = sortie;
+        s.targetValid = true;
+        s.targetX = 0.0;
+        s.targetZ = 900.0;
+        s.groundBelow = 0.0;
+        s.engageRange = WingProcedures.runEngageRange(af, 192.0);
+        s.runY = WingProcedures.diveEntryAgl(s.engageRange);
+        s.runLength = s.engageRange + 16.0;
+        s.cruiseY = 320.0;
+        s.maxDive = StrictMath.toRadians(55.0);
+        return s;
+    }
+
+    private static void gunFacts(CtlSim sim, WingSituation s) {
+        var p = sim.core.s.p;
+        double dx = s.targetX - p.x, dz = s.targetZ - p.z, d = Math.hypot(dx, dz);
+        s.targetDistance = d;
+        double vh = Math.hypot(sim.core.s.v.x, sim.core.s.v.z);
+        double c = vh > 1.0E-3 && d > 1.0E-3 ? (sim.core.s.v.x * dx + sim.core.s.v.z * dz) / (vh * d) : 1.0;
+        s.established = StrictMath.acos(Math.max(-1.0, Math.min(1.0, c))) <= RUN_ALIGN;
+        s.hasAimDir = true;
+        Vector3d a = new Vector3d(dx, s.targetY - p.y, dz).normalize();
+        s.aimDirX = a.x;
+        s.aimDirY = a.y;
+        s.aimDirZ = a.z;
+    }
+}

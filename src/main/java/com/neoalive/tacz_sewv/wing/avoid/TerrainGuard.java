@@ -139,7 +139,7 @@ public final class TerrainGuard {
             floor = Math.max(floor, sit.floor[i] + CLEARANCE - (i + 1) * sit.floorStep * climbGradient);
         }
         if (r.mode() == WingReference.Mode.FLYPATH && r.p().y() < floor) {
-            return new WingReference(r.t(), new Vector3d(r.p().x(), floor, r.p().z()), r.v(), r.a(), r.mode(), r.aim());
+            return new WingReference(r.t(), new Vector3d(r.p().x(), floor, r.p().z()), r.v(), r.a(), r.mode(), r.aim(), r.phi(), r.n());
         }
         return r;
     }

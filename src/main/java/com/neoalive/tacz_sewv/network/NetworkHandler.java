@@ -177,7 +177,8 @@ public class NetworkHandler {
     // 129: PacketHelicopterCommand carries HELI_CMD_RETRIM.
     // 130: PacketOpenPoolEditor and PacketUpdateVehiclePools carry the world's role overrides.
     // 131: PacketOpenPoolMenu (S->C), the /sewv pool chooser.
-    private static final String PROTOCOL_VERSION = "131";
+    // 132: PacketSelectionCheck (C->S) + PacketSelectionGone (S->C) prune dead ids from the wheel selection.
+    private static final String PROTOCOL_VERSION = "132";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),
@@ -886,6 +887,20 @@ public class NetworkHandler {
                 PacketDoctrinePreview::encode,
                 PacketDoctrinePreview::new,
                 PacketDoctrinePreview::handle
+        );
+        CHANNEL.registerMessage(
+                nextId(),
+                PacketSelectionCheck.class,
+                PacketSelectionCheck::encode,
+                PacketSelectionCheck::new,
+                PacketSelectionCheck::handle
+        );
+        CHANNEL.registerMessage(
+                nextId(),
+                PacketSelectionGone.class,
+                PacketSelectionGone::encode,
+                PacketSelectionGone::new,
+                PacketSelectionGone::handle
         );
         CHANNEL.registerMessage(
                 nextId(),

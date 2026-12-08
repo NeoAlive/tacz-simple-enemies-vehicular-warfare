@@ -30,6 +30,8 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.support.SupportRole;
 import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 import com.neoalive.tacz_sewv.map.VehicleMarker;
+import com.neoalive.tacz_sewv.network.NetworkHandler;
+import com.neoalive.tacz_sewv.network.PacketSelectionCheck;
 
 /**
  * Client-side unit selection the Quick Wheel orders (A / N / Live Select / the Select category).
@@ -76,6 +78,7 @@ public final class TdtSelection {
     /** Refresh the nearby owned-PMC list. Prunes only selection the client can prove is gone. */
     public static void scan() {
         pruneSelection();
+        askServerAboutUnseen();
         scanned = scanEntries(SCAN_RADIUS);
         syncGlow();
     }
@@ -102,8 +105,43 @@ public final class TdtSelection {
      * A selected unit that dies leaves the client about a second later, after which {@link #pruneSelection} can no
      * longer tell it from a unit gone out of tracking range, so it stayed selected for good: the wheel kept counting
      * it and every order went to it instead of the units still alive. Health is synced, so the entity leaving
-     * still says whether it died; one that only went out of range leaves alive and stays selected.
+     * still says whether it died; one that only went out of range leaves alive and stays selected (and the server
+     * check in {@link #askServerAboutUnseen} drops it later if it dies out there).
      */
+    /** At most one server check a second: the wheel, voice and map menu all refresh on open. */
+    private static final long CHECK_INTERVAL_MS = 1000L;
+    private static long lastCheckMs;
+
+    /**
+     * Selected ids the client cannot see go to the server ({@link PacketSelectionCheck}), which answers the ones
+     * no level holds any more. That covers what {@link #onEntityLeave} cannot: a unit that died out of view range,
+     * or was removed without dying.
+     */
+    private static void askServerAboutUnseen() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.getConnection() == null || SELECTED.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastCheckMs < CHECK_INTERVAL_MS) return;
+        List<Integer> unseen = new ArrayList<>();
+        for (int id : SELECTED) {
+            if (mc.level.getEntity(id) == null) unseen.add(id);
+        }
+        if (unseen.isEmpty()) return;
+        lastCheckMs = now;
+        NetworkHandler.CHANNEL.sendToServer(new PacketSelectionCheck(unseen));
+    }
+
+    /** The server's answer: these ids are gone for good. One the client can see is kept, it is clearly still here. */
+    public static void dropGone(List<Integer> ids) {
+        Minecraft mc = Minecraft.getInstance();
+        boolean changed = false;
+        for (int id : ids) {
+            if (mc.level != null && mc.level.getEntity(id) != null) continue;
+            changed |= SELECTED.remove(id);
+        }
+        if (changed) syncGlow();
+    }
+
     @SubscribeEvent
     public static void onEntityLeave(EntityLeaveLevelEvent event) {
         if (!event.getLevel().isClientSide()) return;

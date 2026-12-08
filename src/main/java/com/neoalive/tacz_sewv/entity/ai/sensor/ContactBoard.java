@@ -307,7 +307,7 @@ public final class ContactBoard {
             known.lastProbe = now;
         }
         publish(unit, target,
-                unit.getSensing().hasLineOfSight(target) ? Source.DIRECT_SIGHT : Source.RELAYED);
+                ContactSight.sees(unit, target) ? Source.DIRECT_SIGHT : Source.RELAYED);
     }
 
     /**

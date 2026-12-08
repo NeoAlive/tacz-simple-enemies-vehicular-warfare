@@ -71,7 +71,7 @@ final class LvTargetScanGoal extends Goal {
         for (com.neoalive.tacz_sewv.entity.ai.targeting.TargetRanker.Candidate<LivingEntity> c
                 : com.neoalive.tacz_sewv.entity.ai.targeting.TargetStack.rank(this.unit, found,
                         e -> Math.hypot(e.getX() - this.unit.getX(), e.getZ() - this.unit.getZ()))) {
-            if (this.unit.getSensing().hasLineOfSight(c.ref)) return c.ref;
+            if (com.neoalive.tacz_sewv.entity.ai.sensor.ContactSight.sees(this.unit, c.ref)) return c.ref;
         }
         return null;
     }

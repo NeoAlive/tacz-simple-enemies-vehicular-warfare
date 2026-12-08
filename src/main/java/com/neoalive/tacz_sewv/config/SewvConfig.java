@@ -1377,7 +1377,8 @@ public final class SewvConfig {
                 .defineInRange("planeCommandRadius", 512.0, 32.0, 4096.0);
         // Renamed from planeMaxRange without a ConfigKeyMigration line, on purpose: old tomls hold 384.
         PLANE_MAX_RANGE = builder.comment(
-                        "Hard limit (blocks) on how far ANY AI plane may get from the nearest player. The",
+                        "Hard limit (blocks) on how far ANY AI plane may get from the nearest player, for a",
+                        "4 block wide hitbox; wider airframes scale it up by width / 4 (never below this). The",
                         "plane plans every run-in, orbit and patrol inside it and turns back early enough that",
                         "the turn itself stays inside. An airframe whose turn does not fit circles the player.",
                         "No player in the dimension: no limit (nothing to measure from).")

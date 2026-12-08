@@ -2278,7 +2278,7 @@
   "config.tacz_sewv.fixedWingFlightModel": "Modèle de vol à voilure fixe",
   "config.tacz_sewv.fixedWingFlightModel.tooltip": "Fait voler les avions IA avec le modèle de vol propre à ce mod, du décollage à l'atterrissage, au lieu du moteur de SBW. Expérimental.",
   "config.tacz_sewv.planeMaxPlayerDistance": "Portée max. d'avion",
-  "config.tacz_sewv.planeMaxPlayerDistance.tooltip": "Limite stricte (blocs) de la distance à laquelle un avion IA peut s'éloigner du joueur le plus proche avant de faire demi-tour. À garder bien au-dessus de planeEngageRadius.",
+  "config.tacz_sewv.planeMaxPlayerDistance.tooltip": "Limite (blocs) de distance de tout avion IA au joueur le plus proche, pour une hitbox de 4 blocs de large ; les avions plus larges l'agrandissent. Passes, orbites et demi-tours sont planifiés à l'intérieur.",
   "config.tacz_sewv.planeCommandRadius": "Rayon de commande d'avion",
   "config.tacz_sewv.planeCommandRadius.tooltip": "Distance maximale (blocs) pour donner des ordres aux aéronefs. Un avion plus éloigné termine sa passe et revient vers vous. À garder bien au-dessus de planeEngageRadius.",
   "config.tacz_sewv.planeDiveSnap": "Alignement de piqué d'avion",

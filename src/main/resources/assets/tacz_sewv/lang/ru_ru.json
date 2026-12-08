@@ -2278,7 +2278,7 @@
   "config.tacz_sewv.fixedWingFlightModel": "Модель полёта жёсткого крыла",
   "config.tacz_sewv.fixedWingFlightModel.tooltip": "Ведёт самолёты ИИ собственной моделью полёта этого мода, от отрыва до касания, вместо управления полётом SBW. Экспериментально.",
   "config.tacz_sewv.planeMaxPlayerDistance": "Макс. дальность самолётов",
-  "config.tacz_sewv.planeMaxPlayerDistance.tooltip": "Жёсткий предел (блоки) того, как далеко любой самолёт ИИ может уйти от ближайшего игрока, прежде чем повернуть назад. Держите значение заметно выше planeEngageRadius.",
+  "config.tacz_sewv.planeMaxPlayerDistance.tooltip": "Жёсткий предел (блоки) удаления любого самолёта ИИ от ближайшего игрока для хитбокса шириной 4 блока; более широкие самолёты увеличивают его. Заходы, круги и развороты планируются внутри него.",
   "config.tacz_sewv.planeCommandRadius": "Радиус приказов самолётам",
   "config.tacz_sewv.planeCommandRadius.tooltip": "Максимальная дистанция (блоки) для приказов авиации. Самолёт дальше этого заканчивает заход и возвращается к вам. Держите значение заметно выше planeEngageRadius.",
   "config.tacz_sewv.planeDiveSnap": "Привязка пикирования",

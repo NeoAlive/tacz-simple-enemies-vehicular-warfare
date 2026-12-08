@@ -2278,7 +2278,7 @@
   "config.tacz_sewv.fixedWingFlightModel": "Model lotu stałopłata",
   "config.tacz_sewv.fixedWingFlightModel.tooltip": "Lataj samolotami AI własnym modelem lotu tego moda, od oderwania do przyziemienia, zamiast silnika SBW. Eksperymentalne.",
   "config.tacz_sewv.planeMaxPlayerDistance": "Maks. zasięg samolotu",
-  "config.tacz_sewv.planeMaxPlayerDistance.tooltip": "Twardy limit (bloki), jak daleko samolot AI może odlecieć od najbliższego gracza, zanim zawróci. Trzymaj go wyraźnie powyżej planeEngageRadius.",
+  "config.tacz_sewv.planeMaxPlayerDistance.tooltip": "Twardy limit (bloki) odległości dowolnego samolotu AI od najbliższego gracza, dla hitboxa szerokiego na 4 bloki; szersze samoloty go zwiększają. Naloty, krążenie i zawroty są planowane wewnątrz.",
   "config.tacz_sewv.planeCommandRadius": "Promień rozkazów samolotu",
   "config.tacz_sewv.planeCommandRadius.tooltip": "Maks. dystans (bloki) rozkazów dla statków powietrznych. Samolot dalej niż tyle kończy przelot i wraca do ciebie. Trzymaj go wyraźnie powyżej planeEngageRadius.",
   "config.tacz_sewv.planeDiveSnap": "Dociąg nurkowania samolotu",

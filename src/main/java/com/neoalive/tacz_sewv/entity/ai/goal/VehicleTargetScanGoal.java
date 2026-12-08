@@ -157,7 +157,7 @@ public class VehicleTargetScanGoal extends Goal {
 boolean needLos = EasyMode.vehicleTargetRequireLos()
                         && !DriveHelicopterGoal.inFiringRun(v);
                 if (!needLos || waivesLos(lock)
-                        || this.unit.getSensing().hasLineOfSight(lock)) {
+                        || ContactSight.sees(this.unit, lock)) {
                     this.scanCooldown = EasyMode.scanIntervalTicks(this.unit, SewvConfig.VEHICLE_TARGET_SCAN_INTERVAL_TICKS.get());
                     return lock;
                 }
@@ -205,7 +205,7 @@ boolean needLos = EasyMode.vehicleTargetRequireLos()
         // acquisition" depends on that staying true. See docs/fire-los-audit.md.
 if (EasyMode.vehicleTargetRequireLos()
                 && !DriveHelicopterGoal.inFiringRun(this.vehicle)) {
-            if (this.unit.getSensing().hasLineOfSight(target)) {
+            if (ContactSight.sees(this.unit, target)) {
                 this.ticksWithoutLos = 0;
                 long now = this.unit.level().getGameTime();
                 if (now >= this.nextPublishTime) {
@@ -229,7 +229,7 @@ if (EasyMode.vehicleTargetRequireLos()
         // close-in band is about LoS plausibility, not reach.
         if (ContactBoard.holds(this.unit, target, DIRECT_FIRE_MIN)) return true;
 
-        double dropRadius = EasyMode.scanRadius(this.unit, SewvConfig.VEHICLE_TARGET_SCAN_RADIUS.get()) * DROP_MULT;
+        double dropRadius = EasyMode.scanRadius(this.unit, VehicleScanBand.radius(this.vehicle, SewvConfig.VEHICLE_TARGET_SCAN_RADIUS.get())) * DROP_MULT;
         // Drop band tracks the scan band (taller upward for ground AA) with the same 1.5× slack.
         // Air keeps uncapped altitude slack so climbing to cruise does not drop a ground lock.
         double up = VehicleScanBand.upward(this.vehicle) * DROP_MULT;
@@ -276,7 +276,7 @@ if (EasyMode.vehicleTargetRequireLos()
             if (v.getFirstPassenger() instanceof AbstractUnit driver) {
                 LivingEntity lock = driver.getTarget();
                 if (lock != null && lock != current && lock.isAlive() && isValidTarget(v, lock)
-                        && (!needLos || this.unit.getSensing().hasLineOfSight(lock))) {
+                        && (!needLos || ContactSight.sees(this.unit, lock))) {
                     switchTo(current, lock, "recopy");
                 }
             }
@@ -293,7 +293,7 @@ if (EasyMode.vehicleTargetRequireLos()
         if (cur == null) return;
         for (TargetRanker.Candidate<LivingEntity> c : ranked) {
             if (c.ref == current || !TargetRanker.shouldSwitch(c, cur)) return;
-            if (!needLos || this.unit.getSensing().hasLineOfSight(c.ref)) {
+            if (!needLos || ContactSight.sees(this.unit, c.ref)) {
                 switchTo(current, c.ref, "rerank");
                 return;
             }
@@ -335,14 +335,14 @@ if (EasyMode.vehicleTargetRequireLos()
     private void switchOffBlindLock(VehicleEntity v) {
         LivingEntity current = this.unit.getTarget();
         if (current == null || !EasyMode.vehicleTargetRequireLos() || DriveHelicopterGoal.inFiringRun(v)
-                || this.unit.getSensing().hasLineOfSight(current)) {
+                || ContactSight.sees(this.unit, current)) {
             this.blindTicks = 0;
             return;
         }
         if (++this.blindTicks < BLIND_RECHECK_TICKS) return;
         this.blindTicks = 0;
         LivingEntity seen = scanCylinder(v, false); // quiet: only an actual switch is worth a log line
-        if (seen == null || seen == current || !this.unit.getSensing().hasLineOfSight(seen)) return;
+        if (seen == null || seen == current || !ContactSight.sees(this.unit, seen)) return;
         SewvDiag.scan("VehicleTargetScanGoal.blindSwitch unit={}#{} from={}#{} to={}#{}",
                 this.unit.getClass().getSimpleName(), this.unit.getId(),
                 current.getClass().getSimpleName(), current.getId(),
@@ -413,7 +413,7 @@ if (EasyMode.vehicleTargetRequireLos()
                     ? !tracker.tacz_sewv$lineOfFireBlockedCached(this.unit, who)
                     : !tracker.tacz_sewv$lineOfFireBlocked(this.unit, who);
         }
-        return this.unit.getSensing().hasLineOfSight(who);
+        return ContactSight.sees(this.unit, who);
     }
 
     @Override
@@ -457,7 +457,7 @@ boolean needLos = EasyMode.vehicleTargetRequireLos()
         // over a farther one standing in the open, and the fire gate then refused every shot at it.
         LivingEntity blindKnown = null;
         for (LivingEntity candidate : candidates) {
-            boolean los = !needLos || this.unit.getSensing().hasLineOfSight(candidate);
+            boolean los = !needLos || ContactSight.sees(this.unit, candidate);
             if (los) {
                 if (log) SewvDiag.scan("VehicleTargetScanGoal.scanCylinder PICK unit={}#{} candidate={}#{} needLos={}",
                         this.unit.getClass().getSimpleName(), this.unit.getId(),
@@ -511,7 +511,7 @@ boolean needLos = EasyMode.vehicleTargetRequireLos()
     public static RelockProbe probeRelock(AbstractUnit unit, VehicleEntity v) {
         LivingEntity best = findHandoffTarget(unit, v);
         if (best == null) return RelockProbe.NONE;
-        boolean los = unit.getSensing().hasLineOfSight(best);
+        boolean los = ContactSight.sees(unit, best);
         return new RelockProbe(true, los, best.getId());
     }
 
@@ -536,7 +536,7 @@ boolean inRun = DriveHelicopterGoal.inFiringRun(v);
             candidates = probe.ordered(v, candidates);
             boolean needLos = EasyMode.vehicleTargetRequireLos() && !inRun;
             for (LivingEntity candidate : candidates) {
-                if (!needLos || unit.getSensing().hasLineOfSight(candidate)) {
+                if (!needLos || ContactSight.sees(unit, candidate)) {
                     return candidate;
                 }
             }
@@ -552,7 +552,7 @@ boolean inRun = DriveHelicopterGoal.inFiringRun(v);
      *                     idle still excludes them so MinRange doesn't thrash the lock.
      */
     private List<LivingEntity> collectCylinderCandidates(VehicleEntity v, boolean includeClose) {
-        double radius = EasyMode.scanRadius(this.unit, SewvConfig.VEHICLE_TARGET_SCAN_RADIUS.get());
+        double radius = EasyMode.scanRadius(this.unit, VehicleScanBand.radius(v, SewvConfig.VEHICLE_TARGET_SCAN_RADIUS.get()));
         double radiusSq = radius * radius;
         // Shared per-hull LivingEntity fill — driver scan and Facts force counts reuse it.
         List<LivingEntity> raw = HullLocalScan.livingInScanCylinder(v);

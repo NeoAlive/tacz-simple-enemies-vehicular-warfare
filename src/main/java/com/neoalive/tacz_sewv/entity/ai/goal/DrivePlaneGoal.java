@@ -815,7 +815,7 @@ public class DrivePlaneGoal extends Goal {
      * 80 % of it. The wing procedures also plan every point inside it. No player: no limit.
      */
     private void updateRangeLimit() {
-        double max = SewvConfig.PLANE_MAX_RANGE.get();
+        double max = rangeLimit();
         Player near = this.unit.level().getNearestPlayer(this.vehicle.getX(), this.vehicle.getY(),
                 this.vehicle.getZ(), -1.0, e -> !e.isSpectator());
         if (near == null) {
@@ -1700,7 +1700,19 @@ public class DrivePlaneGoal extends Goal {
      */
     private double holdRadius() {
         return PlaneNav.holdRadius(this.kinematics.turnRadius(), HOLD_RADIUS_FACTOR, HOLD_RADIUS_MIN,
-                SewvConfig.PLANE_MAX_RANGE.get());
+                rangeLimit());
+    }
+
+    /** Hitbox width the configured range limit is sized for: a typical jet, blocks. */
+    private static final double RANGE_REFERENCE_WIDTH = 4.0;
+
+    /**
+     * {@code planeMaxPlayerDistance} scaled by the hull's hitbox width over a typical jet's, never
+     * below the configured value: a big airframe turns wide, and a gunship's turn alone did not fit
+     * inside the 200 blocks a fighter is held to.
+     */
+    private double rangeLimit() {
+        return SewvConfig.PLANE_MAX_RANGE.get() * Math.max(1.0, this.vehicle.getBbWidth() / RANGE_REFERENCE_WIDTH);
     }
 
     /** Entity-id parity, so two aircraft holding the same anchor turn opposite ways. */

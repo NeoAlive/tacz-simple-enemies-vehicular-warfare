@@ -19,6 +19,7 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneRoleFilter;
 import com.neoalive.tacz_sewv.entity.ai.sensor.CombatantIndex;
 import com.neoalive.tacz_sewv.entity.ai.sensor.ContactBoard;
+import com.neoalive.tacz_sewv.entity.ai.sensor.ContactSight;
 import com.neoalive.tacz_sewv.entity.ai.support.MortarSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.TowSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.VehicleMortarSupport;
@@ -197,7 +198,7 @@ public class CrewTargetPriorityGoal extends Goal {
             if (EasyMode.vehicleTargetRequireLos()
                     && !(EasyMode.wideScanAllowed(this.unit)
                             && ContactBoard.waivesLos(this.unit, candidate, minSource(doctrine)))
-                    && !this.unit.getSensing().hasLineOfSight(candidate)) {
+                    && !ContactSight.sees(this.unit, candidate)) {
                 continue;
             }
             return candidate;

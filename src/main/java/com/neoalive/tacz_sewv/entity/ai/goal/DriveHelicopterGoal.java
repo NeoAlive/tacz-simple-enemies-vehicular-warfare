@@ -34,6 +34,7 @@ import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleMissileAim;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
+import com.neoalive.tacz_sewv.entity.ai.sensor.ContactSight;
 import com.neoalive.tacz_sewv.entity.ai.support.AirLod;
 import com.neoalive.tacz_sewv.entity.ai.support.AirframeSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.DecoyEpisode;
@@ -509,7 +510,7 @@ public class DriveHelicopterGoal extends Goal {
             sit.targetCategory = Situation.TargetCategory.INFANTRY;
         }
         sit.targetDistance = Math.hypot(sit.targetX - this.vehicle.getX(), sit.targetZ - this.vehicle.getZ());
-        sit.targetLos = this.unit.getSensing().hasLineOfSight(target);
+        sit.targetLos = ContactSight.sees(this.unit, target);
         double speed = Math.hypot(sit.targetVx, sit.targetVz);
         sit.targetMotion = speed < MOTION_STATIC ? Situation.TargetMotion.STATIC
                 : speed < MOTION_FAST ? Situation.TargetMotion.SLOW : Situation.TargetMotion.FAST;

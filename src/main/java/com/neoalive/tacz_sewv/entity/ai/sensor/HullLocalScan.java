@@ -94,7 +94,7 @@ public final class HullLocalScan {
         CombatantIndex.Snapshot snapshot = CombatantIndex.snapshot(level);
         if (snapshot == null) return new Entry();
 
-        double radius = SewvConfig.VEHICLE_TARGET_SCAN_RADIUS.get();
+        double radius = VehicleScanBand.radius(v, SewvConfig.VEHICLE_TARGET_SCAN_RADIUS.get());
         List<LivingEntity> living = new ArrayList<>();
         for (CombatantIndex.Entry found : snapshot.query(v.getX(), v.getZ(), radius,
                 v.getY() - VehicleScanBand.downward(v), v.getY() + VehicleScanBand.upward(v))) {

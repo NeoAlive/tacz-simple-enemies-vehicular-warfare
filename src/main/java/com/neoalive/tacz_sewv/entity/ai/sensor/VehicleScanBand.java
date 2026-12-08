@@ -70,13 +70,29 @@ public final class VehicleScanBand {
     }
 
     /**
-     * Extra downward reach for flying vehicles: height above the terrain surface, capped so a
-     * high cruise does not inflate the close-scan list unboundedly. Zero for ground hulls.
+     * Extra downward reach for flying vehicles: their height above the terrain surface, so the
+     * scan reaches the ground. It used to be capped at 64, which left anything more than 128
+     * blocks below out of the scan box: a plane cruising 200 above its targets never saw one.
+     * The horizontal radius already bounds the list. Zero for ground hulls.
      */
     public static double altitudeSlack(VehicleEntity v) {
         if (!isAirObserver(v)) return 0.0;
         int surface = v.level().getHeight(Heightmap.Types.WORLD_SURFACE, v.getBlockX(), v.getBlockZ());
-        return Math.min(64.0, Math.max(0.0, v.getY() - surface));
+        return Math.min(MAX_SLACK, Math.max(0.0, v.getY() - surface));
+    }
+
+    /** Most a flying observer's floor is lowered, blocks: the build height, in practice no cap. */
+    private static final double MAX_SLACK = 384.0;
+    /** An aircraft looks out at least as far as it is high (a 45 degree look-down), up to this, blocks. */
+    private static final double AIR_LOOK_DOWN_MAX = 192.0;
+
+    /**
+     * Horizontal scan radius: the configured one, widened for an aircraft to its height above
+     * the ground, since from 200 up a 96 block circle is a narrow cone straight down.
+     */
+    public static double radius(VehicleEntity v, double base) {
+        if (!isAirObserver(v)) return base;
+        return Math.max(base, Math.min(AIR_LOOK_DOWN_MAX, altitudeSlack(v)));
     }
 
     /**

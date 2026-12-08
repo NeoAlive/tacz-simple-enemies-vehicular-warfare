@@ -18,6 +18,7 @@ final class CtlSim {
     final Vector3d wind = new Vector3d();
     final double vs;
     long tick;
+    private double prevUx = Double.NaN, prevUz = Double.NaN;
 
     CtlSim(String cls) {
         this(WingSim.table().classes().get(cls));
@@ -69,12 +70,13 @@ final class CtlSim {
         var s = core.s;
         double vh = Math.hypot(s.v.x, s.v.z);
         double ux = vh > 1.0E-3 ? s.v.x / vh : 0.0, uz = vh > 1.0E-3 ? s.v.z / vh : 1.0;
-        sit.floorStep = Math.max(8.0, vh * com.neoalive.tacz_sewv.wing.guidance.WingSituation.FLOOR_SECONDS_PER_SAMPLE);
-        sit.floor = new double[com.neoalive.tacz_sewv.wing.guidance.WingSituation.FLOOR_SAMPLES];
-        for (int i = 0; i < sit.floor.length; i++) {
-            double d = (i + 1) * sit.floorStep;
-            sit.floor[i] = ground.applyAsDouble(s.p.x + ux * d, s.p.z + uz * d);
-        }
+        double turnRate = 0.0;
+        if (!Double.isNaN(prevUx)) turnRate = StrictMath.atan2(prevUx * uz - prevUz * ux, prevUx * ux + prevUz * uz) * 20.0;
+        prevUx = ux;
+        prevUz = uz;
+        com.neoalive.tacz_sewv.wing.avoid.FloorSampler.fill(sit, s.p.x, s.p.z, ux, uz, vh, turnRate, ground);
+        sit.localTop = com.neoalive.tacz_sewv.wing.avoid.FloorSampler.localTop(s.p.x, s.p.z,
+                1.5 * com.neoalive.tacz_sewv.wing.guidance.WingProcedures.turnRadiusAt(af, WingSim.G, af.cruiseSpeed), 6.0, ground);
     }
 
     double t() {

@@ -84,6 +84,11 @@ public final class WingRuntime {
         return orbitRadius;
     }
 
+    /** Room a turn-back needs at the current airspeed (sizes the range fence). */
+    public double turnRadius() {
+        return WingProcedures.turnRadiusAt(af, g, Math.max(s.airspeed, af.cruiseSpeed));
+    }
+
     public boolean recovering() {
         return core.guard.recovering();
     }

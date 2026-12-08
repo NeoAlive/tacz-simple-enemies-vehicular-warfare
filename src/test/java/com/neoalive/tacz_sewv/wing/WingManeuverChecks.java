@@ -35,6 +35,111 @@ final class WingManeuverChecks {
         aerobatics(WingSim.table().classes().get("fighter_jet"), 150.0); // split-S
         aerobatics(WingSim.table().classes().get("attack_jet"), 100.0); // wingover
         variation(WingSim.table().classes().get("attack_jet"));
+        for (WingAirframe af : WingSim.table().classes().values()) {
+            fence(af);
+            towers(af);
+        }
+    }
+
+    private static final double LIMIT = 200.0;
+    /**
+     * A fenced pass has a short leg, so it is judged as the game's sight judges a real store: inside
+     * three quarters of a Mk 82's 22 block blast (the sight opens its window off the blast radius).
+     */
+    private static final double FENCED_WINDOW = 0.75 * 22.0;
+
+    /**
+     * K10: a 200 block limit around a player at the origin: never past it, whatever the airframe;
+     * an agile one still bombs a target near the player. The fence guard is the only return.
+     */
+    private static void fence(WingAirframe af) {
+        double fenceR = 0.0;
+        Random rnd = new Random(10L);
+        double worst = 0.0;
+        int released = 0, seeds = 4;
+        for (int k = 0; k < seeds; k++) {
+            double h = rnd.nextDouble() * 2.0 * Math.PI;
+            CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, 0.0, 80.0, 0.0);
+            sim.core.s.v.set(af.cruiseSpeed * StrictMath.sin(h), 0.0, af.cruiseSpeed * StrictMath.cos(h));
+            sim.core.s.q.set(McPose.toQuat(-StrictMath.toDegrees(h), 0.0, 0.0));
+            WingSituation s = new WingSituation();
+            s.sortie = rnd.nextLong();
+            s.hasFence = true;
+            s.fenceR = fenceR;
+            s.cruiseY = s.runY = 80.0; // the goal's ATTACK_ENTRY_AGL caps a bomb run here
+            s.groundBelow = 0.0;
+            s.targetValid = s.levelDelivery = true;
+            s.targetX = s.bombAimX = 40.0 * StrictMath.cos(h + 2.0);
+            s.targetZ = s.bombAimZ = 40.0 * StrictMath.sin(h + 2.0);
+            s.engageRange = 192.0;
+            s.runLength = 600.0;
+            boolean hit = false;
+            for (int i = 0; i < 150 * 20; i++) {
+                var p = sim.core.s.p;
+                double d = Math.hypot(p.x, p.z);
+                worst = Math.max(worst, d);
+                fenceR = WingProcedures.fenceRadius(LIMIT,
+                        WingProcedures.turnRadiusAt(af, WingSim.G, Math.max(sim.speed(), af.cruiseSpeed)), 10.0);
+                s.fenceR = fenceR;
+                s.targetDistance = Math.hypot(s.targetX - p.x, s.targetZ - p.z);
+                double ax = s.bombAimX - p.x, az = s.bombAimZ - p.z, vh = Math.hypot(sim.core.s.v.x, sim.core.s.v.z);
+                double c = (sim.core.s.v.x * ax + sim.core.s.v.z * az) / Math.max(1.0E-6, vh * Math.hypot(ax, az));
+                s.established = StrictMath.acos(Math.max(-1.0, Math.min(1.0, c))) <= RUN_ALIGN;
+                sim.fly(s, (x, z) -> 0.0);
+                WingProcedureId act = sim.core.stack.activeId();
+                if (!hit && (act == WingProcedureId.ATTACK_LEVEL || act == WingProcedureId.INGRESS)) {
+                    double tf = fallTime(sim);
+                    var v = sim.core.s.v;
+                    double ix = p.x + v.x * tf - s.targetX, iz = p.z + v.z * tf - s.targetZ;
+                    hit = Math.hypot(ix, iz) <= FENCED_WINDOW && Math.abs(StrictMath.atan2(Math.abs(v.y), vh)) <= PATH;
+                }
+            }
+            if (hit) released++;
+        }
+        // An airframe whose turn alone does not fit (a gunship) cannot keep the limit from every
+        // state: started over the player heading out, any turn-back sweeps a whole turn diameter.
+        // It circles the player instead; held to the limit plus one turn.
+        double turn = WingProcedures.turnRadiusAt(af, WingSim.G, af.cruiseSpeed);
+        boolean fits = WingProcedures.fenceRadius(LIMIT, turn, 10.0) > 0.0;
+        double bound = fits ? LIMIT : LIMIT + turn;
+        assert worst <= bound : "K10: " + af.name + " reached " + worst + " from the player (bound " + bound + ")";
+        if (af.nMax >= 4.0) assert released >= seeds - 1 : "K10: " + af.name + " bombed inside the fence on " + released + "/" + seeds;
+    }
+
+    /** Ten block towers, 90 m tall, on a 70 m grid. */
+    private static double tower(double x, double z) {
+        double fx = Math.floorMod((long) Math.floor(x), 70L), fz = Math.floorMod((long) Math.floor(z), 70L);
+        return Math.abs(fx - 35.0) <= 5.0 && Math.abs(fz - 35.0) <= 5.0 ? 90.0 : 0.0;
+    }
+
+    /** K11: gun passes on a target among towers: the hull never enters one. */
+    private static void towers(WingAirframe af) {
+        Random rnd = new Random(11L);
+        for (int k = 0; k < 4; k++) {
+            CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, 0.0, 160.0, -300.0);
+            WingSituation s = gunTarget(af, rnd.nextLong());
+            s.cruiseY = 160.0;
+            StringBuilder hist = new StringBuilder();
+            for (int i = 0; i < 120 * 20; i++) {
+                gunFacts(sim, s);
+                var p = sim.core.s.p;
+                s.groundBelow = tower(p.x, p.z);
+                if (i % 10 == 0) {
+                    hist.append(String.format(java.util.Locale.ROOT, "%n  t=%.1f %s y=%.0f roll=%.0f vy=%.1f gcas=%b f0..3=%.0f,%.0f,%.0f,%.0f", sim.t(),
+                            sim.core.stack.activeId(), p.y, sim.bankDeg(), sim.core.s.v.y, sim.core.guard.recovering(),
+                            s.floor.length > 3 ? s.floor[0] : 0, s.floor.length > 3 ? s.floor[1] : 0, s.floor.length > 3 ? s.floor[2] : 0,
+                            s.floor.length > 3 ? s.floor[3] : 0));
+                    if (hist.length() > 4000) hist.delete(0, hist.length() - 4000);
+                }
+                sim.fly(s, WingManeuverChecks::tower);
+                double top = Math.max(Math.max(tower(p.x - 3.0, p.z), tower(p.x + 3.0, p.z)),
+                        Math.max(tower(p.x, p.z - 3.0), tower(p.x, p.z + 3.0)));
+                assert p.y > top : "K11: " + af.name + " flew into a tower at t=" + sim.t() + " ("
+                        + sim.core.stack.activeId() + ", y=" + p.y + " roll=" + sim.bankDeg() + " vy=" + sim.core.s.v.y
+                        + " V=" + sim.speed() + " gcas=" + sim.core.guard.recovering() + " floor=" + java.util.Arrays.toString(
+                        java.util.Arrays.copyOf(s.floor, 6)) + " step=" + s.floorStep + " hist=" + hist + ")";
+            }
+        }
     }
 
     private static double fallTime(CtlSim sim) {

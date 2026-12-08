@@ -36,6 +36,13 @@ public final class WingSituation {
     public Leash leash = Leash.FREE;
     /** Orbit centre when there is no destination: the anchor, else where the hold was entered. */
     public double holdX, holdZ;
+    /**
+     * The range fence: every point a procedure plans to fly to stays within {@code fenceR} of the
+     * nearest player. Already shrunk by the goal so a turn-back started on it stays inside the hard
+     * limit; zero means the airframe's turn does not fit and it only circles the player.
+     */
+    public boolean hasFence;
+    public double fenceX, fenceZ, fenceR;
 
     /** Altitude to fly at (terrain-relative, already capped by the ceiling); NaN = hold current. */
     public double cruiseY = Double.NaN;
@@ -55,6 +62,8 @@ public final class WingSituation {
     public double healthFrac = 1.0;
     /** Ground height under the hull (unloaded: -infinity). */
     public double groundBelow = Double.NEGATIVE_INFINITY;
+    /** Highest rooftop within about 1.5 turn radii, any direction (-infinity: not sampled). */
+    public double localTop = Double.NEGATIVE_INFINITY;
 
     // --- Combat (filled only while there is a target or a radio grid mark) ------------------------
 

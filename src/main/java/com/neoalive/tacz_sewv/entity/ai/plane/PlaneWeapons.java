@@ -248,6 +248,11 @@ public final class PlaneWeapons {
         return this.selected == null ? null : this.selected.kind();
     }
 
+    /** At least one bomb of this stick is away. */
+    public boolean stickStarted() {
+        return this.bombsDropped > 0;
+    }
+
     /** Whether the whole stick has gone; the run has nothing left to do once it has. */
     public boolean stickComplete() {
         return this.bombsDropped >= SewvConfig.PLANE_BOMB_STICK.get();

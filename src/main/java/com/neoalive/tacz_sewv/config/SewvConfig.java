@@ -1375,13 +1375,13 @@ public final class SewvConfig {
                         "outbound until it is clear of its own engage bubble before turning back in, so a",
                         "leash near the bubble size recalls it in the middle of every run-in.")
                 .defineInRange("planeCommandRadius", 512.0, 32.0, 4096.0);
+        // Renamed from planeMaxRange without a ConfigKeyMigration line, on purpose: old tomls hold 384.
         PLANE_MAX_RANGE = builder.comment(
-                        "Hard limit (blocks) on how far ANY AI plane may get from the nearest player. Past it",
-                        "the plane turns back toward that player, whatever it was doing, and is released again",
-                        "inside 80% of it. Bounds force-loaded chunks and stops planes wandering off forever.",
-                        "Keep it well above planeEngageRadius, or bombing run-ins are cut short.",
+                        "Hard limit (blocks) on how far ANY AI plane may get from the nearest player. The",
+                        "plane plans every run-in, orbit and patrol inside it and turns back early enough that",
+                        "the turn itself stays inside. An airframe whose turn does not fit circles the player.",
                         "No player in the dimension: no limit (nothing to measure from).")
-                .defineInRange("planeMaxRange", 384.0, 192.0, 2048.0);
+                .defineInRange("planeMaxPlayerDistance", 200.0, 96.0, 2048.0);
         PLANE_GUN_CONE_DEG = builder.comment(
                         "Widest angle (degrees) off the gun line at which a plane will fire guns, rockets",
                         "and bombs. This is a ceiling, not the gate itself: the plane works out the angle",

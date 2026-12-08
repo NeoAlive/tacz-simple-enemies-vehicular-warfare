@@ -292,9 +292,16 @@ public final class WingController {
         u.brake = Math.max(u.brakeCmd, clamp(over / 6.0, 0.0, 1.0));
 
         // --- Protections on the rate commands -----------------------------------------------------
+        // The alpha limit bounds the alpha ERROR, on top of the pitch rate a steady turn at that alpha
+        // needs. Capping the whole command at the error term threw that steady rate away, so no
+        // turn could be held near the limit: alpha settled well short and every hard turn topped
+        // out near 2 g whatever the airframe.
         double alphaFloor = -0.6 * af.alphaMax;
-        qCmd = Math.min(qCmd, 2.0 * af.bwAtt * (af.alphaMax - alpha));
-        qCmd = Math.max(qCmd, 2.0 * af.bwAtt * (alphaFloor - alpha));
+        double cg = StrictMath.cos(gamma) * StrictMath.cos(phi);
+        double nHi = AeroModel.cl(af, af.alphaMax, s.flap) * qbar * af.area / weight;
+        double nLo = AeroModel.cl(af, alphaFloor, s.flap) * qbar * af.area / weight;
+        qCmd = Math.min(qCmd, g / vAir * (nHi - cg) + 2.0 * af.bwAtt * (af.alphaMax - alpha));
+        qCmd = Math.max(qCmd, g / vAir * (nLo - cg) + 2.0 * af.bwAtt * (alphaFloor - alpha));
         nLimited = false;
         if (s.nz > af.nMax) {
             qCmd = Math.min(qCmd, q - af.bwAtt * (s.nz - af.nMax) * g / vAir);

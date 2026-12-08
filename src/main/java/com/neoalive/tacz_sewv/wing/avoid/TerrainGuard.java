@@ -128,7 +128,10 @@ public final class TerrainGuard {
 
         if (recovering) {
             double ux = s.v.x / vh, uz = s.v.z / vh;
-            double speed = Math.max(v, 1.3 * vStall);
+            // Fly the climb at cruise, not at the speed the dive left us with: holding a fast entry
+            // speed leaves no energy to trade, and near top speed the engine has no climb margin, so
+            // the recovery levelled out and sank into what it was recovering from.
+            double speed = Math.max(1.3 * vStall, Math.min(v, af.cruiseSpeed));
             double ch = speed * StrictMath.cos(RECOVERY_GAMMA);
             return WingReference.flypath(r.t(), new Vector3d(s.p.x, Math.max(s.p.y, clearAhead) + 200.0, s.p.z),
                     new Vector3d(ux * ch, speed * StrictMath.sin(RECOVERY_GAMMA), uz * ch), new Vector3d());

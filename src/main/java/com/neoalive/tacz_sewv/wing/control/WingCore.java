@@ -1,5 +1,6 @@
 package com.neoalive.tacz_sewv.wing.control;
 
+import com.neoalive.tacz_sewv.wing.avoid.FenceGuard;
 import com.neoalive.tacz_sewv.wing.avoid.TerrainGuard;
 import com.neoalive.tacz_sewv.wing.guidance.WingModeSelector;
 import com.neoalive.tacz_sewv.wing.guidance.WingProcedureStack;
@@ -36,6 +37,7 @@ public final class WingCore {
     public final WingControl u = new WingControl();
     public final WingProcedureStack stack;
     public final TerrainGuard guard;
+    public final FenceGuard fence = new FenceGuard();
     /** The last sub-step's reference (after the terrain guard). */
     public WingReference lastRef;
 
@@ -58,7 +60,7 @@ public final class WingCore {
         u.gearDown = stack.gearDown();
         u.flap = stack.flap();
         u.brakeCmd = stack.brake();
-        integrate(env, (t, st) -> guard.apply(stack.refAt(t, st, sit), st, sit), tick);
+        integrate(env, (t, st) -> guard.apply(fence.apply(stack.refAt(t, st, sit), st, sit, af, g), st, sit), tick);
     }
 
     /** Six sub-steps of reference, controller and physics. */

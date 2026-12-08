@@ -69,6 +69,7 @@ import com.neoalive.tacz_sewv.wing.WingFlight;
 import com.neoalive.tacz_sewv.wing.WingRuntime;
 import com.neoalive.tacz_sewv.wing.guidance.WingModeSelector;
 import com.neoalive.tacz_sewv.wing.guidance.WingProcedureId;
+import com.neoalive.tacz_sewv.wing.guidance.WingProcedures;
 import com.neoalive.tacz_sewv.wing.guidance.WingSituation;
 import com.neoalive.tacz_sewv.wing.physics.WingAirframe;
 
@@ -446,6 +447,19 @@ public class DrivePlaneGoal extends Goal {
      * player, until back inside 80 % of it; {@link #rangeAnchor} is that player's position.
      */
     private boolean rangeLimited;
+    /** Nearest player and the turn-aware fence radius around it (see updateRangeLimit). */
+    @Nullable
+    private Vec3 fencePlayer;
+    private double fenceR;
+    /** Highest rooftop around the hull and when it was sampled (see buildSituation). */
+    private double localTop = Double.NaN;
+    private long localTopTick = Long.MIN_VALUE;
+    private static final double LOCAL_TOP_TURNS = 1.5, LOCAL_TOP_SPACING = 6.0;
+    /** Last tick's ground track, for the turn rate the floor sampler follows. */
+    @Nullable
+    private Vec3 floorPrevDir;
+    /** Kept between the fence and the hard limit, blocks; and the turn radius before one is known. */
+    private static final double FENCE_MARGIN = 10.0, FENCE_FALLBACK_TURN = 60.0;
     @Nullable
     private Vec3 rangeAnchor;
     /** Game time and position the current takeoff left the ground (Long.MIN_VALUE: still rolling). */
@@ -795,10 +809,10 @@ public class DrivePlaneGoal extends Goal {
     // --- Fixed-wing flight model ------------------------------------------------------------------
 
     /**
-     * The hard range limit: any AI plane further than {@code planeMaxRange} from the nearest player
-     * turns back toward that player, released inside 80 % of it. Bounds force-loaded chunks and
-     * endless wandering; large enough by default (twice the engage bubble) for a full bombing
-     * run-in. With no player in the dimension there is nothing to measure from and no limit.
+     * The hard range limit: no AI plane gets further than {@code planeMaxPlayerDistance} from the
+     * nearest player. The fence is that limit shrunk by the hull's tightest turn, so a turn-back
+     * begun on it stays inside; past the fence the plane returns to the player, released inside
+     * 80 % of it. The wing procedures also plan every point inside it. No player: no limit.
      */
     private void updateRangeLimit() {
         double max = SewvConfig.PLANE_MAX_RANGE.get();
@@ -807,11 +821,17 @@ public class DrivePlaneGoal extends Goal {
         if (near == null) {
             this.rangeLimited = false;
             this.rangeAnchor = null;
+            this.fencePlayer = null;
             return;
         }
+        WingRuntime runtime = WingFlight.runtime(this.vehicle);
+        double r = runtime != null ? runtime.turnRadius() : this.kinematics.turnRadius();
+        if (!Double.isFinite(r) || r <= 0.0) r = FENCE_FALLBACK_TURN;
+        this.fenceR = WingProcedures.fenceRadius(max, r, FENCE_MARGIN);
+        this.fencePlayer = near.position();
         double d = Math.hypot(near.getX() - this.vehicle.getX(), near.getZ() - this.vehicle.getZ());
-        if (d > max) this.rangeLimited = true;
-        else if (d < 0.8 * max) this.rangeLimited = false;
+        if (d > this.fenceR) this.rangeLimited = true;
+        else if (d < 0.8 * this.fenceR) this.rangeLimited = false;
         this.rangeAnchor = this.rangeLimited ? near.position() : null;
     }
 
@@ -846,6 +866,8 @@ public class DrivePlaneGoal extends Goal {
         AirframeSupport.releaseInputs(this.vehicle);
         WingProcedureId active = runtime.activeId();
         boolean inRun = WingModeSelector.isRun(active);
+        // A stick belongs to the pass: fresh at ingress, since a bomb may go on the way in.
+        if (active == WingProcedureId.INGRESS && this.lastWingActive != WingProcedureId.INGRESS) freshStick(target, mark);
         if (inRun && !WingModeSelector.isRun(this.lastWingActive)) beginWingRun(target, mark);
         if (!inRun && WingModeSelector.isRun(this.lastWingActive)) resetRun();
         // A fresh draw for the next pass: its ingress axis and break are new.
@@ -861,16 +883,22 @@ public class DrivePlaneGoal extends Goal {
         return true;
     }
 
-    /** A run began in the runtime: brief it (store, run height) exactly as the legacy startRun, minus the snap. */
+    /**
+     * A run began in the runtime: brief it (store, run height) exactly as the legacy startRun, minus
+     * the snap. A stick already started on the way in carries on rather than starting over.
+     */
     private void beginWingRun(@Nullable LivingEntity target, @Nullable Vec3 mark) {
+        if (target != null) this.runY = runAltitude(target);
+        else if (mark != null) this.runY = runAltitude(mark);
+        if (!this.weapons.stickStarted()) freshStick(target, mark);
+    }
+
+    /** A new stick and a fresh store pick for this pass. */
+    private void freshStick(@Nullable LivingEntity target, @Nullable Vec3 mark) {
         if (target != null) {
-            double range = Math.hypot(target.getX() - this.vehicle.getX(), target.getZ() - this.vehicle.getZ());
-            this.runY = runAltitude(target);
-            this.weapons.beginRun(target, range);
+            this.weapons.beginRun(target, Math.hypot(target.getX() - this.vehicle.getX(), target.getZ() - this.vehicle.getZ()));
         } else if (mark != null) {
-            double range = Math.hypot(mark.x - this.vehicle.getX(), mark.z - this.vehicle.getZ());
-            this.runY = runAltitude(mark);
-            this.weapons.beginRunMark(range);
+            this.weapons.beginRunMark(Math.hypot(mark.x - this.vehicle.getX(), mark.z - this.vehicle.getZ()));
         }
     }
 
@@ -883,9 +911,16 @@ public class DrivePlaneGoal extends Goal {
         if (active == null) return;
         switch (active) {
             case INGRESS -> {
+                // Bombs too: the sight releases only when the predicted impact is on the aim point
+                // and the attitude is steady, so a release on the way in is a hit, not a pickle.
                 this.weapons.arm();
                 if (target != null && !this.weapons.hasBombSelected()) {
                     this.weapons.fire(target, this.weapons.aimPoint(target));
+                } else if (target != null) {
+                    this.weapons.releaseBombIfOnTarget(target, this.kinematics.forwardFlat(), runAltitude(target));
+                } else if (mark != null && this.weapons.hasBombSelected()) {
+                    this.weapons.releaseBombIfOnTarget(this.weapons.bombGroundAim(mark), this.kinematics.forwardFlat(),
+                            runAltitude(mark));
                 }
             }
             case ATTACK_DIVE -> {
@@ -1028,16 +1063,14 @@ public class DrivePlaneGoal extends Goal {
             case RETURN -> WingSituation.Leash.RETURN;
             default -> WingSituation.Leash.FREE;
         };
-        if (this.rangeLimited && this.rangeAnchor != null) { // the hard range limit is a RETURN to the player
-            anchor = this.rangeAnchor;
-            sit.leash = WingSituation.Leash.RETURN;
-            sit.hasAnchor = true;
-            sit.anchorX = anchor.x;
-            sit.anchorY = anchor.y;
-            sit.anchorZ = anchor.z;
-            sit.anchorDistance = Math.hypot(anchor.x - x, anchor.z - z);
-        }
+        // The hard range limit is not a leash here: the wing stack's FenceGuard turns the plane back.
         sit.groundBelow = AirframeSupport.surfaceBelow(this.vehicle);
+        if (this.fencePlayer != null) {
+            sit.hasFence = true;
+            sit.fenceX = this.fencePlayer.x;
+            sit.fenceZ = this.fencePlayer.z;
+            sit.fenceR = this.fenceR;
+        }
 
         boolean home = sit.leash == WingSituation.Leash.RETURN && anchor != null;
         double over = dest != null ? dest.getY() + MIN_OVER_DEST : home ? anchor.y + MIN_OVER_DEST : Double.NEGATIVE_INFINITY;
@@ -1049,14 +1082,25 @@ public class DrivePlaneGoal extends Goal {
         Vec3 dm = this.vehicle.getDeltaMovement();
         double vh = Math.hypot(dm.x, dm.z);
         Vec3 dir = vh > 1.0E-3 ? new Vec3(dm.x / vh, 0.0, dm.z / vh) : this.kinematics.forwardFlat();
-        double step = Math.max(8.0, vh * 20.0 * WingSituation.FLOOR_SECONDS_PER_SAMPLE);
-        sit.floorStep = step;
-        sit.floor = new double[WingSituation.FLOOR_SAMPLES];
-        for (int i = 0; i < WingSituation.FLOOR_SAMPLES; i++) {
-            double d = (i + 1) * step;
-            int h = AirframeSupport.surfaceAtLoaded(this.unit.level(), Mth.floor(x + dir.x * d), Mth.floor(z + dir.z * d));
-            sit.floor[i] = h == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : h;
+        double turnRate = 0.0;
+        if (this.floorPrevDir != null && vh > 1.0E-3) {
+            double cross = this.floorPrevDir.x * dir.z - this.floorPrevDir.z * dir.x;
+            double dot = this.floorPrevDir.x * dir.x + this.floorPrevDir.z * dir.z;
+            turnRate = Math.atan2(cross, dot) * 20.0;
         }
+        this.floorPrevDir = dir;
+        java.util.function.DoubleBinaryOperator height = (hx, hz) -> {
+            int h = AirframeSupport.surfaceAtLoaded(this.unit.level(), Mth.floor(hx), Mth.floor(hz));
+            return h == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : h;
+        };
+        com.neoalive.tacz_sewv.wing.avoid.FloorSampler.fill(sit, x, z, dir.x, dir.z, vh * 20.0, turnRate, height);
+        // Rooftops all round, a sparse disc refreshed every 4 ticks (about 900 reads at 100 blocks).
+        if (now - this.localTopTick >= 4 || Double.isNaN(this.localTop)) {
+            this.localTop = com.neoalive.tacz_sewv.wing.avoid.FloorSampler.localTop(x, z,
+                    LOCAL_TOP_TURNS * runtime.turnRadius(), LOCAL_TOP_SPACING, height);
+            this.localTopTick = now;
+        }
+        sit.localTop = this.localTop;
         return sit;
     }
 

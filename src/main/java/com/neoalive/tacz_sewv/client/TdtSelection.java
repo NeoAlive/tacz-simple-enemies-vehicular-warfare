@@ -16,10 +16,15 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import net.nekoyuni.SimpleEnemyMod.client.gui.overlay.CommanderOverlayRenderer;
 import net.nekoyuni.SimpleEnemyMod.client.system.ClientGlowManager;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
+import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.support.SupportRole;
@@ -31,6 +36,7 @@ import com.neoalive.tacz_sewv.map.VehicleMarker;
  * The name predates the wheel: it was the Tactical Data Terminal's ribbon. Who an order reaches is
  * decided by {@link com.neoalive.tacz_sewv.client.radial.WheelScope}, not here.
  */
+@Mod.EventBusSubscriber(modid = TaczSewv.MODID, value = Dist.CLIENT)
 public final class TdtSelection {
 
     public static final double SCAN_RADIUS = 512.0;
@@ -90,6 +96,19 @@ public final class TdtSelection {
             if (e == null) return false;
             return !(e instanceof PmcUnitEntity pmc) || !pmc.isAlive() || !pmc.isOwnedBy(player);
         });
+    }
+
+    /**
+     * A selected unit that dies leaves the client about a second later, after which {@link #pruneSelection} can no
+     * longer tell it from a unit gone out of tracking range, so it stayed selected for good: the wheel kept counting
+     * it and every order went to it instead of the units still alive. Health is synced, so the entity leaving
+     * still says whether it died; one that only went out of range leaves alive and stays selected.
+     */
+    @SubscribeEvent
+    public static void onEntityLeave(EntityLeaveLevelEvent event) {
+        if (!event.getLevel().isClientSide()) return;
+        if (!(event.getEntity() instanceof PmcUnitEntity pmc) || !pmc.isDeadOrDying()) return;
+        if (SELECTED.remove(pmc.getId())) syncGlow();
     }
 
     public static void toggle(int id) {

@@ -893,10 +893,14 @@ public class DrivePlaneGoal extends Goal {
         if (!this.weapons.stickStarted()) freshStick(target, mark);
     }
 
+    /** Keeps the store draw independent of the sortie's geometry draws. */
+    private static final long STORE_SALT = 0x5DEECE66DL;
+
     /** A new stick and a fresh store pick for this pass. */
     private void freshStick(@Nullable LivingEntity target, @Nullable Vec3 mark) {
         if (target != null) {
-            this.weapons.beginRun(target, Math.hypot(target.getX() - this.vehicle.getX(), target.getZ() - this.vehicle.getZ()));
+            this.weapons.beginRun(target, Math.hypot(target.getX() - this.vehicle.getX(), target.getZ() - this.vehicle.getZ()),
+                    new java.util.SplittableRandom(this.sortie ^ STORE_SALT).nextDouble());
         } else if (mark != null) {
             this.weapons.beginRunMark(Math.hypot(mark.x - this.vehicle.getX(), mark.z - this.vehicle.getZ()));
         }

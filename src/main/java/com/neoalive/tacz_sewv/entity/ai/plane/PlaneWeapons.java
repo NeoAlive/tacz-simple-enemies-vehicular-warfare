@@ -199,7 +199,10 @@ public final class PlaneWeapons {
 
     /** The ordnance the last radio mission asked for. Re-read each tick; it is a standing order. */
     public void setMode(PlaneAttackMode mode) {
-        this.mode = mode == null ? PlaneAttackMode.AUTO : mode;
+        PlaneAttackMode next = mode == null ? PlaneAttackMode.AUTO : mode;
+        // A new order re-picks: a rack chosen under the old one would otherwise be kept.
+        if (next != this.mode) this.selected = null;
+        this.mode = next;
     }
 
     /** New attack run: fresh stick, and re-pick for what we are attacking and how far out it is. */
@@ -207,6 +210,37 @@ public final class PlaneWeapons {
         this.bombsDropped = 0;
         this.nextBombTick = Long.MIN_VALUE;
         select(target, range);
+    }
+
+    /**
+     * Wing pass: the ingress builds the room any store needs, so AUTO's range rule does not apply.
+     * The pass draws one kind among the loaded ones the target allows, so strafes, rockets and
+     * heavy stores alternate rather than the heaviest rack going first every time.
+     */
+    public void beginRun(LivingEntity target, double range, double draw) {
+        if (this.mode != PlaneAttackMode.AUTO) {
+            beginRun(target, range);
+            return;
+        }
+        this.bombsDropped = 0;
+        this.nextBombTick = Long.MIN_VALUE;
+        if (!this.scanned) scan();
+        int cap = targetTier(target);
+        List<Kind> kinds = new ArrayList<>();
+        for (Weapon w : this.weapons) {
+            if (w.kind().tier() <= cap && ready(w) && !kinds.contains(w.kind())) kinds.add(w.kind());
+        }
+        if (kinds.isEmpty()) {
+            select(target, range);
+            return;
+        }
+        Kind pick = kinds.get(Math.min(kinds.size() - 1, (int) (draw * kinds.size())));
+        for (Weapon w : this.weapons) {
+            if (w.kind() == pick && ready(w)) {
+                this.selected = w;
+                return;
+            }
+        }
     }
 
     /** Grid-mark run (radio POSITION): same stick reset, target-less selection (prefers bombs). */

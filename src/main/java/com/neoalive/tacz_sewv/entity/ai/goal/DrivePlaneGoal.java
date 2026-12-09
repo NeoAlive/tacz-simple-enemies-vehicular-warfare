@@ -935,7 +935,7 @@ public class DrivePlaneGoal extends Goal {
             }
             case ATTACK_DIVE -> {
                 this.weapons.arm();
-                if (target != null && runtime.fireWindow()) this.weapons.fire(target, this.weapons.aimPoint(target));
+                if (target != null) this.weapons.fire(target, this.weapons.aimPoint(target));
             }
             case ATTACK_LEVEL -> {
                 this.weapons.arm();

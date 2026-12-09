@@ -160,6 +160,9 @@ public final class PlaneWeapons {
         }
     }
 
+    /** Gun-line error and range inside which a cannon or rocket shot is steered onto the aim point. */
+    private static final double ASSIST_DEG = 12.0, ASSIST_RANGE = 160.0;
+
     private record Weapon(int slot, Kind kind, String name) {}
 
     private final VehicleEntity vehicle;
@@ -534,6 +537,14 @@ public final class PlaneWeapons {
         // thing in both places and both mean the barrel rather than the HUD pip.
         VehicleWeapons.FireGate gate = VehicleWeapons.tryAiFireAssistResult(
                 this.vehicle, this.unit, target, aimPoint, cone, false, gunLine());
+        if (gate == VehicleWeapons.FireGate.CONE && this.selected != null && this.selected.kind().leadsTarget()
+                && range <= ASSIST_RANGE && PlaneNav.gunErrorDeg(gunLine(), toAim) <= ASSIST_DEG) {
+            // Close enough: steer the round onto the aim point, as the legacy assist did.
+            VehicleWeapons.FireGate[] steered = {gate};
+            ShotSteer.run(this.vehicle, toAim, () -> steered[0] = VehicleWeapons.tryAiFireAssistResult(
+                    this.vehicle, this.unit, target, aimPoint, ASSIST_DEG, false, gunLine()));
+            gate = steered[0];
+        }
         if (gate == VehicleWeapons.FireGate.FIRED) {
             SewvDiag.plane("FIRED {} range={} cone={}", kindName(),
                     String.format("%.0f", range), String.format("%.1f", cone));

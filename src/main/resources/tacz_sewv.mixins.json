@@ -17,6 +17,7 @@
     "MixinUnitVoicelines",
     "MixinVehicleVoicelines",
     "MixinVehicleRadioQueue",
+    "MixinVehicleShotSteer",
     "MixinVehicleAiEngine",
     "MixinVehicleEasyDamage",
     "AccessorPacketIssueOrder",

@@ -13,10 +13,11 @@ import com.neoalive.tacz_sewv.heli.guidance.ModeSelector.Precedence;
  *       an attack run is active (it runs to completion; then break)     -> BREAK
  *       out of the engage bubble, not lined up, or the run is unsafe    -> INGRESS
  *       otherwise: mark -> ATTACK_MARK, bomb -> ATTACK_LEVEL, else      -> ATTACK_DIVE
+ *  f  wingman of an idle flight                           -> FORMATION    FREENAV
  *  2  a destination, far                                -> TRANSIT      ORDERED if under orders, else FREENAV
  *  3  a destination, near                               -> ORBIT        (about it)
- *  4  RU/US with nobody to answer to                    -> PATROL       FREENAV
- *  5                                                    -> ORBIT        (about the hold centre)
+ *  4                                                    -> ORBIT        (about the hold centre; RU/US
+ *                                                          used to PATROL here)
  * </pre>
  * Precedence classes are the helicopter's, so the two stacks rank orders the same way. "Far" has
  * hysteresis on the active procedure: a transit runs until it is within {@link #ARRIVE} orbit radii,
@@ -57,11 +58,11 @@ public final class WingModeSelector {
                     : s.levelDelivery ? WingProcedureId.ATTACK_LEVEL : WingProcedureId.ATTACK_DIVE;
             return new Choice(run, Precedence.ATTACK);
         }
+        if (s.formation) return new Choice(WingProcedureId.FORMATION, Precedence.FREENAV);
         if (s.hasDestination) {
             double threshold = (s.active == WingProcedureId.TRANSIT ? ARRIVE : DEPART) * s.orbitRadius;
             return new Choice(s.destDistance > threshold ? WingProcedureId.TRANSIT : WingProcedureId.ORBIT, nav);
         }
-        if (s.autonomous && !s.hasAnchor) return new Choice(WingProcedureId.PATROL, Precedence.FREENAV);
         return new Choice(WingProcedureId.ORBIT, nav);
     }
 }

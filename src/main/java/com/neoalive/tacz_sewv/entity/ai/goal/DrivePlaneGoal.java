@@ -624,6 +624,7 @@ public class DrivePlaneGoal extends Goal {
     public void stop() {
         if (this.vehicle != null) {
             WingFlight.detach(this.vehicle);
+            com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.remove(this.vehicle);
             AirframeSupport.releaseInputs(this.vehicle);
             AirframeSupport.clearDecoy(this.vehicle);
             this.airDrop.abort(this.vehicle.level().getGameTime());
@@ -875,7 +876,13 @@ public class DrivePlaneGoal extends Goal {
             this.sortie = this.unit.getRandom().nextLong();
         }
         WingSituation sit = buildSituation(runtime, now);
+        if (com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.forced(this.vehicle.level(), now)
+                && !(this.unit instanceof PmcUnitEntity)) {
+            target = null; // debug: /sewv debug flights holds RU/US planes in formation
+            mark = null;
+        }
         fillCombat(sit, runtime, target, mark);
+        fillFlight(sit, runtime, now);
         sampleLocalTop(sit, runtime, now);
         runtime.setGuidance(sit, WingModeSelector.select(sit));
         this.mode = planeModeOf(active, this.mode);
@@ -896,6 +903,11 @@ public class DrivePlaneGoal extends Goal {
 
     /** Fraction of the dive limit the line of sight may use at the roll-in. */
     private static final double DIVE_LOS_FRACTION = 0.85;
+    /** Weight of each tick's estimate in the smoothed leader acceleration. */
+    private static final double LEAD_ACCEL_SMOOTHING = 0.15;
+    private int flightLeadId = -1;
+    private Vec3 flightLeadV;
+    private Vec3 flightLeadA = Vec3.ZERO;
     /** Steepest line a run may start on: a jet pitches down only so far in the seconds a run lasts. */
     private static final double MAX_ROLL_IN_LOS = Math.toRadians(30.0);
 
@@ -955,6 +967,53 @@ public class DrivePlaneGoal extends Goal {
         }
     }
 
+    /**
+     * RU/US only: report this plane to the idle flights and, as a wingman, fly the slot off the
+     * leader; as a leader, orbit slow enough for the wingmen. A plane with a run to fly is not idle.
+     */
+    private void fillFlight(WingSituation sit, WingRuntime runtime, long now) {
+        var faction = com.neoalive.tacz_sewv.crew.CrewFacts.factionOfCrew(this.unit);
+        if (faction == null || faction == com.neoalive.tacz_sewv.crew.CrewFacts.Faction.PMC) return;
+        boolean idle = !sit.targetValid && !sit.underOrders;
+        com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.report(this.vehicle, idle, faction.ordinal(),
+                runtime.airframe().cruiseSpeed, now);
+        if (!idle) return;
+        var slot = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.of(this.vehicle, now);
+        if (slot == null) return;
+        if (slot.leads()) {
+            sit.speedCap = slot.speedCap();
+            return;
+        }
+        VehicleEntity lead = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.leader(this.vehicle.level(), slot);
+        if (lead == null) return;
+        Vec3 lv = lead.getDeltaMovement().scale(20.0);
+        // The leader's turn, smoothed: per-tick displacement differences are noisy.
+        if (lead.getId() == this.flightLeadId && this.flightLeadV != null) {
+            Vec3 raw = lv.subtract(this.flightLeadV).scale(20.0);
+            this.flightLeadA = this.flightLeadA.scale(1.0 - LEAD_ACCEL_SMOOTHING).add(raw.scale(LEAD_ACCEL_SMOOTHING));
+        } else {
+            this.flightLeadA = Vec3.ZERO;
+        }
+        this.flightLeadId = lead.getId();
+        this.flightLeadV = lv;
+        double lh = Math.hypot(lv.x, lv.z);
+        Vec3 heading = lh > 1.0 ? new Vec3(lv.x / lh, 0.0, lv.z / lh) : lead.getViewVector(1.0F).multiply(1.0, 0.0, 1.0).normalize();
+        double[] p = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.slotPoint(lead.getX(), lead.getY(), lead.getZ(),
+                heading.x, heading.z, slot.index(), slot.size(), slot.spacing());
+        sit.formation = true;
+        sit.slotX = p[0];
+        sit.slotY = p[1];
+        sit.slotZ = p[2];
+        sit.leadVx = lv.x;
+        sit.leadVy = lv.y;
+        sit.leadVz = lv.z;
+        sit.leadX = lead.getX();
+        sit.leadZ = lead.getZ();
+        sit.leadAx = this.flightLeadA.x;
+        sit.leadAz = this.flightLeadA.z;
+        sit.slotSpacing = slot.spacing();
+    }
+
     /** The combat half of the snapshot: target, delivery geometry, and the boresight-corrected aim. */
     private void fillCombat(WingSituation sit, WingRuntime runtime, @Nullable LivingEntity target, @Nullable Vec3 mark) {
         sit.minAttackClearance = MIN_ATTACK_CLEARANCE;
@@ -962,6 +1021,8 @@ public class DrivePlaneGoal extends Goal {
         sit.overflyMargin = OVERFLY_MARGIN;
         sit.entryAgl = ATTACK_ENTRY_AGL;
         if (target == null && mark == null) return;
+        // Nothing to shoot: no run, so the plane orbits (and flies with its flight) instead.
+        if (!this.weapons.hasUsable()) return;
         double tx = target != null ? target.getX() : mark.x;
         double ty = target != null ? target.getY() : mark.y;
         double tz = target != null ? target.getZ() : mark.z;

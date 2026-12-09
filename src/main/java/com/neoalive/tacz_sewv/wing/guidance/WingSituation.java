@@ -60,6 +60,12 @@ public final class WingSituation {
     public double orbitRadius = 80.0;
 
     public double healthFrac = 1.0;
+
+    /** A wingman in an idle flight: hold the slot, laid off the leader at its velocity. */
+    public boolean formation;
+    public double slotX, slotY, slotZ, leadX, leadZ, leadVx, leadVy, leadVz, leadAx, leadAz, slotSpacing = 20.0;
+    /** Idle speed cap (a flight leader slows so its wingmen have speed in hand); NaN = none. */
+    public double speedCap = Double.NaN;
     /** Ground height under the hull (unloaded: -infinity). */
     public double groundBelow = Double.NEGATIVE_INFINITY;
     /** Highest rooftop within about 1.5 turn radii, any direction (-infinity: not sampled). */

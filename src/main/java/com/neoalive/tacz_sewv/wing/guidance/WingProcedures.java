@@ -30,6 +30,7 @@ public final class WingProcedures {
             case ATTACK_LEVEL -> new AttackLevel(af, g, false);
             case ATTACK_MARK -> new AttackLevel(af, g, true);
             case BREAK -> new Break(af, g);
+            case FORMATION -> new Formation(af, g);
             default -> new Orbit(af, g);
         };
     }
@@ -272,11 +273,83 @@ public final class WingProcedures {
             double r = scale * sit.orbitRadius;
             double[] c = fenced(sit, sit.hasDestination ? sit.destX : sit.holdX, sit.hasDestination ? sit.destZ : sit.holdZ,
                     r, new double[2]);
-            return circle(t, s, c[0], c[1], r, WingProcedures.altitude(s, sit), af.cruiseSpeed, sit.clockwise);
+            double speed = Double.isNaN(sit.speedCap) ? af.cruiseSpeed : Math.min(af.cruiseSpeed, sit.speedCap);
+            return circle(t, s, c[0], c[1], r, WingProcedures.altitude(s, sit), speed, sit.clockwise);
         }
 
         @Override
         public boolean isComplete(WingState s, WingSituation sit, double t) {
+            return false;
+        }
+    }
+
+    /**
+     * Wingman of an idle flight. The slot rides the leader's track: a line when it flies straight,
+     * its own circle about the leader's turn centre when it turns. The wingman flies that path with
+     * the reference abeam (as the orbit does) and closes the gap to the slot with speed. A pursuit
+     * of the slot swung wide and never caught up; a tangent line through the slot left it on the
+     * leader's circle. Never completes.
+     */
+    static final class Formation implements WingProcedure {
+
+        /** Along-track gain, 1/s, and the turn radius past which the leader counts as flying straight. */
+        private static final double CLOSURE = 0.25, STRAIGHT = 5000.0;
+        private final WingAirframe af;
+        private final double slow;
+
+        Formation(WingAirframe af, double g) {
+            this.af = af;
+            this.slow = 1.3 * AeroModel.stallSpeed(af, g, WingAirframe.RHO0, 0.0);
+        }
+
+        @Override
+        public WingProcedureId id() {
+            return WingProcedureId.FORMATION;
+        }
+
+        @Override
+        public boolean canBegin(WingState s, WingSituation sit) {
+            return sit.formation;
+        }
+
+        @Override
+        public void begin(WingState s, WingSituation sit, double t) {}
+
+        @Override
+        public WingReference refAt(double t, WingState s, WingSituation sit) {
+            double lh = StrictMath.sqrt(sit.leadVx * sit.leadVx + sit.leadVz * sit.leadVz);
+            if (lh < 1.0) return toward(t, s, sit.slotX, sit.slotZ, sit.slotY, af.cruiseSpeed);
+            double ux = sit.leadVx / lh, uz = sit.leadVz / lh;
+            double fast = 0.95 * af.vMax;
+            double a = StrictMath.sqrt(sit.leadAx * sit.leadAx + sit.leadAz * sit.leadAz);
+            double rLead = a > 1.0E-3 ? lh * lh / a : Double.POSITIVE_INFINITY;
+            if (rLead > STRAIGHT) {
+                // Straight: the line through the slot along the leader's track, the reference point
+                // abeam the aircraft so speed alone closes the gap along it.
+                double along = (sit.slotX - s.p.x) * ux + (sit.slotZ - s.p.z) * uz;
+                double speed = Math.max(slow, Math.min(fast, lh + CLOSURE * along));
+                return WingReference.flypath(t, new Vector3d(sit.slotX - ux * along, sit.slotY, sit.slotZ - uz * along),
+                        new Vector3d(ux * speed, sit.leadVy, uz * speed), new Vector3d());
+            }
+            // Turning: the slot rides its own circle about the leader's turn centre. Fly that circle
+            // (reference abeam, as the orbit does) and close the arc to the slot with speed.
+            double cx = sit.leadX + sit.leadAx / a * rLead, cz = sit.leadZ + sit.leadAz / a * rLead;
+            double rSlot = Math.max(1.0, StrictMath.hypot(sit.slotX - cx, sit.slotZ - cz));
+            double sense = Math.signum(sit.leadVx * sit.leadAz - sit.leadVz * sit.leadAx);
+            double phiA = StrictMath.atan2(s.p.z - cz, s.p.x - cx), phiS = StrictMath.atan2(sit.slotZ - cz, sit.slotX - cx);
+            double arc = rSlot * sense * StrictMath.IEEEremainder(phiS - phiA, 2.0 * Math.PI);
+            double speed = Math.max(slow, Math.min(fast, lh * rSlot / rLead + CLOSURE * arc));
+            double c = StrictMath.cos(phiA), sn = StrictMath.sin(phiA), pull = speed * speed / rSlot;
+            return WingReference.flypath(t, new Vector3d(cx + rSlot * c, sit.slotY, cz + rSlot * sn),
+                    new Vector3d(-sense * sn * speed, sit.leadVy, sense * c * speed), new Vector3d(-c * pull, 0.0, -sn * pull));
+        }
+
+        public boolean isComplete(WingState s, WingSituation sit, double t) {
+            return !sit.formation;
+        }
+
+        @Override
+        public boolean fireWindow(WingState s, WingSituation sit) {
             return false;
         }
     }

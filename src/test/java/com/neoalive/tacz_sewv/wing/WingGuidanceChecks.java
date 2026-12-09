@@ -41,7 +41,10 @@ final class WingGuidanceChecks {
         WingSituation s = sit(500.0);
         assert WingModeSelector.select(s).id() == WingProcedureId.ORBIT : "G1: default is ORBIT";
         s.autonomous = true;
-        assert WingModeSelector.select(s).id() == WingProcedureId.PATROL : "G1: autonomous with no anchor patrols";
+        assert WingModeSelector.select(s).id() == WingProcedureId.ORBIT : "G1: autonomous with no anchor orbits";
+        s.formation = true;
+        assert WingModeSelector.select(s).id() == WingProcedureId.FORMATION : "G1: a wingman holds its slot";
+        s.formation = false;
         s.hasAnchor = true;
         assert WingModeSelector.select(s).id() == WingProcedureId.ORBIT : "G1: an anchor is held, not patrolled";
         s.leash = WingSituation.Leash.RETURN;
@@ -168,7 +171,7 @@ final class WingGuidanceChecks {
         assert worst > 3.0 : "G6: " + af.name + " cleared the ridge by only " + worst + " m";
     }
 
-    /** G6b: patrol stays around its centre and is reproducible run to run. */
+    /** G6b: the idle orbit stays around its centre and is reproducible run to run. */
     private static void patrol(WingAirframe af) {
         Vector3d endA = patrolRun(af), endB = patrolRun(af);
         assert endA.equals(endB) : "G6: patrol must be deterministic";
@@ -184,8 +187,8 @@ final class WingGuidanceChecks {
             sim.fly(s, null);
             far = Math.max(far, Math.hypot(sim.core.s.p.x, sim.core.s.p.z));
         }
-        assert sim.core.stack.activeId() == WingProcedureId.PATROL : "G6: should be patrolling";
-        assert far < 6.0 * r : "G6: patrol wandered " + far + " m (r=" + r + ")";
+        assert sim.core.stack.activeId() == WingProcedureId.ORBIT : "G6: should be orbiting";
+        assert far < 6.0 * r : "G6: idle orbit wandered " + far + " m (r=" + r + ")";
         return new Vector3d(sim.core.s.p);
     }
 }

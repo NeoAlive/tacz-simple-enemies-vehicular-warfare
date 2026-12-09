@@ -41,6 +41,7 @@ public final class PlaneGuidanceSelfCheck {
         checkModes();
         checkDubins();
         checkHoldRadius();
+        checkFlights();
 
         System.out.println("plane guidance self-check: OK");
     }
@@ -795,5 +796,40 @@ public final class PlaneGuidanceSelfCheck {
             assert joinPos.distanceTo(segs.get(i + 1).pointAt(0.0)) < 1.0E-6
                     : label + ": segment " + i + " join position mismatch";
         }
+    }
+
+    /** Idle flights: size cap, sides apart, speed band, stickiness, succession, and the slot geometry. */
+    private static void checkFlights() {
+        java.util.function.IntFunction<PlaneFlights.Member> jet = id -> new PlaneFlights.Member(id, id * 10.0, 0.0, 0, 50.0, 4.0);
+        List<PlaneFlights.Member> six = new java.util.ArrayList<>();
+        for (int id = 1; id <= 6; id++) six.add(jet.apply(id));
+        var a = PlaneFlights.cluster(six, java.util.Map.of());
+        assert a.size() == 6 : "flights: six jets are all placed";
+        assert a.get(1).leads() && a.get(1).size() == PlaneFlights.MAX_SIZE : "flights: the lowest id leads a full flight";
+        assert a.get(5).leaderId() == 5 && a.get(6).leaderId() == 5 : "flights: the rest form a second flight";
+        assert PlaneFlights.cluster(six, a).equals(a) : "flights: a rebuild on the same picture changes nothing";
+
+        var split = PlaneFlights.cluster(List.of(jet.apply(1), new PlaneFlights.Member(2, 10.0, 0.0, 1, 50.0, 4.0)), java.util.Map.of());
+        assert split.isEmpty() : "flights: RU and US never share a flight";
+        var slowFast = PlaneFlights.cluster(List.of(jet.apply(1), new PlaneFlights.Member(2, 10.0, 0.0, 0, 30.0, 4.0)), java.util.Map.of());
+        assert slowFast.isEmpty() : "flights: a slow airframe does not fly with a fast one";
+        var far = PlaneFlights.cluster(List.of(jet.apply(1), new PlaneFlights.Member(2, 900.0, 0.0, 0, 50.0, 4.0)), java.util.Map.of());
+        assert far.isEmpty() : "flights: too far apart to join";
+
+        // Stickiness: a newcomer with a lower id joins as a wingman, it does not take the lead.
+        var pair = PlaneFlights.cluster(List.of(jet.apply(5), jet.apply(6)), java.util.Map.of());
+        var joined = PlaneFlights.cluster(List.of(jet.apply(2), jet.apply(5), jet.apply(6)), pair);
+        assert joined.get(5).leads() && joined.get(6).index() == 1 && joined.get(2).index() == 2
+                : "flights: a joiner fills the next slot, nobody reshuffles";
+        // Succession: the leader drops out, the rest re-form under the lowest id.
+        var after = PlaneFlights.cluster(List.of(jet.apply(2), jet.apply(6)), joined);
+        assert after.get(2).leads() && after.get(6).leaderId() == 2 : "flights: the lowest id takes over";
+
+        // Geometry: a two ship's wingman sits behind and to the right; a vic's are either side.
+        double[] e = PlaneFlights.slotPoint(0.0, 100.0, 0.0, 0.0, 1.0, 1, 2, 20.0);
+        assert e[2] < 0.0 && e[0] < 0.0 && e[1] > 100.0 : "flights: echelon right is behind, to the right (-x facing +z), stepped up";
+        double[] l = PlaneFlights.slotPoint(0.0, 100.0, 0.0, 0.0, 1.0, 1, 3, 20.0);
+        double[] r = PlaneFlights.slotPoint(0.0, 100.0, 0.0, 0.0, 1.0, 2, 3, 20.0);
+        assert Math.signum(l[0]) == -Math.signum(r[0]) && l[2] < 0.0 && r[2] < 0.0 : "flights: a vic has a wingman either side";
     }
 }

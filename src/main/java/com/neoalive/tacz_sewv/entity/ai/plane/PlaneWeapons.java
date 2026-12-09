@@ -161,7 +161,7 @@ public final class PlaneWeapons {
     }
 
     /** Gun-line error and range inside which a shot is steered onto the aim point. */
-    private static final double ASSIST_DEG = 20.0, ASSIST_RANGE = 160.0;
+    private static final double ASSIST_DEG = 20.0, ASSIST_RANGE = 250.0;
     private static final double MISSILE_ASSIST_DEG = 45.0, MISSILE_ASSIST_RANGE = 300.0;
 
     /** How far off the barrel a shot may be steered at this range; 0 for a bomb, which is aimed by release. */
@@ -291,6 +291,15 @@ public final class PlaneWeapons {
     @Nullable
     public Kind selectedKind() {
         return this.selected == null ? null : this.selected.kind();
+    }
+
+    /** Anything aboard that can fire now. A plane with nothing usable has no run to fly. */
+    public boolean hasUsable() {
+        if (!this.scanned) scan();
+        for (Weapon w : this.weapons) {
+            if (ready(w)) return true;
+        }
+        return false;
     }
 
     /** At least one bomb of this stick is away. */

@@ -191,6 +191,12 @@ public class SewvCommand {
                                 .executes(ctx -> debugPressure(ctx.getSource())))
                         .then(Commands.literal("gunnery")
                                 .executes(ctx -> debugGunnery(ctx.getSource())))
+                        .then(Commands.literal("flights")
+                                .executes(ctx -> debugFlights(ctx.getSource(), 60))
+                                .then(Commands.literal("off").executes(ctx -> debugFlights(ctx.getSource(), 0)))
+                                .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 3600))
+                                        .executes(ctx -> debugFlights(ctx.getSource(),
+                                                IntegerArgumentType.getInteger(ctx, "seconds")))))
                         .then(Commands.literal("artillery")
                                 .executes(ctx -> debugArtillery(ctx.getSource())))
                         .then(Commands.literal("StartConfigFix")
@@ -1004,6 +1010,19 @@ public class SewvCommand {
 
     private static int debugPressure(CommandSourceStack source) {
         for (String line : com.neoalive.tacz_sewv.debug.PressureProbe.report(source.getLevel(), source.getPosition())) {
+            source.sendSuccess(() -> Component.literal(line), false);
+        }
+        return 1;
+    }
+
+    /** Holds RU/US planes idle for {@code seconds} so they form flights now; 0 releases them. */
+    private static int debugFlights(CommandSourceStack source, int seconds) {
+        var level = source.getLevel();
+        long now = level.getGameTime();
+        com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.force(level, seconds > 0 ? now + seconds * 20L : Long.MIN_VALUE);
+        source.sendSuccess(() -> Component.literal(seconds > 0
+                ? "RU/US planes held in formation for " + seconds + " s" : "Formation hold released"), false);
+        for (String line : com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.summary(level)) {
             source.sendSuccess(() -> Component.literal(line), false);
         }
         return 1;

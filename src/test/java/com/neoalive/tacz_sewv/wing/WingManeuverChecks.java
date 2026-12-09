@@ -39,6 +39,60 @@ final class WingManeuverChecks {
             fence(af);
             towers(af);
         }
+        formation(WingSim.table().classes().get("fighter_jet"));
+        formation(WingSim.table().classes().get("attack_jet"));
+    }
+
+    /**
+     * K12: a wingman holds the left slot of a vic behind a leader orbiting at the flight's speed
+     * cap: settled inside half a spacing most of the time, and never closer to the leader than
+     * 0.4 of a spacing.
+     */
+    private static void formation(WingAirframe af) {
+        double spacing = 20.0, y0 = 120.0;
+        double r = 1.2 * WingProcedures.orbitRadius(af, WingSim.G);
+        double vl = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.LEADER_SPEED * af.cruiseSpeed;
+        double rate = vl / r;
+        CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, r + 30.0, y0, -150.0);
+        sim.core.s.v.set(0.0, 0.0, af.cruiseSpeed);
+        sim.core.s.q.set(McPose.toQuat(0.0, 0.0, 0.0));
+        WingSituation s = new WingSituation();
+        s.groundBelow = 0.0;
+        s.cruiseY = y0;
+        s.formation = true;
+        s.slotSpacing = spacing;
+        int samples = 0, held = 0;
+        double minSep = Double.POSITIVE_INFINITY, worst = 0.0;
+        for (int i = 0; i < 60 * 20; i++) {
+            double th = rate * sim.t();
+            double lx = r * StrictMath.cos(th), lz = r * StrictMath.sin(th);
+            double hx = -StrictMath.sin(th), hz = StrictMath.cos(th);
+            double[] p = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.slotPoint(lx, y0, lz, hx, hz, 1, 3, spacing);
+            s.slotX = p[0];
+            s.slotY = p[1];
+            s.slotZ = p[2];
+            s.leadVx = hx * vl;
+            s.leadVy = 0.0;
+            s.leadVz = hz * vl;
+            s.leadX = lx;
+            s.leadZ = lz;
+            s.leadAx = -vl * rate * StrictMath.cos(th);
+            s.leadAz = -vl * rate * StrictMath.sin(th);
+            sim.fly(s, null);
+            assert sim.core.stack.activeId() == WingProcedureId.FORMATION : "K12: wingman left its slot procedure";
+            Vector3d q = sim.core.s.p;
+            if (sim.t() > 20.0) {
+                double e = Math.sqrt((q.x - p[0]) * (q.x - p[0]) + (q.y - p[1]) * (q.y - p[1]) + (q.z - p[2]) * (q.z - p[2]));
+                worst = Math.max(worst, e);
+                samples++;
+                if (e <= 0.5 * spacing) held++;
+            }
+            minSep = Math.min(minSep, Math.sqrt((q.x - lx) * (q.x - lx) + (q.y - y0) * (q.y - y0) + (q.z - lz) * (q.z - lz)));
+        }
+        double frac = held / (double) samples;
+        System.out.printf("K12 %s formation: held %.0f%% worst=%.1f m minSep=%.1f m%n", af.name, 100.0 * frac, worst, minSep);
+        assert frac >= 0.8 : "K12: " + af.name + " held its slot only " + frac;
+        assert minSep >= 0.4 * spacing : "K12: " + af.name + " came within " + minSep + " m of its leader";
     }
 
     private static final double LIMIT = 200.0;

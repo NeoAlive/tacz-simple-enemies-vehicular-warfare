@@ -123,6 +123,7 @@ public final class CommandCoordinator {
         MarchRegistry.clear();
         IdleMarches.clear();
         SEATED_DRIVERS.clear();
+        com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.clear();
         COHESIVE_LINES.clear();
         HeliFollowSlots.clear();
     }

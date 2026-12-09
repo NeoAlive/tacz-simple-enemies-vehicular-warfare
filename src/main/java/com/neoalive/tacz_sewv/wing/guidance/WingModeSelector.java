@@ -60,7 +60,10 @@ public final class WingModeSelector {
         }
         if (s.formation) return new Choice(WingProcedureId.FORMATION, Precedence.FREENAV);
         if (s.hasDestination) {
-            double threshold = (s.active == WingProcedureId.TRANSIT ? ARRIVE : DEPART) * s.orbitRadius;
+            // A flight orbits wider than the airframe would: measured against its own circle, a leader
+            // on it read as departed and flew transit legs.
+            double orbitR = Double.isNaN(s.orbitMin) ? s.orbitRadius : Math.max(s.orbitRadius, s.orbitMin);
+            double threshold = (s.active == WingProcedureId.TRANSIT ? ARRIVE : DEPART) * orbitR;
             return new Choice(s.destDistance > threshold ? WingProcedureId.TRANSIT : WingProcedureId.ORBIT, nav);
         }
         return new Choice(WingProcedureId.ORBIT, nav);

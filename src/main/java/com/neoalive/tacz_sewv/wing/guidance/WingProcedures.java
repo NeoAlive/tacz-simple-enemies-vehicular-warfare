@@ -251,8 +251,11 @@ public final class WingProcedures {
     /** Circle the destination when there is one, else the hold centre, at a size drawn per sortie. Never completes. */
     static final class Orbit implements WingProcedure {
 
+        /** The centre moves only once the point it circles has drifted this share of the radius. */
+        private static final double RELATCH = 0.5;
         private final WingAirframe af;
         private double scale = 1.0;
+        private double cx = Double.NaN, cz = Double.NaN;
 
         Orbit(WingAirframe af, double g) {
             this.af = af;
@@ -266,6 +269,7 @@ public final class WingProcedures {
         @Override
         public void begin(WingState s, WingSituation sit, double t) {
             scale = 0.9 + 0.6 * draw(sit, 30);
+            cx = cz = Double.NaN;
         }
 
         @Override
@@ -275,8 +279,14 @@ public final class WingProcedures {
             if (!Double.isNaN(sit.orbitMin)) {
                 r = Math.max(r, sit.hasFence ? Math.min(sit.orbitMin, sit.fenceR - 2.0 * FENCE_INSET) : sit.orbitMin);
             }
-            double[] c = fenced(sit, sit.hasDestination ? sit.destX : sit.holdX, sit.hasDestination ? sit.destZ : sit.holdZ,
-                    r, new double[2]);
+            // Latched: a centre that follows a moving ally every tick never lets the circle settle,
+            // and a flight's wingmen chase every change of it.
+            double px = sit.hasDestination ? sit.destX : sit.holdX, pz = sit.hasDestination ? sit.destZ : sit.holdZ;
+            if (Double.isNaN(cx) || StrictMath.hypot(px - cx, pz - cz) > RELATCH * r) {
+                cx = px;
+                cz = pz;
+            }
+            double[] c = fenced(sit, cx, cz, r, new double[2]);
             double speed = Double.isNaN(sit.speedCap) ? af.cruiseSpeed : Math.min(af.cruiseSpeed, sit.speedCap);
             return circle(t, s, c[0], c[1], r, WingProcedures.altitude(s, sit), speed, sit.clockwise);
         }

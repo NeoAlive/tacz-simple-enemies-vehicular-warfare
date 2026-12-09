@@ -113,7 +113,8 @@ public final class RadialInputStateSelfCheck {
         OrderScales.Scale alt = OrderScales.Scale.ALTITUDE;
         assert OrderScales.get(alt) >= alt.min && OrderScales.get(alt) <= alt.max : "initial in range";
         assert OrderScales.forPipeline("quick_takeoff") == alt : "takeoff carries altitude";
-        assert OrderScales.forPipeline("quick_hold") == null : "plain orders carry none";
+        assert OrderScales.forPipeline("quick_hold") == OrderScales.Scale.HOLD_POSITION : "hold is timed";
+        assert OrderScales.forPipeline("quick_follow") == null : "plain orders carry none";
         OrderScales.Scale hold = OrderScales.Scale.HOLD;
         assert OrderScales.forPipeline("quick_cover_hold") == hold : "cover and hold carries a hold time";
         assert OrderScales.get(hold) == 0 : "hold defaults to forever";

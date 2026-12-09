@@ -1055,11 +1055,13 @@ public class DrivePlaneGoal extends Goal {
         // A new bomb from the leader is the cue: a fresh stick, dropped while that bomb is recent. A
         // flag for "the leader's stick has started" stayed set long after the pass, and a wingman
         // joining later dropped on it with no leader bomb in front of it.
-        if (ls.lastBomb() > this.leadBombSeen && now - ls.lastBomb() <= CUE_TICKS) {
+        // Long.MIN_VALUE is "no bomb yet": now minus it overflows negative and read as a fresh cue.
+        boolean recent = ls.lastBomb() != Long.MIN_VALUE && now - ls.lastBomb() <= CUE_TICKS;
+        if (recent && ls.lastBomb() > this.leadBombSeen) {
             this.weapons.beginStick();
             this.leadBombSeen = ls.lastBomb();
         }
-        this.cueOpen = now - ls.lastBomb() <= CUE_TICKS;
+        this.cueOpen = recent;
         Vec3 lv = lead.getDeltaMovement().scale(20.0);
         // The leader's turn, smoothed: per-tick displacement differences are noisy.
         if (lead.getId() == this.flightLeadId && this.flightLeadV != null) {

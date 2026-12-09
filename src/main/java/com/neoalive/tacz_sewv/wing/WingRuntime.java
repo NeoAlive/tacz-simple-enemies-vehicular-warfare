@@ -11,6 +11,7 @@ import com.neoalive.tacz_sewv.heli.IFlightDynamics;
 import com.neoalive.tacz_sewv.heli.WorldObstacleField;
 import com.neoalive.tacz_sewv.wing.control.WingCore;
 import com.neoalive.tacz_sewv.wing.data.WingAirframes;
+import com.neoalive.tacz_sewv.wing.guidance.FormationAssist;
 import com.neoalive.tacz_sewv.wing.guidance.WingModeSelector;
 import com.neoalive.tacz_sewv.wing.guidance.WingProcedureId;
 import com.neoalive.tacz_sewv.wing.guidance.WingProcedureStack;
@@ -141,6 +142,7 @@ public final class WingRuntime {
             reseat(hull);
             core.stack.switchTo(WingProcedureId.SAFETY_HOLD, s, guidance, t0, gt);
         }
+        if (core.stack.activeId() == WingProcedureId.FORMATION) FormationAssist.apply(s, guidance);
         publish(hull, fuel0, gt);
         if (gt % 20 == 0 && SewvDiag.planeVerbose()) telemetry(hull);
         return IFlightDynamics.FLYING;

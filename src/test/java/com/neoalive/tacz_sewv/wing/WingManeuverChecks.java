@@ -39,6 +39,7 @@ final class WingManeuverChecks {
             fence(af);
             towers(af);
         }
+        formationAssist();
         for (int slot = 1; slot <= 3; slot++) {
             formation(WingSim.table().classes().get("fighter_jet"), slot);
             formation(WingSim.table().classes().get("attack_jet"), slot);
@@ -51,6 +52,25 @@ final class WingManeuverChecks {
      * flight's speed): settled inside half a spacing most of the time, never within 0.4 of a spacing
      * of the leader.
      */
+    /** K12b: the station-keeping assist moves a near wingman part way in, and leaves far and low ones alone. */
+    private static void formationAssist() {
+        WingSituation s = new WingSituation();
+        s.formation = true;
+        s.slotSpacing = 20.0;
+        s.slotX = 10.0;
+        s.slotY = 100.0;
+        s.groundBelow = 0.0;
+        com.neoalive.tacz_sewv.wing.physics.WingState w = new com.neoalive.tacz_sewv.wing.physics.WingState();
+        w.p.set(0.0, 100.0, 0.0);
+        double moved = com.neoalive.tacz_sewv.wing.guidance.FormationAssist.apply(w, s);
+        assert moved > 0.0 && moved <= 0.75 && w.p.x > 0.0 && w.p.x < 10.0 : "K12b: a near wingman is moved part way to its slot";
+        w.p.set(-200.0, 100.0, 0.0);
+        assert com.neoalive.tacz_sewv.wing.guidance.FormationAssist.apply(w, s) == 0.0 : "K12b: a far wingman is left to the guidance";
+        s.groundBelow = 95.0;
+        w.p.set(0.0, 100.0, 0.0);
+        assert com.neoalive.tacz_sewv.wing.guidance.FormationAssist.apply(w, s) == 0.0 : "K12b: never moved near the ground";
+    }
+
     private static void formation(WingAirframe af, int index) {
         double spacing = 20.0, y0 = 120.0;
         double r = Math.max(WingProcedures.orbitRadius(af, WingSim.G),

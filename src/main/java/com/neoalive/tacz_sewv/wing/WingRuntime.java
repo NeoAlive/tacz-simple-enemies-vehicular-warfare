@@ -19,6 +19,7 @@ import com.neoalive.tacz_sewv.wing.guidance.WingProcedures;
 import com.neoalive.tacz_sewv.wing.guidance.WingSituation;
 import com.neoalive.tacz_sewv.wing.physics.WingAirframe;
 import com.neoalive.tacz_sewv.wing.physics.WingEnv;
+import com.neoalive.tacz_sewv.wing.physics.WingGear;
 import com.neoalive.tacz_sewv.wing.physics.WingPhysics;
 import com.neoalive.tacz_sewv.wing.physics.WingState;
 
@@ -110,11 +111,7 @@ public final class WingRuntime {
         long gt = hull.level().getGameTime();
         double t0 = gt / 20.0;
         if (!seated) seatFull(hull);
-        else if (bridge.reconcile(hull, s.p, s.v)) reseat(hull);
-        if (hull.onGround()) { // touchdown belongs to SBW; the goal detaches us on its next tick
-            bridge.parked(hull);
-            return IFlightDynamics.NONE;
-        }
+        else if (bridge.reconcile(hull, s.p, s.v, s.onGround())) reseat(hull);
 
         double fuel0 = hull.getEnergy();
         s.fuel = fuel0;
@@ -132,7 +129,9 @@ public final class WingRuntime {
             core.guide(requested, guidance, t0, gt);
         }
 
-        WingEnv env = new WingEnv(g, WingAirframe.RHO0, new Vector3d(), WorldObstacleField.groundUnder(hull), false);
+        WingEnv env = new WingEnv(g, WingAirframe.RHO0, new Vector3d(), WorldObstacleField.groundUnder(hull),
+                s.onGround());
+        int touchdowns = s.touchdowns;
         Vector3d p0 = new Vector3d(s.p);
         core.fly(env, guidance, gt);
         if (!finite()) {
@@ -143,9 +142,32 @@ public final class WingRuntime {
             core.stack.switchTo(WingProcedureId.SAFETY_HOLD, s, guidance, t0, gt);
         }
         if (core.stack.activeId() == WingProcedureId.FORMATION) FormationAssist.apply(s, guidance);
+        if (s.touchdowns != touchdowns) judgeTouchdown(hull);
         publish(hull, fuel0, gt);
         if (gt % 20 == 0 && SewvDiag.planeVerbose()) telemetry(hull);
         return IFlightDynamics.FLYING;
+    }
+
+    /** Fraction of max health a touchdown at twice the class's sink limit costs. */
+    private static final double HARD_LANDING_DAMAGE = 0.15;
+
+    /**
+     * A first contact this tick. SBW's own strike already answers a gear that is not locked and a
+     * roll or pitch past its limits (the contact reaches its {@code move()} as a vertical
+     * collision); what it never sees is sink rate, so only that is charged here.
+     */
+    private void judgeTouchdown(VehicleEntity hull) {
+        WingGear.Verdict verdict = WingGear.judge(af, s);
+        boolean sbwStrikes = s.tdGear < 0.85 || Math.abs(s.tdRoll) > Math.toRadians(20.0)
+                || Math.abs(s.tdPitch) > Math.toRadians(30.0);
+        if (SewvDiag.planeVerbose()) {
+            LOGGER.info(String.format(java.util.Locale.ROOT, "[sewv wing] #%d touchdown %s sink=%.1f pitch=%.1f roll=%.1f gear=%.2f",
+                    hull.getId(), verdict, s.tdSink, Math.toDegrees(s.tdPitch), Math.toDegrees(s.tdRoll), s.tdGear));
+        }
+        if (verdict != WingGear.Verdict.HARD || sbwStrikes) return;
+        double excess = (s.tdSink - af.maxSink) / af.maxSink;
+        float damage = (float) (hull.getMaxHealth() * Math.min(1.0, HARD_LANDING_DAMAGE * Math.max(0.3, excess)));
+        hull.hurt(hull.damageSources().fall(), damage);
     }
 
     /** First contact: the entity's pose, SBW's power and gear become our state. */

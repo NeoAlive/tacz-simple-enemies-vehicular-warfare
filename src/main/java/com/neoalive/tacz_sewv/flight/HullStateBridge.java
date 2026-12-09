@@ -62,6 +62,16 @@ public final class HullStateBridge {
      * calls {@link #reseat} and resets whatever memory it keeps).
      */
     public boolean reconcile(VehicleEntity hull, Vector3d p, Vector3d v) {
+        return reconcile(hull, p, v, false);
+    }
+
+    /**
+     * As above; {@code onWheels} keeps our own height and vertical speed. The wheels stand a few
+     * centimetres into the ground (spring deflection) and the entity stops on its surface, so taking
+     * the entity's y would unload the springs every tick and weaken every friction force.
+     */
+    public boolean reconcile(VehicleEntity hull, Vector3d p, Vector3d v, boolean onWheels) {
+        double keepY = p.y, keepVy = v.y;
         if (lastDm != null && lastDm.lengthSquared() <= VANILLA_MIN_MOVE_SQR
                 && pubFrom.equals(hull.getX(), hull.getY(), hull.getZ())) {
             p.set(predicted); // vanilla dropped a sub-threshold move: keep the residual
@@ -82,6 +92,10 @@ public final class HullStateBridge {
             return true;
         }
         p.set(hull.getX(), hull.getY(), hull.getZ());
+        if (onWheels) {
+            p.y = keepY;
+            v.y = keepVy;
+        }
         return false;
     }
 

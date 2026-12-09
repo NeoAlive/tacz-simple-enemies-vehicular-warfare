@@ -53,6 +53,8 @@ public final class PlaneTerrain {
 
     /** Steps the dive integrator takes along the run before it trusts the geometry. */
     private static final int DIVE_SAMPLES = 12;
+    /** Share of the run the static check covers: the descent, not the pull-out. */
+    private static final double PULLOUT_SHARE = 0.75;
 
     /** Heading buckets for the whisker cache (~5°), matching the corridor quantiser. */
     private static final double WHISKER_HEADING_BUCKET_DEG = 5.0;
@@ -220,6 +222,10 @@ public final class PlaneTerrain {
         double step = runLength / DIVE_SAMPLES;
         for (int i = 1; i <= DIVE_SAMPLES; i++) {
             double d = step * i;
+            // The last stretch is the pull-out, which the run ends on dynamically against the
+            // corridor ahead. Judged statically, a floor of ground plus 24 needing 24 of air failed
+            // over any tree near the target, and a flight leader circled in ingress for good.
+            if (d > PULLOUT_SHARE * runLength) break;
             double y = diveAltitudeAt(oy, endY, runLength, d);
             int surface = AirframeSupport.surfaceAtLoaded(level,
                     Mth.floor(ox + dir.x * d), Mth.floor(oz + dir.z * d));

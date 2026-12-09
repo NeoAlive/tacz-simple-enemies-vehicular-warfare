@@ -1,8 +1,10 @@
 package com.neoalive.tacz_sewv.debug;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -10,22 +12,31 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.network.PacketDistributor;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
+import com.neoalive.tacz_sewv.bridge.IFormationMember;
+import com.neoalive.tacz_sewv.config.SewvConfig;
+import com.neoalive.tacz_sewv.entity.ai.formation.GroundSnap;
 import com.neoalive.tacz_sewv.entity.ai.sensor.CombatantIndex;
+import com.neoalive.tacz_sewv.entity.ai.support.AutoFormation;
+import com.neoalive.tacz_sewv.entity.ai.support.VehicleFormation;
 import com.neoalive.tacz_sewv.fob.FobInstance;
 import com.neoalive.tacz_sewv.fob.FobManager;
 import com.neoalive.tacz_sewv.fob.FobSupport;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketWireDebugState;
+import com.neoalive.tacz_sewv.util.LoadedTerrain;
 
 /**
- * OP/creative subscribers for the in-world wireframe overlay. Heartbeats FOB XZ rects and
- * CombatantIndex points; nothing is sent when the set is empty.
+ * OP/creative subscribers for the in-world wireframe overlay. Heartbeats FOB XZ rects,
+ * CombatantIndex points and formation slots (live ones, and each auto formation's last ground
+ * probe); nothing is sent when the set is empty.
  */
 public final class WireDebugServer {
 
@@ -33,6 +44,7 @@ public final class WireDebugServer {
     private static final double FOB_RADIUS = 256.0;
     private static final double COMBATANT_RADIUS = 96.0;
     private static final int MAX_COMBATANTS = 128;
+    private static final double FORMATION_RADIUS = 96.0;
 
     private static final Set<UUID> SUBSCRIBERS = new HashSet<>();
 
@@ -118,7 +130,67 @@ public final class WireDebugServer {
                 combatants.add(new PacketWireDebugState.Combatant(hit.get(i)));
             }
         }
-        return PacketWireDebugState.data(fobs, combatants);
+        return PacketWireDebugState.data(fobs, combatants, formations(player, level));
+    }
+
+    private static List<PacketWireDebugState.Formation> formations(ServerPlayer player, ServerLevel level) {
+        List<PacketWireDebugState.Formation> out = new ArrayList<>();
+        // Live: every formed unit's real slot, one entry per formation group.
+        Map<Long, List<PmcUnitEntity>> groups = new HashMap<>();
+        for (PmcUnitEntity pmc : level.getEntitiesOfClass(PmcUnitEntity.class,
+                player.getBoundingBox().inflate(FORMATION_RADIUS), p -> p.isAlive() && VehicleFormation.forwardOf(p) != null)) {
+            groups.computeIfAbsent(((IFormationMember) pmc).sewv$getFormationGroup(), k -> new ArrayList<>()).add(pmc);
+        }
+        for (List<PmcUnitEntity> members : groups.values()) {
+            PmcUnitEntity first = members.get(0);
+            ServerPlayer owner = first.getOwnerUUID() == null ? null
+                    : level.getServer().getPlayerList().getPlayer(first.getOwnerUUID());
+            Vec3 commander = owner != null ? owner.position() : first.position();
+            Vec3 anchor = VehicleFormation.resolveAnchor(first, commander);
+            Vec3 fwd = VehicleFormation.forwardOf(first);
+            if (anchor == null || fwd == null) continue;
+            float[] slots = new float[members.size() * 3];
+            boolean[] pass = new boolean[members.size()];
+            int n = 0;
+            for (PmcUnitEntity pmc : members) {
+                Vec3 c = VehicleFormation.formationSlotCenter(pmc, commander);
+                if (c == null) continue;
+                slots[n * 3] = (float) c.x;
+                slots[n * 3 + 1] = groundY(level, c.x, c.z, anchor.y);
+                slots[n * 3 + 2] = (float) c.z;
+                pass[n++] = true;
+            }
+            out.add(new PacketWireDebugState.Formation(PacketWireDebugState.Formation.LIVE, (float) anchor.x,
+                    (float) anchor.y, (float) anchor.z, (float) fwd.x, (float) fwd.z,
+                    java.util.Arrays.copyOf(slots, n * 3), java.util.Arrays.copyOf(pass, n)));
+        }
+        // Auto: the probe the last re-form chose, rejected slots included.
+        long now = level.getGameTime();
+        int cooldown = SewvConfig.AUTO_FORMATION_COOLDOWN_TICKS.get();
+        for (AutoFormation.State s : AutoFormation.states().values()) {
+            if (s.anchor().distanceToSqr(player.position()) > FORMATION_RADIUS * FORMATION_RADIUS) continue;
+            Vec3[] probe = s.fit().slots();
+            float[] slots = new float[probe.length * 3];
+            for (int i = 0; i < probe.length; i++) {
+                slots[i * 3] = (float) probe[i].x;
+                slots[i * 3 + 1] = groundY(level, probe[i].x, probe[i].z, s.anchor().y);
+                slots[i * 3 + 2] = (float) probe[i].z;
+            }
+            Vec3 fwd = VehicleFormation.forwardOfYaw(s.yaw());
+            byte style = now - s.formedAt() < cooldown ? PacketWireDebugState.Formation.AUTO_COOLING
+                    : PacketWireDebugState.Formation.AUTO_READY;
+            out.add(new PacketWireDebugState.Formation(style, (float) s.anchor().x, (float) s.anchor().y,
+                    (float) s.anchor().z, (float) fwd.x, (float) fwd.z, slots, s.fit().pass()));
+        }
+        return out;
+    }
+
+    /** Slot boxes sit on the ground; never loads a chunk for it. */
+    private static float groundY(ServerLevel level, double x, double z, double anchorY) {
+        if (!LoadedTerrain.loadedAt(level, net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(z))) {
+            return (float) anchorY;
+        }
+        return (float) GroundSnap.groundY(level, x, z, anchorY);
     }
 
     private static PacketWireDebugState.FobBox boxOrNull(AABB box) {

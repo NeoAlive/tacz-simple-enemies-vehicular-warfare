@@ -17,7 +17,7 @@ import com.neoalive.tacz_sewv.entity.ai.sensor.CombatantIndex;
 
 /**
  * S→C snapshot for the wireframe debug overlay. Status: {@code CLEAR}, {@code DATA}, or
- * {@code REFUSED}. Only {@code DATA} carries FOB XZ rects and combatant points.
+ * {@code REFUSED}. Only {@code DATA} carries FOB XZ rects, combatant points and formation slots.
  */
 public final class PacketWireDebugState {
 
@@ -81,26 +81,59 @@ public final class PacketWireDebugState {
         }
     }
 
+    /** A live formation's slots, or an auto formation's last ground probe (with the slots it rejected). */
+    public static final class Formation {
+        public static final byte LIVE = 0;
+        public static final byte AUTO_READY = 1;
+        public static final byte AUTO_COOLING = 2;
+
+        public final byte style;
+        public final float ax;
+        public final float ay;
+        public final float az;
+        public final float fx;
+        public final float fz;
+        /** x, y, z per slot. */
+        public final float[] slots;
+        public final boolean[] pass;
+
+        public Formation(byte style, float ax, float ay, float az, float fx, float fz, float[] slots,
+                         boolean[] pass) {
+            this.style = style;
+            this.ax = ax;
+            this.ay = ay;
+            this.az = az;
+            this.fx = fx;
+            this.fz = fz;
+            this.slots = slots;
+            this.pass = pass;
+        }
+    }
+
     private final Status status;
     private final List<FobEntry> fobs;
     private final List<Combatant> combatants;
+    private final List<Formation> formations;
 
-    public PacketWireDebugState(Status status, List<FobEntry> fobs, List<Combatant> combatants) {
+    public PacketWireDebugState(Status status, List<FobEntry> fobs, List<Combatant> combatants,
+                                List<Formation> formations) {
         this.status = status;
         this.fobs = fobs;
         this.combatants = combatants;
+        this.formations = formations;
     }
 
     public static PacketWireDebugState clear() {
-        return new PacketWireDebugState(Status.CLEAR, List.of(), List.of());
+        return new PacketWireDebugState(Status.CLEAR, List.of(), List.of(), List.of());
     }
 
     public static PacketWireDebugState refused() {
-        return new PacketWireDebugState(Status.REFUSED, List.of(), List.of());
+        return new PacketWireDebugState(Status.REFUSED, List.of(), List.of(), List.of());
     }
 
-    public static PacketWireDebugState data(List<FobEntry> fobs, List<Combatant> combatants) {
-        return new PacketWireDebugState(Status.DATA, fobs, combatants);
+    public static PacketWireDebugState data(List<FobEntry> fobs, List<Combatant> combatants,
+                                            List<Formation> formations) {
+        return new PacketWireDebugState(Status.DATA, fobs, combatants, formations);
     }
 
     public PacketWireDebugState(FriendlyByteBuf buf) {
@@ -108,6 +141,7 @@ public final class PacketWireDebugState {
         if (this.status != Status.DATA) {
             this.fobs = List.of();
             this.combatants = List.of();
+            this.formations = List.of();
             return;
         }
         int fobCount = buf.readVarInt();
@@ -128,6 +162,27 @@ public final class PacketWireDebugState {
             cList.add(new Combatant(buf.readByte(), buf.readFloat(), buf.readFloat(), buf.readFloat()));
         }
         this.combatants = cList;
+        int fCount = buf.readVarInt();
+        List<Formation> fList = new ArrayList<>(fCount);
+        for (int i = 0; i < fCount; i++) {
+            byte style = buf.readByte();
+            float ax = buf.readFloat();
+            float ay = buf.readFloat();
+            float az = buf.readFloat();
+            float fx = buf.readFloat();
+            float fz = buf.readFloat();
+            int slotCount = buf.readVarInt();
+            float[] slots = new float[slotCount * 3];
+            boolean[] pass = new boolean[slotCount];
+            for (int s = 0; s < slotCount; s++) {
+                slots[s * 3] = buf.readFloat();
+                slots[s * 3 + 1] = buf.readFloat();
+                slots[s * 3 + 2] = buf.readFloat();
+                pass[s] = buf.readBoolean();
+            }
+            fList.add(new Formation(style, ax, ay, az, fx, fz, slots, pass));
+        }
+        this.formations = fList;
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -154,11 +209,28 @@ public final class PacketWireDebugState {
             buf.writeFloat(c.y);
             buf.writeFloat(c.z);
         }
+        buf.writeVarInt(this.formations.size());
+        for (Formation f : this.formations) {
+            buf.writeByte(f.style);
+            buf.writeFloat(f.ax);
+            buf.writeFloat(f.ay);
+            buf.writeFloat(f.az);
+            buf.writeFloat(f.fx);
+            buf.writeFloat(f.fz);
+            buf.writeVarInt(f.pass.length);
+            for (int s = 0; s < f.pass.length; s++) {
+                buf.writeFloat(f.slots[s * 3]);
+                buf.writeFloat(f.slots[s * 3 + 1]);
+                buf.writeFloat(f.slots[s * 3 + 2]);
+                buf.writeBoolean(f.pass[s]);
+            }
+        }
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> () -> WireDebugClient.apply(this.status, this.fobs, this.combatants)));
+                () -> () -> WireDebugClient.apply(this.status, this.fobs, this.combatants,
+                        this.formations)));
         ctx.get().setPacketHandled(true);
     }
 

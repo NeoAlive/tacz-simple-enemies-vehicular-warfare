@@ -180,7 +180,8 @@ public class NetworkHandler {
     // 132: PacketSelectionCheck (C->S) + PacketSelectionGone (S->C) prune dead ids from the wheel selection.
     // 133: PacketWireDebugToggle (C->S) + PacketWireDebugState (S->C) OP/creative FOB+CombatantIndex wireframes.
     // 134: PacketRadioCommand carries an optional map target, PacketTowRecovery an optional victim point.
-    private static final String PROTOCOL_VERSION = "134";
+    // 135: PacketWireDebugState carries formation slots.
+    private static final String PROTOCOL_VERSION = "135";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),

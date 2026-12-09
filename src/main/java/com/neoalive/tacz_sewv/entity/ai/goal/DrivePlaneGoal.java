@@ -998,9 +998,11 @@ public class DrivePlaneGoal extends Goal {
         }
         sit.maxDive = Math.toRadians(deliveryPitchLimit());
         if (!sit.levelDelivery) {
-            // A run raised by terrain on the way starts further out, so the target is inside the
-            // dive limit at the roll-in; from closer the nose cannot come down onto it.
-            sit.engageRange = Math.max(sit.engageRange, (sit.runY - ty) / Math.tan(Math.min(DIVE_LOS_FRACTION * sit.maxDive, MAX_ROLL_IN_LOS)));
+            // A run raised by terrain starts further out, so the target is inside the dive limit at
+            // the roll-in. Measured from the height actually flown: the terrain guard can hold the
+            // ingress well above the briefed run height.
+            double above = Math.max(sit.runY, this.vehicle.getY()) - ty;
+            sit.engageRange = Math.max(sit.engageRange, above / Math.tan(Math.min(DIVE_LOS_FRACTION * sit.maxDive, MAX_ROLL_IN_LOS)));
             sit.runLength = Math.max(sit.runLength, sit.engageRange + OVERFLY_MARGIN);
         }
         if (sit.levelDelivery) {

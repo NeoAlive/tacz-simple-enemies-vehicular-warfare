@@ -7,12 +7,14 @@ import net.minecraft.world.entity.Entity;
 import net.nekoyuni.SimpleEnemyMod.entity.client.pmc_unit.PmcUnitModel;
 import net.nekoyuni.SimpleEnemyMod.entity.client.ru_unit.RUunitModel;
 import net.nekoyuni.SimpleEnemyMod.entity.client.us_unit.USunitModel;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.neoalive.tacz_sewv.client.PushPose;
 import com.neoalive.tacz_sewv.client.SandbagSeatPose;
 import com.neoalive.tacz_sewv.entity.SandbagSeatEntity;
 import com.neoalive.tacz_sewv.entity.client.pmc_commander.PmcCommanderModel;
@@ -44,11 +46,16 @@ public abstract class MixinUnitModelSeatPose {
             return;
         }
 
-        if (!(entity.getVehicle() instanceof VehicleEntity)) return;
+        if (entity.getVehicle() instanceof VehicleEntity) {
+            // Vanilla HumanoidModel's riding leg-bend.
+            tacz_sewv$setLeg(unit, "rightLeg", -1.4137167F, 0.31415927F, 0.07853982F);
+            tacz_sewv$setLeg(unit, "leftLeg", -1.4137167F, -0.31415927F, -0.07853982F);
+            return;
+        }
 
-        // Vanilla HumanoidModel's riding leg-bend.
-        tacz_sewv$setLeg(unit, "rightLeg", -1.4137167F, 0.31415927F, 0.07853982F);
-        tacz_sewv$setLeg(unit, "leftLeg", -1.4137167F, -0.31415927F, -0.07853982F);
+        if (entity instanceof AbstractUnit shoved) {
+            PushPose.applyShove(root, shoved, ageInTicks);
+        }
     }
 
     @Unique

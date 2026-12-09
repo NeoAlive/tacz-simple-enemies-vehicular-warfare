@@ -761,6 +761,15 @@ public final class ModSounds {
     /** World-map Attack-this-unit confirm. */
     public static final RegistryObject<SoundEvent> ATTACK = register("attack");
 
+    /**
+     * Melee shove, one per clip in push.animation.json: the hit lands on the clip's impact key and
+     * the clip ends with it. Built by tools/push_audio/build_push.py; PUSH is the pistol clip.
+     */
+    public static final RegistryObject<SoundEvent> PUSH = register("push");
+    public static final RegistryObject<SoundEvent> PUSH_RIFLE = register("push_rifle");
+    public static final RegistryObject<SoundEvent> PUSH_IDLE = register("push_idle");
+    public static final RegistryObject<SoundEvent> PUSH_MINIGUN = register("push_minigun");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> register(String name) {

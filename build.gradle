@@ -1428,3 +1428,12 @@ tasks.register('selfCheckFpasPose', JavaExec) {
     mainClass = 'com.neoalive.tacz_sewv.client.fpas.FpasPoseSelfCheck'
     jvmArgs '-ea'
 }
+
+tasks.register('selfCheckPushPose', JavaExec) {
+    group = 'verification'
+    description = 'Samples the four shove clips.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.output
+    mainClass = 'com.neoalive.tacz_sewv.client.PushPoseSelfCheck'
+    jvmArgs '-ea'
+}

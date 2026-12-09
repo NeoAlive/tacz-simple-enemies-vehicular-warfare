@@ -19,6 +19,7 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneRoleFilter;
 import com.neoalive.tacz_sewv.entity.ai.sensor.ContactBoard;
 import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.PushSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SupportRole;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
@@ -135,6 +136,9 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         if (UnitHolster.THROWING_GRENADE == null) {
             throw new ExceptionInInitializerError("UnitHolster.THROWING_GRENADE");
         }
+        if (PushSupport.CLIP == null || PushSupport.STARTED == null) {
+            throw new ExceptionInInitializerError("PushSupport");
+        }
     }
 
     // tick is vanilla's (SEM overrides it), so remapped like setTarget below.
@@ -143,10 +147,18 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         if ((Object) this instanceof PmcUnitEntity pmc) AttackOrderRestore.tick(pmc);
     }
 
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void tacz_sewv$push(CallbackInfo ci) {
+        PushSupport.tryPush((AbstractUnit) (Object) this);
+    }
+
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
     private void tacz_sewv$defineManningMortar(CallbackInfo ci) {
-        ((Entity) (Object) this).getEntityData().define(UnitHolster.MANNING_MORTAR, false);
-        ((Entity) (Object) this).getEntityData().define(UnitHolster.THROWING_GRENADE, false);
+        Entity self = (Entity) (Object) this;
+        self.getEntityData().define(UnitHolster.MANNING_MORTAR, false);
+        self.getEntityData().define(UnitHolster.THROWING_GRENADE, false);
+        self.getEntityData().define(PushSupport.CLIP, PushSupport.NONE);
+        self.getEntityData().define(PushSupport.STARTED, 0);
     }
 
     // setTarget is a vanilla Mob method SEM overrides, so the target is remapped

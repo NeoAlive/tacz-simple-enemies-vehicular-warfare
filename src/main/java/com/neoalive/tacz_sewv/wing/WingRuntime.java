@@ -158,7 +158,7 @@ public final class WingRuntime {
         }
         if (core.stack.activeId() == WingProcedureId.FORMATION) FormationAssist.apply(s, guidance);
         if (s.touchdowns != touchdowns) judgeTouchdown(hull);
-        publish(hull, fuel0, gt);
+        publish(hull, fuel0, gt, env.groundY());
         if (gt % 20 == 0 && SewvDiag.planeVerbose()) telemetry(hull);
         return IFlightDynamics.FLYING;
     }
@@ -201,8 +201,18 @@ public final class WingRuntime {
         core.ctl.reset();
     }
 
-    private void publish(VehicleEntity hull, double fuel0, long gt) {
-        bridge.publishPose(hull, s.p, s.q, gt % HEARTBEAT_TICKS == 0);
+    /** How far a hull on its wheels presses into the surface it rests on, m: enough for a ground contact. */
+    private static final double GROUND_PRESS = 0.001;
+
+    private void publish(VehicleEntity hull, double fuel0, long gt, double groundY) {
+        // On the wheels the entity rests on the surface. The springs' deflection stays in our state;
+        // publishing it would sink the box into the blocks, where vanilla reads the neighbours as walls
+        // and never sees a ground contact, so the hull crawls and reads as airborne.
+        Vector3d pose = s.p;
+        if (s.onGround() && Double.isFinite(groundY) && s.p.y < groundY) {
+            pose = new Vector3d(s.p.x, groundY - GROUND_PRESS, s.p.z);
+        }
+        bridge.publishPose(hull, pose, s.q, gt % HEARTBEAT_TICKS == 0);
         boolean running = s.engine == WingState.Engine.RUN;
         hull.setPower((float) (WingPhysics.SBW_FULL_POWER * s.throttle));
         hull.setEngineStart(running);

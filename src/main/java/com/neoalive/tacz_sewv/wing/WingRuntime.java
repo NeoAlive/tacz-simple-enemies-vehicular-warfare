@@ -91,6 +91,21 @@ public final class WingRuntime {
         return WingProcedures.turnRadiusAt(af, g, Math.max(s.airspeed, af.cruiseSpeed));
     }
 
+    /** Gravity this runtime flies in, m/s^2. */
+    public double gravity() {
+        return g;
+    }
+
+    /** The active procedure has finished (never on the tick it began). */
+    public boolean activeComplete(long gameTime) {
+        return sit != null && core.stack.complete(s, sit, gameTime / 20.0, gameTime);
+    }
+
+    /** The active procedure itself, for its own state (a landing's phase, a rollout's go-around). */
+    public com.neoalive.tacz_sewv.wing.guidance.WingProcedure activeProcedure() {
+        return core.stack.active();
+    }
+
     public boolean recovering() {
         return core.guard.recovering();
     }

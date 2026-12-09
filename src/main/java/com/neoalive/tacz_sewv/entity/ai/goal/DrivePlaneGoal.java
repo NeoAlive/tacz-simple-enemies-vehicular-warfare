@@ -638,6 +638,7 @@ public class DrivePlaneGoal extends Goal {
         }
         clearDubinsPath(); // must run before vehicle goes null: it addresses the clear packet by it
         this.dubinsRecomputeCount = 0;
+        this.runwayOps.reset(this.vehicle);
         this.vehicle = null;
         this.control = null;
         if (this.weapons != null) this.weapons.reset();
@@ -665,6 +666,12 @@ public class DrivePlaneGoal extends Goal {
     }
 
     private final AirframeSupport.AltitudeWarn altitudeWarn = new AirframeSupport.AltitudeWarn();
+    /** Runways, the tower, stands and field landings for the wing-flown hull. */
+    private final PlaneRunwayOps runwayOps = new PlaneRunwayOps();
+    /** This tick's mode, pad and engine state, for the runway half of the wing tick. */
+    private PlaneMode pendingNext = PlaneMode.GROUNDED;
+    @Nullable private BlockPos pendingPad;
+    private boolean pendingEngineOut;
     /** Gear call made for the current landing; cleared once the landing order ends. */
     private boolean landingCalled;
 
@@ -712,8 +719,10 @@ public class DrivePlaneGoal extends Goal {
 
         // Unflyable: SBW is already taking the aircraft down, or there is nothing to fly it with.
         float max = this.vehicle.getMaxHealth();
+        boolean engineOut = this.vehicle.getEnergy() <= 0;
+        // With the wing model an aircraft out of fuel glides: it is flown dead stick to a field.
         if ((max > 0.0F && this.vehicle.getHealth() < max * CRASH_HEALTH_FRACTION)
-                || this.vehicle.getEnergy() <= 0) {
+                || (engineOut && (!WingFlight.enabled() || this.vehicle.onGround()))) {
             WingFlight.detach(this.vehicle); // SBW's own crash sequence runs inside its engine
             this.control.release();
             return;
@@ -739,7 +748,11 @@ public class DrivePlaneGoal extends Goal {
         // Airborne navigation and combat belong to the fixed-wing flight model when it is on: its
         // selector decides INGRESS / runs / BREAK, so the legacy mode change (and its run snap) is
         // skipped and this.mode only mirrors what the runtime is doing.
-        boolean wing = wingApplies(next);
+        this.pendingNext = next;
+        this.pendingPad = resolveLandPad(pilot);
+        this.pendingEngineOut = engineOut;
+        boolean wing = wingApplies(next) || this.runwayOps.wants(next, this.vehicle, this.pendingPad)
+                || (engineOut && WingFlight.enabled());
         if (!wing) {
             WingFlight.detach(this.vehicle);
             if (next != this.mode) {
@@ -903,11 +916,15 @@ public class DrivePlaneGoal extends Goal {
             freshStick(target, mark);
         }
         WingSituation sit = buildSituation(runtime, now);
+        this.runwayOps.fill(this, this.vehicle, sit, runtime, this.pendingNext,
+                this.unit instanceof IHelicopterPilot p ? p : null, this.pendingPad, this.pendingEngineOut, now);
         fillCombat(sit, runtime, target, mark);
         fillFlight(sit, runtime, own, target, now);
         sampleLocalTop(sit, runtime, now);
         runtime.setGuidance(sit, WingModeSelector.select(sit));
-        this.mode = planeModeOf(active, this.mode);
+        // On a strip operation the mode stays what the crew wants (takeoff, landing, parked), which
+        // is what the chunk ticket, the altitude warning and the bail rule read.
+        this.mode = sit.groundOp != WingSituation.GroundOp.NONE ? this.pendingNext : planeModeOf(active, this.mode);
         wingWeapons(runtime, active, target, mark);
         this.lastWingActive = active;
         return true;
@@ -1028,7 +1045,8 @@ public class DrivePlaneGoal extends Goal {
         this.weapons.setWindowScale(1.0);
         var faction = com.neoalive.tacz_sewv.crew.CrewFacts.factionOfCrew(this.unit);
         if (faction == null || faction == com.neoalive.tacz_sewv.crew.CrewFacts.Faction.PMC) return;
-        com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.report(this.vehicle, !sit.underOrders, faction.ordinal(), runtime.airframe().cruiseSpeed,
+        com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.report(this.vehicle,
+                !sit.underOrders && sit.groundOp == WingSituation.GroundOp.NONE, faction.ordinal(), runtime.airframe().cruiseSpeed,
                 runtime.airframe().name, new com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.Status(own != null ? own.getId() : -1,
                         runtime.activeId(), this.weapons.selectedKind(), this.weapons.lastBombTick()), now);
         var slot = this.flightSlot;
@@ -1251,8 +1269,12 @@ public class DrivePlaneGoal extends Goal {
             turnRate = Math.atan2(cross, dot) * 20.0;
         }
         this.floorPrevDir = dir;
-        com.neoalive.tacz_sewv.wing.avoid.FloorSampler.fill(sit, x, z, dir.x, dir.z, vh * 20.0, turnRate,
-                new AirframeSupport.SurfaceSweep(this.unit.level()));
+        if (runtime.state().onGround()) {
+            sit.floor = new double[0]; // on the wheels: the strip procedures fly without the terrain guard
+        } else {
+            com.neoalive.tacz_sewv.wing.avoid.FloorSampler.fill(sit, x, z, dir.x, dir.z, vh * 20.0, turnRate,
+                    new AirframeSupport.SurfaceSweep(this.unit.level()));
+        }
         return sit;
     }
 
@@ -1261,6 +1283,7 @@ public class DrivePlaneGoal extends Goal {
      * In combat a column above the run counts only if solid at run height; after {@link #fillCombat}, which sets it.
      */
     private void sampleLocalTop(WingSituation sit, WingRuntime runtime, long now) {
+        if (runtime.state().onGround()) return;
         if (now - this.localTopTick >= 4 || Double.isNaN(this.localTop)) {
             Level level = this.unit.level();
             this.localTop = com.neoalive.tacz_sewv.wing.avoid.FloorSampler.localTop(this.vehicle.getX(), this.vehicle.getZ(),
@@ -1719,7 +1742,7 @@ public class DrivePlaneGoal extends Goal {
      * straight takeoff leg tens of chunks long, and since takeoff outranks the leash and the range
      * limit in chooseMode, nothing could turn it back until it did.
      */
-    private boolean climbOutCapped() {
+    boolean climbOutCapped() {
         if (this.rangeLimited) return true;
         if (this.liftoffTick == Long.MIN_VALUE) return false;
         return this.unit.level().getGameTime() - this.liftoffTick > CLIMBOUT_MAX_TICKS
@@ -1742,7 +1765,7 @@ public class DrivePlaneGoal extends Goal {
     // sits on, so it reported every direction blocked and takeoff needed the plane lifted a block
     // first. This compares the surface height ahead to the plane's own instead.
     @Nullable
-    private Vec3 pickRunwayHeading() {
+    Vec3 pickRunwayHeading() {
         CompoundTag tag = this.vehicle.getPersistentData();
         if (tag.getBoolean(TAG_APPROACH_LOCKED) && tag.contains(TAG_APPROACH_YAW)) {
             double rad = Math.toRadians(tag.getDouble(TAG_APPROACH_YAW));
@@ -1770,7 +1793,7 @@ public class DrivePlaneGoal extends Goal {
         return true;
     }
 
-    private void abortTakeoff(@Nullable IHelicopterPilot pilot) {
+    void abortTakeoff(@Nullable IHelicopterPilot pilot) {
         this.control.release();
         if (pilot != null) pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_LANDED);
         this.mode = PlaneMode.LANDED;
@@ -2512,7 +2535,7 @@ public class DrivePlaneGoal extends Goal {
 
     /** Pilot NBT is authoritative; the hull tag is the backup that survives a goal rebuild. */
     @Nullable
-    private BlockPos resolveLandPad(@Nullable IHelicopterPilot pilot) {
+    BlockPos resolveLandPad(@Nullable IHelicopterPilot pilot) {
         BlockPos pad = pilot != null ? pilot.sewv$getHeliLandPos() : null;
         if (pad != null) return pad;
         CompoundTag tag = this.vehicle.getPersistentData();
@@ -2528,7 +2551,7 @@ public class DrivePlaneGoal extends Goal {
         clearDubinsPath();
     }
 
-    private void settleLanded(@Nullable IHelicopterPilot pilot) {
+    void settleLanded(@Nullable IHelicopterPilot pilot) {
         this.control.release();
         if (pilot != null) {
             pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_LANDED);
@@ -2939,7 +2962,7 @@ public class DrivePlaneGoal extends Goal {
 
     /** The cleared strip this pad belongs to, or null when the pad is just a spot on the ground. */
     @Nullable
-    private AirportRegistry.Airport airportOf(BlockPos pad) {
+    AirportRegistry.Airport airportOf(BlockPos pad) {
         if (!(this.unit.level() instanceof ServerLevel level)) return null;
         return StaticCarrierAirports.nearest(level, pad, AIRPORT_PAD_MATCH_RADIUS);
     }
@@ -3056,7 +3079,7 @@ public class DrivePlaneGoal extends Goal {
     }
 
     /** Pin the aircraft where it now stands, facing down the strip. */
-    private void park(float headingDeg) {
+    void park(float headingDeg) {
         parkAt(this.vehicle, this.vehicle.getX(), this.vehicle.getY(), this.vehicle.getZ(),
                 PlaneNav.yawFromBearingDeg(headingDeg));
     }

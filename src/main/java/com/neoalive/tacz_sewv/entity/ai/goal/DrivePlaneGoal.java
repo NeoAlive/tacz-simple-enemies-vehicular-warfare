@@ -880,6 +880,13 @@ public class DrivePlaneGoal extends Goal {
             Entity shared = this.vehicle.level().getEntity(com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.flightTarget(this.vehicle.level(), this.flightSlot));
             if (shared instanceof LivingEntity living && living.isAlive()) target = living;
             else if (!this.flightSlot.leads()) target = null;
+            // The crewman takes it too: the fire gate judges its line of fire against the crewman's
+            // own target, and a wingman shooting the flight's target past its own was held by it.
+            if (target != null && target != this.unit.getTarget()
+                    && VehicleTargeting.mayAssignTarget(this.unit, target)) {
+                this.unit.setTarget(target);
+                com.neoalive.tacz_sewv.entity.ai.targeting.AssignedTargets.stamp(this.unit);
+            }
         }
         boolean inRun = WingModeSelector.isRun(active);
         // A stick belongs to the pass: fresh at ingress, since a bomb may go on the way in.

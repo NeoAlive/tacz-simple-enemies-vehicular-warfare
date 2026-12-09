@@ -212,6 +212,7 @@
   "message.tacz_sewv.heli.land.none": "nessun pilota di aereo selezionato. Gli elicotteri atterrano in piazzola.",
   "message.tacz_sewv.heli.land.helicopter": "Le piste sono per gli aerei. Manda gli elicotteri su una piazzola.",
   "message.tacz_sewv.heli.land.no_airport": "Nessuna pista libera nel raggio. Esegui Verifica Spazio su un blocco pista.",
+  "message.tacz_sewv.order.taxiing": "L'aereo si sta muovendo a terra. Gli ordini attendono che si fermi.",
   "message.tacz_sewv.heli.emergency_land.done": "con ordine di atterraggio d'emergenza.",
   "message.tacz_sewv.heli.emergency_land.none": "nessun velivolo idoneo, o nessun posto dove posarsi.",
   "message.tacz_sewv.heli.rappel.done": "con ordine di calare le truppe in corda.",

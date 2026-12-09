@@ -212,6 +212,7 @@
   "message.tacz_sewv.heli.land.none": "no plane pilots selected. Helicopters land on helipads.",
   "message.tacz_sewv.heli.land.helicopter": "Runways are for planes. Send helicopters to a helipad.",
   "message.tacz_sewv.heli.land.no_airport": "No cleared runway in range. Run Check Clearance on a runway block.",
+  "message.tacz_sewv.order.taxiing": "The aircraft is moving on the ground. Orders wait until it has stopped.",
   "message.tacz_sewv.heli.emergency_land.done": "ordered to make an emergency landing.",
   "message.tacz_sewv.heli.emergency_land.none": "no eligible aircraft, or nowhere to put down.",
   "message.tacz_sewv.heli.rappel.done": "ordered to drop their troops by rope.",

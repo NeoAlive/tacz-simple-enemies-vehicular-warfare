@@ -212,6 +212,7 @@
   "message.tacz_sewv.heli.land.none": "ningún piloto de avión seleccionado. Los helicópteros aterrizan en helipuertos.",
   "message.tacz_sewv.heli.land.helicopter": "Las pistas son para aviones. Envía los helicópteros a un helipuerto.",
   "message.tacz_sewv.heli.land.no_airport": "No hay pista despejada en alcance. Ejecuta Comprobar despeje en un bloque de pista.",
+  "message.tacz_sewv.order.taxiing": "El avión se mueve en tierra. Las órdenes esperan a que se detenga.",
   "message.tacz_sewv.heli.emergency_land.done": "con orden de aterrizaje de emergencia.",
   "message.tacz_sewv.heli.emergency_land.none": "ninguna aeronave apta, o ningún sitio donde posarse.",
   "message.tacz_sewv.heli.rappel.done": "con orden de bajar a sus tropas en rapel.",

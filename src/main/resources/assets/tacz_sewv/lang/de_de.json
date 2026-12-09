@@ -212,6 +212,7 @@
   "message.tacz_sewv.heli.land.none": "keine Flugzeugpiloten ausgewählt. Hubschrauber landen auf Landeplätzen.",
   "message.tacz_sewv.heli.land.helicopter": "Pisten sind für Flugzeuge. Schick Hubschrauber auf einen Landeplatz.",
   "message.tacz_sewv.heli.land.no_airport": "Keine freigegebene Startbahn in Reichweite. Führe auf einem Startbahnblock die Freigabeprüfung aus.",
+  "message.tacz_sewv.order.taxiing": "Das Flugzeug rollt noch. Befehle warten, bis es steht.",
   "message.tacz_sewv.heli.emergency_land.done": "zur Notlandung befohlen.",
   "message.tacz_sewv.heli.emergency_land.none": "kein geeignetes Luftfahrzeug, oder kein Platz zum Aufsetzen.",
   "message.tacz_sewv.heli.rappel.done": "zum Abseilen der Truppen befohlen.",

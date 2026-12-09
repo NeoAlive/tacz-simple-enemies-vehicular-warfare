@@ -212,6 +212,7 @@
   "message.tacz_sewv.heli.land.none": "nie wybrano pilotów samolotów. Śmigłowce lądują na lądowiskach.",
   "message.tacz_sewv.heli.land.helicopter": "Pasy są dla samolotów. Śmigłowce wyślij na lądowisko.",
   "message.tacz_sewv.heli.land.no_airport": "Brak sprawdzonego pasa w zasięgu. Uruchom sprawdzenie przestrzeni na bloku pasa.",
+  "message.tacz_sewv.order.taxiing": "Samolot porusza się po ziemi. Rozkazy czekają, aż się zatrzyma.",
   "message.tacz_sewv.heli.emergency_land.done": "z rozkazem lądowania awaryjnego.",
   "message.tacz_sewv.heli.emergency_land.none": "brak samolotów albo nie ma gdzie siąść.",
   "message.tacz_sewv.heli.rappel.done": "z rozkazem zrzutu żołnierzy na linie.",

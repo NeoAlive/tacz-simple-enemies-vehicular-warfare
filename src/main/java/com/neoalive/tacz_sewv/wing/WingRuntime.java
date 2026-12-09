@@ -165,11 +165,11 @@ public final class WingRuntime {
 
     /** Fraction of max health a touchdown at twice the class's sink limit costs. */
     private static final double HARD_LANDING_DAMAGE = 0.15;
+    /** Share of max health a belly landing or a wing in the ground costs. */
+    private static final double CRASH_LANDING_DAMAGE = 0.5;
 
     /**
-     * A first contact this tick. SBW's own strike already answers a gear that is not locked and a
-     * roll or pitch past its limits (the contact reaches its {@code move()} as a vertical
-     * collision); what it never sees is sink rate, so only that is charged here.
+     * A first contact this tick, judged and charged here: SBW's own strike never sees it.
      */
     private void judgeTouchdown(VehicleEntity hull) {
         WingGear.Verdict verdict = WingGear.judge(af, s);
@@ -179,10 +179,13 @@ public final class WingRuntime {
             LOGGER.info(String.format(java.util.Locale.ROOT, "[sewv wing] #%d touchdown %s sink=%.1f pitch=%.1f roll=%.1f gear=%.2f",
                     hull.getId(), verdict, s.tdSink, Math.toDegrees(s.tdPitch), Math.toDegrees(s.tdRoll), s.tdGear));
         }
-        if (verdict != WingGear.Verdict.HARD || sbwStrikes) return;
+        if (verdict == WingGear.Verdict.CLEAN) return;
+        // SBW's own strike never sees our contacts (the hull rests on the surface, no collision), so every
+        // bad one is charged here: a hard sink by how hard, a belly or a wing tip as a crash.
         double excess = (s.tdSink - af.maxSink) / af.maxSink;
-        float damage = (float) (hull.getMaxHealth() * Math.min(1.0, HARD_LANDING_DAMAGE * Math.max(0.3, excess)));
-        hull.hurt(hull.damageSources().fall(), damage);
+        double share = verdict == WingGear.Verdict.HARD && !sbwStrikes
+                ? Math.min(1.0, HARD_LANDING_DAMAGE * Math.max(0.3, excess)) : CRASH_LANDING_DAMAGE;
+        hull.hurt(hull.damageSources().fall(), (float) (hull.getMaxHealth() * share));
     }
 
     /** First contact: the entity's pose, SBW's power and gear become our state. */
@@ -201,16 +204,14 @@ public final class WingRuntime {
         core.ctl.reset();
     }
 
-    /** How far a hull on its wheels presses into the surface it rests on, m: enough for a ground contact. */
-    private static final double GROUND_PRESS = 0.001;
-
     private void publish(VehicleEntity hull, double fuel0, long gt, double groundY) {
-        // On the wheels the entity rests on the surface. The springs' deflection stays in our state;
-        // publishing it would sink the box into the blocks, where vanilla reads the neighbours as walls
-        // and never sees a ground contact, so the hull crawls and reads as airborne.
+        // On the wheels the entity rests exactly on the surface. The springs' deflection stays in our
+        // state: published, it would sink the box into the blocks, and vanilla reads a block the box
+        // overlaps by any amount as a wall, so the hull crawls. Ground contact is set from our wheels
+        // after SBW's move (MixinVehicleWingGround), never from vanilla's collision.
         Vector3d pose = s.p;
         if (s.onGround() && Double.isFinite(groundY) && s.p.y < groundY) {
-            pose = new Vector3d(s.p.x, groundY - GROUND_PRESS, s.p.z);
+            pose = new Vector3d(s.p.x, groundY, s.p.z);
         }
         bridge.publishPose(hull, pose, s.q, gt % HEARTBEAT_TICKS == 0);
         boolean running = s.engine == WingState.Engine.RUN;

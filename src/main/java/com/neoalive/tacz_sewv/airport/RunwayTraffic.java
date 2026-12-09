@@ -125,4 +125,20 @@ public final class RunwayTraffic {
         tag.remove(TAG_SLOT);
         tag.remove(TAG_RUNWAY);
     }
+
+    /** Game time until which a hull is busy on the ground (rollout, taxi, tow, takeoff roll). */
+    public static final String TAG_BUSY = "sewv:ground_busy_until";
+
+    /** Mark the hull busy for the next second; the runway operation re-marks it every tick while it runs. */
+    public static void markBusy(VehicleEntity v) {
+        v.getPersistentData().putLong(TAG_BUSY, v.level().getGameTime() + 20L);
+    }
+
+    /**
+     * True while a strip operation moves the hull on the ground. A stamp rather than a flag, so a
+     * server stopped mid-taxi leaves nothing locked: the stamp simply runs out.
+     */
+    public static boolean busy(net.minecraft.world.entity.Entity e) {
+        return e instanceof VehicleEntity v && v.getPersistentData().getLong(TAG_BUSY) > v.level().getGameTime();
+    }
 }

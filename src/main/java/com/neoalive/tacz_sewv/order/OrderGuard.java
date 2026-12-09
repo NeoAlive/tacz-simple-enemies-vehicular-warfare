@@ -18,7 +18,19 @@ public final class OrderGuard {
             OrderReport.fail(sender, OrderFailure.UNIT_DOWNED);
             return true;
         }
-        return false;
+        return rejectIfTaxiing(sender, pmc);
+    }
+
+    /**
+     * The unit's aircraft is rolling out, taxiing or under tow: an order now would land on a procedure
+     * half done, so it waits until the aircraft has stopped. Every order entry calls this through
+     * {@link #rejectIfDowned}.
+     */
+    public static boolean rejectIfTaxiing(Player sender, PmcUnitEntity pmc) {
+        if (!com.neoalive.tacz_sewv.airport.RunwayTraffic.busy(pmc.getVehicle())) return false;
+        sender.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.tacz_sewv.order.taxiing")
+                .withStyle(net.minecraft.ChatFormatting.YELLOW), true);
+        return true;
     }
 
     /**

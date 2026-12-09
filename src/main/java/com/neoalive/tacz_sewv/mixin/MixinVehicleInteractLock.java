@@ -29,6 +29,15 @@ public abstract class MixinVehicleInteractLock {
             CallbackInfoReturnable<InteractionResult> cir) {
 
         VehicleEntity self = (VehicleEntity) (Object) this;
+        // Rolling out, taxiing or under tow: hands off until it has stopped.
+        if (com.neoalive.tacz_sewv.airport.RunwayTraffic.busy(self)) {
+            if (!player.level().isClientSide) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.tacz_sewv.order.taxiing")
+                        .withStyle(net.minecraft.ChatFormatting.YELLOW), true);
+            }
+            cir.setReturnValue(InteractionResult.FAIL);
+            return;
+        }
         Verdict verdict = VehicleAccessLive.verdict(player, self);
         if (verdict != Verdict.ALLOW) {
             VehicleAccessLive.tell(player, verdict);
@@ -64,6 +73,15 @@ public abstract class MixinVehicleInteractLock {
     @Inject(method = "openMenu", at = @At("HEAD"), cancellable = true, remap = false)
     private void tacz_sewv$blockOpenMenu(Player player, CallbackInfo ci) {
         VehicleEntity self = (VehicleEntity) (Object) this;
+        // Rolling out, taxiing or under tow: hands off until it has stopped.
+        if (com.neoalive.tacz_sewv.airport.RunwayTraffic.busy(self)) {
+            if (!player.level().isClientSide) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.tacz_sewv.order.taxiing")
+                        .withStyle(net.minecraft.ChatFormatting.YELLOW), true);
+            }
+            ci.cancel();
+            return;
+        }
         Verdict verdict = VehicleAccessLive.verdict(player, self);
         if (verdict == Verdict.ALLOW) return;
         VehicleAccessLive.tell(player, verdict);

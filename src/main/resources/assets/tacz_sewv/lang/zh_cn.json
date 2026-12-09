@@ -212,6 +212,7 @@
   "message.tacz_sewv.heli.land.none": "未选择飞机驾驶员。直升机在停机坪降落。",
   "message.tacz_sewv.heli.land.helicopter": "跑道给飞机用。直升机派去停机坪。",
   "message.tacz_sewv.heli.land.no_airport": "范围内没有已检查的跑道。请在跑道方块上执行净空检查。",
+  "message.tacz_sewv.order.taxiing": "飞机正在地面移动。命令将等到它停下后执行。",
   "message.tacz_sewv.heli.emergency_land.done": "已受令紧急降落。",
   "message.tacz_sewv.heli.emergency_land.none": "没有符合条件的飞行器，或无处降落。",
   "message.tacz_sewv.heli.rappel.done": "已受令索降部队。",

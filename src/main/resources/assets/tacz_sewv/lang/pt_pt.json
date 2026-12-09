@@ -212,6 +212,7 @@
   "message.tacz_sewv.heli.land.none": "sem pilotos de avião selecionados. Os helicópteros aterram em heliportos.",
   "message.tacz_sewv.heli.land.helicopter": "As pistas são para aviões. Manda os helicópteros para um heliporto.",
   "message.tacz_sewv.heli.land.no_airport": "Nenhuma pista desimpedida ao alcance. Execute Verificar Desimpedimento num bloco de pista.",
+  "message.tacz_sewv.order.taxiing": "A aeronave está em movimento no solo. As ordens esperam até ela parar.",
   "message.tacz_sewv.heli.emergency_land.done": "com ordem de fazer aterragem de emergência.",
   "message.tacz_sewv.heli.emergency_land.none": "sem aeronaves elegíveis, ou sem sítio onde aterrar.",
   "message.tacz_sewv.heli.rappel.done": "com ordem de largar as tropas por corda.",

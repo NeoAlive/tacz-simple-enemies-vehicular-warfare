@@ -212,6 +212,7 @@
   "message.tacz_sewv.heli.land.none": "пилоты самолётов не выбраны. Вертолёты садятся на площадки.",
   "message.tacz_sewv.heli.land.helicopter": "ВПП для самолётов. Отправьте вертолёты на площадку.",
   "message.tacz_sewv.heli.land.no_airport": "Нет проверенной полосы в радиусе. Запустите проверку на блоке полосы.",
+  "message.tacz_sewv.order.taxiing": "Самолёт движется по земле. Приказы ждут, пока он не остановится.",
   "message.tacz_sewv.heli.emergency_land.done": "с приказом на аварийную посадку.",
   "message.tacz_sewv.heli.emergency_land.none": "нет подходящих летательных аппаратов или места для посадки.",
   "message.tacz_sewv.heli.rappel.done": "с приказом спустить бойцов по тросу.",

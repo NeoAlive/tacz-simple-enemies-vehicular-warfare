@@ -212,6 +212,7 @@
   "message.tacz_sewv.heli.land.none": "aucun pilote d'avion sélectionné. Les hélicoptères atterrissent sur les hélisurfaces.",
   "message.tacz_sewv.heli.land.helicopter": "Les pistes sont réservées aux avions. Envoyez les hélicoptères sur une hélisurface.",
   "message.tacz_sewv.heli.land.no_airport": "Aucune piste dégagée à portée. Lancez la vérification du dégagement sur un bloc de piste.",
+  "message.tacz_sewv.order.taxiing": "L'avion roule au sol. Les ordres attendent qu'il soit arrêté.",
   "message.tacz_sewv.heli.emergency_land.done": "reçoivent l'ordre d'effectuer un atterrissage d'urgence.",
   "message.tacz_sewv.heli.emergency_land.none": "aucun appareil éligible, ou nulle part où se poser.",
   "message.tacz_sewv.heli.rappel.done": "reçoivent l'ordre de déposer leurs troupes en rappel.",

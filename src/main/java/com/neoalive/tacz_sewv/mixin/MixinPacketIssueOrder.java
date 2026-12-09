@@ -103,6 +103,10 @@ public abstract class MixinPacketIssueOrder {
             ci.cancel();
             return;
         }
+        if (com.neoalive.tacz_sewv.order.OrderGuard.rejectIfTaxiing(sender, pmc)) {
+            ci.cancel();
+            return;
+        }
         OrderType order = ((AccessorPacketIssueOrder) packet).tacz_sewv$order();
         if (order == OrderType.FORM_WEDGE || order == OrderType.FORM_COLUMN) {
             sender.displayClientMessage(

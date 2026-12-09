@@ -84,9 +84,17 @@ final class PlaneRunwayOps {
     @Nullable private FieldScan.Site field;
     private boolean fieldDone;
     private long noAimSince = Long.MIN_VALUE;
+    /** A departure off open ground, queued with others on the same patch. */
+    private boolean fieldTower;
+
+    /** A tower key for open ground: a 64 block cell, marked so it never meets a runway threshold's key. */
+    private static long fieldKey(double x, double z) {
+        return Long.MIN_VALUE | ((long) Math.floorDiv((int) Math.floor(x), 64) << 24) ^ (Math.floorDiv((int) Math.floor(z), 64) & 0xFFFFFFL);
+    }
 
     void reset(VehicleEntity hull) {
-        if (hull != null && rw != null) RunwayTower.release(hull.level(), key, hull.getId());
+        if (hull != null && (rw != null || fieldTower)) RunwayTower.release(hull.level(), key, hull.getId());
+        fieldTower = false;
         airport = null;
         rw = null;
         dep = Dep.NONE;
@@ -137,6 +145,15 @@ final class PlaneRunwayOps {
         sit.wheels = s.onGround();
         sit.agl = s.p.y - sit.groundBelow;
         sit.engineOut = engineOut;
+        fillOp(goal, hull, sit, rt, next, pilot, pad, engineOut, now);
+        // Moving on the ground under a strip operation: no player orders or hands on the hull until it stops.
+        boolean busy = arr == Arr.TAXI || arr == Arr.TOW || dep == Dep.PUSHBACK || dep == Dep.TAXI
+                || (dep == Dep.ROLL && sit.wheels) || (sit.wheels && rt.activeId() == WingProcedureId.ROLLOUT);
+        if (busy) RunwayTraffic.markBusy(hull);
+    }
+
+    private void fillOp(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt, PlaneMode next,
+                        @Nullable IHelicopterPilot pilot, @Nullable BlockPos pad, boolean engineOut, long now) {
         switch (next) {
             case TAKEOFF, CLIMBOUT -> departure(goal, hull, sit, rt, pilot, now);
             case LAND_PATTERN, LAND_FINAL, LAND_TAXI -> {
@@ -176,7 +193,8 @@ final class PlaneRunwayOps {
         sit.lineupX = lineupX;
         sit.lineupZ = lineupZ;
         sit.lineupHeading = lineupH;
-        boolean cleared = rw == null || RunwayTower.request(hull.level(), key, hull.getId(), TowerQueue.Kind.DEPARTURE);
+        boolean towered = rw != null || fieldTower;
+        boolean cleared = !towered || RunwayTower.request(hull.level(), key, hull.getId(), TowerQueue.Kind.DEPARTURE);
         sit.towerCleared = cleared;
         switch (dep) {
             case WAIT -> {
@@ -218,13 +236,13 @@ final class PlaneRunwayOps {
                 if (sit.wheels && rt.activeId() == WingProcedureId.TAKEOFF_ROLL && rt.activeComplete(now)) {
                     // Rejected and stopped: think again from where it stands.
                     SewvDiag.plane("takeoff rejected #{}", hull.getId());
-                    if (rw != null) RunwayTower.release(hull.level(), key, hull.getId());
+                    if (towered) RunwayTower.release(hull.level(), key, hull.getId());
                     dep = Dep.NONE;
                     return;
                 }
                 if (!sit.wheels && (sit.agl >= DEPARTED_AGL || goal.climbOutCapped())) {
                     // Clear of the circuit: the next departure follows after its spacing, not on top of it.
-                    if (rw != null) RunwayTower.release(hull.level(), key, hull.getId(), DEPARTURE_GAP);
+                    if (towered) RunwayTower.release(hull.level(), key, hull.getId(), DEPARTURE_GAP);
                     if (pilot != null && pilot.sewv$getHeliCommand() == IHelicopterPilot.HELI_CMD_TAKEOFF) {
                         pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_NONE);
                     }
@@ -254,7 +272,10 @@ final class PlaneRunwayOps {
             lineupX = s.p.x;
             lineupZ = s.p.z;
             lineupH = Math.atan2(dir.x, dir.z);
-            dep = Dep.ROLL;
+            // No strip, but aircraft on the same patch of ground still go one at a time.
+            key = fieldKey(s.p.x, s.p.z);
+            fieldTower = true;
+            dep = Dep.WAIT;
             return true;
         }
         rw = airport.slots().toRunway();

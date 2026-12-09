@@ -1058,7 +1058,10 @@ public class DrivePlaneGoal extends Goal {
         // Long.MIN_VALUE is "no bomb yet": now minus it overflows negative and read as a fresh cue.
         boolean recent = ls.lastBomb() != Long.MIN_VALUE && now - ls.lastBomb() <= CUE_TICKS;
         if (recent && ls.lastBomb() > this.leadBombSeen) {
-            this.weapons.beginStick();
+            // Only the first bomb of a leader's stick starts the wingman's: restarting on each
+            // one had every wingman drop bomb 1 over and over instead of its own full stick.
+            boolean newStick = this.leadBombSeen == Long.MIN_VALUE || ls.lastBomb() - this.leadBombSeen > CUE_TICKS;
+            if (newStick) this.weapons.beginStick();
             this.leadBombSeen = ls.lastBomb();
         }
         this.cueOpen = recent;

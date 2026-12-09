@@ -390,6 +390,15 @@ tasks.register('selfCheckWing', JavaExec) {
     jvmArgs '-ea'
 }
 
+tasks.register('selfCheckRunwayOps', JavaExec) {
+    group = 'verification'
+    description = 'Runs the runway ground-ops self-check (apron layout, taxi routes, touchdown aim, departure, tower).'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.output
+    mainClass = 'com.neoalive.tacz_sewv.wing.RunwayOpsSelfCheck'
+    jvmArgs '-ea'
+}
+
 tasks.register('selfCheckStraighten', JavaExec) {
     group = 'verification'
     description = 'Runs the ground route straightening self-check (staircase, wall, caps, determinism).'

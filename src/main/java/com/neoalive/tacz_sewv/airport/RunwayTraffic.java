@@ -103,7 +103,7 @@ public final class RunwayTraffic {
         planes.sort(Comparator.comparingDouble(v -> v.distanceToSqr(t.getX() + 0.5, v.getY(),
                 t.getZ() + 0.5)));
 
-        float yaw = PlaneNav.yawFromBearingDeg(slots.headingDeg());
+        float yaw = PlaneNav.yawFromBearingDeg(slots.parkHeadingDeg());
         int parked = 0;
         for (VehicleEntity plane : planes) {
             int index = claim(level, slots, plane);

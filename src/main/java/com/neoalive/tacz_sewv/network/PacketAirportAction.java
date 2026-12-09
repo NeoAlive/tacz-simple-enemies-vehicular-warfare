@@ -164,7 +164,7 @@ public class PacketAirportAction {
         int slot = RunwayTraffic.claim(level, airport.slots(), plane);
         RunwaySlots.Slot parking = airport.slots().slot(slot);
         // The strip's heading is a compass bearing; an entity's yaw is its negation.
-        float yaw = PlaneNav.yawFromBearingDeg(be.getHeadingDeg());
+        float yaw = PlaneNav.yawFromBearingDeg(airport.slots().parkHeadingDeg());
         if (parking != null) {
             plane.moveTo(parking.center().getX() + 0.5, parking.center().getY(),
                     parking.center().getZ() + 0.5, yaw, 0.0F);

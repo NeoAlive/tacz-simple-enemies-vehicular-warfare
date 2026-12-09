@@ -38,6 +38,11 @@ public final class RunwaySlots {
     public static final int MIN_SLOT_LENGTH = 8;
     /** Separation that still reads as separation once block rounding has had its say. */
     public static final int MIN_BUFFER_LENGTH = 2;
+    /**
+     * A strip at least this wide parks beside its lane instead of on it: the right half is the lane,
+     * the left half the apron. Two hulls of the widest common class side by side, with room between.
+     */
+    public static final int APRON_MIN_WIDTH = 22;
     /** Slot boxes are only used to ask "is something parked here", so one hull tall is plenty. */
     private static final double SLOT_HEIGHT = 6.0;
 
@@ -71,6 +76,7 @@ public final class RunwaySlots {
     private final BlockPos touchdown;
     private final AABB area;
     private final List<Slot> slots;
+    private final boolean apron;
 
     private RunwaySlots(BlockPos threshold, float headingDeg, int length, int width,
                         double slotFactor, double bufferFactor, double extraFactor,
@@ -90,6 +96,7 @@ public final class RunwaySlots {
         this.touchdown = touchdown;
         this.area = area;
         this.slots = List.copyOf(slots);
+        this.apron = width >= APRON_MIN_WIDTH;
     }
 
     /**
@@ -115,6 +122,7 @@ public final class RunwaySlots {
         int bufferLength = Math.max(MIN_BUFFER_LENGTH,
                 (int) Math.round(length * Math.max(bufferFactor, 0.0)));
 
+        boolean apron = width >= APRON_MIN_WIDTH;
         // The last aircraft needs no buffer behind it, hence the added one on the numerator.
         int capacity = (int) Math.floor((usable + bufferLength) / (double) (slotLength + bufferLength));
         capacity = Math.max(0, capacity);
@@ -124,20 +132,22 @@ public final class RunwaySlots {
         BlockPos touchdown = point(threshold, dir, usable);
         BlockPos departure = touchdown;
 
+        double side = apron ? -width / 4.0 : 0.0;
+        double slotWidth = apron ? width / 2.0 : width;
         List<Slot> slots = new ArrayList<>(capacity);
         for (int i = 0; i < capacity; i++) {
             double start = i * (double) (slotLength + bufferLength);
             double end = start + slotLength;
             slots.add(new Slot(i,
-                    point(threshold, dir, (start + end) * 0.5),
-                    point(threshold, dir, end),
+                    point(threshold, dir, (start + end) * 0.5, side),
+                    point(threshold, dir, end, side),
                     departure,
-                    box(threshold, dir, start, end, width)));
+                    box(threshold, dir, start, end, side, slotWidth)));
         }
         return new RunwaySlots(threshold, headingDeg, length, width,
                 slotFactor, bufferFactor, extraFactor, slotLength, bufferLength,
                 takeoff, usable, touchdown,
-                box(threshold, dir, 0.0, length, width), slots);
+                box(threshold, dir, 0.0, length, 0.0, width), slots);
     }
 
     /** Baseline acceleration room for a strip of this length. Piecewise linear, clamped. */
@@ -159,13 +169,18 @@ public final class RunwaySlots {
     }
 
     private static BlockPos point(BlockPos threshold, Vec3 dir, double along) {
-        Vec3 c = centre(threshold, dir, along);
+        return point(threshold, dir, along, 0.0);
+    }
+
+    private static BlockPos point(BlockPos threshold, Vec3 dir, double along, double across) {
+        Vec3 c = centre(threshold, dir, along).add(-dir.z * across, 0.0, dir.x * across);
         return BlockPos.containing(c.x, threshold.getY(), c.z);
     }
 
-    private static AABB box(BlockPos threshold, Vec3 dir, double from, double to, int width) {
-        Vec3 a = centre(threshold, dir, from);
-        Vec3 b = centre(threshold, dir, to);
+    private static AABB box(BlockPos threshold, Vec3 dir, double from, double to, double side, double width) {
+        Vec3 shift = new Vec3(-dir.z * side, 0.0, dir.x * side);
+        Vec3 a = centre(threshold, dir, from).add(shift);
+        Vec3 b = centre(threshold, dir, to).add(shift);
         // The strip is axis-aligned, so the across-track direction is the other world axis.
         Vec3 across = new Vec3(-dir.z, 0.0, dir.x).scale(width / 2.0);
         double minX = Math.min(a.x, b.x) - Math.abs(across.x);
@@ -190,6 +205,32 @@ public final class RunwaySlots {
     public double usableLength() { return this.usableLength; }
     public int capacity() { return this.slots.size(); }
     public List<Slot> slots() { return this.slots; }
+
+    /** This strip in the pure frame the wing's ground planners use. */
+    public com.neoalive.tacz_sewv.wing.ground.Runway toRunway() {
+        Vec3 dir = PlaneNav.directionFromBearingDeg(this.headingDeg);
+        double tx = this.threshold.getX() + 0.5, tz = this.threshold.getZ() + 0.5;
+        List<double[]> spots = new ArrayList<>(this.slots.size());
+        for (Slot slot : this.slots) {
+            double cx = slot.center().getX() + 0.5 - tx, cz = slot.center().getZ() + 0.5 - tz;
+            spots.add(new double[] {cx * dir.x + cz * dir.z, -cx * dir.z + cz * dir.x});
+        }
+        return new com.neoalive.tacz_sewv.wing.ground.Runway(tx, this.threshold.getY(), tz, dir.x, dir.z,
+                this.length, this.width, laneAcross(), this.apron, this.usableLength, this.slotLength,
+                List.copyOf(spots));
+    }
+
+    /**
+     * The way a parked aircraft faces, degrees. On an apron the stands are abreast and nose-in,
+     * pointing away from the lane (a departure is pushed back onto it); on a single lane they face
+     * along the landing direction, so the takeoff run is straight ahead.
+     */
+    public float parkHeadingDeg() { return this.apron ? Mth.wrapDegrees(this.headingDeg + 90.0F) : this.headingDeg; }
+
+    /** Parking is beside the lane (a wide strip), not on it. */
+    public boolean apron() { return this.apron; }
+    /** The lane's centre line, across the strip (positive to the right of the landing direction). */
+    public double laneAcross() { return this.apron ? this.width / 4.0 : 0.0; }
 
     /** The whole strip as one box — the query volume for "what is standing on this runway". */
     public AABB area() { return this.area; }

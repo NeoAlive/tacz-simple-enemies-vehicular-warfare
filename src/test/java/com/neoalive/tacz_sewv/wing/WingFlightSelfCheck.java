@@ -37,7 +37,7 @@ import com.neoalive.tacz_sewv.wing.physics.WingTrim;
 public final class WingFlightSelfCheck {
 
     private static final Path PURE_ROOT = Path.of("src/main/java/com/neoalive/tacz_sewv/wing");
-    private static final List<String> PURE_PACKAGES = List.of("physics", "control", "guidance", "avoid");
+    private static final List<String> PURE_PACKAGES = List.of("physics", "control", "guidance", "avoid", "ground");
     private static final Pattern NON_STRICT_TRIG = Pattern.compile(
             "(?<!Strict)\\bMath\\.(sin|cos|tan|asin|acos|atan2?|exp|log|log10|pow|cbrt|hypot|expm1|log1p|sqrt)\\(");
 

@@ -87,6 +87,24 @@ public final class DubinsPlanar {
      * horizontal headings, turn radius {@code r}. Always returns a path (LSL and RSR exist for
      * every input). Ties keep the first word in LSL, RSR, LSR, RSL, RLR, LRL order.
      */
+    /** Every word that exists for these poses, shortest first (stable on ties). */
+    public static List<Path> candidates(double x0, double z0, double dx0, double dz0,
+                                        double x1, double z1, double dx1, double dz1, double r) {
+        r = Math.max(r, EPS);
+        java.util.ArrayList<Path> all = new java.util.ArrayList<>(6);
+        for (Path p : new Path[] {
+                csc(x0, z0, dx0, dz0, x1, z1, dx1, dz1, r, true),
+                csc(x0, z0, dx0, dz0, x1, z1, dx1, dz1, r, false),
+                cross(x0, z0, dx0, dz0, x1, z1, dx1, dz1, r, true),
+                cross(x0, z0, dx0, dz0, x1, z1, dx1, dz1, r, false),
+                ccc(x0, z0, dx0, dz0, x1, z1, dx1, dz1, r, false),
+                ccc(x0, z0, dx0, dz0, x1, z1, dx1, dz1, r, true)}) {
+            if (p != null) all.add(p);
+        }
+        all.sort(java.util.Comparator.comparingDouble(Path::length));
+        return all;
+    }
+
     public static Path shortest(double x0, double z0, double dx0, double dz0,
                                 double x1, double z1, double dx1, double dz1, double r) {
         r = Math.max(r, EPS);

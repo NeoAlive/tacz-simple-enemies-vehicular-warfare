@@ -624,9 +624,10 @@ public final class WingProcedures {
             double plane = (s.p.x - startX) * axisX + (s.p.z - startZ) * axisZ;
             double target = (lastTx - startX) * axisX + (lastTz - startZ) * axisZ;
             if (plane > target + sit.overflyMargin) return true;
-            // Everything the pull-out and the climb after it will cross, not just the next few
-            // metres: a dive among buildings must end above their tops, not at street level.
-            double clearance = s.p.y - Math.max(sit.localTop, groundRef(sit, Math.max(PULLUP_PROBE, s.v.length() * af.tRecover)));
+            // What the pull-out crosses: the corridor ahead, straight and along the current turn.
+            // Towers to the side are the break's (a straight climb until it is above them); ending
+            // every dive above them kept a gun run out of reach of a target among tall trees.
+            double clearance = s.p.y - groundRef(sit, Math.max(PULLUP_PROBE, s.v.length() * af.tRecover));
             double drop = Math.max(Math.max(0.0, -s.v.y) * sit.pullupLead,
                     TerrainGuard.pullOutDrop(af, g, s.v.length(), s.v.y));
             if (clearance <= sit.minAttackClearance + drop) return true;

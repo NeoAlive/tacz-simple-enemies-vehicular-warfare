@@ -18,6 +18,7 @@ import com.neoalive.tacz_sewv.config.EasyModePlayerEvents;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneRoleFilter;
 import com.neoalive.tacz_sewv.entity.ai.sensor.ContactBoard;
+import com.neoalive.tacz_sewv.entity.ai.support.AutoFormation;
 import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.PushSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
@@ -159,6 +160,26 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         self.getEntityData().define(UnitHolster.THROWING_GRENADE, false);
         self.getEntityData().define(PushSupport.CLIP, PushSupport.NONE);
         self.getEntityData().define(PushSupport.STARTED, 0);
+    }
+
+    /** The target held before this setTarget call, for the rising edge at TAIL. */
+    @Unique
+    private LivingEntity tacz_sewv$prevTarget;
+
+    @Inject(method = "setTarget", at = @At("HEAD"))
+    private void tacz_sewv$stashTarget(LivingEntity target, CallbackInfo ci) {
+        this.tacz_sewv$prevTarget = ((AbstractUnit) (Object) this).getTarget();
+    }
+
+    /** A new target, not SEM re-asserting the old one: auto formation reads the enemy kind off it. */
+    @Inject(method = "setTarget", at = @At("TAIL"))
+    private void tacz_sewv$autoFormation(LivingEntity target, CallbackInfo ci) {
+        LivingEntity prev = this.tacz_sewv$prevTarget;
+        this.tacz_sewv$prevTarget = null;
+        if (target == null || target == prev) return;
+        if (!((Object) this instanceof PmcUnitEntity pmc) || pmc.level().isClientSide()) return;
+        if (pmc.getTarget() != target) return; // HEAD veto cancelled it
+        AutoFormation.onContact(pmc, target);
     }
 
     // setTarget is a vanilla Mob method SEM overrides, so the target is remapped

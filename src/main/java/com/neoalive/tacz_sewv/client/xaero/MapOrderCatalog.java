@@ -197,6 +197,7 @@ public final class MapOrderCatalog {
                 leaf(QuickCommandRegistry.ID_PLATOON_AUTO_ORDERS, selectedCount > 0, null, c ->
                         NetworkHandler.CHANNEL.sendToServer(
                                 new PacketToggleAutoOrders(new ArrayList<>(MapMarkers.selected()))))));
+        add(out, "formation", List.of(quick(QuickCommandRegistry.ID_AUTO_FORMATION, selectedCount, false)));
         add(out, "support", support());
         List<Entry> map = new ArrayList<>();
         map.add(mapAction(UnitOrderOption.Action.CRUISE, selectedCount, attackTargetId));

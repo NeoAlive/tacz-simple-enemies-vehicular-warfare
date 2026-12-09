@@ -78,6 +78,7 @@ public final class QuickCommandRegistry {
     public static final String ID_FORM_LINE = "form_line";
     public static final String ID_FORM_ECHELON_LEFT = "form_echelon_left";
     public static final String ID_FORM_ECHELON_RIGHT = "form_echelon_right";
+    public static final String ID_AUTO_FORMATION = "quick_auto_formation";
     /** Wheel-only Air leaf; the strike picked with scroll turns it into one of the four ids below. */
     public static final String ID_SUPPORT_AIR = "support_air";
     public static final String ID_SUPPORT_AIR_AUTO = "support_air_auto";
@@ -149,6 +150,7 @@ public final class QuickCommandRegistry {
         }
         register(ID_QUICK_FREE_FIRE, new QuickSemOrderPipeline(OrderType.FREE_FIRE));
         register(ID_QUICK_DISMOUNT, new QuickDismountPipeline());
+        register(ID_AUTO_FORMATION, new AutoFormationPipeline());
         register(ID_QUICK_UNLOAD, new QuickUnloadPipeline());
         register(ID_QUICK_ATTACK, (issuer, ctx) -> {}); // client-armed; server no-op
         register(ID_QUICK_ROUTE_FOB, new QuickRouteFobPipeline());
@@ -219,7 +221,8 @@ public final class QuickCommandRegistry {
                         leaf(ID_FORM_COLUMN, "\u25B3", 0xA06BD4),
                         leaf(ID_FORM_LINE, "\u2501", 0xA06BD4),
                         leaf(ID_FORM_ECHELON_LEFT, "\u25E2", 0xA06BD4),
-                        leaf(ID_FORM_ECHELON_RIGHT, "\u25E3", 0xA06BD4))),
+                        leaf(ID_FORM_ECHELON_RIGHT, "\u25E3", 0xA06BD4),
+                        leaf(ID_AUTO_FORMATION, "\u21BB", 0xA06BD4))),
                 category("platoon", "\u2691", 0xE07AA6, List.of(
                         leaf(ID_PLATOON_JOIN, "\u2295", 0xE07AA6),
                         leaf(ID_PLATOON_EXIT, "\u2296", 0xE07AA6),

@@ -413,6 +413,9 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.DoubleValue MINEFIELD_MOVE_SPEED;
     public static final ForgeConfigSpec.IntValue MINEFIELD_PLANT_TICKS;
     public static final ForgeConfigSpec.IntValue MINEFIELD_TIMEOUT_TICKS;
+    public static final ForgeConfigSpec.BooleanValue AUTO_FORMATION_ENABLED;
+    public static final ForgeConfigSpec.IntValue AUTO_FORMATION_COOLDOWN_TICKS;
+    public static final ForgeConfigSpec.DoubleValue AUTO_FORMATION_ORDER_CHANCE;
     /**
      * Max ids the server sends in admin-editor add-catalogs (guns / attachments / armor /
      * vehicles / target types). Overflow is truncated, never a disconnect.
@@ -1756,6 +1759,16 @@ public final class SewvConfig {
                         "Absolute game-time budget (ticks) for a whole Deploy Minefield order; mines not",
                         "laid by then stay in the engineers' pockets.")
                 .defineInRange("minefieldTimeoutTicks", 1800, 200, 6000);
+        AUTO_FORMATION_ENABLED = builder.comment(
+                        "Master switch for Auto Formation: groups the player flagged re-form on contact and on orders.")
+                .define("autoFormationEnabled", true);
+        AUTO_FORMATION_COOLDOWN_TICKS = builder.comment(
+                        "Game ticks an auto formation group waits after re-forming before any trigger may re-form it",
+                        "again. Shared by the whole group.")
+                .defineInRange("autoFormationCooldownTicks", 200, 20, 2400);
+        AUTO_FORMATION_ORDER_CHANCE = builder.comment(
+                        "Chance an order sent to an auto formation group lays a random Width x Breadth layout.")
+                .defineInRange("autoFormationOrderChance", 0.5, 0.0, 1.0);
         EDITOR_CATALOG_MAX = builder.comment(
                         "Max registry ids sent in /sewv pool (and similar) add-catalogs.",
                         "If a pack has more guns/armor/vehicles than this, the rest are omitted from",

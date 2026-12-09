@@ -92,7 +92,17 @@ public final class FormationSubjects {
                     .withStyle(net.minecraft.ChatFormatting.GRAY), true);
             return null;
         }
-        PmcUnitEntity leader = elect(holders, units, player.getRandom().nextInt());
+        return assignLed(player, units, shape, axis, yaw, rowSize, width, length, kind,
+                elect(holders, units, player.getRandom().nextInt()), true);
+    }
+
+    /**
+     * {@link #assignLed} on a given leader. {@code postUp} holds the leader where it stands; without it the
+     * leader keeps its order and the formation is laid on it as it goes (auto formation).
+     */
+    static Led assignLed(ServerPlayer player, List<PmcUnitEntity> units, FormationShape shape, Direction axis,
+                         float yaw, int rowSize, float width, float length, FormationComposition.Kind kind,
+                         PmcUnitEntity leader, boolean postUp) {
 
         // A unit is in one formation at a time: whatever each one was in before, it leaves now.
         for (PmcUnitEntity pmc : units) release(pmc);
@@ -108,7 +118,7 @@ public final class FormationSubjects {
         long group = VehicleFormation.nextGroup(player);
         makeLeader(leader, group);
         // "Post up": the leader holds where it stands and the formation is laid on it.
-        applySemOrder(leader, OrderType.HOLD_POSITION, null, -1);
+        if (postUp) applySemOrder(leader, OrderType.HOLD_POSITION, null, -1);
         int formed = VehicleFormation.assignAroundLeader(followers, shape, axis, yaw, rowSize, width, length, kind,
                 leader.getRootVehicle().position(), leader.getUUID(), group);
         SewvDiag.command("unit-led formation {}: leader {} ({}), {} followers", group, leader.getId(),
@@ -139,7 +149,7 @@ public final class FormationSubjects {
     }
 
     /** Drivers and loose infantry: the units that stand for a slot. Riders never lead. */
-    private static List<PmcUnitEntity> holdersOf(List<PmcUnitEntity> units) {
+    static List<PmcUnitEntity> holdersOf(List<PmcUnitEntity> units) {
         List<PmcUnitEntity> out = new ArrayList<>(units.size());
         for (PmcUnitEntity pmc : units) {
             Entity hull = pmc.getVehicle();
@@ -188,6 +198,8 @@ public final class FormationSubjects {
      */
     public static boolean routeOrder(ServerPlayer sender, PmcUnitEntity pmc, OrderType order,
                                      @Nullable Vec3 targetPos, int targetEntityId, boolean viaSemPacket) {
+        // May lay a fresh UNIT formation first, so the order below is routed to its leader.
+        AutoFormation.onOrder(sender, pmc, order, targetPos);
         FormationOrderPolicy.Role role = roleOf(pmc);
         switch (FormationOrderPolicy.decide(role, order)) {
             case APPLY:

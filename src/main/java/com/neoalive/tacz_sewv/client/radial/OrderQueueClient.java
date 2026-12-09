@@ -68,6 +68,8 @@ public final class OrderQueueClient {
             case QuickCommandRegistry.ID_QUICK_CANCEL,
                  QuickCommandRegistry.ID_BOARD_QUEUED,
                  QuickCommandRegistry.ID_PLATOON_JOIN,
+                 // A standing setting on the group, not an order.
+                 QuickCommandRegistry.ID_AUTO_FORMATION,
                  QuickCommandRegistry.ID_PLATOON_EXIT,
                  QuickCommandRegistry.ID_PLATOON_AUTO_ORDERS,
                  QuickCommandRegistry.ID_REVIVE_CALL,

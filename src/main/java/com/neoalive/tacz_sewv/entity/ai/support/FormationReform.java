@@ -132,6 +132,7 @@ public final class FormationReform {
         DIRTY.clear();
         UNIT_GROUPS.clear();
         FormationSubjects.reset();
+        AutoFormation.reset();
         nextPass = 0;
     }
 

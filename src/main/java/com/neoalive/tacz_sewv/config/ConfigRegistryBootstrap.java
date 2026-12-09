@@ -1070,6 +1070,12 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.MINEFIELD_PLANT_TICKS, SewvConfig.MINEFIELD_PLANT_TICKS::set);
         b.intRange(ConfigScope.SERVER, "boarding", "minefieldTimeoutTicks", 200, 6000,
                 SewvConfig.MINEFIELD_TIMEOUT_TICKS, SewvConfig.MINEFIELD_TIMEOUT_TICKS::set);
+        b.bool(ConfigScope.SERVER, "boarding", "autoFormationEnabled",
+                SewvConfig.AUTO_FORMATION_ENABLED, SewvConfig.AUTO_FORMATION_ENABLED::set);
+        b.intRange(ConfigScope.SERVER, "boarding", "autoFormationCooldownTicks", 20, 2400,
+                SewvConfig.AUTO_FORMATION_COOLDOWN_TICKS, SewvConfig.AUTO_FORMATION_COOLDOWN_TICKS::set);
+        b.doubleRange(ConfigScope.SERVER, "boarding", "autoFormationOrderChance", 0.0, 1.0,
+                SewvConfig.AUTO_FORMATION_ORDER_CHANCE, SewvConfig.AUTO_FORMATION_ORDER_CHANCE::set);
     }
 
     private static void registerMapIntel(ConfigRegistry.Builder b) {

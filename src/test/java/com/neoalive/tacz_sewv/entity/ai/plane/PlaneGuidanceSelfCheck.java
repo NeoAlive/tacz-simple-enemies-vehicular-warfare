@@ -844,6 +844,19 @@ public final class PlaneGuidanceSelfCheck {
         assert after2.get(1).band() == banded.get(1).band() && after2.get(11).band() == banded.get(11).band()
                 : "flights: a new flight never bumps one on station";
 
+        // Class preference, not a gate: a fighter joins the fighters over a nearer gunship flight, and the
+        // gunships only when no fighter flight has room.
+        var gun1 = new PlaneFlights.Member(1, 0.0, 0.0, 0, 50.0, 4.0, "gunship");
+        var gun2 = new PlaneFlights.Member(2, 10.0, 0.0, 0, 50.0, 4.0, "gunship");
+        var ftr1 = new PlaneFlights.Member(3, 300.0, 0.0, 0, 50.0, 4.0, "fighter_jet");
+        var ftr2 = new PlaneFlights.Member(4, 310.0, 0.0, 0, 50.0, 4.0, "fighter_jet");
+        var newcomer = new PlaneFlights.Member(5, 100.0, 0.0, 0, 50.0, 4.0, "fighter_jet");
+        var start = PlaneFlights.cluster(List.of(gun1, gun2, ftr1, ftr2), java.util.Map.of());
+        var mixed = PlaneFlights.cluster(List.of(gun1, gun2, ftr1, ftr2, newcomer), start);
+        assert mixed.get(5).leaderId() == 3 : "flights: a fighter joins the fighter flight, not the nearer gunships";
+        var alone = PlaneFlights.cluster(List.of(gun1, gun2, newcomer), PlaneFlights.cluster(List.of(gun1, gun2), java.util.Map.of()));
+        assert alone.get(5).leaderId() == 1 : "flights: with no fighter flight, a fighter still flies with the gunships";
+
         // Geometry: a two ship's wingman sits behind and to the right; a vic's are either side.
         double[] e = PlaneFlights.slotPoint(0.0, 100.0, 0.0, 0.0, 1.0, 1, 2, 20.0);
         assert e[2] < 0.0 && e[0] < 0.0 && e[1] > 100.0 : "flights: echelon right is behind, to the right (-x facing +z), stepped up";

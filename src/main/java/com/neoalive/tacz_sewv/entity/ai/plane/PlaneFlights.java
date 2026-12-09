@@ -43,7 +43,12 @@ public final class PlaneFlights {
     private static final long REBUILD_TICKS = 20, STALE_TICKS = 40;
 
     /** A plane offered to the clustering: id, where it is, its side and airframe. */
-    public record Member(int id, double x, double z, int faction, double cruise, double width) {}
+    public record Member(int id, double x, double z, int faction, double cruise, double width, String klass) {
+        /** Without an airframe class: every plane counts as the same kind. */
+        public Member(int id, double x, double z, int faction, double cruise, double width) {
+            this(id, x, z, faction, cruise, width, "");
+        }
+    }
 
     /** Where a member flies: its leader, its index (0 = leader) and the flight's geometry. */
     public record Slot(int leaderId, int index, int size, double spacing, double speedCap, double orbitMin, int band) {
@@ -71,13 +76,13 @@ public final class PlaneFlights {
     private PlaneFlights() {}
 
     /** This tick's picture of a plane: eligible means airborne, RU/US, and not fighting or landing. */
-    public static void report(VehicleEntity hull, boolean eligible, int faction, double cruise, long now) {
+    public static void report(VehicleEntity hull, boolean eligible, int faction, double cruise, String klass, long now) {
         State st = LEVELS.computeIfAbsent(hull.level(), l -> new State());
         Report r = st.reports.computeIfAbsent(hull.getId(), k -> new Report());
         r.hull = hull;
         r.eligible = eligible;
         r.tick = now;
-        r.member = new Member(hull.getId(), hull.getX(), hull.getZ(), faction, cruise, hull.getBbWidth());
+        r.member = new Member(hull.getId(), hull.getX(), hull.getZ(), faction, cruise, hull.getBbWidth(), klass);
     }
 
     public static void remove(VehicleEntity hull) {
@@ -169,43 +174,13 @@ public final class PlaneFlights {
             flights.put(leaderId, f);
             for (Member m : f) taken.put(m.id(), true);
         });
-        // Fill open slots, nearest flight first.
-        for (Member m : sorted) {
-            if (taken.containsKey(m.id())) continue;
-            List<Member> best = null;
-            double bestD = Double.POSITIVE_INFINITY;
-            for (List<Member> f : flights.values()) {
-                if (f.size() >= MAX_SIZE || !fits(f.get(0), m, JOIN)) continue;
-                double d = dist(f.get(0), m);
-                if (d < bestD) {
-                    bestD = d;
-                    best = f;
-                }
-            }
-            if (best != null) {
-                best.add(m);
-                taken.put(m.id(), true);
-            }
-        }
-        // New flights from what is left, lowest id leads.
-        for (Member lead : sorted) {
-            if (taken.containsKey(lead.id())) continue;
-            List<Member> near = new ArrayList<>();
-            for (Member m : sorted) {
-                if (m.id() != lead.id() && !taken.containsKey(m.id()) && fits(lead, m, JOIN)) near.add(m);
-            }
-            if (near.isEmpty()) continue;
-            near.sort(Comparator.comparingDouble(m -> dist(lead, m)));
-            List<Member> f = new ArrayList<>();
-            f.add(lead);
-            for (Member m : near) {
-                if (f.size() >= MAX_SIZE) break;
-                f.add(m);
-            }
-            f.subList(1, f.size()).sort(Comparator.comparingInt(Member::id));
-            flights.put(lead.id(), f);
-            for (Member m : f) taken.put(m.id(), true);
-        }
+        // Same airframe class first: fill open slots, then form new flights, both of one class only.
+        // Whatever is left joins any flight with room, then forms mixed flights. A preference, not a
+        // gate: a fighter flies with gunships only when no fighter flight is to be had.
+        fill(sorted, flights, taken, true);
+        form(sorted, flights, taken, true);
+        fill(sorted, flights, taken, false);
+        form(sorted, flights, taken, false);
 
         Map<Integer, Integer> bands = bands(flights, previous);
         Map<Integer, Slot> out = new HashMap<>();
@@ -263,6 +238,59 @@ public final class PlaneFlights {
         if (m.faction() != lead.faction() || dist(lead, m) > reach) return false;
         double ratio = m.cruise() / Math.max(lead.cruise(), 1.0E-6);
         return ratio <= SPEED_BAND && ratio >= 1.0 / SPEED_BAND;
+    }
+
+    /** Unplaced members into open slots of flights in reach, the nearest first. */
+    private static void fill(List<Member> sorted, Map<Integer, List<Member>> flights, Map<Integer, Boolean> taken,
+                             boolean sameClassOnly) {
+        for (Member m : sorted) {
+            if (taken.containsKey(m.id())) continue;
+            List<Member> best = null;
+            double bestD = Double.POSITIVE_INFINITY;
+            for (List<Member> f : flights.values()) {
+                if (f.size() >= MAX_SIZE || !fits(f.get(0), m, JOIN)) continue;
+                if (sameClassOnly && !sameClass(f.get(0), m)) continue;
+                double d = dist(f.get(0), m);
+                if (d < bestD) {
+                    bestD = d;
+                    best = f;
+                }
+            }
+            if (best != null) {
+                best.add(m);
+                taken.put(m.id(), true);
+            }
+        }
+    }
+
+    /** New flights from unplaced members, lowest id leading, nearest first. */
+    private static void form(List<Member> sorted, Map<Integer, List<Member>> flights, Map<Integer, Boolean> taken,
+                             boolean sameClassOnly) {
+        for (Member lead : sorted) {
+            if (taken.containsKey(lead.id())) continue;
+            List<Member> near = new ArrayList<>();
+            for (Member m : sorted) {
+                if (m.id() != lead.id() && !taken.containsKey(m.id()) && fits(lead, m, JOIN)
+                        && (!sameClassOnly || sameClass(lead, m))) {
+                    near.add(m);
+                }
+            }
+            if (near.isEmpty()) continue;
+            near.sort(Comparator.comparingDouble(m -> dist(lead, m)));
+            List<Member> f = new ArrayList<>();
+            f.add(lead);
+            for (Member m : near) {
+                if (f.size() >= MAX_SIZE) break;
+                f.add(m);
+            }
+            f.subList(1, f.size()).sort(Comparator.comparingInt(Member::id));
+            flights.put(lead.id(), f);
+            for (Member m : f) taken.put(m.id(), true);
+        }
+    }
+
+    private static boolean sameClass(Member a, Member b) {
+        return a.klass().equals(b.klass());
     }
 
     private static double dist(Member a, Member b) {

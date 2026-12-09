@@ -982,7 +982,7 @@ public class DrivePlaneGoal extends Goal {
         if (faction == null || faction == com.neoalive.tacz_sewv.crew.CrewFacts.Faction.PMC) return;
         boolean idle = !sit.targetValid && !sit.underOrders;
         com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.report(this.vehicle, idle, faction.ordinal(),
-                runtime.airframe().cruiseSpeed, now);
+                runtime.airframe().cruiseSpeed, runtime.airframe().name, now);
         if (!idle) return;
         var slot = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.of(this.vehicle, now);
         if (slot == null) return;

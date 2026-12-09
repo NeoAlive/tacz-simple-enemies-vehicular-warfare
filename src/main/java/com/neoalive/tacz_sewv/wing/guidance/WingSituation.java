@@ -24,6 +24,8 @@ public final class WingSituation {
     public double landAim = Double.NaN, stopBy = Double.NaN;
     /** The tower lets this aircraft onto the lane (an arrival past the fix, a departure). */
     public boolean towerCleared = true;
+    /** The strip is shorter than a normal rollout: the rollout's braking assist stops it by {@code stopBy}. */
+    public boolean shortField;
     /** No engine: an arrival is flown dead stick. */
     public boolean engineOut;
     /** Something stands on the lane ahead of an arrival: a go-around. */

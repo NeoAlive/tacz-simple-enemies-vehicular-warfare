@@ -23,8 +23,19 @@ public final class TouchdownPlanner {
     /** The flare's float past the aim, as multiples of flare height over the path's tangent. */
     static final double FLOAT = 0.6;
 
-    /** An aim point (along the lane) and where the wheels should meet it. */
-    public record Aim(double along, double touchdown, double stopBy) {}
+    /** Short field: the aim from the threshold, the stop short of the end, and the least rollout it accepts, m. */
+    static final double SHORT_AIM = 4.0, SHORT_END = 5.0, SHORT_MIN_ROLL = 10.0;
+
+    /**
+     * An aim point (along the lane), where the wheels should meet it and where it has stopped by.
+     * {@code shortField}: the strip is shorter than a normal rollout, so the rollout's braking assist
+     * makes up the difference (a carrier-style stop on a strip built short).
+     */
+    public record Aim(double along, double touchdown, double stopBy, boolean shortField) {
+        public Aim(double along, double touchdown, double stopBy) {
+            this(along, touchdown, stopBy, false);
+        }
+    }
 
     private TouchdownPlanner() {}
 
@@ -42,20 +53,32 @@ public final class TouchdownPlanner {
     public static Aim plan(Runway rw, WingAirframe af, double g, double rho, List<double[]> obstacles,
                            double reverse, boolean turnRoom) {
         double tan = StrictMath.tan(af.glideslope);
-        double aim = AIM_FRACTION * rw.length();
+        double over = 0.0;
         for (double[] o : obstacles) {
             if (o[0] < 0.0 || o[0] > rw.length()) continue;
-            aim = Math.max(aim, o[0] + (o[1] + CLEARANCE) / tan);
+            over = Math.max(over, o[0] + (o[1] + CLEARANCE) / tan);
         }
         double floatBy = FLOAT * af.flareHeight / tan;
-        double touchdown = aim + floatBy;
         double stop = STOP_MARGIN * WingGear.stopDistance(af, g, rho, af.approachSpeed, 1.0, reverse);
         // Room past the stop to turn round toward a stand behind it.
         double turn = turnRoom ? 2.0 * TaxiRoute.noseRadius(af) : 0.0;
-        if (touchdown + stop + turn > rw.length()) return null;
-        for (double[] o : obstacles) {
-            if (o[0] > touchdown && o[0] < touchdown + stop) return null;
+        double aim = Math.max(AIM_FRACTION * rw.length(), over);
+        double touchdown = aim + floatBy;
+        if (touchdown + stop + turn <= rw.length() && clear(obstacles, touchdown, touchdown + stop)) {
+            return new Aim(aim, touchdown, touchdown + stop);
         }
-        return new Aim(aim, touchdown, touchdown + stop);
+        // Short field: in at the threshold, stopped short of the end by the rollout's braking assist.
+        aim = Math.max(SHORT_AIM, over);
+        touchdown = aim + floatBy;
+        double stopBy = rw.length() - SHORT_END;
+        if (stopBy - touchdown < SHORT_MIN_ROLL || !clear(obstacles, touchdown, stopBy)) return null;
+        return new Aim(aim, touchdown, stopBy, true);
+    }
+
+    private static boolean clear(List<double[]> obstacles, double from, double to) {
+        for (double[] o : obstacles) {
+            if (o[0] > from && o[0] < to) return false;
+        }
+        return true;
     }
 }

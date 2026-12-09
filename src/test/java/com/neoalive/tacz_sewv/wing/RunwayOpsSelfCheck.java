@@ -143,5 +143,9 @@ public final class RunwayOpsSelfCheck {
         assert q.request(3, TowerQueue.Kind.ARRIVAL, 5) : "R6: holder lost the lane";
         q.request(2, TowerQueue.Kind.DEPARTURE, 5);
         assert q.request(2, TowerQueue.Kind.DEPARTURE, 5 + TowerQueue.EXPIRY + 1) : "R6: a silent holder kept the lane";
+        long t = 5 + TowerQueue.EXPIRY + 2;
+        q.release(2, t, 200);
+        assert !q.request(4, TowerQueue.Kind.DEPARTURE, t + 1) : "R6: the next departure did not wait its spacing";
+        assert q.request(4, TowerQueue.Kind.DEPARTURE, t + 201) : "R6: the lane never reopened after the spacing";
     }
 }

@@ -23,7 +23,7 @@ public final class GroundProcedures {
     /** Takeoff roll: cross-track pull toward the centre line, m per tick, below 0.8 Vr. */
     static final double ROLL_PULL = 0.1;
     /** The tug: m and rad per tick. */
-    static final double TOW_STEP = 0.05, TOW_YAW = StrictMath.toRadians(1.5);
+    static final double TOW_STEP = 0.1, TOW_YAW = StrictMath.toRadians(1.5);
     /** Largest swing of the nose off the final heading during a tow, rad. */
     static final double TOW_SWING = StrictMath.toRadians(25.0);
     /** A takeoff is rejected once the roll still needed, with this margin, no longer fits the strip left. */

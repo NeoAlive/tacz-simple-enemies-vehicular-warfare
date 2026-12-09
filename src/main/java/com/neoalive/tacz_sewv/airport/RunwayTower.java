@@ -32,11 +32,17 @@ public final class RunwayTower {
     }
 
     public static void release(Level level, long runway, int hullId) {
+        release(level, runway, hullId, 0L);
+    }
+
+    /** As above, closing the lane for {@code gap} ticks after it (departure spacing). */
+    public static void release(Level level, long runway, int hullId, long gap) {
         Map<Long, TowerQueue> byRunway = TOWERS.get(level.dimension());
         TowerQueue q = byRunway == null ? null : byRunway.get(runway);
         if (q == null) return;
-        q.release(hullId);
-        if (q.idle()) byRunway.remove(runway);
+        long now = level.getGameTime();
+        q.release(hullId, now, gap);
+        if (q.idle() && !q.closed(now)) byRunway.remove(runway);
     }
 
     /** Aircraft ahead of {@code hullId}: 0 holds the lane, -1 not queued. */

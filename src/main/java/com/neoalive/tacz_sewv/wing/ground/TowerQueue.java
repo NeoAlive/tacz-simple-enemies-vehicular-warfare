@@ -23,6 +23,8 @@ public final class TowerQueue {
     private final Map<Integer, Entry> waiting = new LinkedHashMap<>();
     private int holder = -1;
     private long holderSeen;
+    /** Nobody gets the lane before this game time: the spacing after a departure. */
+    private long closedUntil = Long.MIN_VALUE;
 
     /** Ask for the lane; true when this aircraft holds it. */
     public boolean request(int id, Kind kind, long now) {
@@ -33,7 +35,7 @@ public final class TowerQueue {
         }
         Entry e = waiting.get(id);
         waiting.put(id, new Entry(kind, e == null ? now : e.since(), now));
-        if (holder != -1) return false;
+        if (holder != -1 || now < closedUntil) return false;
         if (first() != id) return false;
         waiting.remove(id);
         holder = id;
@@ -43,7 +45,15 @@ public final class TowerQueue {
 
     /** Give the lane up (a departure airborne, an arrival stopped and clear). */
     public void release(int id) {
-        if (holder == id) holder = -1;
+        release(id, Long.MIN_VALUE, 0L);
+    }
+
+    /** As above, and keep the lane closed for {@code gap} ticks: the next aircraft waits its spacing. */
+    public void release(int id, long now, long gap) {
+        if (holder == id) {
+            holder = -1;
+            if (gap > 0) closedUntil = Math.max(closedUntil, now + gap);
+        }
         waiting.remove(id);
     }
 
@@ -65,6 +75,11 @@ public final class TowerQueue {
 
     public boolean idle() {
         return holder == -1 && waiting.isEmpty();
+    }
+
+    /** Closed for spacing at {@code now}. */
+    public boolean closed(long now) {
+        return now < closedUntil;
     }
 
     /** Drop whoever stopped asking. */

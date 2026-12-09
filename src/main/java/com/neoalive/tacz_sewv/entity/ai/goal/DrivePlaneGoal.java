@@ -1257,6 +1257,8 @@ public class DrivePlaneGoal extends Goal {
         double alt = dest != null ? cruiseAltitudeToward(sit.destX, sit.destZ)
                 : home ? cruiseAltitudeToward(anchor.x, anchor.z) : cruiseAltitudeHere();
         sit.cruiseY = capAltitude(Math.max(alt, over));
+        // Own aircraft holding over one place fly at different levels, never stacked on each other.
+        if (this.unit instanceof PmcUnitEntity) sit.cruiseY += PlaneRunwayOps.STACK_STEP * Math.floorMod(this.vehicle.getId(), 3);
         sit.ceilingY = ceilingY();
 
         Vec3 dm = this.vehicle.getDeltaMovement();

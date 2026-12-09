@@ -59,8 +59,12 @@ final class PlaneRunwayOps {
     static final long REFRESH = 20;
     /** The departure hands over to free flight at this height, m. */
     static final double DEPARTED_AGL = 80.0;
-    /** A departure is towed onto the lane this far ahead of its stand, m. */
-    static final double TOW_AHEAD = 8.0;
+    /** A departure is pushed back along the lane to this far from the threshold, m. */
+    static final double LINEUP_ALONG = 6.0;
+    /** Spacing between departures off one strip, ticks. */
+    static final long DEPARTURE_GAP = 200;
+    /** Height between holding aircraft over one spot, m (by entity id), so they never share a level. */
+    static final double STACK_STEP = 15.0;
     /** An arrival with no aim point gives up after this long, ticks. */
     static final long NO_AIM_TICKS = 600;
 
@@ -70,6 +74,8 @@ final class PlaneRunwayOps {
     private Dep dep = Dep.NONE;
     private Arr arr = Arr.NONE;
     private double lineupX = Double.NaN, lineupZ = Double.NaN, lineupH = Double.NaN;
+    /** The pushback's first leg: onto the lane beside the stand; NaN once done. */
+    private double towX = Double.NaN, towZ = Double.NaN;
     @Nullable private TaxiRoute route;
     @Nullable private TouchdownPlanner.Aim aim;
     private boolean laneBlocked;
@@ -94,6 +100,7 @@ final class PlaneRunwayOps {
         fieldDone = false;
         noAimSince = Long.MIN_VALUE;
         lineupX = lineupZ = lineupH = Double.NaN;
+        towX = towZ = Double.NaN;
     }
 
     /** A carrier strip stays on the legacy path this pass. */
@@ -183,7 +190,20 @@ final class PlaneRunwayOps {
             }
             case PUSHBACK -> {
                 sit.groundOp = WingSituation.GroundOp.PUSHBACK;
-                if (rt.activeId() == WingProcedureId.PUSHBACK && rt.activeComplete(now)) dep = Dep.ROLL;
+                boolean firstLeg = !Double.isNaN(towX);
+                if (firstLeg) {
+                    sit.lineupX = towX;
+                    sit.lineupZ = towZ;
+                }
+                if (rt.activeId() == WingProcedureId.PUSHBACK && rt.activeComplete(now)) {
+                    if (firstLeg) {
+                        towX = towZ = Double.NaN;
+                        sit.lineupX = lineupX;
+                        sit.lineupZ = lineupZ;
+                    } else {
+                        dep = Dep.ROLL;
+                    }
+                }
             }
             case TAXI -> {
                 sit.groundOp = WingSituation.GroundOp.TAXI;
@@ -202,10 +222,9 @@ final class PlaneRunwayOps {
                     dep = Dep.NONE;
                     return;
                 }
-                if (!sit.wheels && sit.agl > GroundProcedures.ROLL_DONE_AGL && rw != null) {
-                    RunwayTower.release(hull.level(), key, hull.getId());
-                }
                 if (!sit.wheels && (sit.agl >= DEPARTED_AGL || goal.climbOutCapped())) {
+                    // Clear of the circuit: the next departure follows after its spacing, not on top of it.
+                    if (rw != null) RunwayTower.release(hull.level(), key, hull.getId(), DEPARTURE_GAP);
                     if (pilot != null && pilot.sewv$getHeliCommand() == IHelicopterPilot.HELI_CMD_TAKEOFF) {
                         pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_NONE);
                     }
@@ -244,9 +263,12 @@ final class PlaneRunwayOps {
         double lane = rw.laneAcross();
         double h = GroundProcedures.heading(s);
         if (rw.apron() && across < lane - 2.0) {
-            // Towed off the stand onto the lane just ahead of it, lined up down the strip.
-            lineupX = rw.x(along + TOW_AHEAD, lane);
-            lineupZ = rw.z(along + TOW_AHEAD, lane);
+            // Pushed back: out onto the lane beside the stand, then tail first down to the threshold end,
+            // so the roll has the whole strip. The first leg's end waits in the tow point.
+            towX = rw.x(along, lane);
+            towZ = rw.z(along, lane);
+            lineupX = rw.x(LINEUP_ALONG, lane);
+            lineupZ = rw.z(LINEUP_ALONG, lane);
         } else {
             lineupX = rw.x(along, lane);
             lineupZ = rw.z(along, lane);
@@ -376,12 +398,13 @@ final class PlaneRunwayOps {
             sit.holdX = rw.x(0.5 * rw.length(), 0.0);
             sit.holdZ = rw.z(0.5 * rw.length(), 0.0);
             sit.hasDestination = false;
-            sit.cruiseY = rw.y() + af.patternAgl + 40.0;
+            sit.cruiseY = rw.y() + af.patternAgl + 40.0 + STACK_STEP * Math.floorMod(hull.getId(), 3);
             return;
         }
         sit.groundOp = WingSituation.GroundOp.LAND;
         sit.landAim = aim.along();
         sit.stopBy = aim.stopBy();
+        sit.shortField = aim.shortField();
         sit.towerCleared = cleared;
         sit.laneBlocked = laneBlocked;
     }
@@ -506,6 +529,7 @@ final class PlaneRunwayOps {
         sit.groundOp = WingSituation.GroundOp.LAND;
         sit.landAim = aim.along();
         sit.stopBy = aim.stopBy();
+        sit.shortField = aim.shortField();
         sit.towerCleared = true;
     }
 

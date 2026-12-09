@@ -37,6 +37,8 @@ public final class LandingProcedures {
     static final double PATTERN_BANK = StrictMath.toRadians(25.0);
     /** Rollout: braking it plans with, as a share of g; a touch and go is still taken above this share of Vapp. */
     static final double ROLLOUT_DECEL_G = 0.3, TOUCH_AND_GO_ABOVE = 0.6;
+    /** Short-field braking the assist may add on top of the brakes, as a share of g. */
+    static final double SHORT_ASSIST_G = 0.6;
     /** Rollout centre-line pull, m per tick. */
     static final double ROLLOUT_PULL = 0.1;
 
@@ -525,7 +527,8 @@ public final class LandingProcedures {
             double a = rw.along(s.p.x, s.p.z);
             double left = rw.length() - a;
             double stop = WingGear.stopDistance(af, g, WingAirframe.RHO0, Math.max(vg, 0.0), 1.0, 1.0);
-            if (!go && vg > TOUCH_AND_GO_ABOVE * af.approachSpeed && 1.1 * stop > left) go = true;
+            // A short field is stopped by the assist, never left with a touch and go.
+            if (!go && !sit.shortField && vg > TOUCH_AND_GO_ABOVE * af.approachSpeed && 1.1 * stop > left) go = true;
             double look = Math.max(15.0, 1.5 * Math.abs(vg));
             Vector3d carrot = new Vector3d(rw.x(a + look, lane), s.p.y, rw.z(a + look, lane));
             if (go) {
@@ -535,7 +538,8 @@ public final class LandingProcedures {
             double toStop = Math.max(0.0, (Double.isNaN(sit.stopBy) ? rw.length() : sit.stopBy) - a);
             // Taxi speed by the stop point; inside the last stretch the floor gives way, so it does stop.
             double floor = af.taxiSpeed * Math.min(1.0, toStop / 20.0);
-            double target = Math.max(floor, StrictMath.sqrt(2.0 * ROLLOUT_DECEL_G * g * toStop));
+            double decel = sit.shortField ? 4.0 * ROLLOUT_DECEL_G : ROLLOUT_DECEL_G;
+            double target = Math.max(floor, StrictMath.sqrt(2.0 * decel * g * toStop));
             double v = Math.min(target, vg);
             double reverse = af.reverseThrust > 0.0 && vg > 1.5 * af.taxiSpeed ? 1.0 : 0.0;
             Vector3d vel = new Vector3d(rw.dirX() * v, 0.0, rw.dirZ() * v);
@@ -553,6 +557,18 @@ public final class LandingProcedures {
             Runway rw = sit.runway;
             double a = rw.along(s.p.x, s.p.z);
             GroundProcedures.pull(s, rw.x(a, rw.laneAcross()), rw.z(a, rw.laneAcross()), ROLLOUT_PULL);
+            if (!sit.shortField || Double.isNaN(sit.stopBy)) return;
+            // Short field: what the brakes cannot do in the strip left, the assist does, up to a cap.
+            double vg = GroundProcedures.groundSpeed(s);
+            if (vg <= af.taxiSpeed) return;
+            double toStop = Math.max(1.0, sit.stopBy - a);
+            double needed = vg * vg / (2.0 * toStop);
+            double natural = vg * vg / (2.0 * Math.max(1.0, WingGear.stopDistance(af, g, WingAirframe.RHO0, vg, 1.0, 1.0)));
+            double extra = Math.min(SHORT_ASSIST_G * g, Math.max(0.0, 1.1 * needed - natural));
+            double cut = Math.min(vg - af.taxiSpeed, extra / 20.0);
+            double h = GroundProcedures.heading(s);
+            s.v.x -= StrictMath.sin(h) * cut;
+            s.v.z -= StrictMath.cos(h) * cut;
         }
 
         @Override

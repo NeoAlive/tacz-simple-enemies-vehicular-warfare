@@ -11,7 +11,7 @@ import com.neoalive.tacz_sewv.wing.guidance.WingSituation;
 import com.neoalive.tacz_sewv.wing.physics.WingAirframe;
 import com.neoalive.tacz_sewv.wing.physics.WingGear;
 
-/** L1-L6: the arrival, closed loop on a flat strip, every class. */
+/** L1-L7: the arrival, closed loop on a flat strip, every class. */
 final class WingLandingChecks {
 
     static final int ENTRIES = 50;
@@ -27,6 +27,7 @@ final class WingLandingChecks {
             overParked(af);
             blocked(af);
             touchAndGo(af);
+            shortField(af);
         }
         assert touchAndGos > 0 : "L6: no class ever took a touch and go";
     }
@@ -210,5 +211,20 @@ final class WingLandingChecks {
         clean(af, rw, good, r, "L6");
         System.out.printf("L6 %s touch and go, landed after %.0f s at %.0f (aim %.0f), stopped %.0f%n", af.name, r.seconds(),
                 r.tdAlong(), good.along(), r.stopAlong());
+    }
+
+    /** L7: a strip built short (83 blocks, as players build them): in at the threshold, stopped before the end. */
+    private static void shortField(WingAirframe af) {
+        Runway rw = WingRunwayChecks.strip(83, 26);
+        TouchdownPlanner.Aim aim = TouchdownPlanner.plan(rw, af, WingSim.G, WingSim.RHO, List.of(), af.reverseThrust > 0.0 ? 1.0 : 0.0);
+        assert aim != null : "L7: " + af.name + " refused an 83 block strip";
+        Result r = arrive(af, rw, aim, rw.x(-1200.0, rw.laneAcross()), rw.z(-1200.0, rw.laneAcross()), 100.0, rw.heading(),
+                (sim, s) -> s.shortField = aim.shortField(), null);
+        assert r.landed() : "L7: " + af.name + " never finished the rollout";
+        assert r.verdict() == WingGear.Verdict.CLEAN : "L7: " + af.name + " touchdown " + r.verdict();
+        assert r.tdAlong() > 0.0 : "L7: " + af.name + " touched down short at " + r.tdAlong();
+        assert r.stopAlong() <= rw.length() : "L7: " + af.name + " ran off the end to " + r.stopAlong();
+        System.out.printf("L7 %s short field %s: down at %.0f, stopped at %.0f of %.0f%n", af.name,
+                aim.shortField() ? "(assisted)" : "(normal)", r.tdAlong(), r.stopAlong(), rw.length());
     }
 }

@@ -8,6 +8,31 @@ package com.neoalive.tacz_sewv.wing.guidance;
  */
 public final class WingSituation {
 
+    /** A strip operation the goal is running; NONE flies the normal rows. */
+    public enum GroundOp { NONE, PARK, TAXI, HOLD_SHORT, PUSHBACK, LINEUP, DEPART }
+
+    public GroundOp groundOp = GroundOp.NONE;
+    /** The strip it runs on, or null (a field, or none). */
+    public com.neoalive.tacz_sewv.wing.ground.Runway runway;
+    /** The route a TAXI follows, built by the goal. */
+    public com.neoalive.tacz_sewv.wing.ground.TaxiRoute taxiRoute;
+    /** Where a takeoff roll starts and the way it runs (atan2(x, z)); NaN = from where it stands. */
+    public double lineupX = Double.NaN, lineupZ = Double.NaN, lineupHeading = Double.NaN;
+    /** The stand a parked aircraft settles on; NaN = none. */
+    public double standX = Double.NaN, standZ = Double.NaN, standHeading = Double.NaN;
+    /** Weight on wheels at the snapshot. */
+    public boolean wheels;
+    /** Height over the ground below at the snapshot, m. */
+    public double agl = Double.POSITIVE_INFINITY;
+
+    /** Strip left ahead of (x, z) along (dx, dz); infinite with no strip. */
+    public double runwayRemaining(double x, double z, double dx, double dz) {
+        if (runway == null) return Double.POSITIVE_INFINITY;
+        double toward = dx * runway.dirX() + dz * runway.dirZ();
+        double a = runway.along(x, z);
+        return toward >= 0.0 ? runway.length() - a : a;
+    }
+
     /** Mirrors {@code PlaneLeash.State}, without the dependency. */
     public enum Leash { FREE, RECALL, RETURN }
 

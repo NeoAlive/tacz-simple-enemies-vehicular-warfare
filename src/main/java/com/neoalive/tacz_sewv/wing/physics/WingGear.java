@@ -180,6 +180,26 @@ public final class WingGear {
         return x;
     }
 
+    /** Liftoff comes this much past rotation speed: the wing has to lift the weight off the mains. */
+    public static final double LIFTOFF_FACTOR = 1.25;
+
+    /**
+     * Liftoff speed with takeoff flaps: past rotation speed by {@link #LIFTOFF_FACTOR}, and never
+     * before the wing at the attitude the wheels allow carries the weight. A tricycle rotates to its
+     * rotation pitch; a tail dragger stands level here (the hull's parked pose), so it lifts off level.
+     */
+    public static double liftoffSpeed(WingAirframe af, double g, double rho) {
+        double pitch = af.tailWheel ? 0.0 : af.rotatePitch;
+        double cl = AeroModel.cl(af, pitch, af.flapTakeoff);
+        double lift = cl > 1.0E-6 ? StrictMath.sqrt(2.0 * af.mass * g / (rho * af.area * cl)) : Double.POSITIVE_INFINITY;
+        return Math.max(LIFTOFF_FACTOR * af.vRotate, lift);
+    }
+
+    /** Roll to liftoff with takeoff flaps, m: what a departure must have room for. */
+    public static double liftoffRoll(WingAirframe af, double g, double rho) {
+        return groundRoll(af, g, rho, af.flapTakeoff, liftoffSpeed(af, g, rho));
+    }
+
     /**
      * Distance to stop from {@code v0} with full wheel brakes, idle, level, flaps {@code flap}, the
      * airbrake out and {@code reverse} of the class's reverse thrust, m.

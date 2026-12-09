@@ -51,4 +51,23 @@ public interface WingProcedure {
     default double brake() {
         return 0.0;
     }
+
+    /** How the terrain guard treats this procedure. */
+    enum Guard { FULL, OFF }
+
+    default Guard guard() {
+        return Guard.FULL;
+    }
+
+    /** False for the strip operations, which stay inside their own circuit. */
+    default boolean inFence() {
+        return true;
+    }
+
+    /**
+     * A bounded correction to the integrated state after each tick (the formation and aim assists'
+     * trick): never more than the procedure's own cap per tick, never the attitude unless it is a
+     * tow, and always small enough that the hull bridge reads it as our own motion.
+     */
+    default void assist(WingState s, WingSituation sit) {}
 }

@@ -50,12 +50,13 @@ public final class WingFlightSelfCheck {
         determinism();
         WingPhysicsChecks.run();
         WingGroundChecks.run();
+        WingRunwayChecks.run();
         WingControlChecks.run();
         WingGuidanceChecks.run();
         WingCombatChecks.run();
         WingManeuverChecks.run();
         SbwEnvelope.print();
-        System.out.println("wing flight self-check: OK (D1-D3, D5, W1-W15, C1-C8, G1-G6, K1-K13)");
+        System.out.println("wing flight self-check: OK (D1-D3, D5, W1-W15, T1-T3, C1-C8, G1-G6, K1-K13)");
     }
 
     // --- D1, D3 ---------------------------------------------------------------------------------

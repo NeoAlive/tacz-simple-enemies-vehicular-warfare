@@ -329,6 +329,32 @@ public final class WingController {
         u.rudder = clamp((mYaw / qsb - af.cnBeta * beta - af.cnr * rHat) / af.cnDr / auth, -1.0, 1.0);
     }
 
+    /**
+     * The rate loops alone: body rates (roll right, pitch up, yaw right; rad/s) through the same
+     * dynamic inversion {@link #step} ends with. The ground controller flies its rotation and
+     * holds the wings level through here.
+     */
+    public void surfaces(double pCmd, double qCmd, double rCmd, WingState s, WingEnv env, WingControl u) {
+        qInv.set(s.q).conjugate();
+        qInv.transform(tmp.set(s.v).sub(env.wind()), va);
+        double vAir = Math.max(va.length(), 0.1);
+        double alpha = StrictMath.atan2(-va.y, va.z);
+        double beta = StrictMath.asin(clamp(-va.x / vAir, -1.0, 1.0));
+        double p = s.w.z, q = -s.w.x, rr = -s.w.y;
+        double qbarE = Math.max(0.5 * rho * vAir * vAir, qbarFloor);
+        double vn = Math.max(vAir, 3.0);
+        double pHat = p * af.span / (2.0 * vn), qHat = q * af.chord / (2.0 * vn), rHat = rr * af.span / (2.0 * vn);
+        double qsb = qbarE * af.area * af.span, qsc = qbarE * af.area * af.chord;
+        double auth = s.degraded ? af.degradedAuthority : 1.0;
+        double alphaM = clamp(alpha, -0.5 * Math.PI, 0.5 * Math.PI);
+        double mRoll = af.iz * af.bwRate * (pCmd - p) + af.restDamping * af.iz * p;
+        double mPitch = af.ix * af.bwRate * (qCmd - q) + af.restDamping * af.ix * q;
+        double mYaw = af.iy * af.bwRate * (rCmd - rr) + af.restDamping * af.iy * rr;
+        u.aileron = clamp((mRoll / qsb - af.clBeta * beta - af.clp * pHat) / af.clDa / auth, -1.0, 1.0);
+        u.elevator = clamp((mPitch / qsc - af.cm0 - af.cmAlpha * alphaM - af.cmq * qHat) / af.cmDe / auth, -1.0, 1.0);
+        u.rudder = clamp((mYaw / qsb - af.cnBeta * beta - af.cnr * rHat) / af.cnDr / auth, -1.0, 1.0);
+    }
+
     /** Drag coefficient estimate for the current configuration at the lift a turn/climb needs. */
     private double dragCoeff(WingState s, double weight, double qbar, double gamma, double phi) {
         double cl = StrictMath.cos(gamma) * weight / (Math.max(qbar, qbarFloor) * af.area * Math.max(StrictMath.cos(phi), 0.2));

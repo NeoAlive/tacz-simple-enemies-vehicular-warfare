@@ -17,6 +17,8 @@ final class CtlSim {
     final WingCore core;
     final Vector3d wind = new Vector3d();
     final double vs;
+    /** Ground under the hull; -infinity = none. */
+    double groundY = Double.NEGATIVE_INFINITY;
     long tick;
     private double prevUx = Double.NaN, prevUz = Double.NaN;
 
@@ -45,6 +47,22 @@ final class CtlSim {
         return this;
     }
 
+    /** Stopped on its wheels at (x, z) on ground y 0, facing heading {@code h} (atan2(dx, dz)), brakes on. */
+    CtlSim park(double x, double z, double h) {
+        groundY = 0.0;
+        core.s.p.set(x, -0.05, z);
+        core.s.v.zero();
+        core.s.q.identity().rotateY(h);
+        core.s.w.zero();
+        core.s.gear = 1.0;
+        core.u.gearDown = true;
+        core.s.throttle = core.u.throttle = 0.0;
+        core.u.brakeL = core.u.brakeR = 1.0;
+        core.ctl.reset();
+        core.ground.reset();
+        return this;
+    }
+
     void tick(WingCore.ReferenceSource src) {
         core.integrate(new WingEnv(WingSim.G, WingSim.RHO, wind, Double.NEGATIVE_INFINITY, false), src, tick);
         tick++;
@@ -55,9 +73,14 @@ final class CtlSim {
         sit.time = tick / 20.0;
         sit.active = core.stack.activeId();
         sit.orbitRadius = com.neoalive.tacz_sewv.wing.guidance.WingProcedures.orbitRadius(af, WingSim.G);
+        sit.wheels = core.s.onGround();
+        if (Double.isFinite(groundY)) {
+            sit.groundBelow = groundY;
+            sit.agl = core.s.p.y - groundY;
+        }
         sampleFloor(sit, ground);
         core.guide(com.neoalive.tacz_sewv.wing.guidance.WingModeSelector.select(sit), sit, sit.time, tick);
-        core.fly(new WingEnv(WingSim.G, WingSim.RHO, wind, Double.NEGATIVE_INFINITY, false), sit, tick);
+        core.fly(new WingEnv(WingSim.G, WingSim.RHO, wind, groundY, core.s.onGround()), sit, tick);
         tick++;
     }
 

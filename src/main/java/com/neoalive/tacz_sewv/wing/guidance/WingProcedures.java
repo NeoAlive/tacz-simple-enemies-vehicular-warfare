@@ -31,7 +31,10 @@ public final class WingProcedures {
             case ATTACK_MARK -> new AttackLevel(af, g, true);
             case BREAK -> new Break(af, g);
             case FORMATION -> new Formation(af, g);
-            default -> new Orbit(af, g);
+            default -> {
+                WingProcedure ground = GroundProcedures.create(id, af, g);
+                yield ground != null ? ground : new Orbit(af, g);
+            }
         };
     }
 

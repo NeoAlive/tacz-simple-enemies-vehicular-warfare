@@ -41,7 +41,7 @@ public final class DepartureCheck {
      */
     public static Verdict check(Runway rw, WingAirframe af, double g, double rho, double lineup,
                                 List<double[]> terrain) {
-        double roll = WingGear.groundRoll(af, g, rho, af.flapTakeoff, af.vRotate);
+        double roll = WingGear.liftoffRoll(af, g, rho);
         double room = rw.length() - lineup;
         if (!(ROLL_MARGIN * roll <= room)) return Verdict.SHORT;
         double liftoff = lineup + roll;

@@ -117,4 +117,16 @@ public final class WingProcedureStack {
     public double brake() {
         return active == null ? 0.0 : active.brake();
     }
+
+    public WingProcedure.Guard guard() {
+        return active == null ? WingProcedure.Guard.FULL : active.guard();
+    }
+
+    public boolean inFence() {
+        return active == null || active.inFence();
+    }
+
+    public void assist(WingState s, WingSituation sit) {
+        if (active != null) active.assist(s, sit);
+    }
 }

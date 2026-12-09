@@ -37,11 +37,29 @@ public final class WingModeSelector {
 
     private WingModeSelector() {}
 
+    /** The strip rows: the goal names the operation, the hull's state picks the phase. */
+    private static Choice ground(WingSituation s) {
+        WingProcedureId id = switch (s.groundOp) {
+            case NONE -> null;
+            case PARK -> WingProcedureId.PARKED;
+            case TAXI -> WingProcedureId.TAXI;
+            case HOLD_SHORT -> WingProcedureId.HOLD_SHORT;
+            case PUSHBACK -> WingProcedureId.PUSHBACK;
+            case LINEUP -> WingProcedureId.LINEUP;
+            case DEPART -> s.active == WingProcedureId.CLIMBOUT
+                    || (s.active == WingProcedureId.TAKEOFF_ROLL && !s.wheels
+                    && s.agl >= GroundProcedures.ROLL_DONE_AGL) ? WingProcedureId.CLIMBOUT : WingProcedureId.TAKEOFF_ROLL;
+        };
+        return id == null ? null : new Choice(id, Precedence.ORDER_FORCED);
+    }
+
     public static boolean isRun(WingProcedureId id) {
         return id == WingProcedureId.ATTACK_DIVE || id == WingProcedureId.ATTACK_LEVEL || id == WingProcedureId.ATTACK_MARK;
     }
 
     public static Choice select(WingSituation s) {
+        Choice ground = ground(s);
+        if (ground != null) return ground;
         Precedence nav = s.underOrders ? Precedence.ORDERED : Precedence.FREENAV;
         if (s.leash == WingSituation.Leash.RETURN && s.hasAnchor) return new Choice(WingProcedureId.RTB, Precedence.ORDERED);
         // A wingman flies its slot through the whole attack: the leader runs it for the flight.

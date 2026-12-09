@@ -33,6 +33,7 @@ public final class WingCore {
     public final double g;
     public final WingPhysics physics;
     public final WingController ctl;
+    public final GroundController ground;
     public final WingState s = new WingState();
     public final WingControl u = new WingControl();
     public final WingProcedureStack stack;
@@ -46,6 +47,7 @@ public final class WingCore {
         this.g = g;
         this.physics = new WingPhysics(af, energyCostRate, g);
         this.ctl = new WingController(af, g, rho);
+        this.ground = new GroundController(af, g, ctl);
         this.stack = new WingProcedureStack(af, g);
         this.guard = new TerrainGuard(af, g, rho);
     }
@@ -60,7 +62,14 @@ public final class WingCore {
         u.gearDown = stack.gearDown();
         u.flap = stack.flap();
         u.brakeCmd = stack.brake();
-        integrate(env, (t, st) -> guard.apply(fence.apply(stack.refAt(t, st, sit), st, sit, af, g), st, sit), tick);
+        boolean fenced = stack.inFence();
+        boolean guarded = stack.guard() == com.neoalive.tacz_sewv.wing.guidance.WingProcedure.Guard.FULL;
+        integrate(env, (t, st) -> {
+            WingReference r = stack.refAt(t, st, sit);
+            if (fenced) r = fence.apply(r, st, sit, af, g);
+            return guarded ? guard.apply(r, st, sit) : r;
+        }, tick);
+        stack.assist(s, sit);
     }
 
     /** Six sub-steps of reference, controller and physics. */
@@ -69,7 +78,10 @@ public final class WingCore {
             double t = (6.0 * tick + k) / 120.0;
             WingReference r = source.at(t, s);
             lastRef = r;
-            if (r != null) {
+            if (r != null && (r.mode() == WingReference.Mode.GROUND || r.mode() == WingReference.Mode.TOW)) {
+                ground.step(r, s, env, u);
+            } else if (r != null) {
+                ground.release(u);
                 ctl.step(r, s, env, u);
             } else {
                 u.neutral();

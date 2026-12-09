@@ -182,6 +182,7 @@ public final class PlaneWeapons {
     private PlaneAttackMode mode = PlaneAttackMode.AUTO;
 
     private double windowScale = 1.0;
+    private long lastBombTick = Long.MIN_VALUE;
 
     // Carpet stick state, reset per attack run.
     private int bombsDropped;
@@ -309,6 +310,11 @@ public final class PlaneWeapons {
         this.windowScale = scale;
     }
 
+    /** Game time of the last bomb away, the cue a flight's wingmen drop on. */
+    public long lastBombTick() {
+        return this.lastBombTick;
+    }
+
     /** A fresh stick for this pass: a wingman's begins when its leader's does. */
     public void beginStick() {
         this.bombsDropped = 0;
@@ -330,6 +336,7 @@ public final class PlaneWeapons {
         }
         this.bombsDropped++;
         this.nextBombTick = now + stickSpacing();
+        this.lastBombTick = now;
         SewvDiag.plane("bomb {} of {} away on cue", this.bombsDropped, SewvConfig.PLANE_BOMB_STICK.get());
         return true;
     }
@@ -787,6 +794,7 @@ public final class PlaneWeapons {
         }
         this.bombsDropped++;
         this.nextBombTick = now + stickSpacing();
+        this.lastBombTick = now;
         SewvDiag.plane("bomb {} of {} away",
                 this.bombsDropped, SewvConfig.PLANE_BOMB_STICK.get());
         return true;
@@ -837,6 +845,7 @@ public final class PlaneWeapons {
         }
         this.bombsDropped++;
         this.nextBombTick = now + stickSpacing();
+        this.lastBombTick = now;
         SewvDiag.plane("bomb {} of {} away (mark)",
                 this.bombsDropped, SewvConfig.PLANE_BOMB_STICK.get());
         return true;

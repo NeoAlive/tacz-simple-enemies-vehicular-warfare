@@ -896,6 +896,9 @@ public class DrivePlaneGoal extends Goal {
         // A fresh draw for the next pass: its ingress axis and break are new.
         if (active == WingProcedureId.BREAK && this.lastWingActive != WingProcedureId.BREAK) {
             this.sortie = this.unit.getRandom().nextLong();
+            // The next pass may start straight from the break, never passing through ingress: its
+            // stick and store are drawn here too, or a spent stick carried over and nothing dropped.
+            freshStick(target, mark);
         }
         WingSituation sit = buildSituation(runtime, now);
         fillCombat(sit, runtime, target, mark);
@@ -928,9 +931,12 @@ public class DrivePlaneGoal extends Goal {
     private static final double LEAD_ACCEL_SMOOTHING = 0.05, LEAD_ACCEL_MAX = 40.0;
     /** A flight leader's bomb sight window on a carpet run. */
     private static final double CARPET_WINDOW = 2.0;
+    /** How long after the leader's latest bomb its wingmen may still drop on it. */
+    private static final long CUE_TICKS = 40;
     @Nullable
     private com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.Slot flightSlot;
-    private boolean leadStickSeen;
+    private long leadBombSeen = Long.MIN_VALUE;
+    private boolean cueOpen;
     /** Height between the bands flight leaders orbit on. */
     private static final double FLIGHT_LAYER = 30.0;
     private int flightLeadId = -1;
@@ -992,7 +998,7 @@ public class DrivePlaneGoal extends Goal {
                 boolean leadBombs = ls.kind() == com.neoalive.tacz_sewv.entity.ai.plane.PlaneWeapons.Kind.BOMB;
                 this.weapons.arm();
                 if (this.weapons.hasBombSelected()) {
-                    if (ls.stickStarted()) this.weapons.releaseOnCue();
+                    if (this.cueOpen) this.weapons.releaseOnCue();
                 } else if (ls.active() == WingProcedureId.ATTACK_DIVE
                         || (ls.active() == WingProcedureId.INGRESS && !leadBombs)
                         || (ls.active() == WingProcedureId.ATTACK_LEVEL && leadBombs)) {
@@ -1022,7 +1028,7 @@ public class DrivePlaneGoal extends Goal {
         if (faction == null || faction == com.neoalive.tacz_sewv.crew.CrewFacts.Faction.PMC) return;
         com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.report(this.vehicle, !sit.underOrders, faction.ordinal(), runtime.airframe().cruiseSpeed,
                 runtime.airframe().name, new com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.Status(own != null ? own.getId() : -1,
-                        runtime.activeId(), this.weapons.selectedKind(), this.weapons.stickStarted()), now);
+                        runtime.activeId(), this.weapons.selectedKind(), this.weapons.lastBombTick()), now);
         var slot = this.flightSlot;
         if (slot == null) return;
         if (slot.leads()) {
@@ -1046,9 +1052,14 @@ public class DrivePlaneGoal extends Goal {
                     Math.hypot(target.getX() - this.vehicle.getX(), target.getZ() - this.vehicle.getZ()),
                     new java.util.SplittableRandom(this.sortie ^ STORE_SALT).nextDouble());
         }
-        // The leader's first bomb is the cue: a fresh stick for this pass.
-        if (ls.stickStarted() && !this.leadStickSeen) this.weapons.beginStick();
-        this.leadStickSeen = ls.stickStarted();
+        // A new bomb from the leader is the cue: a fresh stick, dropped while that bomb is recent. A
+        // flag for "the leader's stick has started" stayed set long after the pass, and a wingman
+        // joining later dropped on it with no leader bomb in front of it.
+        if (ls.lastBomb() > this.leadBombSeen && now - ls.lastBomb() <= CUE_TICKS) {
+            this.weapons.beginStick();
+            this.leadBombSeen = ls.lastBomb();
+        }
+        this.cueOpen = now - ls.lastBomb() <= CUE_TICKS;
         Vec3 lv = lead.getDeltaMovement().scale(20.0);
         // The leader's turn, smoothed: per-tick displacement differences are noisy.
         if (lead.getId() == this.flightLeadId && this.flightLeadV != null) {

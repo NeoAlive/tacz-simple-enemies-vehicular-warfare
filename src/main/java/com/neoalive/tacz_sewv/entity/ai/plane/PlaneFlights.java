@@ -60,8 +60,8 @@ public final class PlaneFlights {
 
     /** What a member is doing this tick: the flight reads its leader's to fly and fight as one. */
     public record Status(int targetId, @Nullable WingProcedureId active, @Nullable PlaneWeapons.Kind kind,
-                         boolean stickStarted) {
-        public static final Status NONE = new Status(-1, null, null, false);
+                         long lastBomb) {
+        public static final Status NONE = new Status(-1, null, null, Long.MIN_VALUE);
     }
 
     private static final class Report {

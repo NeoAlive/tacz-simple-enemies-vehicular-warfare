@@ -160,8 +160,16 @@ public final class PlaneWeapons {
         }
     }
 
-    /** Gun-line error and range inside which a cannon or rocket shot is steered onto the aim point. */
-    private static final double ASSIST_DEG = 12.0, ASSIST_RANGE = 160.0;
+    /** Gun-line error and range inside which a shot is steered onto the aim point. */
+    private static final double ASSIST_DEG = 20.0, ASSIST_RANGE = 160.0;
+    private static final double MISSILE_ASSIST_DEG = 45.0, MISSILE_ASSIST_RANGE = 300.0;
+
+    /** How far off the barrel a shot may be steered at this range; 0 for a bomb, which is aimed by release. */
+    private double assistDeg(double range) {
+        if (this.selected == null) return 0.0;
+        if (this.selected.kind().guided()) return range <= MISSILE_ASSIST_RANGE ? MISSILE_ASSIST_DEG : 0.0;
+        return this.selected.kind().leadsTarget() && range <= ASSIST_RANGE ? ASSIST_DEG : 0.0;
+    }
 
     private record Weapon(int slot, Kind kind, String name) {}
 
@@ -532,17 +540,20 @@ public final class PlaneWeapons {
         Vec3 toAim = toAim(aimPoint);
         double range = toAim.length();
         double cone = fireConeDeg(range);
-        if (!seekerLocked(target, toAim)) return false;
+        double err = PlaneNav.gunErrorDeg(gunLine(), toAim);
+        double assist = assistDeg(range);
+        // A missile handed the target and launched at it needs no dwell: it steers itself in.
+        boolean steerLaunch = this.selected != null && this.selected.kind().guided() && err <= assist;
+        if (!steerLaunch && !seekerLocked(target, toAim)) return false;
         // Hand the gate the same line the steering loop is driving, so "on target" means the same
         // thing in both places and both mean the barrel rather than the HUD pip.
         VehicleWeapons.FireGate gate = VehicleWeapons.tryAiFireAssistResult(
                 this.vehicle, this.unit, target, aimPoint, cone, false, gunLine());
-        if (gate == VehicleWeapons.FireGate.CONE && this.selected != null && this.selected.kind().leadsTarget()
-                && range <= ASSIST_RANGE && PlaneNav.gunErrorDeg(gunLine(), toAim) <= ASSIST_DEG) {
+        if (gate == VehicleWeapons.FireGate.CONE && err <= assist) {
             // Close enough: steer the round onto the aim point, as the legacy assist did.
             VehicleWeapons.FireGate[] steered = {gate};
             ShotSteer.run(this.vehicle, toAim, () -> steered[0] = VehicleWeapons.tryAiFireAssistResult(
-                    this.vehicle, this.unit, target, aimPoint, ASSIST_DEG, false, gunLine()));
+                    this.vehicle, this.unit, target, aimPoint, assist, false, gunLine()));
             gate = steered[0];
         }
         if (gate == VehicleWeapons.FireGate.FIRED) {
@@ -553,8 +564,7 @@ public final class PlaneWeapons {
             // the difference between knowing the autopilot cannot point and guessing at it.
             SewvDiag.planeThrottled(this.vehicle.level().getGameTime(),
                     "holding fire {} gate={} err={} cone={} range={}", kindName(), gate,
-                    String.format("%.1f", PlaneNav.gunErrorDeg(gunLine(), toAim)),
-                    String.format("%.1f", cone), String.format("%.0f", range));
+                    String.format("%.1f", err), String.format("%.1f", cone), String.format("%.0f", range));
         }
         return gate == VehicleWeapons.FireGate.FIRED;
     }

@@ -44,6 +44,9 @@ final class WingGuidanceChecks {
         assert WingModeSelector.select(s).id() == WingProcedureId.ORBIT : "G1: autonomous with no anchor orbits";
         s.formation = true;
         assert WingModeSelector.select(s).id() == WingProcedureId.FORMATION : "G1: a wingman holds its slot";
+        s.targetValid = true;
+        assert WingModeSelector.select(s).id() == WingProcedureId.FORMATION : "G1: a wingman holds its slot through an attack";
+        s.targetValid = false;
         s.formation = false;
         s.hasAnchor = true;
         assert WingModeSelector.select(s).id() == WingProcedureId.ORBIT : "G1: an anchor is held, not patrolled";

@@ -181,6 +181,8 @@ public final class PlaneWeapons {
     private Weapon selected;
     private PlaneAttackMode mode = PlaneAttackMode.AUTO;
 
+    private double windowScale = 1.0;
+
     // Carpet stick state, reset per attack run.
     private int bombsDropped;
     private long nextBombTick = Long.MIN_VALUE;
@@ -300,6 +302,72 @@ public final class PlaneWeapons {
             if (ready(w)) return true;
         }
         return false;
+    }
+
+    /** Bomb sight window multiplier: a flight's carpet accepts a looser release. */
+    public void setWindowScale(double scale) {
+        this.windowScale = scale;
+    }
+
+    /** A fresh stick for this pass: a wingman's begins when its leader's does. */
+    public void beginStick() {
+        this.bombsDropped = 0;
+        this.nextBombTick = Long.MIN_VALUE;
+    }
+
+    /**
+     * Carpet on the leader's cue: the next bomb of this stick as soon as the spacing allows, no sight.
+     * The flight's line spreads the stick; a wingman's own sight would only hold its bombs back.
+     */
+    public boolean releaseOnCue() {
+        if (this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()) return false;
+        long now = this.vehicle.level().getGameTime();
+        if (now < this.nextBombTick) return false;
+        try {
+            this.vehicle.vehicleShoot(this.unit, this.selected.name(), null);
+        } catch (Exception e) {
+            return false;
+        }
+        this.bombsDropped++;
+        this.nextBombTick = now + stickSpacing();
+        SewvDiag.plane("bomb {} of {} away on cue", this.bombsDropped, SewvConfig.PLANE_BOMB_STICK.get());
+        return true;
+    }
+
+    /**
+     * A wingman's store for its leader's delivery: bombs for a carpet (else the gun), anything but a
+     * bomb for a strafe, picked by this pass's draw. Kept while it already matches.
+     */
+    public void selectLike(Kind lead, LivingEntity target, double range, double draw) {
+        if (!this.scanned) scan();
+        boolean wantBomb = lead == Kind.BOMB;
+        if (this.selected != null && (this.selected.kind() == Kind.BOMB) == wantBomb && ready(this.selected)) return;
+        Weapon pick = null;
+        if (wantBomb) {
+            for (Weapon w : this.weapons) {
+                if (w.kind() == Kind.BOMB && ready(w)) {
+                    pick = w;
+                    break;
+                }
+            }
+        }
+        if (pick == null) {
+            List<Kind> kinds = new ArrayList<>();
+            for (Weapon w : this.weapons) {
+                if (w.kind() != Kind.BOMB && ready(w) && !kinds.contains(w.kind())) kinds.add(w.kind());
+            }
+            if (!kinds.isEmpty()) {
+                Kind k = kinds.get(Math.min(kinds.size() - 1, (int) (draw * kinds.size())));
+                for (Weapon w : this.weapons) {
+                    if (w.kind() == k && ready(w)) {
+                        pick = w;
+                        break;
+                    }
+                }
+            }
+        }
+        if (pick != null) this.selected = pick;
+        else if (this.selected == null) select(target, range);
     }
 
     /** At least one bomb of this stick is away. */
@@ -853,6 +921,7 @@ public final class PlaneWeapons {
 
     private BombSight bombSight(Vec3 aim, Vec3 track, double radius, double hx, double hz,
                                 double groundY, @Nullable PlaneNav.Impact rough) {
+        radius *= this.windowScale;
         Vec3 axis = new Vec3(track.x, 0.0, track.z);
         axis = axis.lengthSqr() > 1.0E-6 ? axis.normalize() : new Vec3(0.0, 0.0, 1.0);
         double alongLimit = radius + PlaneNav.boxExtent(axis.x, axis.z, hx, hz);

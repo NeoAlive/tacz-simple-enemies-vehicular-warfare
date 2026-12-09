@@ -857,6 +857,14 @@ public final class PlaneGuidanceSelfCheck {
         var alone = PlaneFlights.cluster(List.of(gun1, gun2, newcomer), PlaneFlights.cluster(List.of(gun1, gun2), java.util.Map.of()));
         assert alone.get(5).leaderId() == 1 : "flights: with no fighter flight, a fighter still flies with the gunships";
 
+        // Carpet: a line abreast, wingmen alternating sides a spacing apart, a quarter spacing back.
+        double[] c1 = PlaneFlights.slotPoint(0.0, 100.0, 0.0, 0.0, 1.0, 1, 4, 20.0, true);
+        double[] c2 = PlaneFlights.slotPoint(0.0, 100.0, 0.0, 0.0, 1.0, 2, 4, 20.0, true);
+        double[] c3 = PlaneFlights.slotPoint(0.0, 100.0, 0.0, 0.0, 1.0, 3, 4, 20.0, true);
+        assert Math.abs(Math.abs(c1[0]) - 20.0) < 1.0E-9 && Math.signum(c1[0]) == -Math.signum(c2[0])
+                && Math.abs(Math.abs(c3[0]) - 40.0) < 1.0E-9 && Math.abs(c1[2] + 5.0) < 1.0E-9
+                : "flights: the carpet line is abreast, alternating, a quarter spacing back";
+
         // Geometry: a two ship's wingman sits behind and to the right; a vic's are either side.
         double[] e = PlaneFlights.slotPoint(0.0, 100.0, 0.0, 0.0, 1.0, 1, 2, 20.0);
         assert e[2] < 0.0 && e[0] < 0.0 && e[1] > 100.0 : "flights: echelon right is behind, to the right (-x facing +z), stepped up";

@@ -17,6 +17,7 @@ import net.minecraft.world.level.Level;
 import com.neoalive.tacz_sewv.entity.ai.formation.FormationGeometry;
 import com.neoalive.tacz_sewv.entity.ai.formation.FormationSpec;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationShape;
+import com.neoalive.tacz_sewv.wing.guidance.WingProcedureId;
 
 /**
  * Idle RU/US flights: the one source of who flies with whom. Each running plane goal reports its
@@ -39,7 +40,7 @@ public final class PlaneFlights {
      * and the inside one for less than a stall.
      */
     public static final double ORBIT_PER_OFFSET = 4.0;
-    static final double MIN_SPACING = 18.0, SPACING_PER_WIDTH = 3.0, STEP_UP = 3.0;
+    static final double MIN_SPACING = 18.0, SPACING_PER_WIDTH = 3.0, STEP_UP = 3.0, CARPET_BACK = 0.25;
     private static final long REBUILD_TICKS = 20, STALE_TICKS = 40;
 
     /** A plane offered to the clustering: id, where it is, its side and airframe. */
@@ -57,11 +58,18 @@ public final class PlaneFlights {
         }
     }
 
+    /** What a member is doing this tick: the flight reads its leader's to fly and fight as one. */
+    public record Status(int targetId, @Nullable WingProcedureId active, @Nullable PlaneWeapons.Kind kind,
+                         boolean stickStarted) {
+        public static final Status NONE = new Status(-1, null, null, false);
+    }
+
     private static final class Report {
         VehicleEntity hull;
         Member member;
         boolean eligible;
         long tick;
+        Status status = Status.NONE;
     }
 
     private static final class State {
@@ -76,13 +84,15 @@ public final class PlaneFlights {
     private PlaneFlights() {}
 
     /** This tick's picture of a plane: eligible means airborne, RU/US, and not fighting or landing. */
-    public static void report(VehicleEntity hull, boolean eligible, int faction, double cruise, String klass, long now) {
+    public static void report(VehicleEntity hull, boolean eligible, int faction, double cruise, String klass,
+                              Status status, long now) {
         State st = LEVELS.computeIfAbsent(hull.level(), l -> new State());
         Report r = st.reports.computeIfAbsent(hull.getId(), k -> new Report());
         r.hull = hull;
         r.eligible = eligible;
         r.tick = now;
         r.member = new Member(hull.getId(), hull.getX(), hull.getZ(), faction, cruise, hull.getBbWidth(), klass);
+        r.status = status;
     }
 
     public static void remove(VehicleEntity hull) {
@@ -103,6 +113,32 @@ public final class PlaneFlights {
             st.slots = cluster(members, st.slots);
         }
         return st.slots.get(hull.getId());
+    }
+
+    /** A member's last reported status. */
+    public static Status status(Level level, int hullId) {
+        State st = LEVELS.get(level);
+        Report r = st == null ? null : st.reports.get(hullId);
+        return r == null ? Status.NONE : r.status;
+    }
+
+    /** The flight's target: the leader's, else the first member's (by slot) that has one; -1 for none. */
+    public static int flightTarget(Level level, Slot slot) {
+        State st = LEVELS.get(level);
+        if (st == null) return -1;
+        int lead = status(level, slot.leaderId()).targetId();
+        if (lead >= 0) return lead;
+        int best = -1, bestIndex = Integer.MAX_VALUE;
+        for (Map.Entry<Integer, Slot> e : st.slots.entrySet()) {
+            Slot other = e.getValue();
+            if (other.leaderId() != slot.leaderId() || other.index() >= bestIndex) continue;
+            int t = status(level, e.getKey()).targetId();
+            if (t >= 0) {
+                best = t;
+                bestIndex = other.index();
+            }
+        }
+        return best;
     }
 
     /** The leader of a slot, if it is still in the level. */
@@ -304,6 +340,21 @@ public final class PlaneFlights {
      */
     public static double[] slotPoint(double lx, double ly, double lz, double hx, double hz, int index, int size,
                                      double spacing) {
+        return slotPoint(lx, ly, lz, hx, hz, index, size, spacing, false);
+    }
+
+    /**
+     * As above; {@code carpet} lays the flight as a line abreast for a level bombing run: wingmen
+     * alternate left and right of the leader, a spacing apart, a quarter spacing behind its line.
+     */
+    public static double[] slotPoint(double lx, double ly, double lz, double hx, double hz, int index, int size,
+                                     double spacing, boolean carpet) {
+        if (carpet) {
+            int rank = (index + 1) / 2;
+            double right = (index % 2 != 0 ? -1.0 : 1.0) * rank * spacing;
+            double back = CARPET_BACK * spacing;
+            return new double[] {lx - hx * back - hz * right, ly + STEP_UP * index, lz - hz * back + hx * right};
+        }
         FormationShape shape = size == 2 ? FormationShape.ECHELON_RIGHT : FormationShape.WEDGE;
         FormationSpec spec = new FormationSpec(shape, spacing, 1.0, 1.0, 1, FormationSpec.Placement.TRAIL);
         double back = FormationGeometry.back(spec, index, size);

@@ -866,6 +866,21 @@ public class DrivePlaneGoal extends Goal {
         if (runtime == null) return false;
         AirframeSupport.releaseInputs(this.vehicle);
         WingProcedureId active = runtime.activeId();
+        // The flight fights as one: a wingman takes the flight's target, a leader without one of its
+        // own takes a wingman's. A debug hold keeps everyone idle.
+        LivingEntity own = target;
+        boolean held = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.forced(this.vehicle.level(), now) && !(this.unit instanceof PmcUnitEntity);
+        if (held) {
+            target = null;
+            mark = null;
+            own = null;
+        }
+        this.flightSlot = held || this.unit instanceof PmcUnitEntity ? null : com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.of(this.vehicle, now);
+        if (this.flightSlot != null && mark == null && (target == null || !this.flightSlot.leads())) {
+            Entity shared = this.vehicle.level().getEntity(com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.flightTarget(this.vehicle.level(), this.flightSlot));
+            if (shared instanceof LivingEntity living && living.isAlive()) target = living;
+            else if (!this.flightSlot.leads()) target = null;
+        }
         boolean inRun = WingModeSelector.isRun(active);
         // A stick belongs to the pass: fresh at ingress, since a bomb may go on the way in.
         if (active == WingProcedureId.INGRESS && this.lastWingActive != WingProcedureId.INGRESS) freshStick(target, mark);
@@ -876,13 +891,8 @@ public class DrivePlaneGoal extends Goal {
             this.sortie = this.unit.getRandom().nextLong();
         }
         WingSituation sit = buildSituation(runtime, now);
-        if (com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.forced(this.vehicle.level(), now)
-                && !(this.unit instanceof PmcUnitEntity)) {
-            target = null; // debug: /sewv debug flights holds RU/US planes in formation
-            mark = null;
-        }
         fillCombat(sit, runtime, target, mark);
-        fillFlight(sit, runtime, now);
+        fillFlight(sit, runtime, own, target, now);
         sampleLocalTop(sit, runtime, now);
         runtime.setGuidance(sit, WingModeSelector.select(sit));
         this.mode = planeModeOf(active, this.mode);
@@ -909,6 +919,11 @@ public class DrivePlaneGoal extends Goal {
      * corrections read 5 to 40 from one second to the next; the orbit's own turn is steady.
      */
     private static final double LEAD_ACCEL_SMOOTHING = 0.05, LEAD_ACCEL_MAX = 40.0;
+    /** A flight leader's bomb sight window on a carpet run. */
+    private static final double CARPET_WINDOW = 2.0;
+    @Nullable
+    private com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.Slot flightSlot;
+    private boolean leadStickSeen;
     /** Height between the bands flight leaders orbit on. */
     private static final double FLIGHT_LAYER = 30.0;
     private int flightLeadId = -1;
@@ -961,6 +976,22 @@ public class DrivePlaneGoal extends Goal {
                     this.weapons.releaseBombIfOnTarget(target, this.kinematics.forwardFlat(), runAltitude(target));
                 }
             }
+            case FORMATION -> {
+                // A wingman fights the leader's pass: guns and missiles while it strafes, bombs on
+                // its cue while it carpets.
+                if (this.flightSlot == null || target == null) break;
+                var ls = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.status(this.vehicle.level(),
+                        this.flightSlot.leaderId());
+                boolean leadBombs = ls.kind() == com.neoalive.tacz_sewv.entity.ai.plane.PlaneWeapons.Kind.BOMB;
+                this.weapons.arm();
+                if (this.weapons.hasBombSelected()) {
+                    if (ls.stickStarted()) this.weapons.releaseOnCue();
+                } else if (ls.active() == WingProcedureId.ATTACK_DIVE
+                        || (ls.active() == WingProcedureId.INGRESS && !leadBombs)
+                        || (ls.active() == WingProcedureId.ATTACK_LEVEL && leadBombs)) {
+                    this.weapons.fire(target, this.weapons.aimPoint(target));
+                }
+            }
             case ATTACK_MARK -> {
                 this.weapons.arm();
                 if (mark != null && this.weapons.hasBombSelected()) {
@@ -977,24 +1008,40 @@ public class DrivePlaneGoal extends Goal {
      * RU/US only: report this plane to the idle flights and, as a wingman, fly the slot off the
      * leader; as a leader, orbit slow enough for the wingmen. A plane with a run to fly is not idle.
      */
-    private void fillFlight(WingSituation sit, WingRuntime runtime, long now) {
+    private void fillFlight(WingSituation sit, WingRuntime runtime, @Nullable LivingEntity own,
+                            @Nullable LivingEntity target, long now) {
+        this.weapons.setWindowScale(1.0);
         var faction = com.neoalive.tacz_sewv.crew.CrewFacts.factionOfCrew(this.unit);
         if (faction == null || faction == com.neoalive.tacz_sewv.crew.CrewFacts.Faction.PMC) return;
-        boolean idle = !sit.targetValid && !sit.underOrders;
-        com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.report(this.vehicle, idle, faction.ordinal(),
-                runtime.airframe().cruiseSpeed, runtime.airframe().name, now);
-        if (!idle) return;
-        var slot = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.of(this.vehicle, now);
+        com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.report(this.vehicle, !sit.underOrders, faction.ordinal(), runtime.airframe().cruiseSpeed,
+                runtime.airframe().name, new com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.Status(own != null ? own.getId() : -1,
+                        runtime.activeId(), this.weapons.selectedKind(), this.weapons.stickStarted()), now);
+        var slot = this.flightSlot;
         if (slot == null) return;
         if (slot.leads()) {
             sit.speedCap = slot.speedCap();
             sit.orbitMin = slot.orbitMin();
+            sit.flightLead = slot.size() > 1;
+            // A flight's carpet is spread by its line, so the leader's own release may be looser.
+            if (sit.flightLead && this.weapons.hasBombSelected()) this.weapons.setWindowScale(CARPET_WINDOW);
             // Flights given the same centre fly the same circle: each has its own height band.
             if (!Double.isNaN(sit.cruiseY)) sit.cruiseY -= FLIGHT_LAYER * slot.band();
             return;
         }
         VehicleEntity lead = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.leader(this.vehicle.level(), slot);
         if (lead == null) return;
+        var ls = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.status(this.vehicle.level(), slot.leaderId());
+        boolean carpet = ls.kind() == com.neoalive.tacz_sewv.entity.ai.plane.PlaneWeapons.Kind.BOMB
+                && (ls.active() == WingProcedureId.INGRESS || ls.active() == WingProcedureId.ATTACK_LEVEL
+                || ls.active() == WingProcedureId.ATTACK_MARK);
+        if (target != null && ls.kind() != null) {
+            this.weapons.selectLike(ls.kind(), target,
+                    Math.hypot(target.getX() - this.vehicle.getX(), target.getZ() - this.vehicle.getZ()),
+                    new java.util.SplittableRandom(this.sortie ^ STORE_SALT).nextDouble());
+        }
+        // The leader's first bomb is the cue: a fresh stick for this pass.
+        if (ls.stickStarted() && !this.leadStickSeen) this.weapons.beginStick();
+        this.leadStickSeen = ls.stickStarted();
         Vec3 lv = lead.getDeltaMovement().scale(20.0);
         // The leader's turn, smoothed: per-tick displacement differences are noisy.
         if (lead.getId() == this.flightLeadId && this.flightLeadV != null) {
@@ -1010,7 +1057,7 @@ public class DrivePlaneGoal extends Goal {
         double lh = Math.hypot(lv.x, lv.z);
         Vec3 heading = lh > 1.0 ? new Vec3(lv.x / lh, 0.0, lv.z / lh) : lead.getViewVector(1.0F).multiply(1.0, 0.0, 1.0).normalize();
         double[] p = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.slotPoint(lead.getX(), lead.getY(), lead.getZ(),
-                heading.x, heading.z, slot.index(), slot.size(), slot.spacing());
+                heading.x, heading.z, slot.index(), slot.size(), slot.spacing(), carpet);
         sit.formation = true;
         sit.slotX = p[0];
         sit.slotY = p[1];

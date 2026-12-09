@@ -8,12 +8,12 @@ import com.neoalive.tacz_sewv.heli.guidance.ModeSelector.Precedence;
  *
  * <pre>
  *  1  leash RETURN (incl. the hard range limit)         -> RTB          ORDERED
+ *  f  wingman of a flight (through attacks too)          -> FORMATION    FREENAV
  *  c  a target or grid mark, not under orders:                          ATTACK
  *       recalled: finish a run in progress (BREAK keeps it), else       -> RTB ORDERED
  *       an attack run is active (it runs to completion; then break)     -> BREAK
  *       out of the engage bubble, not lined up, or the run is unsafe    -> INGRESS
  *       otherwise: mark -> ATTACK_MARK, bomb -> ATTACK_LEVEL, else      -> ATTACK_DIVE
- *  f  wingman of an idle flight                           -> FORMATION    FREENAV
  *  2  a destination, far                                -> TRANSIT      ORDERED if under orders, else FREENAV
  *  3  a destination, near                               -> ORBIT        (about it)
  *  4                                                    -> ORBIT        (about the hold centre; RU/US
@@ -44,6 +44,8 @@ public final class WingModeSelector {
     public static Choice select(WingSituation s) {
         Precedence nav = s.underOrders ? Precedence.ORDERED : Precedence.FREENAV;
         if (s.leash == WingSituation.Leash.RETURN && s.hasAnchor) return new Choice(WingProcedureId.RTB, Precedence.ORDERED);
+        // A wingman flies its slot through the whole attack: the leader runs it for the flight.
+        if (s.formation) return new Choice(WingProcedureId.FORMATION, Precedence.FREENAV);
         if (s.targetValid && !s.underOrders) {
             boolean inRun = isRun(s.active);
             if (s.leash == WingSituation.Leash.RECALL && s.hasAnchor) {
@@ -58,7 +60,6 @@ public final class WingModeSelector {
                     : s.levelDelivery ? WingProcedureId.ATTACK_LEVEL : WingProcedureId.ATTACK_DIVE;
             return new Choice(run, Precedence.ATTACK);
         }
-        if (s.formation) return new Choice(WingProcedureId.FORMATION, Precedence.FREENAV);
         if (s.hasDestination) {
             // A flight orbits wider than the airframe would: measured against its own circle, a leader
             // on it read as departed and flew transit legs.

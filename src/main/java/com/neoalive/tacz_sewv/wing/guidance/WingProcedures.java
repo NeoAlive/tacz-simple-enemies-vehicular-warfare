@@ -933,12 +933,13 @@ public final class WingProcedures {
             ez = vh > 1.0E-3 ? s.v.z / vh : 1.0;
             extend = EXTEND_MIN + EXTEND_SPAN * draw(sit, 20);
             side = draw(sit, 21) < 0.5 ? -1.0 : 1.0;
-            int jinks = af.nMax >= 3.0 ? (int) (4.0 * draw(sit, 22)) : 0;
+            // A flight leader flies a plain reversal its wingmen can hold slot through.
+            int jinks = af.nMax >= 3.0 && !sit.flightLead ? (int) (4.0 * draw(sit, 22)) : 0;
             jinkPeriod = 0.8 + 0.6 * draw(sit, 23);
             jinkBank = StrictMath.toRadians(55.0 + 25.0 * draw(sit, 24));
             jinkEnd = began + jinks * jinkPeriod;
             pick = draw(sit, 25);
-            wantSplitS = af.nMax >= 4.0 && pick < 0.4;
+            wantSplitS = af.nMax >= 4.0 && pick < 0.4 && !sit.flightLead;
             dipped = false;
             phase = Phase.EXTEND;
         }
@@ -978,8 +979,9 @@ public final class WingProcedures {
             double v = s.v.length();
             boolean splitS = wantSplitS && obstacleAgl(s, sit) >= splitSNeed() && !Double.isInfinite(sit.groundBelow);
             boolean wingover = af.nMax >= 3.0 && v >= 0.9 * af.cruiseSpeed && s.p.y + 60.0 < sit.ceilingY;
-            // Among rooftops, or on the range fence, only the plain turn: the aerobatics carry on outward and down.
-            if (s.p.y < sit.localTop + 2.0 * TerrainGuard.CLEARANCE) return Phase.TURN;
+            // Among rooftops, on the range fence, or leading a flight, only the plain turn: the
+            // aerobatics carry on outward and down, and a flight cannot follow them in slot.
+            if (s.p.y < sit.localTop + 2.0 * TerrainGuard.CLEARANCE || sit.flightLead) return Phase.TURN;
             if (sit.hasFence && StrictMath.hypot(s.p.x - sit.fenceX, s.p.z - sit.fenceZ) >= sit.fenceR - 2.0 * FENCE_INSET) {
                 return Phase.TURN;
             }

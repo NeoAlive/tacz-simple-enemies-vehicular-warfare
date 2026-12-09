@@ -16,7 +16,8 @@ public final class MapLegend {
 
     /** What the map is doing this frame, as the legend needs it. */
     public record State(boolean waypointDrag, boolean overHandle, boolean flyout, boolean flyoutValue,
-                        boolean plotting, boolean cruisePlot, boolean overRibbonUnit, int selected) {}
+                        boolean plotting, boolean cruisePlot, boolean overRibbonUnit, int selected,
+                        boolean queueOn, boolean queued) {}
 
     private record Row(String key, String action) {}
 
@@ -27,10 +28,10 @@ public final class MapLegend {
 
     private MapLegend() {}
 
-    /** Draws the legend with its bottom edge at {@code bottom} and right edge at {@code right}. */
-    public static void render(GuiGraphics g, Font font, int right, int bottom, State s) {
+    /** Draws the legend with its bottom edge at {@code bottom} and right edge at {@code right}; returns its top. */
+    public static int render(GuiGraphics g, Font font, int right, int bottom, State s) {
         List<Row> rows = rows(s);
-        if (rows.isEmpty()) return;
+        if (rows.isEmpty()) return bottom;
         int keyW = 0;
         int actW = 0;
         for (Row r : rows) {
@@ -51,6 +52,7 @@ public final class MapLegend {
             XaeroTheme.text(g, font, r.action(), x0 + PAD + keyW + GAP, y + 2, XaeroTheme.DIM);
             y += ROW_H;
         }
+        return y0;
     }
 
     private static List<Row> rows(State s) {
@@ -87,6 +89,12 @@ public final class MapLegend {
             add(out, "mmb_drag", "box");
         }
         add(out, "rmb", s.selected() > 0 ? "orders" : "menu");
+        String queueKey = com.neoalive.tacz_sewv.client.QuickCommandKeybind.MAP_ORDER_QUEUE.getTranslatedKeyMessage().getString();
+        out.add(new Row(queueKey, I18n.get("gui.tacz_sewv.map.legend." + (s.queueOn() ? "queue_off" : "queue_on"))));
+        if (s.queued()) {
+            out.add(new Row(I18n.get("gui.tacz_sewv.map.legend.key.shift_key", queueKey),
+                    I18n.get("gui.tacz_sewv.map.legend.queue_skip")));
+        }
         return out;
     }
 

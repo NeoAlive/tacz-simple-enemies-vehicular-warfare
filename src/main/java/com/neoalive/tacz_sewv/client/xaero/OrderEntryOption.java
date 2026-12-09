@@ -22,6 +22,6 @@ public class OrderEntryOption extends RightClickOption {
 
     @Override
     public void onAction(Screen screen) {
-        this.entry.run().run(this.click);
+        MapOrderCatalog.fire(this.entry, this.click);
     }
 }

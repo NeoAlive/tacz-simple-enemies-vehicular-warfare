@@ -57,6 +57,10 @@ public final class QuickCommandKeybind {
     public static final KeyMapping LIVE_SELECT = new KeyMapping(
             "key." + TaczSewv.MODID + ".wheel_live_select",
             KeyConflictContext.GUI, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_L, CATEGORY);
+    /** World Map queue mode toggle; Shift skips the running order. Backslash by default. */
+    public static final KeyMapping MAP_ORDER_QUEUE = new KeyMapping(
+            "key." + TaczSewv.MODID + ".map_order_queue",
+            KeyConflictContext.GUI, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_BACKSLASH, CATEGORY);
 
     private static boolean wasDown;
 

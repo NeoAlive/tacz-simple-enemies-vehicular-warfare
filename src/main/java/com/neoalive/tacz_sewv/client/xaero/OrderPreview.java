@@ -149,10 +149,17 @@ public final class OrderPreview {
         drivers.sort(Comparator.comparingDouble(id -> projection(pos.get(id), a, axis)));
 
         List<Vec3> points = arcLengthPoints(a, b, drivers.size());
+        String id = com.neoalive.tacz_sewv.command.quick.QuickCommandRegistry.ID_QUICK_MOVE;
+        boolean queued = com.neoalive.tacz_sewv.client.radial.OrderQueueClient.queueable(id);
+        if (queued) {
+            com.neoalive.tacz_sewv.client.radial.OrderQueueClient.begin(id, net.minecraft.client.resources.language.I18n.get(
+                    com.neoalive.tacz_sewv.command.quick.QuickCommandRegistry.labelKey(id)), drivers);
+        }
         for (int i = 0; i < drivers.size(); i++) {
             ModNetworking.CHANNEL.sendToServer(
                     new PacketIssueOrder(drivers.get(i), OrderType.MOVE_TO_POSITION, points.get(i), 0, -1));
         }
+        if (queued) com.neoalive.tacz_sewv.client.radial.OrderQueueClient.endOrAwaitPick();
         MapMarkers.clearSelection();
     }
 

@@ -55,6 +55,7 @@ public class PacketEntrench {
         ctx.get().enqueueWork(() -> {
             Player player = ctx.get().getSender();
             if (!(player instanceof ServerPlayer sp)) return;
+            if (com.neoalive.tacz_sewv.command.quick.OrderQueue.capture(sp, () -> handle(ctx))) return;
             if (!(sp.level() instanceof ServerLevel level)) return;
 
             List<AbstractUnit> units = new ArrayList<>();

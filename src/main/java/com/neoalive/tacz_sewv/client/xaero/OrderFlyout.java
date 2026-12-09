@@ -144,7 +144,7 @@ public final class OrderFlyout {
             UnitOrderOption.MapClick at = click;
             close();
             fired = true;
-            e.run().run(at);
+            MapOrderCatalog.fire(e, at);
             return true;
         }
         return true;

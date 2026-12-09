@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 
 import com.neoalive.tacz_sewv.bridge.IHelicopterPilot;
 import com.neoalive.tacz_sewv.client.MapMarkers;
+import com.neoalive.tacz_sewv.client.radial.OrderQueueClient;
 import com.neoalive.tacz_sewv.client.radial.OrderScales;
 import com.neoalive.tacz_sewv.client.radial.WedgeEntry;
 import com.neoalive.tacz_sewv.client.radial.WheelUi;
@@ -122,6 +123,17 @@ public final class MapOrderCatalog {
                         new ArrayList<>(MapMarkers.selected()), true, null)));
     }
 
+    /** Map orders run through the wheel's queue: bracketed when queue mode is on and the order queues. */
+    public static void fire(Entry e, UnitOrderOption.MapClick c) {
+        if (e.wheelId().isEmpty() || !OrderQueueClient.queueable(e.wheelId())) {
+            e.run().run(c);
+            return;
+        }
+        OrderQueueClient.begin(e.wheelId(), e.label(), new ArrayList<>(MapMarkers.selected()));
+        e.run().run(c);
+        OrderQueueClient.endOrAwaitPick();
+    }
+
     private static void add(List<Category> out, String id, List<Entry> entries) {
         List<Entry> kept = new ArrayList<>();
         for (Entry e : entries) {
@@ -168,7 +180,9 @@ public final class MapOrderCatalog {
     }
 
     private static Entry mapAction(UnitOrderOption.Action action, int selectedCount, int attackTargetId) {
-        return new Entry("", I18n.get(UnitOrderOption.labelKey(action), selectedCount), 0x9AA7B4,
+        // Cruise queues under an id of its own (the server holds unknown ids until skipped); pathways are no order.
+        String id = action == UnitOrderOption.Action.CRUISE ? "map_cruise" : "";
+        return new Entry(id, I18n.get(UnitOrderOption.labelKey(action), selectedCount), 0x9AA7B4,
                 UnitOrderOption.active(action, selectedCount, attackTargetId), null,
                 c -> UnitOrderOption.perform(action, c));
     }

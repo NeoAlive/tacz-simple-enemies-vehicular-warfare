@@ -10,6 +10,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -29,15 +30,18 @@ import xaero.map.gui.dropdown.rightclick.RightClickOption;
 
 import com.neoalive.tacz_sewv.client.MapMarkers;
 import com.neoalive.tacz_sewv.client.NotificationHudOverlay;
+import com.neoalive.tacz_sewv.client.QuickCommandKeybind;
 import com.neoalive.tacz_sewv.client.map.FlatMapProjection;
 import com.neoalive.tacz_sewv.client.map.MapOverlayPainter;
 import com.neoalive.tacz_sewv.client.map.MapProjection;
 import com.neoalive.tacz_sewv.client.map.SpawnZonePainter;
 import com.neoalive.tacz_sewv.client.map.WaypointHandles;
+import com.neoalive.tacz_sewv.client.radial.OrderQueueClient;
 import com.neoalive.tacz_sewv.client.xaero.CruisePlot;
 import com.neoalive.tacz_sewv.client.xaero.GuardPlot;
 import com.neoalive.tacz_sewv.client.xaero.MapLegend;
 import com.neoalive.tacz_sewv.client.xaero.MapOrderCatalog;
+import com.neoalive.tacz_sewv.client.xaero.MapQueuePanel;
 import com.neoalive.tacz_sewv.client.xaero.OrderCategoryOption;
 import com.neoalive.tacz_sewv.client.xaero.OrderEntryOption;
 import com.neoalive.tacz_sewv.client.xaero.OrderFlyout;
@@ -52,6 +56,7 @@ import com.neoalive.tacz_sewv.client.xaero.WaypointDrag;
 import com.neoalive.tacz_sewv.client.zone.ZoneDrawTool;
 import com.neoalive.tacz_sewv.client.zone.ZoneViewClient;
 import com.neoalive.tacz_sewv.config.ClientConfig;
+import com.neoalive.tacz_sewv.init.ModSounds;
 import com.neoalive.tacz_sewv.map.VehicleMarker;
 
 /**
@@ -566,7 +571,19 @@ public abstract class MixinGuiMap extends Screen {
             cir.setReturnValue(true);
             return;
         }
-        if (!RtsPanel.enabled() || this.getFocused() instanceof EditBox) return;
+        if (this.getFocused() instanceof EditBox) return;
+        if (QuickCommandKeybind.MAP_ORDER_QUEUE.matches(keyCode, scanCode)) {
+            if (Screen.hasShiftDown() && OrderQueueClient.isOn() && !OrderQueueClient.labels().isEmpty()) {
+                OrderQueueClient.skip();
+            } else {
+                OrderQueueClient.toggle();
+            }
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
+                    OrderQueueClient.isOn() ? ModSounds.INTERACT_BEEP.get() : ModSounds.INTERACT_BEEP_BACK.get(), 1.0F));
+            cir.setReturnValue(true);
+            return;
+        }
+        if (!RtsPanel.enabled()) return;
         if (RtsPanel.keyPressed(keyCode, scanCode)) cir.setReturnValue(true);
     }
 
@@ -840,9 +857,11 @@ public abstract class MixinGuiMap extends Screen {
                 && WaypointDrag.hovered(WaypointDrag.handles(dim), mouseX, mouseY, project) != null;
         MapLegend.State state = new MapLegend.State(WaypointDrag.active(), overHandle, OrderFlyout.active(),
                 OrderFlyout.hoveringValue(mouseX, mouseY), plotting, CruisePlot.armed(),
-                UnitRibbon.hoveringUnit(mouseX, mouseY), MapMarkers.selected().size());
+                UnitRibbon.hoveringUnit(mouseX, mouseY), MapMarkers.selected().size(),
+                OrderQueueClient.isOn(), !OrderQueueClient.labels().isEmpty());
         int legendBottom = this.height - UnitRibbon.reserved() - (plotting ? 56 : 0);
-        MapLegend.render(g, this.font, this.width - right, legendBottom, state);
+        int legendTop = MapLegend.render(g, this.font, this.width - right, legendBottom, state);
+        if (!rtsOpen) MapQueuePanel.render(g, this.font, this.width - right, legendTop);
 
         OrderFlyout.Menu menu = null;
         if (this.rightClickMenu != null && !this.rightClickMenu.isClosed()) {

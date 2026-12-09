@@ -480,7 +480,9 @@ public final class WingProcedures {
             int k = 10 + 3 * attempt;
             double side = draw(sit, k) < 0.5 ? -1.0 : 1.0;
             double off = side * (IP_OFFSET_MIN + (IP_OFFSET_MAX - IP_OFFSET_MIN) * draw(sit, k + 1));
-            double settle = Math.max(Math.max(2.0 * l1Distance(af), SETTLE_SECONDS * af.cruiseSpeed), 2.5 * sit.orbitRadius);
+            // A fighter rolls onto the line inside two turn radii; a gunship that cannot roll in needs its orbit.
+            double rollOut = af.nMax >= 3.0 ? 2.0 * turnRadius : 2.5 * sit.orbitRadius;
+            double settle = Math.max(Math.max(2.0 * l1Distance(af), SETTLE_SECONDS * af.cruiseSpeed), rollOut);
             want = sit.engageRange + settle * (1.0 + 0.5 * draw(sit, k + 2));
             // Inside the range fence: the drawn axis if its whole inbound leg fits, else the axis
             // with the longest leg that does (nearest the drawn one on a tie).

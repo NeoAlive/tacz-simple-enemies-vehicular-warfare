@@ -894,6 +894,9 @@ public class DrivePlaneGoal extends Goal {
         if (!this.weapons.stickStarted()) freshStick(target, mark);
     }
 
+    /** Fraction of the dive limit the line of sight may use at the roll-in. */
+    private static final double DIVE_LOS_FRACTION = 0.85;
+
     /** Keeps the store draw independent of the sortie's geometry draws. */
     private static final long STORE_SALT = 0x5DEECE66DL;
 
@@ -992,6 +995,12 @@ public class DrivePlaneGoal extends Goal {
             sit.runLength = Math.max(sit.runLength, sit.engageRange + OVERFLY_MARGIN);
         }
         sit.maxDive = Math.toRadians(deliveryPitchLimit());
+        if (!sit.levelDelivery) {
+            // A run raised by terrain on the way starts further out, so the target is inside the
+            // dive limit at the roll-in; from closer the nose cannot come down onto it.
+            sit.engageRange = Math.max(sit.engageRange, (sit.runY - ty) / Math.tan(DIVE_LOS_FRACTION * sit.maxDive));
+            sit.runLength = Math.max(sit.runLength, sit.engageRange + OVERFLY_MARGIN);
+        }
         if (sit.levelDelivery) {
             Vec3 ga = target != null ? this.weapons.bombGroundAim(target) : this.weapons.bombGroundAim(mark);
             sit.bombAimX = ga.x;
@@ -1104,7 +1113,7 @@ public class DrivePlaneGoal extends Goal {
 
     /**
      * Rooftops all round, a sparse disc refreshed every 4 ticks (about 900 reads at 100 blocks).
-     * In combat only what is lower than the run counts; after {@link #fillCombat}, which sets it.
+     * In combat a column above the run counts only if solid at run height; after {@link #fillCombat}, which sets it.
      */
     private void sampleLocalTop(WingSituation sit, WingRuntime runtime, long now) {
         if (now - this.localTopTick >= 4 || Double.isNaN(this.localTop)) {
@@ -1114,7 +1123,7 @@ public class DrivePlaneGoal extends Goal {
                     sit.targetValid ? sit.runY : Double.POSITIVE_INFINITY, (hx, hz) -> {
                         int h = AirframeSupport.surfaceAtLoaded(level, Mth.floor(hx), Mth.floor(hz));
                         return h == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : h;
-                    });
+                    }, (sx, sy, sz) -> !level.getBlockState(BlockPos.containing(sx, sy, sz)).isAir());
             this.localTopTick = now;
         }
         sit.localTop = this.localTop;

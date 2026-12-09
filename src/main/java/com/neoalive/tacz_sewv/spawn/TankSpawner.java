@@ -443,6 +443,8 @@ public final class TankSpawner {
         plane.setYRot(yaw);
         plane.setXRot(0.0F);
         plane.setGearUp(true);
+        // Fully retracted, or the flight model seeds its gear state from 0 (down) and lowers it.
+        plane.setSynchedGearRot(1.0F);
         plane.setPower(PLANE_CRUISE_POWER);
         plane.setEngineStart(true);
         plane.setEngineStartOver(true);

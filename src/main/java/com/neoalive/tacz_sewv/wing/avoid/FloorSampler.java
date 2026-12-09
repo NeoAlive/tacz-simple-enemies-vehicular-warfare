@@ -69,21 +69,28 @@ public final class FloorSampler {
      * ahead. A dive into a street lined with towers otherwise ends at street level.
      */
     public static double localTop(double x, double z, double radius, double spacing, DoubleBinaryOperator height) {
-        return localTop(x, z, radius, spacing, Double.POSITIVE_INFINITY, height);
+        return localTop(x, z, radius, spacing, Double.POSITIVE_INFINITY, height, (sx, sy, sz) -> true);
+    }
+
+    /** Whether the block at (x, y, z) is solid. */
+    @FunctionalInterface
+    public interface Solid {
+        boolean at(double x, double y, double z);
     }
 
     /**
-     * As above, skipping columns at or above {@code cap}. A run flown at a height cannot be among
-     * rooftops taller than it: a cliff or floating island beside the target is the corridor's and
-     * the terrain guard's job, and counting it voids every dive (the floor ends up above the entry).
+     * As above, but a column topping out at or above {@code cap} counts only if it is solid at
+     * {@code cap}: a tower beside the run is a wall to clear, a floating island over it is not, and
+     * counting the island would put the floor above the run's own entry and void every dive.
      */
-    public static double localTop(double x, double z, double radius, double spacing, double cap, DoubleBinaryOperator height) {
+    public static double localTop(double x, double z, double radius, double spacing, double cap,
+                                  DoubleBinaryOperator height, Solid solid) {
         double best = Double.NEGATIVE_INFINITY;
         for (double dx = -radius; dx <= radius + 1.0E-6; dx += spacing) {
             for (double dz = -radius; dz <= radius + 1.0E-6; dz += spacing) {
                 if (dx * dx + dz * dz > radius * radius) continue;
                 double h = height.applyAsDouble(x + dx, z + dz);
-                if (h < cap) best = Math.max(best, h);
+                if (h < cap || solid.at(x + dx, cap, z + dz)) best = Math.max(best, h);
             }
         }
         return best;

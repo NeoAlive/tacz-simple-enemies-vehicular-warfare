@@ -181,7 +181,7 @@ public final class SewvDiag {
      */
     public static void planeThrottled(long gameTime, String msg, Object... args) {
         if (!planeVerbose()) return;
-        if (gameTime - lastPlaneLog < PLANE_LOG_INTERVAL_TICKS) return;
+        if (gameTime >= lastPlaneLog && gameTime - lastPlaneLog < PLANE_LOG_INTERVAL_TICKS) return;
         lastPlaneLog = gameTime;
         LOG.info("[sewv-diag][plane] " + msg, args);
     }
@@ -196,15 +196,15 @@ public final class SewvDiag {
      */
     public static void planeHeartbeat(long gameTime, String msg, Object... args) {
         if (!planeVerbose()) return;
-        if (gameTime - lastPlaneHeartbeat < PLANE_LOG_INTERVAL_TICKS) return;
+        if (gameTime >= lastPlaneHeartbeat && gameTime - lastPlaneHeartbeat < PLANE_LOG_INTERVAL_TICKS) return;
         lastPlaneHeartbeat = gameTime;
         LOG.info("[sewv-diag][plane] " + msg, args);
     }
 
     /** ~1 s between throttled plane lines. */
     private static final long PLANE_LOG_INTERVAL_TICKS = 20L;
-    private static volatile long lastPlaneLog = Long.MIN_VALUE;
-    private static volatile long lastPlaneHeartbeat = Long.MIN_VALUE;
+    private static volatile long lastPlaneLog = Long.MIN_VALUE / 2; // MIN_VALUE overflowed the subtraction and muted every line
+    private static volatile long lastPlaneHeartbeat = Long.MIN_VALUE / 2;
 
     /**
      * Said once, ever, the first time a fixed-wing AI takes a hull — at INFO whether or not the

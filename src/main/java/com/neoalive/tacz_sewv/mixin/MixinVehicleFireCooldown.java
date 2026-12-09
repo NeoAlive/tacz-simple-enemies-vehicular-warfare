@@ -94,6 +94,14 @@ public abstract class MixinVehicleFireCooldown implements IAiFireTracker {
     @Inject(method = "canShoot", at = @At("HEAD"), cancellable = true, remap = false)
     private void tacz_sewv$gateAiFire(
             LivingEntity living, CallbackInfoReturnable<Boolean> cir) {
+        // SBW runs its mob-gunner loop on the client too, and an AI seat's gun data there can lack
+        // a value the server has: VehicleGunItem.canShoot then dies on a null NBT read and takes
+        // the client down (a Dragonrise Tunguska did). AI shots are decided on the server and
+        // reach clients as shoot packets, so the client never needs this answer.
+        if (living instanceof AbstractUnit && ((VehicleEntity) (Object) this).level().isClientSide()) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (tacz_sewv$aiFireDenied(living)) cir.setReturnValue(false);
     }
 

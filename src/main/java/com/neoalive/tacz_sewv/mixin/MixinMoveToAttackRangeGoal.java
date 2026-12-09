@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.neoalive.tacz_sewv.compat.TripodCompat;
 import com.neoalive.tacz_sewv.entity.ai.support.FollowLeash;
+import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 import com.neoalive.tacz_sewv.entity.ai.support.VehicleCrew;
 import com.neoalive.tacz_sewv.fob.FobSupport;
 
@@ -49,7 +50,7 @@ public abstract class MixinMoveToAttackRangeGoal {
     private void tacz_sewv$holdWhenLeashed(CallbackInfoReturnable<Boolean> cir) {
         if (VehicleCrew.suppressOnFootAi(this.mob)
                 || FollowLeash.leashed(this.mob) || FobSupport.hasRoutePending(this.mob)
-                || TripodCompat.holdsStandoff(this.mob)) {
+                || TripodCompat.holdsStandoff(this.mob) || tacz_sewv$stanced()) {
             cir.setReturnValue(false);
         }
     }
@@ -58,8 +59,13 @@ public abstract class MixinMoveToAttackRangeGoal {
     private void tacz_sewv$stopWhenLeashed(CallbackInfoReturnable<Boolean> cir) {
         if (VehicleCrew.suppressOnFootAi(this.mob)
                 || FollowLeash.leashed(this.mob) || FobSupport.hasRoutePending(this.mob)
-                || TripodCompat.holdsStandoff(this.mob)) {
+                || TripodCompat.holdsStandoff(this.mob) || tacz_sewv$stanced()) {
             cir.setReturnValue(false);
         }
+    }
+
+    private boolean tacz_sewv$stanced() {
+        return this.mob instanceof net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit unit
+                && UnitStance.kind(unit) != UnitStance.Kind.STAND;
     }
 }

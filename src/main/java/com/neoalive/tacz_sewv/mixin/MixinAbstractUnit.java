@@ -25,6 +25,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SupportRole;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitLod;
+import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 import com.neoalive.tacz_sewv.map.MapIdentity;
 import com.neoalive.tacz_sewv.notify.HudNotify;
 import com.neoalive.tacz_sewv.order.AttackOrderRestore;
@@ -140,6 +141,9 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         if (PushSupport.CLIP == null || PushSupport.STARTED == null) {
             throw new ExceptionInInitializerError("PushSupport");
         }
+        if (UnitStance.STATE == null || UnitStance.STARTED == null) {
+            throw new ExceptionInInitializerError("UnitStance");
+        }
     }
 
     // tick is vanilla's (SEM overrides it), so remapped like setTarget below.
@@ -149,8 +153,10 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
     }
 
     @Inject(method = "tick", at = @At("TAIL"))
-    private void tacz_sewv$push(CallbackInfo ci) {
-        PushSupport.tryPush((AbstractUnit) (Object) this);
+    private void tacz_sewv$onTickTail(CallbackInfo ci) {
+        AbstractUnit unit = (AbstractUnit) (Object) this;
+        PushSupport.tryPush(unit);
+        UnitStance.tick(unit);
     }
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
@@ -160,6 +166,8 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         self.getEntityData().define(UnitHolster.THROWING_GRENADE, false);
         self.getEntityData().define(PushSupport.CLIP, PushSupport.NONE);
         self.getEntityData().define(PushSupport.STARTED, 0);
+        self.getEntityData().define(UnitStance.STATE, UnitStance.STANDING);
+        self.getEntityData().define(UnitStance.STARTED, 0);
     }
 
     /** The target held before this setTarget call, for the rising edge at TAIL. */

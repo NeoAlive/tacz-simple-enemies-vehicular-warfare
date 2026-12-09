@@ -1,8 +1,11 @@
 package com.neoalive.tacz_sewv.mixin.client;
 
+import javax.annotation.Nullable;
+
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.Entity;
 import net.nekoyuni.SimpleEnemyMod.entity.client.pmc_unit.PmcUnitModel;
 import net.nekoyuni.SimpleEnemyMod.entity.client.ru_unit.RUunitModel;
@@ -12,11 +15,15 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.neoalive.tacz_sewv.bridge.IPmcDowned;
 import com.neoalive.tacz_sewv.client.PushPose;
 import com.neoalive.tacz_sewv.client.SandbagSeatPose;
+import com.neoalive.tacz_sewv.client.UnitStancePose;
 import com.neoalive.tacz_sewv.entity.SandbagSeatEntity;
+import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 import com.neoalive.tacz_sewv.entity.client.pmc_commander.PmcCommanderModel;
 
 /**
@@ -30,9 +37,41 @@ import com.neoalive.tacz_sewv.entity.client.pmc_commander.PmcCommanderModel;
  * <p>No dismount cleanup here, unlike the player's {@code HumanoidModel} counterpart: SEM opens
  * every {@code setupAnim} with {@code root().getAllParts().forEach(ModelPart::resetPose)}, so a
  * seated bone's transform cannot survive into the next frame.
+ *
+ * <p>SEM's hurt clip early-returns before TAIL, which would wipe a kneeling/prone freeze for the
+ * whole hurt window. The {@code isStarted} redirect answers false for that state alone while a
+ * stance is active, so locomotion and the stance pose keep running.
  */
 @Mixin({RUunitModel.class, USunitModel.class, PmcUnitModel.class, PmcCommanderModel.class})
 public abstract class MixinUnitModelSeatPose {
+
+    @Unique
+    @Nullable
+    private Entity tacz_sewv$animEntity;
+
+    @Inject(method = "setupAnim", at = @At("HEAD"))
+    private void tacz_sewv$rememberEntity(Entity entity, float limbSwing, float limbSwingAmount,
+                                          float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
+        this.tacz_sewv$animEntity = entity;
+    }
+
+    @Redirect(method = "setupAnim",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/AnimationState;isStarted()Z"))
+    private boolean tacz_sewv$suppressHurtWhileStanced(AnimationState state) {
+        Entity entity = this.tacz_sewv$animEntity;
+        if (entity instanceof AbstractUnit unit
+                && state == unit.hurtAnimationState
+                && UnitStance.kind(unit) != UnitStance.Kind.STAND) {
+            return false;
+        }
+        return state.isStarted();
+    }
+
+    @Inject(method = "setupAnim", at = @At("RETURN"))
+    private void tacz_sewv$clearEntity(Entity entity, float limbSwing, float limbSwingAmount,
+                                       float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
+        this.tacz_sewv$animEntity = null;
+    }
 
     @Inject(method = "setupAnim", at = @At("TAIL"))
     private void tacz_sewv$seatPose(Entity entity, float limbSwing, float limbSwingAmount,
@@ -53,8 +92,16 @@ public abstract class MixinUnitModelSeatPose {
             return;
         }
 
-        if (entity instanceof AbstractUnit shoved) {
-            PushPose.applyShove(root, shoved, ageInTicks);
+        if (entity instanceof AbstractUnit soldier) {
+            if (!(soldier instanceof IPmcDowned downed && downed.sewv$isDownedSynced())) {
+                byte state = UnitStance.state(soldier);
+                String clip = UnitStance.clip(state);
+                if (clip != null) {
+                    float partial = ageInTicks - (float) Math.floor(ageInTicks);
+                    UnitStancePose.apply(root, clip, UnitStance.poseSeconds(soldier, partial));
+                }
+            }
+            PushPose.applyShove(root, soldier, ageInTicks);
         }
     }
 

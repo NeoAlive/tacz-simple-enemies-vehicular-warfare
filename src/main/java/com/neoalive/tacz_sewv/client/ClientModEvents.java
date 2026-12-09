@@ -91,6 +91,7 @@ public class ClientModEvents {
         event.registerReloadListener(new SandbagSeatPose.Loader());
         event.registerReloadListener(new DownedUnitPose.Loader());
         event.registerReloadListener(new PushPose.Loader());
+        event.registerReloadListener(new UnitStancePose.Loader());
         // SBM bakes of this mod's bedrock models (FOB, FPAS, runway).
         event.registerReloadListener((ResourceManagerReloadListener) resources -> FobBlockClient.rebake(resources));
         event.registerReloadListener((ResourceManagerReloadListener) resources -> {

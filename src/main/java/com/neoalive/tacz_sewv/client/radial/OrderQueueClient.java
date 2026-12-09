@@ -70,6 +70,7 @@ public final class OrderQueueClient {
                  QuickCommandRegistry.ID_PLATOON_JOIN,
                  // A standing setting on the group, not an order.
                  QuickCommandRegistry.ID_AUTO_FORMATION,
+                 QuickCommandRegistry.ID_QUICK_STANCE,
                  QuickCommandRegistry.ID_PLATOON_EXIT,
                  QuickCommandRegistry.ID_PLATOON_AUTO_ORDERS,
                  QuickCommandRegistry.ID_REVIVE_CALL,

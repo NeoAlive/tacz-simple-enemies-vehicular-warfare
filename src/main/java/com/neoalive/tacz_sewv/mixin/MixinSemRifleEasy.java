@@ -1,12 +1,23 @@
 package com.neoalive.tacz_sewv.mixin;
 
+import java.util.function.Supplier;
+
+import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.api.entity.IGunOperator;
+import com.tacz.guns.api.entity.ShootResult;
+import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.api.item.gun.FireMode;
+import com.tacz.guns.util.time.GunTime;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
 import net.nekoyuni.SimpleEnemyMod.entity.ai.goals.RangedGunAttackGoal;
 import net.nekoyuni.SimpleEnemyMod.entity.ai.goals.utils.AiGunSpreadHelper;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -14,6 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.config.EasyTuning;
+import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 
 /**
  * Easy Mode for SEM's rifle fire: wide spread, short bursts, long pauses and a reaction delay —
@@ -53,6 +65,9 @@ public abstract class MixinSemRifleEasy {
     @Final
     private int MAX_BURST_COOLDOWN_TICKS;
 
+    @Unique
+    private long tacz_sewv$nextStanceShot;
+
     /**
      * SEM caps spread at ±1.2° while its base is already 1.4°, so every shot it fires is at the
      * cap. Easy re-rolls the offset from the uncapped distance spread, floored — SEM's own config
@@ -63,11 +78,58 @@ public abstract class MixinSemRifleEasy {
                     target = "Lnet/nekoyuni/SimpleEnemyMod/entity/ai/goals/utils/AiGunSpreadHelper;CalculateSpread(FFFFLnet/minecraft/util/RandomSource;)F"),
             remap = false, require = 0)
     private float tacz_sewv$easySpread(float angle, float distance, float base, float perBlock, RandomSource random) {
-        if (!EasyMode.softInfantry(this.mob)) {
-            return AiGunSpreadHelper.CalculateSpread(angle, distance, base, perBlock, random);
+        float result;
+        if (EasyMode.softInfantry(this.mob)) {
+            float spread = Math.max(EasyTuning.RIFLE_SPREAD_FLOOR_DEG,
+                    base + Math.max(0.0f, distance - 5.0f) * perBlock);
+            result = angle + (random.nextFloat() - 0.5f) * 2.0f * spread;
+        } else {
+            result = AiGunSpreadHelper.CalculateSpread(angle, distance, base, perBlock, random);
         }
-        float spread = Math.max(EasyTuning.RIFLE_SPREAD_FLOOR_DEG, base + Math.max(0.0f, distance - 5.0f) * perBlock);
-        return angle + (random.nextFloat() - 0.5f) * 2.0f * spread;
+        float scale = this.mob instanceof AbstractUnit unit && unit.getVehicle() == null
+                ? UnitStance.spreadScale(unit)
+                : 1.0F;
+        return angle + (result - angle) * scale;
+    }
+
+    @Redirect(method = "handleBurstFiringState",
+            at = @At(value = "INVOKE",
+                    target = "Lcom/tacz/guns/api/entity/IGunOperator;shoot(Ljava/util/function/Supplier;Ljava/util/function/Supplier;)Lcom/tacz/guns/api/entity/ShootResult;"),
+            remap = false, require = 0)
+    private ShootResult tacz_sewv$stanceFireRate(IGunOperator operator, Supplier<Float> pitch, Supplier<Float> yaw) {
+        if (!(this.mob instanceof AbstractUnit unit) || unit.getVehicle() != null) {
+            this.tacz_sewv$nextStanceShot = 0L;
+            return operator.shoot(pitch, yaw);
+        }
+        float scale = UnitStance.cooldownScale(unit);
+        if (scale <= 1.0F) {
+            this.tacz_sewv$nextStanceShot = 0L;
+            return operator.shoot(pitch, yaw);
+        }
+        long now = GunTime.nowMillis();
+        if (now < this.tacz_sewv$nextStanceShot) return ShootResult.COOL_DOWN;
+
+        ShootResult result = operator.shoot(pitch, yaw);
+        if (result != ShootResult.SUCCESS) return result;
+
+        ItemStack stack = this.mob.getMainHandItem();
+        IGun gun = IGun.getIGunOrNull(stack);
+        long interval = 200L;
+        try {
+            if (gun != null) {
+                var index = TimelessAPI.getCommonGunIndex(gun.getGunId(stack)).orElse(null);
+                if (index != null) {
+                    FireMode mode = gun.getFireMode(stack);
+                    var data = index.getGunData();
+                    interval = mode == FireMode.BURST
+                            ? Math.max(1L, Math.round(data.getBurstData().getMinInterval() * 1000.0))
+                            : Math.max(1L, data.getShootInterval(unit, mode, stack));
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        this.tacz_sewv$nextStanceShot = now + Math.max(1L, Math.round(interval * scale));
+        return result;
     }
 
     @Redirect(method = "handleBurstFiringState",

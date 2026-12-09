@@ -30,8 +30,15 @@ public final class PlaneFlights {
 
     public static final int MAX_SIZE = 4;
     static final double JOIN = 400.0, LEAVE = 600.0, SPEED_BAND = 1.25;
-    /** The leader's share of the slowest member's cruise: wingmen outside a turn need speed in hand. */
-    public static final double LEADER_SPEED = 0.85;
+    /** The leader's share of the slowest member's cruise. */
+    public static final double LEADER_SPEED = 1.0;
+    /**
+     * A flight's orbit radius over its widest slot offset: at 4 the inside slot flies at 0.75 of the
+     * leader's speed and the outside one at 1.25, both inside a jet's envelope. The airframe's own
+     * orbit (one turn radius for an agile jet) asked the outside slot for twice the leader's speed
+     * and the inside one for less than a stall.
+     */
+    public static final double ORBIT_PER_OFFSET = 4.0;
     static final double MIN_SPACING = 18.0, SPACING_PER_WIDTH = 3.0, STEP_UP = 3.0;
     private static final long REBUILD_TICKS = 20, STALE_TICKS = 40;
 
@@ -39,7 +46,7 @@ public final class PlaneFlights {
     public record Member(int id, double x, double z, int faction, double cruise, double width) {}
 
     /** Where a member flies: its leader, its index (0 = leader) and the flight's geometry. */
-    public record Slot(int leaderId, int index, int size, double spacing, double speedCap) {
+    public record Slot(int leaderId, int index, int size, double spacing, double speedCap, double orbitMin) {
         public boolean leads() {
             return this.index == 0;
         }
@@ -209,8 +216,19 @@ public final class PlaneFlights {
             }
             double spacing = Math.max(MIN_SPACING, SPACING_PER_WIDTH * width);
             for (int i = 0; i < f.size(); i++) {
-                out.put(f.get(i).id(), new Slot(f.get(0).id(), i, f.size(), spacing, LEADER_SPEED * slowest));
+                out.put(f.get(i).id(), new Slot(f.get(0).id(), i, f.size(), spacing, LEADER_SPEED * slowest,
+                        ORBIT_PER_OFFSET * widestOffset(f.size(), spacing)));
             }
+        }
+        return out;
+    }
+
+    /** The largest sideways offset of any wingman from the leader, for a flight of {@code size}. */
+    public static double widestOffset(int size, double spacing) {
+        double out = 0.0;
+        for (int i = 1; i < size; i++) {
+            double[] p = slotPoint(0.0, 0.0, 0.0, 0.0, 1.0, i, size, spacing);
+            out = Math.max(out, Math.abs(p[0]));
         }
         return out;
     }

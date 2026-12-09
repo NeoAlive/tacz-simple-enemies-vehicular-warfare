@@ -271,6 +271,10 @@ public final class WingProcedures {
         @Override
         public WingReference refAt(double t, WingState s, WingSituation sit) {
             double r = scale * sit.orbitRadius;
+            // A flight's circle, sized for its wingmen, but never wider than the range fence allows.
+            if (!Double.isNaN(sit.orbitMin)) {
+                r = Math.max(r, sit.hasFence ? Math.min(sit.orbitMin, sit.fenceR - 2.0 * FENCE_INSET) : sit.orbitMin);
+            }
             double[] c = fenced(sit, sit.hasDestination ? sit.destX : sit.holdX, sit.hasDestination ? sit.destZ : sit.holdZ,
                     r, new double[2]);
             double speed = Double.isNaN(sit.speedCap) ? af.cruiseSpeed : Math.min(af.cruiseSpeed, sit.speedCap);

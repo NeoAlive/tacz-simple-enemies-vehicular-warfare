@@ -39,18 +39,23 @@ final class WingManeuverChecks {
             fence(af);
             towers(af);
         }
-        formation(WingSim.table().classes().get("fighter_jet"));
-        formation(WingSim.table().classes().get("attack_jet"));
+        for (int slot = 1; slot <= 3; slot++) {
+            formation(WingSim.table().classes().get("fighter_jet"), slot);
+            formation(WingSim.table().classes().get("attack_jet"), slot);
+        }
     }
 
     /**
-     * K12: a wingman holds the left slot of a vic behind a leader orbiting at the flight's speed
-     * cap: settled inside half a spacing most of the time, and never closer to the leader than
-     * 0.4 of a spacing.
+     * K12: each wingman of a finger four holds its slot behind a leader orbiting the way a flight
+     * leader does (its own orbit or four times the widest slot offset, whichever is larger, at the
+     * flight's speed): settled inside half a spacing most of the time, never within 0.4 of a spacing
+     * of the leader.
      */
-    private static void formation(WingAirframe af) {
+    private static void formation(WingAirframe af, int index) {
         double spacing = 20.0, y0 = 120.0;
-        double r = 1.2 * WingProcedures.orbitRadius(af, WingSim.G);
+        double r = Math.max(WingProcedures.orbitRadius(af, WingSim.G),
+                com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.ORBIT_PER_OFFSET
+                        * com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.widestOffset(4, spacing));
         double vl = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.LEADER_SPEED * af.cruiseSpeed;
         double rate = vl / r;
         CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, r + 30.0, y0, -150.0);
@@ -67,7 +72,7 @@ final class WingManeuverChecks {
             double th = rate * sim.t();
             double lx = r * StrictMath.cos(th), lz = r * StrictMath.sin(th);
             double hx = -StrictMath.sin(th), hz = StrictMath.cos(th);
-            double[] p = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.slotPoint(lx, y0, lz, hx, hz, 1, 3, spacing);
+            double[] p = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.slotPoint(lx, y0, lz, hx, hz, index, 4, spacing);
             s.slotX = p[0];
             s.slotY = p[1];
             s.slotZ = p[2];
@@ -90,7 +95,7 @@ final class WingManeuverChecks {
             minSep = Math.min(minSep, Math.sqrt((q.x - lx) * (q.x - lx) + (q.y - y0) * (q.y - y0) + (q.z - lz) * (q.z - lz)));
         }
         double frac = held / (double) samples;
-        System.out.printf("K12 %s formation: held %.0f%% worst=%.1f m minSep=%.1f m%n", af.name, 100.0 * frac, worst, minSep);
+        System.out.printf("K12 %s slot %d: held %.0f%% worst=%.1f m minSep=%.1f m%n", af.name, index, 100.0 * frac, worst, minSep);
         assert frac >= 0.8 : "K12: " + af.name + " held its slot only " + frac;
         assert minSep >= 0.4 * spacing : "K12: " + af.name + " came within " + minSep + " m of its leader";
     }

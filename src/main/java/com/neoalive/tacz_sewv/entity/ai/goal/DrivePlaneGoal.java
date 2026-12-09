@@ -903,8 +903,11 @@ public class DrivePlaneGoal extends Goal {
 
     /** Fraction of the dive limit the line of sight may use at the roll-in. */
     private static final double DIVE_LOS_FRACTION = 0.85;
-    /** Weight of each tick's estimate in the smoothed leader acceleration. */
-    private static final double LEAD_ACCEL_SMOOTHING = 0.15;
+    /**
+     * Weight of each tick's estimate in the smoothed leader acceleration, and a cap (m/s^2) that only
+     * a jump, never a turn, reaches: a flight's orbit pulls under 10.
+     */
+    private static final double LEAD_ACCEL_SMOOTHING = 0.15, LEAD_ACCEL_MAX = 40.0;
     private int flightLeadId = -1;
     private Vec3 flightLeadV;
     private Vec3 flightLeadA = Vec3.ZERO;
@@ -982,6 +985,7 @@ public class DrivePlaneGoal extends Goal {
         if (slot == null) return;
         if (slot.leads()) {
             sit.speedCap = slot.speedCap();
+            sit.orbitMin = slot.orbitMin();
             return;
         }
         VehicleEntity lead = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.leader(this.vehicle.level(), slot);
@@ -990,7 +994,9 @@ public class DrivePlaneGoal extends Goal {
         // The leader's turn, smoothed: per-tick displacement differences are noisy.
         if (lead.getId() == this.flightLeadId && this.flightLeadV != null) {
             Vec3 raw = lv.subtract(this.flightLeadV).scale(20.0);
-            this.flightLeadA = this.flightLeadA.scale(1.0 - LEAD_ACCEL_SMOOTHING).add(raw.scale(LEAD_ACCEL_SMOOTHING));
+            Vec3 a = this.flightLeadA.scale(1.0 - LEAD_ACCEL_SMOOTHING).add(raw.scale(LEAD_ACCEL_SMOOTHING));
+            double mag = Math.hypot(a.x, a.z);
+            this.flightLeadA = mag > LEAD_ACCEL_MAX ? a.scale(LEAD_ACCEL_MAX / mag) : a;
         } else {
             this.flightLeadA = Vec3.ZERO;
         }

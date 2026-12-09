@@ -756,7 +756,7 @@ public final class Procedures {
     // --- Autorotate -------------------------------------------------------------------------------
 
     /** Minimum-jerk quintic from (p0, v0, a0) to (p1, v1, a1) over T, sampled at tau: {p, v, a}. */
-    static double[] quintic(double p0, double v0, double a0, double p1, double v1, double a1, double T, double tau) {
+    public static double[] quintic(double p0, double v0, double a0, double p1, double v1, double a1, double T, double tau) {
         double h = p1 - p0, T2 = T * T, T3 = T2 * T;
         double c3 = (20 * h - (8 * v1 + 12 * v0) * T - (3 * a0 - a1) * T2) / (2 * T3);
         double c4 = (-30 * h + (14 * v1 + 16 * v0) * T + (3 * a0 - 2 * a1) * T2) / (2 * T3 * T);

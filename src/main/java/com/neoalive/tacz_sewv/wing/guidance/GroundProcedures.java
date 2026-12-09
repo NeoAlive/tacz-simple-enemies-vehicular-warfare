@@ -366,7 +366,7 @@ public final class GroundProcedures {
             }
             if (Double.isNaN(liftoffAt)) liftoffAt = t;
             if (!gearUp && t - liftoffAt > GEAR_UP_AFTER && s.v.y > 1.0) gearUp = true;
-            Vector3d p = new Vector3d(ox + dx * (a + 50.0), s.p.y + 20.0, oz + dz * (a + 50.0));
+            Vector3d p = new Vector3d(ox + dx * a, s.p.y + 20.0, oz + dz * a);
             Vector3d vel = new Vector3d(dx * vClimb, 0.15 * vClimb, dz * vClimb);
             return WingReference.flypath(t, p, vel, new Vector3d());
         }
@@ -441,7 +441,7 @@ public final class GroundProcedures {
         public WingReference refAt(double t, WingState s, WingSituation sit) {
             double top = Double.isNaN(sit.cruiseY) ? s.p.y + 30.0 : sit.cruiseY;
             double y = Math.min(s.p.y + 30.0, Math.max(top, s.p.y));
-            Vector3d p = new Vector3d(s.p.x + dx * 50.0, y, s.p.z + dz * 50.0);
+            Vector3d p = new Vector3d(s.p.x, y, s.p.z);
             Vector3d vel = new Vector3d(dx * vClimb, 0.0, dz * vClimb);
             return WingReference.flypath(t, p, vel, new Vector3d());
         }

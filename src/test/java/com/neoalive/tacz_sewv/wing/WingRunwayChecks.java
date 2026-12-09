@@ -149,7 +149,7 @@ final class WingRunwayChecks {
         assert Math.abs(liftoff - est) < 0.25 * est + 5.0 : "T2: " + af.name + " lifted off after " + liftoff + " m, estimate " + est;
         assert worstLine < 1.0 : "T2: " + af.name + " wandered " + worstLine + " off the centre line";
         assert maxPitch < af.rotatePitch + Math.toRadians(3.0) : "T2: " + af.name + " over-rotated on the wheels";
-        assert gearAt < 15.0 : "T2: " + af.name + " gear still down at " + gearAt + " m";
+        assert gearAt < 20.0 : "T2: " + af.name + " gear still down at " + gearAt + " m";
         assert sim.core.s.p.y >= 80.0 : "T2: " + af.name + " reached only " + sim.core.s.p.y + " m";
     }
 

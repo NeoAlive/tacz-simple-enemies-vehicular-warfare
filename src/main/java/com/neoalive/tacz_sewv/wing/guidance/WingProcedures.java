@@ -33,6 +33,7 @@ public final class WingProcedures {
             case FORMATION -> new Formation(af, g);
             default -> {
                 WingProcedure ground = GroundProcedures.create(id, af, g);
+                if (ground == null) ground = LandingProcedures.create(id, af, g);
                 yield ground != null ? ground : new Orbit(af, g);
             }
         };

@@ -9,7 +9,7 @@ package com.neoalive.tacz_sewv.wing.guidance;
 public final class WingSituation {
 
     /** A strip operation the goal is running; NONE flies the normal rows. */
-    public enum GroundOp { NONE, PARK, TAXI, HOLD_SHORT, PUSHBACK, LINEUP, DEPART }
+    public enum GroundOp { NONE, PARK, TAXI, HOLD_SHORT, PUSHBACK, LINEUP, DEPART, LAND, HOLDING }
 
     public GroundOp groundOp = GroundOp.NONE;
     /** The strip it runs on, or null (a field, or none). */
@@ -20,6 +20,12 @@ public final class WingSituation {
     public double lineupX = Double.NaN, lineupZ = Double.NaN, lineupHeading = Double.NaN;
     /** The stand a parked aircraft settles on; NaN = none. */
     public double standX = Double.NaN, standZ = Double.NaN, standHeading = Double.NaN;
+    /** An arrival's aim point and the point it must have stopped by, along the strip; NaN = none. */
+    public double landAim = Double.NaN, stopBy = Double.NaN;
+    /** The tower lets this aircraft onto the lane (an arrival past the fix, a departure). */
+    public boolean towerCleared = true;
+    /** Something stands on the lane ahead of an arrival: a go-around. */
+    public boolean laneBlocked;
     /** Weight on wheels at the snapshot. */
     public boolean wheels;
     /** Height over the ground below at the snapshot, m. */

@@ -154,7 +154,11 @@ public final class OrderFlyout {
     public static boolean mouseScrolled(double mx, double my, double delta) {
         if (open == null || !inside(mx, my)) return false;
         MapOrderCatalog.Entry e = entryAt(my);
-        if (e != null && e.scale() != null) OrderScales.step(e.scale(), delta > 0 ? 1 : -1, Screen.hasShiftDown());
+        if (e != null && e.choice() != null) {
+            e.choice().step(delta > 0 ? 1 : -1, Screen.hasAltDown());
+        } else if (e != null && e.scale() != null) {
+            OrderScales.step(e.scale(), delta > 0 ? 1 : -1, Screen.hasShiftDown());
+        }
         return true;
     }
 
@@ -167,7 +171,7 @@ public final class OrderFlyout {
     private static void place(Font font, int sw, int sh, int anchorX, int anchorW, int rowY) {
         int w = 0;
         for (MapOrderCatalog.Entry e : open.entries()) {
-            int vw = e.scale() != null ? font.width(valueText(e)) + 8 : 0;
+            int vw = e.scale() != null || e.choice() != null ? font.width(valueText(e)) + 8 : 0;
             w = Math.max(w, font.width(e.label()) + vw);
         }
         w = Math.max(w, font.width(open.label()) + 8) + PAD * 2 + 3;
@@ -200,7 +204,7 @@ public final class OrderFlyout {
             if (i > 0) XaeroTheme.separator(g, px + 3, y, pw - 6);
             g.fill(px + 2, y + 2, px + 3, y + ROW - 2, e.enabled() ? 0xFF000000 | e.accent() : XaeroTheme.DISABLED);
             XaeroTheme.text(g, font, e.label(), px + PAD + 3, y + 2, e.enabled() ? XaeroTheme.TEXT : XaeroTheme.DISABLED);
-            if (e.scale() != null) {
+            if (e.scale() != null || e.choice() != null) {
                 String v = valueText(e);
                 XaeroTheme.text(g, font, v, px + pw - PAD - font.width(v), y + 2,
                         e.enabled() ? XaeroTheme.GOLD : XaeroTheme.DISABLED);
@@ -221,6 +225,7 @@ public final class OrderFlyout {
     }
 
     private static String valueText(MapOrderCatalog.Entry e) {
+        if (e.choice() != null) return e.choice().text();
         int v = OrderScales.get(e.scale());
         return switch (e.scale()) {
             case PATROL, SEARCH, ALTITUDE -> I18n.get("gui.tacz_sewv.map.flyout.blocks", v);
@@ -254,7 +259,7 @@ public final class OrderFlyout {
     public static boolean hoveringValue(double mx, double my) {
         if (!inside(mx, my)) return false;
         MapOrderCatalog.Entry e = entryAt(my);
-        return e != null && e.scale() != null;
+        return e != null && (e.scale() != null || e.choice() != null);
     }
 
     /** An order was just issued from the flyout, so Xaero's own menu should close too. */

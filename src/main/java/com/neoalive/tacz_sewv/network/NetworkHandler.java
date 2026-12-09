@@ -179,7 +179,8 @@ public class NetworkHandler {
     // 131: PacketOpenPoolMenu (S->C), the /sewv pool chooser.
     // 132: PacketSelectionCheck (C->S) + PacketSelectionGone (S->C) prune dead ids from the wheel selection.
     // 133: PacketWireDebugToggle (C->S) + PacketWireDebugState (S->C) OP/creative FOB+CombatantIndex wireframes.
-    private static final String PROTOCOL_VERSION = "133";
+    // 134: PacketRadioCommand carries an optional map target, PacketTowRecovery an optional victim point.
+    private static final String PROTOCOL_VERSION = "134";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),

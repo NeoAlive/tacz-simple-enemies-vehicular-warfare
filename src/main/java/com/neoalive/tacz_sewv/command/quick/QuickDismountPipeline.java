@@ -21,9 +21,21 @@ public final class QuickDismountPipeline implements QuickCommandPipeline {
         double radius = context.unitRadius(SewvConfig.QUICK_LAND_RADIUS.get());
         double r2 = radius * radius;
         int dismounted = 0;
+        // A map selection names a hull by its driver: the order is for everyone riding it.
+        java.util.LinkedHashSet<PmcUnitEntity> units = new java.util.LinkedHashSet<>();
         for (int unitId : context.unitIds()) {
             Entity e = issuer.level().getEntity(unitId);
-            if (!(e instanceof PmcUnitEntity pmc) || !pmc.isAlive()) continue;
+            if (!(e instanceof PmcUnitEntity pmc)) continue;
+            units.add(pmc);
+            Entity hull = pmc.getVehicle();
+            if (context.explicit() && hull != null && hull.getFirstPassenger() == pmc) {
+                for (Entity rider : hull.getPassengers()) {
+                    if (rider instanceof PmcUnitEntity r) units.add(r);
+                }
+            }
+        }
+        for (PmcUnitEntity pmc : units) {
+            if (!pmc.isAlive()) continue;
             if (!OrderAuth.check(issuer, pmc, "QuickDismount")) continue;
             if (pmc.distanceToSqr(issuer) > r2) continue;
             if (OrderGuard.rejectIfDowned(issuer, pmc)) continue;

@@ -6,13 +6,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import javax.annotation.Nullable;
+
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.bridge.IEscort;
@@ -32,6 +36,9 @@ import com.neoalive.tacz_sewv.network.NetworkHandler;
  */
 public final class QuickBoardPipeline implements QuickCommandPipeline {
 
+    /** How far from a map click a seat still counts as the one clicked. */
+    private static final double MAP_BOARD_RADIUS = 16.0;
+
     @Override
     public void execute(ServerPlayer issuer, QuickCommandContext context) {
         if (!(issuer.level() instanceof ServerLevel level)) return;
@@ -44,7 +51,7 @@ public final class QuickBoardPipeline implements QuickCommandPipeline {
             return;
         }
 
-        List<BoardSlot> slots = collectSlots(issuer, level);
+        List<BoardSlot> slots = collectSlots(issuer, level, context.aimBlock());
         if (slots.isEmpty()) {
             NetworkHandler.orderFeedback(issuer, "board", "message.tacz_sewv.quick_board.no_vehicle", 0,
                     ChatFormatting.RED);
@@ -84,15 +91,17 @@ public final class QuickBoardPipeline implements QuickCommandPipeline {
                 ChatFormatting.GREEN, ordered);
     }
 
-    private static List<BoardSlot> collectSlots(ServerPlayer issuer, ServerLevel level) {
-        double radius = SewvConfig.QUICK_LAND_RADIUS.get();
+    /** Seats around {@code at} (a map click), else around the issuer. */
+    private static List<BoardSlot> collectSlots(ServerPlayer issuer, ServerLevel level, @Nullable BlockPos at) {
+        double radius = at != null ? MAP_BOARD_RADIUS : SewvConfig.QUICK_LAND_RADIUS.get();
         double r2 = radius * radius;
-        AABB box = issuer.getBoundingBox().inflate(radius);
+        Vec3 centre = at != null ? Vec3.atCenterOf(at) : issuer.position();
+        AABB box = new AABB(centre, centre).inflate(radius);
         List<BoardSlot> out = new ArrayList<>();
 
         for (VehicleEntity hull : level.getEntitiesOfClass(VehicleEntity.class, box,
                 v -> v.isAlive() && !v.isWreck() && !NpcVehicleOverrides.refusesNpcRiders(v))) {
-            if (hull.distanceToSqr(issuer) > r2) continue;
+            if (hull.distanceToSqr(centre) > r2) continue;
             if (hull instanceof MortarEntity mortar) {
                 if (MortarSupport.isMortarClaimed(mortar, null)) continue;
                 out.add(BoardSlot.mortar(mortar));

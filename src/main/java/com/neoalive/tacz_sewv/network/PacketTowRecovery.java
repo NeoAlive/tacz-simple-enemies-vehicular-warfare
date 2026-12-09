@@ -2,12 +2,17 @@ package com.neoalive.tacz_sewv.network;
 
 import java.util.function.Supplier;
 
+import javax.annotation.Nullable;
+
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkEvent;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
@@ -23,25 +28,56 @@ import com.neoalive.tacz_sewv.order.OrderReport;
 
 /**
  * PMC tow-recovery order: victim hull id + tower hull id. The tower's driver executes the pull.
+ * From the map the victim may be a point instead (id -1): a crewless hull has no marker, so the server
+ * takes the nearest towable owned hull to it.
  */
 public class PacketTowRecovery {
 
+    private static final double VICTIM_PICK_RADIUS = 12.0;
+
     private final int victimHullId;
     private final int towerHullId;
+    @Nullable
+    private final BlockPos victimAt;
 
     public PacketTowRecovery(int victimHullId, int towerHullId) {
+        this(victimHullId, towerHullId, null);
+    }
+
+    public PacketTowRecovery(int victimHullId, int towerHullId, @Nullable BlockPos victimAt) {
         this.victimHullId = victimHullId;
         this.towerHullId = towerHullId;
+        this.victimAt = victimHullId < 0 ? victimAt : null;
     }
 
     public PacketTowRecovery(FriendlyByteBuf buf) {
         this.victimHullId = buf.readVarInt();
         this.towerHullId = buf.readVarInt();
+        this.victimAt = this.victimHullId < 0 ? buf.readBlockPos() : null;
     }
 
     public void encode(FriendlyByteBuf buf) {
         buf.writeVarInt(this.victimHullId);
         buf.writeVarInt(this.towerHullId);
+        if (this.victimHullId < 0) buf.writeBlockPos(this.victimAt != null ? this.victimAt : BlockPos.ZERO);
+    }
+
+    @Nullable
+    private static VehicleEntity victimNear(net.minecraft.server.level.ServerPlayer sp, BlockPos at) {
+        Vec3 c = Vec3.atCenterOf(at);
+        VehicleEntity best = null;
+        double bestD = VICTIM_PICK_RADIUS * VICTIM_PICK_RADIUS;
+        for (VehicleEntity v : sp.level().getEntitiesOfClass(VehicleEntity.class,
+                new AABB(c, c).inflate(VICTIM_PICK_RADIUS),
+                v -> v.isAlive() && !v.isWreck() && TowRecoverySupport.isTowVictimCandidate(v)
+                        && TowRecoverySupport.isOwnedPmcHull(v, sp))) {
+            double d = v.distanceToSqr(c);
+            if (d < bestD) {
+                bestD = d;
+                best = v;
+            }
+        }
+        return best;
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
@@ -49,7 +85,8 @@ public class PacketTowRecovery {
             Player player = ctx.get().getSender();
             if (!(player instanceof net.minecraft.server.level.ServerPlayer sp)) return;
 
-            Entity victimEntity = player.level().getEntity(this.victimHullId);
+            Entity victimEntity = this.victimAt != null ? victimNear(sp, this.victimAt)
+                    : player.level().getEntity(this.victimHullId);
             Entity towerEntity = player.level().getEntity(this.towerHullId);
             if (!(victimEntity instanceof VehicleEntity victim)
                     || !(towerEntity instanceof VehicleEntity tower)) {

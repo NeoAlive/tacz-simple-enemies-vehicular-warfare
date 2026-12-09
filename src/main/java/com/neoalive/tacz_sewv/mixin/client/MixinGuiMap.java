@@ -42,6 +42,7 @@ import com.neoalive.tacz_sewv.client.xaero.GuardPlot;
 import com.neoalive.tacz_sewv.client.xaero.MapLegend;
 import com.neoalive.tacz_sewv.client.xaero.MapOrderCatalog;
 import com.neoalive.tacz_sewv.client.xaero.MapQueuePanel;
+import com.neoalive.tacz_sewv.client.xaero.MarkerPick;
 import com.neoalive.tacz_sewv.client.xaero.OrderCategoryOption;
 import com.neoalive.tacz_sewv.client.xaero.OrderEntryOption;
 import com.neoalive.tacz_sewv.client.xaero.OrderFlyout;
@@ -342,7 +343,7 @@ public abstract class MixinGuiMap extends Screen {
     private void tacz_sewv$mapClicked(int button, int x, int y, CallbackInfo ci) {
         // Plot clicks are handled in mouseClicked (screen-space node pick + RMB swallow).
         if (CruisePlot.armed() || PathwayPlot.armed() || GuardPlot.armed() || RtsPanel.toolArmed()
-                || (button == 0 && ZoneDrawTool.armed())) {
+                || MarkerPick.armed() || (button == 0 && ZoneDrawTool.armed())) {
             ci.cancel();
             return;
         }
@@ -412,6 +413,14 @@ public abstract class MixinGuiMap extends Screen {
         if (CruisePlot.armed() || GuardPlot.armed() || PathwayPlot.armed()) {
             if (this.getChildAt(mouseX, mouseY).isPresent()) return;
             tacz_sewv$handlePlotClick(button, mouseX, mouseY, cir);
+            return;
+        }
+        if (MarkerPick.armed()) {
+            if (this.getChildAt(mouseX, mouseY).isPresent()) return;
+            VehicleMarker hovered = this.viewed != null && this.viewed.getElement() instanceof VehicleMarker m ? m : null;
+            MarkerPick.click(button, hovered, BlockPos.containing(tacz_sewv$worldX(mouseX), tacz_sewv$nodeY(),
+                    tacz_sewv$worldZ(mouseY)));
+            cir.setReturnValue(true);
             return;
         }
         if (!ClientConfig.mapMarkersEnabled()) return;
@@ -567,6 +576,12 @@ public abstract class MixinGuiMap extends Screen {
             cir.setReturnValue(true);
             return;
         }
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && MarkerPick.armed()) {
+            MarkerPick.cancel();
+            tacz_sewv$hint("message.tacz_sewv.map.pick.cancelled");
+            cir.setReturnValue(true);
+            return;
+        }
         if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && OrderFlyout.escape()) {
             cir.setReturnValue(true);
             return;
@@ -591,6 +606,7 @@ public abstract class MixinGuiMap extends Screen {
     @Inject(method = "removed", at = @At("HEAD"), remap = true)
     private void tacz_sewv$rtsClosed(CallbackInfo ci) {
         WaypointDrag.cancel();
+        MarkerPick.cancel();
         OrderFlyout.close();
         UnitRibbon.hide();
         RtsPanel.onClosed();

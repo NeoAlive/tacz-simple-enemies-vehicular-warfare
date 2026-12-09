@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import javax.annotation.Nullable;
+
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -15,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.bridge.IHelicopterPilot;
@@ -40,7 +43,7 @@ public final class QuickEvacPipeline implements QuickCommandPipeline {
     public void execute(ServerPlayer issuer, QuickCommandContext context) {
         if (!(issuer.level() instanceof ServerLevel level)) return;
 
-        List<ResolvedHeli> helis = findEligibleHelis(issuer, level);
+        List<ResolvedHeli> helis = findEligibleHelis(issuer, level, context.aimBlock());
         if (helis.isEmpty()) {
             NetworkHandler.orderFeedback(issuer, "evac", "message.tacz_sewv.quick_evac.no_heli", 0,
                     ChatFormatting.RED);
@@ -120,15 +123,16 @@ public final class QuickEvacPipeline implements QuickCommandPipeline {
                 ChatFormatting.GREEN, Math.max(boarded, units.size()));
     }
 
-    /** Owned PMC-crewed helicopters in range that still have at least one free seat. */
-    static List<ResolvedHeli> findEligibleHelis(ServerPlayer issuer, ServerLevel level) {
+    /** Owned PMC-crewed helicopters in range of {@code at} (the issuer when null) with a free seat. */
+    static List<ResolvedHeli> findEligibleHelis(ServerPlayer issuer, ServerLevel level, @Nullable BlockPos at) {
         double radius = SewvConfig.QUICK_EVAC_HELI_SEARCH_RADIUS.get();
         double r2 = radius * radius;
-        AABB box = issuer.getBoundingBox().inflate(radius);
+        Vec3 centre = at != null ? Vec3.atCenterOf(at) : issuer.position();
+        AABB box = new AABB(centre, centre).inflate(radius);
         List<ResolvedHeli> out = new ArrayList<>();
         for (VehicleEntity hull : level.getEntitiesOfClass(VehicleEntity.class, box,
                 v -> v.isAlive() && HullFacts.isHelicopterHull(v))) {
-            if (hull.distanceToSqr(issuer) > r2) continue;
+            if (hull.distanceToSqr(centre) > r2) continue;
             if (isFull(hull)) continue;
             if (!(hull.getFirstPassenger() instanceof PmcUnitEntity pilot)) continue;
             if (!OrderAuth.check(issuer, pilot, "QuickEvacHeli")) continue;

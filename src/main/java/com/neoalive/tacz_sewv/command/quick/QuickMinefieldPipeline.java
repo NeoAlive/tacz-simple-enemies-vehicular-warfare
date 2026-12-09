@@ -99,7 +99,7 @@ public final class QuickMinefieldPipeline implements QuickCommandPipeline {
         }
         int count = Math.min(total, SewvConfig.MINEFIELD_MAX_MINES.get());
 
-        Vec3 anchor = anchor(issuer, context.aimBlock(), crew);
+        Vec3 anchor = anchor(issuer, context.aimBlock(), crew, context.explicit());
         Vec3 threat = ThreatBearing.nearest(level, crew.get(0), anchor, SewvConfig.MINEFIELD_THREAT_RADIUS.get());
         Vec3 look = issuer.getLookAngle();
         Vec3 fallback = new Vec3(look.x, 0.0, look.z);
@@ -171,11 +171,10 @@ public final class QuickMinefieldPipeline implements QuickCommandPipeline {
         return best;
     }
 
-    private static Vec3 anchor(ServerPlayer issuer, @Nullable BlockPos aim, List<PmcUnitEntity> crew) {
+    /** The aimed block in range of the player, or of the crew for a selection (a map click), else the centroid. */
+    private static Vec3 anchor(ServerPlayer issuer, @Nullable BlockPos aim, List<PmcUnitEntity> crew,
+                               boolean explicit) {
         double range = SewvConfig.MINEFIELD_MAX_RANGE.get();
-        if (aim != null && issuer.position().distanceToSqr(Vec3.atCenterOf(aim)) <= range * range) {
-            return Vec3.atBottomCenterOf(aim.above());
-        }
         double x = 0.0;
         double y = 0.0;
         double z = 0.0;
@@ -184,7 +183,12 @@ public final class QuickMinefieldPipeline implements QuickCommandPipeline {
             y += pmc.getY();
             z += pmc.getZ();
         }
-        return new Vec3(x / crew.size(), y / crew.size(), z / crew.size());
+        Vec3 centroid = new Vec3(x / crew.size(), y / crew.size(), z / crew.size());
+        if (aim != null && (issuer.position().distanceToSqr(Vec3.atCenterOf(aim)) <= range * range
+                || explicit && centroid.distanceToSqr(Vec3.atCenterOf(aim)) <= range * range)) {
+            return Vec3.atBottomCenterOf(aim.above());
+        }
+        return centroid;
     }
 
     @Nullable

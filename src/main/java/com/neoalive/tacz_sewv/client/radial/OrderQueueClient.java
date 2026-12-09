@@ -110,7 +110,8 @@ public final class OrderQueueClient {
                 || ClientEvents.hasPendingOrderPick()
                 // Map plots send on confirm. Neither names a Xaero type, so this is safe without the map.
                 || com.neoalive.tacz_sewv.client.xaero.CruisePlot.armed()
-                || com.neoalive.tacz_sewv.client.xaero.GuardPlot.armed();
+                || com.neoalive.tacz_sewv.client.xaero.GuardPlot.armed()
+                || com.neoalive.tacz_sewv.client.xaero.MarkerPick.armed();
     }
 
     private static void end() {

@@ -2,6 +2,8 @@ package com.neoalive.tacz_sewv.network;
 
 import java.util.function.Supplier;
 
+import javax.annotation.Nullable;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -13,6 +15,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.network.NetworkEvent;
 
 import com.neoalive.tacz_sewv.config.EasyMode;
@@ -28,6 +31,7 @@ import com.neoalive.tacz_sewv.order.OrderReport;
 import com.neoalive.tacz_sewv.order.RadioRaycast;
 import com.neoalive.tacz_sewv.order.TargetReachability;
 import com.neoalive.tacz_sewv.util.ImpactTickets;
+import com.neoalive.tacz_sewv.util.LoadedTerrain;
 
 /**
  * Radio call (panel CALL or a wheel Support leaf) → server fire mission. The client sends only
@@ -45,13 +49,25 @@ public class PacketRadioCommand {
     private final int planeModeOrdinal;
     private final float yaw;
     private final float pitch;
+    /** A map call names its point instead of a view. */
+    @Nullable
+    private final BlockPos target;
 
     public PacketRadioCommand(RadioSettings.State settings, float yaw, float pitch) {
+        this(settings, yaw, pitch, null);
+    }
+
+    public PacketRadioCommand(RadioSettings.State settings, BlockPos target) {
+        this(settings, 0.0F, 0.0F, target);
+    }
+
+    private PacketRadioCommand(RadioSettings.State settings, float yaw, float pitch, @Nullable BlockPos target) {
         this.frequencyOrdinal = settings.frequency().ordinal();
         this.delaySeconds = settings.delaySeconds();
         this.planeModeOrdinal = settings.planeMode().ordinal();
         this.yaw = yaw;
         this.pitch = pitch;
+        this.target = target;
     }
 
     public PacketRadioCommand(FriendlyByteBuf buf) {
@@ -60,6 +76,7 @@ public class PacketRadioCommand {
         this.planeModeOrdinal = buf.readVarInt();
         this.yaw = buf.readFloat();
         this.pitch = buf.readFloat();
+        this.target = buf.readBoolean() ? buf.readBlockPos() : null;
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -68,6 +85,15 @@ public class PacketRadioCommand {
         buf.writeVarInt(this.planeModeOrdinal);
         buf.writeFloat(this.yaw);
         buf.writeFloat(this.pitch);
+        buf.writeBoolean(this.target != null);
+        if (this.target != null) buf.writeBlockPos(this.target);
+    }
+
+    /** A map point as a block hit: the surface where it is loaded, the client's height (estimated) where not. */
+    private static RadioRaycast.Hit mapHit(ServerPlayer player, BlockPos at) {
+        if (!LoadedTerrain.loadedAt(player.level(), at)) return new RadioRaycast.Hit(null, false, at, true);
+        int y = player.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ()) - 1;
+        return new RadioRaycast.Hit(null, false, new BlockPos(at.getX(), y, at.getZ()), false);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
@@ -93,7 +119,8 @@ public class PacketRadioCommand {
             }
 
             double range = EasyMode.mortarRadioRange();
-            RadioRaycast.Hit hit = RadioRaycast.resolve(player, this.yaw, this.pitch, range);
+            RadioRaycast.Hit hit = this.target != null ? mapHit(player, this.target)
+                    : RadioRaycast.resolve(player, this.yaw, this.pitch, range);
             if (hit.friendly()) {
                 OrderReport.fail(player, OrderFailure.TARGET_FRIENDLY);
                 return;

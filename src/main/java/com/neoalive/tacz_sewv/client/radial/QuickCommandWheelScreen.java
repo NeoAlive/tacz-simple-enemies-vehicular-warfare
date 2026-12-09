@@ -170,6 +170,14 @@ public final class QuickCommandWheelScreen extends Screen {
         return root;
     }
 
+    public static int supportDelay() {
+        return supportDelay;
+    }
+
+    public static void stepSupportDelay(int dir) {
+        supportDelay = RadioSettings.stepDelay(supportDelay, dir);
+    }
+
     /** Mortar delay follows the carried radio's setting. */
     public static void seedSupportDelay(Player player) {
         ItemStack carried = HandheldRadioItem.findCarried(player);

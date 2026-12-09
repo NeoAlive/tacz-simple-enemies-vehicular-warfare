@@ -18,6 +18,11 @@ public final class AirportClient {
         AirportPlots.forget(pos);
     }
 
+    public static void notePlot(BlockPos pos, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim,
+                                int x1, int z1, int x2, int z2) {
+        AirportPlots.note(pos, dim, x1, z1, x2, z2);
+    }
+
     public static void open(BlockPos pos, int x1, int z1, int x2, int z2, boolean cleared,
                             AirportClearance.Status status, @Nullable BlockPos blocker,
                             int stripLength, int stripWidth, int capacity,

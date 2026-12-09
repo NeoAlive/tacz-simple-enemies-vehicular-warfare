@@ -157,13 +157,13 @@ public final class RunwayIntegrity {
 
     private static void notify(ServerLevel level, BlockPos at, @Nullable Entity who, Component line) {
         if (who instanceof ServerPlayer player) {
-            player.displayClientMessage(line, true);
+            player.displayClientMessage(line, false);
             return;
         }
         double r2 = NOTIFY_RADIUS * NOTIFY_RADIUS;
         for (ServerPlayer player : level.players()) {
             if (player.distanceToSqr(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5) <= r2) {
-                player.displayClientMessage(line, true);
+                player.displayClientMessage(line, false);
             }
         }
     }

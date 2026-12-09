@@ -208,15 +208,15 @@ public class BailOutVehicleGoal extends Goal {
         double bail = com.neoalive.tacz_sewv.entity.ai.utility.DoctrineKnobs.bailHealth(
                 com.neoalive.tacz_sewv.entity.ai.utility.Doctrine.forCrew(crew));
         if (max > 0.0F && vehicle.getHealth() <= max * bail) return true;
-        return isLogisticsDry(vehicle);
+        return isLogisticsDry(vehicle, crew);
     }
 
     /**
      * Easy Mode finite logistics: a hull with no fuel left and/or no rounds left to fire is
      * treated like a write-off so the crew reuses the normal bail scramble.
      */
-    private static boolean isLogisticsDry(VehicleEntity vehicle) {
-        if (!EasyMode.bailWhenDry()) return false;
+    private static boolean isLogisticsDry(VehicleEntity vehicle, net.minecraft.world.entity.Entity crew) {
+        if (!EasyMode.bailWhenDry(crew)) return false;
         if (vehicle.getFirstPassenger() instanceof Player) return false;
 
         boolean energyDry = false;

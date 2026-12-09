@@ -1072,7 +1072,7 @@ public final class QuickCommandWheelScreen extends Screen {
                     I18n.get("gui.tacz_sewv.wheel.scale.tag." + key),
                     scale.fraction(seconds), true);
         }
-        boolean altitude = scale == OrderScales.Scale.ALTITUDE;
+        boolean altitude = scale == OrderScales.Scale.ALTITUDE || scale == OrderScales.Scale.TRIM;
         String title = altitude
                 ? I18n.get("gui.tacz_sewv.wheel.scale.altitude")
                 : I18n.get("gui.tacz_sewv.wheel.scale.radius");

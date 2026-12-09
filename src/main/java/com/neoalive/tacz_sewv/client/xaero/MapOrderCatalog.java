@@ -149,10 +149,10 @@ public final class MapOrderCatalog {
         add(out, "air", List.of(
                 scaled(action(QuickCommandRegistry.ID_QUICK_TAKEOFF, UnitOrderOption.Action.TAKEOFF, selectedCount,
                         attackTargetId), OrderScales.Scale.ALTITUDE),
-                leaf(QuickCommandRegistry.ID_QUICK_RETRIM, selectedCount > 0, OrderScales.Scale.ALTITUDE, c -> {
+                leaf(QuickCommandRegistry.ID_QUICK_RETRIM, selectedCount > 0, OrderScales.Scale.TRIM, c -> {
                     Set<Integer> drivers = MapMarkers.selected();
                     NetworkHandler.CHANNEL.sendToServer(new PacketHelicopterCommand(new ArrayList<>(drivers),
-                            IHelicopterPilot.HELI_CMD_RETRIM, null, OrderScales.heliAltitude()));
+                            IHelicopterPilot.HELI_CMD_RETRIM, null, OrderScales.trimAltitude()));
                 }),
                 action(QuickCommandRegistry.ID_QUICK_LANDING, UnitOrderOption.Action.LAND_AIRPORT, selectedCount,
                         attackTargetId),

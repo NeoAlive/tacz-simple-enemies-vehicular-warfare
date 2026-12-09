@@ -250,9 +250,9 @@ public final class EasyMode {
         return SewvConfig.FACTION_INFINITE_AMMO.get();
     }
 
-    /** Bail-when-dry only while the finite-logistics child is active. */
-    public static boolean bailWhenDry() {
-        return on(SewvConfig.EASY_FINITE_ENEMY_LOGISTICS);
+    /** Bail-when-dry for a hostile crew only, while the finite-logistics child is active. */
+    public static boolean bailWhenDry(@Nullable Entity crew) {
+        return nerfs(crew, SewvConfig.EASY_FINITE_ENEMY_LOGISTICS);
     }
 
     public static double atSecondGunnerChance() {

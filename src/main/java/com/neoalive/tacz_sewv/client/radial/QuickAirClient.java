@@ -108,7 +108,7 @@ public final class QuickAirClient {
         }
         if (QuickCommandRegistry.ID_QUICK_RETRIM.equals(pipelineId)) {
             NetworkHandler.CHANNEL.sendToServer(new PacketHelicopterCommand(
-                    pilots, IHelicopterPilot.HELI_CMD_RETRIM, null, OrderScales.heliAltitude()));
+                    pilots, IHelicopterPilot.HELI_CMD_RETRIM, null, OrderScales.trimAltitude()));
             return true;
         }
         // No pad — server picks flat ground next to each aircraft.

@@ -193,8 +193,31 @@ public class RunwayBlockEntity extends BlockEntity {
     }
 
     @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        super.handleUpdateTag(tag);
+        syncPlot();
+    }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection net, ClientboundBlockEntityDataPacket pkt) {
+        super.onDataPacket(net, pkt);
+        syncPlot();
+    }
+
+    /** Client map plot follows the cleared flag, so a voided strip stops shading the map. */
+    private void syncPlot() {
+        if (level == null || !level.isClientSide) return;
+        if (hasCachedAirport()) {
+            AirportClient.notePlot(worldPosition, level.dimension(), x1, z1, x2, z2);
+        } else {
+            AirportClient.forgetPlot(worldPosition);
+        }
+    }
+
+    @Override
     public void onLoad() {
         super.onLoad();
+        syncPlot();
         if (level instanceof ServerLevel serverLevel) {
             if (AirportRegistry.get(serverLevel).takeStale(worldPosition)) {
                 // The strip was damaged while this chunk was away.

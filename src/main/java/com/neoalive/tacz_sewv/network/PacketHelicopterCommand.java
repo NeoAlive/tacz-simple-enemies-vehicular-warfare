@@ -95,6 +95,7 @@ public class PacketHelicopterCommand {
             boolean noneInRange = false;
             boolean allOccupied = false;
             boolean helicopterRefused = false;
+            boolean noAirport = false;
 
             int ordered = 0;
             for (int unitId : this.unitIds) {
@@ -192,6 +193,7 @@ public class PacketHelicopterCommand {
                     if (airport != null) pad = airport.touchdown();
                     if (pad == null) {
                         OrderReport.fail(player, OrderFailure.NO_AIRPORT, pmc);
+                        noAirport = true;
                         continue;
                     }
                 }
@@ -253,7 +255,10 @@ public class PacketHelicopterCommand {
                 }
                 return;
             }
-            if (helicopterRefused) {
+            if (noAirport) {
+                sp.displayClientMessage(Component.translatable("message.tacz_sewv.heli.land.no_airport")
+                        .withStyle(ChatFormatting.RED), true);
+            } else if (helicopterRefused) {
                 sp.displayClientMessage(Component.translatable("message.tacz_sewv.heli.land.helicopter")
                         .withStyle(ChatFormatting.RED), true);
             }

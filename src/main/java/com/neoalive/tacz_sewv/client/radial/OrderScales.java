@@ -22,6 +22,9 @@ public final class OrderScales {
         SEARCH(PacketPatrolVehicle.MIN_RADIUS, PacketPatrolVehicle.MAX_RADIUS, 16, 256),
         ALTITUDE(PacketHelicopterCommand.MIN_ALTITUDE, PacketHelicopterCommand.MAX_ALTITUDE, 5,
                 IHelicopterPilot.DEFAULT_CRUISE_ALTITUDE),
+        /** Retrim altitude, kept apart from Takeoff's. */
+        TRIM(PacketHelicopterCommand.MIN_ALTITUDE, PacketHelicopterCommand.MAX_ALTITUDE, 5,
+                IHelicopterPilot.DEFAULT_CRUISE_ALTITUDE),
         /** Cover and Hold time in seconds; 0, the default, is until the next order. */
         HOLD(0, CoverHoldOrders.MAX_HOLD_SECONDS, CoverHoldOrders.HOLD_STEP_SECONDS, 0),
         /** Cease Fire time in seconds; 0, the default, is the plain order until the next one. */
@@ -76,6 +79,10 @@ public final class OrderScales {
         return get(Scale.ALTITUDE);
     }
 
+    public static int trimAltitude() {
+        return get(Scale.TRIM);
+    }
+
     /** @return whether the value moved (false at either end, so the caller can stay silent) */
     public static boolean step(Scale s, int dir, boolean coarse) {
         int before = VALUES[s.ordinal()];
@@ -102,7 +109,8 @@ public final class OrderScales {
         return switch (pipelineId) {
             case QuickCommandRegistry.ID_QUICK_PATROL -> Scale.PATROL;
             case QuickCommandRegistry.ID_QUICK_SEARCH -> Scale.SEARCH;
-            case QuickCommandRegistry.ID_QUICK_TAKEOFF, QuickCommandRegistry.ID_QUICK_RETRIM -> Scale.ALTITUDE;
+            case QuickCommandRegistry.ID_QUICK_TAKEOFF -> Scale.ALTITUDE;
+            case QuickCommandRegistry.ID_QUICK_RETRIM -> Scale.TRIM;
             case QuickCommandRegistry.ID_QUICK_COVER_HOLD -> Scale.HOLD;
             case QuickCommandRegistry.ID_QUICK_CEASE_FIRE -> Scale.CEASE_FIRE;
             case QuickCommandRegistry.ID_QUICK_FREE_FIRE -> Scale.FREE_FIRE;

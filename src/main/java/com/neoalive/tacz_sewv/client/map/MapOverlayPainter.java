@@ -76,22 +76,60 @@ public final class MapOverlayPainter {
                 continue;
             }
 
-            int[] a = project.toScreen(Math.min(plot.x1(), plot.x2()),
-                    Math.min(plot.z1(), plot.z2()));
-            int[] b = project.toScreen(Math.max(plot.x1(), plot.x2()) + 1.0,
-                    Math.max(plot.z1(), plot.z2()) + 1.0);
-            int x0 = Math.min(a[0], b[0]);
-            int y0 = Math.min(a[1], b[1]);
-            int x1 = Math.max(a[0], b[0]);
-            int y1 = Math.max(a[1], b[1]);
+            double minX = Math.min(plot.x1(), plot.x2()), maxX = Math.max(plot.x1(), plot.x2()) + 1.0;
+            double minZ = Math.min(plot.z1(), plot.z2()), maxZ = Math.max(plot.z1(), plot.z2()) + 1.0;
+            // Four corners, not two: the minimap rotates, so the strip is a quad on screen.
+            int[][] q = {project.toScreen(minX, minZ), project.toScreen(maxX, minZ),
+                    project.toScreen(maxX, maxZ), project.toScreen(minX, maxZ)};
+            int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE;
+            for (int[] c : q) {
+                x0 = Math.min(x0, c[0]);
+                y0 = Math.min(y0, c[1]);
+                x1 = Math.max(x1, c[0]);
+                y1 = Math.max(y1, c[1]);
+            }
             if (x1 <= x0 || y1 <= y0) continue;
             if (!project.intersects(x0, y0, x1, y1)) continue;
+            guiGraphics.drawManaged(() -> {
+                fillQuad(guiGraphics, q, (color & 0x00FFFFFF) | 0x44000000);
+                for (int i = 0; i < 4; i++) line(guiGraphics, q[i], q[(i + 1) % 4], color);
+            });
+        }
+    }
 
-            guiGraphics.fill(x0, y0, x1, y1, (color & 0x00FFFFFF) | 0x44000000);
-            guiGraphics.fill(x0, y0, x1, y0 + 1, color);
-            guiGraphics.fill(x0, y1 - 1, x1, y1, color);
-            guiGraphics.fill(x0, y0, x0 + 1, y1, color);
-            guiGraphics.fill(x1 - 1, y0, x1, y1, color);
+    /** Scanline fill of a convex quad in screen pixels. */
+    static void fillQuad(GuiGraphics g, int[][] q, int argb) {
+        int top = Integer.MAX_VALUE, bottom = Integer.MIN_VALUE;
+        for (int[] c : q) {
+            top = Math.min(top, c[1]);
+            bottom = Math.max(bottom, c[1]);
+        }
+        for (int y = top; y < bottom; y++) {
+            double row = y + 0.5, lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < 4; i++) {
+                int[] a = q[i], b = q[(i + 1) % 4];
+                if ((a[1] <= row) == (b[1] <= row)) continue;
+                double x = a[0] + (row - a[1]) * (b[0] - a[0]) / (double) (b[1] - a[1]);
+                lo = Math.min(lo, x);
+                hi = Math.max(hi, x);
+            }
+            int l = (int) Math.round(lo), r = (int) Math.round(hi);
+            if (r > l) g.fill(l, y, r, y + 1, argb);
+        }
+    }
+
+    /** One pixel line; axis aligned runs are a single fill. */
+    static void line(GuiGraphics g, int[] a, int[] b, int argb) {
+        int dx = b[0] - a[0], dy = b[1] - a[1];
+        if (dx == 0 || dy == 0) {
+            g.fill(Math.min(a[0], b[0]), Math.min(a[1], b[1]),
+                    Math.max(a[0], b[0]) + 1, Math.max(a[1], b[1]) + 1, argb);
+            return;
+        }
+        int n = Math.max(Math.abs(dx), Math.abs(dy));
+        for (int i = 0; i <= n; i++) {
+            int x = a[0] + Math.round(dx * i / (float) n), y = a[1] + Math.round(dy * i / (float) n);
+            g.fill(x, y, x + 1, y + 1, argb);
         }
     }
 

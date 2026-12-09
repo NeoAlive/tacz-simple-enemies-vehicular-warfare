@@ -228,7 +228,7 @@ public final class OrderFlyout {
         if (e.choice() != null) return e.choice().text();
         int v = OrderScales.get(e.scale());
         return switch (e.scale()) {
-            case PATROL, SEARCH, ALTITUDE -> I18n.get("gui.tacz_sewv.map.flyout.blocks", v);
+            case PATROL, SEARCH, ALTITUDE, TRIM -> I18n.get("gui.tacz_sewv.map.flyout.blocks", v);
             case HOLD, CEASE_FIRE, FREE_FIRE, HOLD_POSITION -> v == 0 ? I18n.get("gui.tacz_sewv.map.flyout.forever") : I18n.get("gui.tacz_sewv.map.flyout.seconds", v);
         };
     }

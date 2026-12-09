@@ -178,7 +178,8 @@ public class NetworkHandler {
     // 130: PacketOpenPoolEditor and PacketUpdateVehiclePools carry the world's role overrides.
     // 131: PacketOpenPoolMenu (S->C), the /sewv pool chooser.
     // 132: PacketSelectionCheck (C->S) + PacketSelectionGone (S->C) prune dead ids from the wheel selection.
-    private static final String PROTOCOL_VERSION = "132";
+    // 133: PacketWireDebugToggle (C->S) + PacketWireDebugState (S->C) OP/creative FOB+CombatantIndex wireframes.
+    private static final String PROTOCOL_VERSION = "133";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),
@@ -908,6 +909,22 @@ public class NetworkHandler {
                 PacketOpenPoolMenu::encode,
                 PacketOpenPoolMenu::new,
                 PacketOpenPoolMenu::handle
+        );
+
+        // C->S / S->C, OP/creative FOB AABB + CombatantIndex wireframe overlay.
+        CHANNEL.registerMessage(
+                nextId(),
+                PacketWireDebugToggle.class,
+                PacketWireDebugToggle::encode,
+                PacketWireDebugToggle::new,
+                PacketWireDebugToggle::handle
+        );
+        CHANNEL.registerMessage(
+                nextId(),
+                PacketWireDebugState.class,
+                PacketWireDebugState::encode,
+                PacketWireDebugState::new,
+                PacketWireDebugState::handle
         );
     }
 }

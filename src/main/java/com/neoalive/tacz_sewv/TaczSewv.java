@@ -119,6 +119,7 @@ public class TaczSewv {
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.util.CreativeAmmoConsumable.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.territory.TerritoryManager.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.zone.SpawnZoneViewers.class);
+        MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.debug.WireDebugServer.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.territory.AdvancePlanManager.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.territory.LegacySweepCleanup.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.order.OrderReport.class);

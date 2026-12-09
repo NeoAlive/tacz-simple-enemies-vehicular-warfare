@@ -631,6 +631,7 @@ public class ClientEvents {
         HeliRunPhaseClient.clearAll();
         PlayerRappelClient.clearAll();
         PlaneLandingDebugClient.clearAll();
+        WireDebugClient.clearAll();
         clearEscort();
         clearTow();
         clearGuard();

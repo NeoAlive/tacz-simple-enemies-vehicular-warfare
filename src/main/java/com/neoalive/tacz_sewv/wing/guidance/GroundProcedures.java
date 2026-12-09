@@ -24,6 +24,8 @@ public final class GroundProcedures {
     static final double ROLL_PULL = 0.1;
     /** The tug: m and rad per tick. */
     static final double TOW_STEP = 0.05, TOW_YAW = StrictMath.toRadians(1.5);
+    /** Largest swing of the nose off the final heading during a tow, rad. */
+    static final double TOW_SWING = StrictMath.toRadians(25.0);
     /** A takeoff is rejected once the roll still needed, with this margin, no longer fits the strip left. */
     static final double REJECT_MARGIN = 1.1;
     /** Airborne this long, and climbing, before the gear comes up, s. */
@@ -239,8 +241,13 @@ public final class GroundProcedures {
             return WingProcedureId.PUSHBACK;
         }
 
+        /** Where the tow started and how far it has to go, for the nose's swing. */
+        private double d0 = Double.NaN, swing;
+
         @Override
-        public void begin(WingState s, WingSituation sit, double t) {}
+        public void begin(WingState s, WingSituation sit, double t) {
+            d0 = Double.NaN;
+        }
 
         @Override
         public WingReference refAt(double t, WingState s, WingSituation sit) {
@@ -257,12 +264,19 @@ public final class GroundProcedures {
         public void assist(WingState s, WingSituation sit) {
             if (Double.isNaN(sit.lineupX)) return;
             double before = s.p.distance(sit.lineupX, s.p.y, sit.lineupZ);
-            double yawErr = wrap(sit.lineupHeading - heading(s));
+            if (Double.isNaN(d0)) {
+                d0 = Math.max(before, 1.0E-6);
+                // The tug leads the nose toward the side it is going to, then straightens it.
+                double h = sit.lineupHeading;
+                double lat = (sit.lineupX - s.p.x) * -StrictMath.cos(h) + (sit.lineupZ - s.p.z) * StrictMath.sin(h);
+                swing = -Math.signum(lat) * Math.min(TOW_SWING, StrictMath.atan2(Math.abs(lat), d0));
+            }
+            double progress = Math.max(0.0, Math.min(1.0, 1.0 - before / d0));
+            double want = sit.lineupHeading + swing * StrictMath.sin(Math.PI * progress);
+            double yawErr = wrap(want - heading(s));
             double px = s.p.x, pz = s.p.z;
-            double d = pull(s, sit.lineupX, sit.lineupZ, TOW_STEP);
-            // Swing the nose in step with the push, so both finish together.
-            double share = d > 1.0E-6 ? Math.min(1.0, TOW_STEP / d) : 1.0;
-            yaw(s, Math.max(-TOW_YAW, Math.min(TOW_YAW, yawErr * share)));
+            pull(s, sit.lineupX, sit.lineupZ, TOW_STEP);
+            yaw(s, Math.max(-TOW_YAW, Math.min(TOW_YAW, yawErr)));
             s.v.set((s.p.x - px) * 20.0, s.v.y, (s.p.z - pz) * 20.0);
             s.w.zero();
             if (before < 1.0E-6) s.v.set(0.0, s.v.y, 0.0);

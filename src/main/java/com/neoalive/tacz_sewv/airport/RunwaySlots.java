@@ -220,12 +220,8 @@ public final class RunwaySlots {
                 List.copyOf(spots));
     }
 
-    /**
-     * The way a parked aircraft faces, degrees. On an apron the stands are abreast and nose-in,
-     * pointing away from the lane (a departure is pushed back onto it); on a single lane they face
-     * along the landing direction, so the takeoff run is straight ahead.
-     */
-    public float parkHeadingDeg() { return this.apron ? Mth.wrapDegrees(this.headingDeg + 90.0F) : this.headingDeg; }
+    /** The way a parked aircraft faces, degrees: down the strip, nose to tail on the apron or the lane. */
+    public float parkHeadingDeg() { return this.headingDeg; }
 
     /** Parking is beside the lane (a wide strip), not on it. */
     public boolean apron() { return this.apron; }

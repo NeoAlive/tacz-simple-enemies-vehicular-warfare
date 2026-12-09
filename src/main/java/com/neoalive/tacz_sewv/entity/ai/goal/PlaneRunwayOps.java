@@ -49,7 +49,7 @@ final class PlaneRunwayOps {
 
     private enum Dep { NONE, WAIT, PUSHBACK, TAXI, ROLL }
 
-    private enum Arr { NONE, AIR, TAXI }
+    private enum Arr { NONE, AIR, TAXI, TOW }
 
     /** An arrival asks the tower for the lane inside this distance of the strip, m. */
     static final double TOWER_RANGE = 2500.0;
@@ -59,6 +59,8 @@ final class PlaneRunwayOps {
     static final long REFRESH = 20;
     /** The departure hands over to free flight at this height, m. */
     static final double DEPARTED_AGL = 80.0;
+    /** A departure is towed onto the lane this far ahead of its stand, m. */
+    static final double TOW_AHEAD = 8.0;
     /** An arrival with no aim point gives up after this long, ticks. */
     static final long NO_AIM_TICKS = 600;
 
@@ -107,7 +109,7 @@ final class PlaneRunwayOps {
     boolean wants(PlaneMode next, VehicleEntity hull, @Nullable BlockPos pad) {
         if (!WingFlight.enabled() || carrier(hull, pad)) return false;
         return switch (next) {
-            case LANDED, GROUNDED -> arr == Arr.TAXI || dep != Dep.NONE;
+            case LANDED, GROUNDED -> arr == Arr.TAXI || arr == Arr.TOW || dep != Dep.NONE;
             case TAKEOFF, CLIMBOUT, LAND_PATTERN, LAND_FINAL, LAND_TAXI, EMERGENCY_LAND -> true;
             default -> false;
         };
@@ -137,7 +139,7 @@ final class PlaneRunwayOps {
             }
             case EMERGENCY_LAND -> fieldLanding(goal, hull, sit, rt, pilot, now);
             case LANDED, GROUNDED -> {
-                if (arr == Arr.TAXI) arrival(goal, hull, sit, rt, airport, pilot, now);
+                if (arr == Arr.TAXI || arr == Arr.TOW) arrival(goal, hull, sit, rt, airport, pilot, now);
                 else if (dep != Dep.NONE) departure(goal, hull, sit, rt, pilot, now);
             }
             default -> {
@@ -242,9 +244,9 @@ final class PlaneRunwayOps {
         double lane = rw.laneAcross();
         double h = GroundProcedures.heading(s);
         if (rw.apron() && across < lane - 2.0) {
-            // Pushed back onto the lane beside the stand, lined up down the strip.
-            lineupX = rw.x(along + 4.0, lane);
-            lineupZ = rw.z(along + 4.0, lane);
+            // Towed off the stand onto the lane just ahead of it, lined up down the strip.
+            lineupX = rw.x(along + TOW_AHEAD, lane);
+            lineupZ = rw.z(along + TOW_AHEAD, lane);
         } else {
             lineupX = rw.x(along, lane);
             lineupZ = rw.z(along, lane);
@@ -325,7 +327,7 @@ final class PlaneRunwayOps {
             refreshAt = Long.MIN_VALUE;
         }
         sit.runway = rw;
-        if (arr == Arr.TAXI) {
+        if (arr == Arr.TAXI || arr == Arr.TOW) {
             taxiIn(goal, hull, sit, rt, pilot, now);
             return;
         }
@@ -389,24 +391,38 @@ final class PlaneRunwayOps {
                 && l.phase() != LandingProcedures.Phase.SPIRAL;
     }
 
-    /** Off the runway onto a stand: claim one and build the way there. */
+    /** Off the runway: claim a stand and build the way to the lane abeam it; a tug puts it on the stand. */
     private void beginTaxiIn(VehicleEntity hull, WingRuntime rt) {
         WingState s = rt.state();
         arr = Arr.TAXI;
         route = null;
+        standX = standZ = Double.NaN;
         if (rw == null || airport == null) return;
         int stand = RunwayTraffic.claim(hull.level(), airport.slots(), hull);
         if (stand < 0 || stand >= rw.slots().size()) return; // full: it parks where it stopped
         double[] spot = rw.slots().get(stand);
-        double sx = rw.x(spot[0], spot[1]), sz = rw.z(spot[0], spot[1]);
-        route = TaxiRoute.build(rw, rt.airframe(), rt.gravity(), 0.5 * hull.getBbWidth(), rw.standsBut(stand), s.p.x, s.p.z,
-                GroundProcedures.heading(s), sx, sz, rw.parkHeading());
+        standX = rw.x(spot[0], spot[1]);
+        standZ = rw.z(spot[0], spot[1]);
+        double lane = rw.laneAcross();
+        double along = rw.along(s.p.x, s.p.z);
+        double travel = spot[0] >= along ? 1.0 : -1.0;
+        double h = Math.atan2(rw.dirX() * travel, rw.dirZ() * travel);
+        route = TaxiRoute.build(rw, rt.airframe(), rt.gravity(), 0.5 * hull.getBbWidth(), List.of(), s.p.x, s.p.z,
+                GroundProcedures.heading(s), rw.x(spot[0], lane), rw.z(spot[0], lane), h);
     }
+
+    private double standX = Double.NaN, standZ = Double.NaN;
 
     private void taxiIn(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt,
                         @Nullable IHelicopterPilot pilot, long now) {
         WingState s = rt.state();
-        if (route == null || (rt.activeId() == WingProcedureId.TAXI && rt.activeComplete(now))) {
+        if (arr == Arr.TAXI && route != null && rt.activeId() == WingProcedureId.TAXI && rt.activeComplete(now)) {
+            // Abeam the stand: off the lane; the tug takes it from here.
+            RunwayTower.release(hull.level(), key, hull.getId());
+            arr = Arr.TOW;
+        }
+        boolean towed = arr == Arr.TOW && rt.activeId() == WingProcedureId.PUSHBACK && rt.activeComplete(now);
+        if (route == null || towed) {
             RunwayTower.release(hull.level(), key, hull.getId());
             double heading = rw != null && route != null ? rw.parkHeading() : GroundProcedures.heading(s);
             goal.park((float) Math.toDegrees(heading));
@@ -414,6 +430,13 @@ final class PlaneRunwayOps {
             SewvDiag.plane("parked #{}", hull.getId());
             park(sit, s);
             reset(hull);
+            return;
+        }
+        if (arr == Arr.TOW) {
+            sit.groundOp = WingSituation.GroundOp.PUSHBACK;
+            sit.lineupX = standX;
+            sit.lineupZ = standZ;
+            sit.lineupHeading = rw.parkHeading();
             return;
         }
         sit.groundOp = WingSituation.GroundOp.TAXI;

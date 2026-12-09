@@ -53,9 +53,9 @@ public record Runway(double thrX, double y, double thrZ, double dirX, double dir
         return StrictMath.atan2(dirX, dirZ);
     }
 
-    /** The way a parked aircraft faces: nose-in away from the lane on an apron, along the strip otherwise. */
+    /** The way a parked aircraft faces: down the strip, nose to tail. */
     public double parkHeading() {
-        return apron ? heading() + 0.5 * Math.PI : heading();
+        return heading();
     }
 
     /** Keep-out boxes {along0, along1, across0, across1} of every stand but {@code own}. */

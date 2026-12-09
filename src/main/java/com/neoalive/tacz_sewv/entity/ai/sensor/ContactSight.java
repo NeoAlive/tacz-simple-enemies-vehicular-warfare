@@ -49,8 +49,22 @@ public final class ContactSight {
         if (from.getEyePosition().distanceToSqr(to.getEyePosition()) <= VANILLA_SIGHT_SQ) {
             return from.getSensing().hasLineOfSight(to);
         }
-        return between(from, to) == Kind.CLEAR;
+        if (from.level().isClientSide()) return between(from, to) == Kind.CLEAR;
+        // A crew asks this every tick for the target it holds; the long ray is reused briefly.
+        long now = from.level().getGameTime();
+        long[] memo = FAR_MEMO.get(from);
+        if (memo != null && memo[0] == to.getId() && now - memo[1] < FAR_MEMO_TICKS && now >= memo[1]) return memo[2] != 0;
+        boolean clear = between(from, to) == Kind.CLEAR;
+        if (memo == null) FAR_MEMO.put(from, memo = new long[3]);
+        memo[0] = to.getId();
+        memo[1] = now;
+        memo[2] = clear ? 1 : 0;
+        return clear;
     }
+
+    /** How long a long-range answer is reused, game ticks. Server thread only. */
+    private static final long FAR_MEMO_TICKS = 4;
+    private static final java.util.Map<Mob, long[]> FAR_MEMO = new java.util.WeakHashMap<>();
 
     public static Kind between(LivingEntity from, LivingEntity to) {
         return between(from.level(), from.getEyePosition(), to.getEyePosition(), from);

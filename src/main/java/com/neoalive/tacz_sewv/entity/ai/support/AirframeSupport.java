@@ -201,8 +201,51 @@ public final class AirframeSupport {
      * chunk is unloaded — callers treat that as "no sample" (clear for corridor routing).
      */
     public static int surfaceAtLoaded(Level level, int blockX, int blockZ) {
-        if (!LoadedTerrain.loaded(level, blockX >> 4, blockZ >> 4)) return Integer.MIN_VALUE;
-        return level.getHeight(Heightmap.Types.WORLD_SURFACE, blockX, blockZ);
+        return surfaceIn(LoadedTerrain.chunk(level, blockX >> 4, blockZ >> 4), blockX, blockZ);
+    }
+
+    /** What {@code Level.getHeight(WORLD_SURFACE)} answers for a loaded chunk, read off the chunk itself. */
+    private static int surfaceIn(@javax.annotation.Nullable net.minecraft.world.level.chunk.LevelChunk chunk, int blockX, int blockZ) {
+        return chunk == null ? Integer.MIN_VALUE : chunk.getHeight(Heightmap.Types.WORLD_SURFACE, blockX & 15, blockZ & 15) + 1;
+    }
+
+    /**
+     * Surface heights for one sweep of many columns (the floor ahead, the rooftops round): the last
+     * few chunks are kept, so a sweep pays a chunk lookup per chunk crossed instead of per column.
+     * Unloaded is -infinity. Use it for one sweep only; a kept chunk may unload after.
+     */
+    public static final class SurfaceSweep implements java.util.function.DoubleBinaryOperator {
+        private static final int SLOTS = 4;
+        private final Level level;
+        private final long[] keys = new long[SLOTS];
+        private final net.minecraft.world.level.chunk.LevelChunk[] chunks = new net.minecraft.world.level.chunk.LevelChunk[SLOTS];
+        private final boolean[] used = new boolean[SLOTS];
+        private int next;
+
+        public SurfaceSweep(Level level) {
+            this.level = level;
+        }
+
+        public int at(int blockX, int blockZ) {
+            int cx = blockX >> 4, cz = blockZ >> 4;
+            long key = net.minecraft.world.level.ChunkPos.asLong(cx, cz);
+            for (int i = 0; i < SLOTS; i++) {
+                if (this.used[i] && this.keys[i] == key) return surfaceIn(this.chunks[i], blockX, blockZ);
+            }
+            var chunk = LoadedTerrain.chunk(this.level, cx, cz);
+            int slot = this.next;
+            this.next = (slot + 1) % SLOTS;
+            this.keys[slot] = key;
+            this.chunks[slot] = chunk;
+            this.used[slot] = true;
+            return surfaceIn(chunk, blockX, blockZ);
+        }
+
+        @Override
+        public double applyAsDouble(double x, double z) {
+            int h = at(Mth.floor(x), Mth.floor(z));
+            return h == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : h;
+        }
     }
 
     private static int surfaceAtLoadedOr(Level level, double x, double z, int fallback) {

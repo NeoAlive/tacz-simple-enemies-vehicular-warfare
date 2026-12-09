@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
  * "Is this chunk loaded?" that can never cause a load.
@@ -28,6 +29,13 @@ public final class LoadedTerrain {
             return server.getChunkSource().getChunkNow(chunkX, chunkZ) != null;
         }
         return level.hasChunk(chunkX, chunkZ);
+    }
+
+    /** The chunk if it is loaded, else null; one lookup where a test plus a read costs three. */
+    @javax.annotation.Nullable
+    public static LevelChunk chunk(Level level, int chunkX, int chunkZ) {
+        if (level instanceof ServerLevel server) return server.getChunkSource().getChunkNow(chunkX, chunkZ);
+        return level.hasChunk(chunkX, chunkZ) ? level.getChunk(chunkX, chunkZ) : null;
     }
 
     public static boolean loadedAt(Level level, int blockX, int blockZ) {

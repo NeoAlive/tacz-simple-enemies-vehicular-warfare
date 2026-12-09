@@ -424,6 +424,8 @@ public class DrivePlaneGoal extends Goal {
 
     // --- Escort --------------------------------------------------------------------------------
     private static final double FACTION_ESCORT_RANGE = 256.0;
+    /** The nearest ally is re-chosen twice a second; the kept one is a live entity, its position current. */
+    private static final int NEAR_ALLY_INTERVAL_TICKS = 10;
 
     private final AbstractUnit unit;
     private final VehicleTargeting.AllyAssist allyAssist = new VehicleTargeting.AllyAssist();
@@ -750,7 +752,7 @@ public class DrivePlaneGoal extends Goal {
                 SewvConfig.PLANE_FAR_LOD_BLOCKS.get(), isFarTransitMode(this.mode));
         this.terrain.setFarLod(this.farLod);
 
-        if (SewvDiag.planeVerbose()) {
+        if (SewvDiag.planeHeartbeatDue(now)) {
             SewvDiag.planeHeartbeat(now, "mode={} leash={} spd={} agl={} r={} target={} far={}",
                     this.mode, this.leash.state(),
                     String.format("%.2f", this.kinematics.speed()),
@@ -1249,11 +1251,8 @@ public class DrivePlaneGoal extends Goal {
             turnRate = Math.atan2(cross, dot) * 20.0;
         }
         this.floorPrevDir = dir;
-        java.util.function.DoubleBinaryOperator height = (hx, hz) -> {
-            int h = AirframeSupport.surfaceAtLoaded(this.unit.level(), Mth.floor(hx), Mth.floor(hz));
-            return h == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : h;
-        };
-        com.neoalive.tacz_sewv.wing.avoid.FloorSampler.fill(sit, x, z, dir.x, dir.z, vh * 20.0, turnRate, height);
+        com.neoalive.tacz_sewv.wing.avoid.FloorSampler.fill(sit, x, z, dir.x, dir.z, vh * 20.0, turnRate,
+                new AirframeSupport.SurfaceSweep(this.unit.level()));
         return sit;
     }
 
@@ -1266,10 +1265,7 @@ public class DrivePlaneGoal extends Goal {
             Level level = this.unit.level();
             this.localTop = com.neoalive.tacz_sewv.wing.avoid.FloorSampler.localTop(this.vehicle.getX(), this.vehicle.getZ(),
                     LOCAL_TOP_TURNS * runtime.turnRadius(), LOCAL_TOP_SPACING,
-                    sit.targetValid ? sit.runY : Double.POSITIVE_INFINITY, (hx, hz) -> {
-                        int h = AirframeSupport.surfaceAtLoaded(level, Mth.floor(hx), Mth.floor(hz));
-                        return h == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : h;
-                    }, (sx, sy, sz) -> !level.getBlockState(BlockPos.containing(sx, sy, sz)).isAir());
+                    sit.targetValid ? sit.runY : Double.POSITIVE_INFINITY, new AirframeSupport.SurfaceSweep(level), (sx, sy, sz) -> !level.getBlockState(BlockPos.containing(sx, sy, sz)).isAir());
             this.localTopTick = now;
         }
         sit.localTop = this.localTop;
@@ -1617,7 +1613,7 @@ public class DrivePlaneGoal extends Goal {
     /** One ally scan per cadence, shared by target inheritance, the destination and the leash. */
     private void refreshAllies(long now, boolean far) {
         if (this.unit instanceof PmcUnitEntity) return;
-        int interval = far ? AirLod.FAR_ALLY_INTERVAL_TICKS : 1;
+        int interval = far ? AirLod.FAR_ALLY_INTERVAL_TICKS : NEAR_ALLY_INTERVAL_TICKS;
         if (this.allyScanTick != Long.MIN_VALUE && now - this.allyScanTick < interval) return;
         this.allyScanTick = now;
         long t0 = System.nanoTime();

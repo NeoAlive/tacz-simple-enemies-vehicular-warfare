@@ -195,10 +195,15 @@ public final class SewvDiag {
      * unreachable for as long as the channel was on, which is exactly when they are wanted.
      */
     public static void planeHeartbeat(long gameTime, String msg, Object... args) {
-        if (!planeVerbose()) return;
-        if (gameTime >= lastPlaneHeartbeat && gameTime - lastPlaneHeartbeat < PLANE_LOG_INTERVAL_TICKS) return;
+        if (!planeHeartbeatDue(gameTime)) return;
         lastPlaneHeartbeat = gameTime;
         LOG.info("[sewv-diag][plane] " + msg, args);
+    }
+
+    /** Whether a heartbeat would log now: callers check it before building the arguments. */
+    public static boolean planeHeartbeatDue(long gameTime) {
+        return planeVerbose()
+                && !(gameTime >= lastPlaneHeartbeat && gameTime - lastPlaneHeartbeat < PLANE_LOG_INTERVAL_TICKS);
     }
 
     /** ~1 s between throttled plane lines. */

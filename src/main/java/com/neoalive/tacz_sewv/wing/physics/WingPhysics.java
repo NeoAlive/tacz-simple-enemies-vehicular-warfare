@@ -14,8 +14,8 @@ import org.joml.Vector3d;
  * body frame at the end ({@code x = -M}, {@code y = -N}, {@code z = +L}). Control power scales
  * with dynamic pressure by construction: a slow aircraft runs out of authority on its own.
  *
- * <p>There is no ground model: an aircraft on the ground belongs to SBW (the runtime hands it
- * back on contact), so the physics never has to know about wheels.
+ * <p>On the ground the wheels ({@link WingGear}) carry it: contact forces join the sum in the world
+ * frame and their moment about the reference point joins the body torque.
  */
 public final class WingPhysics {
 
@@ -29,6 +29,8 @@ public final class WingPhysics {
     private final WingAirframe af;
     private final double fuelPerSecondFull;
     private final double aSpool, aGear, aFlap, aBrake;
+    private final WingGear gearModel;
+    private final Vector3d groundTorque = new Vector3d();
 
     private final Quaterniond qInv = new Quaterniond();
     private final Quaterniond dq = new Quaterniond();
@@ -42,7 +44,13 @@ public final class WingPhysics {
      *     full throttle burns what SBW's own engine burns at full sprint power
      */
     public WingPhysics(WingAirframe af, double energyCostRate) {
+        this(af, energyCostRate, 24.0);
+    }
+
+    /** @param g the gravity the wheel springs are tuned for, m/s^2 */
+    public WingPhysics(WingAirframe af, double energyCostRate, double g) {
         this.af = af;
+        this.gearModel = new WingGear(af, g);
         this.fuelPerSecondFull = 20.0 * energyCostRate * SBW_FULL_POWER;
         this.aSpool = lag(af.spool);
         this.aGear = rate(af.gearTime);
@@ -107,6 +115,9 @@ public final class WingPhysics {
         double cd = AeroModel.cd(af, alpha, s.flap, s.gear, s.brake, !running);
         double cy = af.cyBeta * beta;
         double thrust = Propulsion.thrust(af, s.throttle, vAir);
+        if (s.wow != 0 && u.reverse > 0.0) {
+            thrust = -clamp(u.reverse, 0.0, 1.0) * af.reverseThrust * af.staticThrust;
+        }
 
         // --- Forces, body frame ---------------------------------------------------------------
         force.set(0.0, 0.0, thrust);
@@ -125,6 +136,9 @@ public final class WingPhysics {
         double nz = force.y / (af.mass * env.g());
         s.q.transform(force);
         force.y -= af.mass * env.g();
+        groundTorque.zero();
+        gearModel.contact(s, u, env, force, groundTorque);
+        qInv.transform(groundTorque);
 
         // --- Moments: stability axes, then onto the body frame ------------------------------------
         double alphaM = clamp(alpha, -0.5 * Math.PI, 0.5 * Math.PI);
@@ -132,7 +146,7 @@ public final class WingPhysics {
         double cPitch = af.cm0 + af.cmAlpha * alphaM + af.cmq * qHat + af.cmDe * de;
         double cYaw = af.cnBeta * beta + af.cnr * rHat + af.cnDr * dr;
         double mRoll = qs * af.span * cRoll, mPitch = qs * af.chord * cPitch, mYaw = qs * af.span * cYaw;
-        torque.set(-mPitch, -mYaw, mRoll);
+        torque.set(-mPitch, -mYaw, mRoll).add(groundTorque);
         torque.x -= af.restDamping * af.ix * s.w.x;
         torque.y -= af.restDamping * af.iy * s.w.y;
         torque.z -= af.restDamping * af.iz * s.w.z;

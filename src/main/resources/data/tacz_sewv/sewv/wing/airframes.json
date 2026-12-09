@@ -67,13 +67,25 @@
         "glideslopeDeg": 4,
         "patternRadius": 55,
         "breakG": 5,
-        "tRecover": 4
+        "tRecover": 4,
+        "patternAgl": 90
       },
       "aim": {
         "coneDeg": [
           -2,
           2
         ]
+      },
+      "ground": {
+        "wheelbase": 7,
+        "track": 3,
+        "mainFraction": 0.15,
+        "tailWheel": 0,
+        "reverseThrust": 0,
+        "maxSink": 3,
+        "rotatePitchDeg": 10,
+        "flapTakeoff": 0.3,
+        "taxiSpeed": 7
       }
     },
     "attack_jet": {
@@ -133,13 +145,25 @@
         "glideslopeDeg": 4,
         "patternRadius": 40,
         "breakG": 3.5,
-        "tRecover": 4
+        "tRecover": 4,
+        "patternAgl": 75
       },
       "aim": {
         "coneDeg": [
           -3,
           3
         ]
+      },
+      "ground": {
+        "wheelbase": 6,
+        "track": 5,
+        "mainFraction": 0.15,
+        "tailWheel": 0,
+        "reverseThrust": 0,
+        "maxSink": 3,
+        "rotatePitchDeg": 9,
+        "flapTakeoff": 0.4,
+        "taxiSpeed": 6
       }
     },
     "dive_bomber": {
@@ -200,13 +224,25 @@
         "glideslopeDeg": 4,
         "patternRadius": 35,
         "breakG": 4,
-        "tRecover": 4
+        "tRecover": 4,
+        "patternAgl": 75
       },
       "aim": {
         "coneDeg": [
           -3,
           3
         ]
+      },
+      "ground": {
+        "wheelbase": 7,
+        "track": 3.5,
+        "mainFraction": 0.12,
+        "tailWheel": 1,
+        "reverseThrust": 0,
+        "maxSink": 3,
+        "rotatePitchDeg": 8,
+        "flapTakeoff": 0.3,
+        "taxiSpeed": 5
       }
     },
     "light_prop": {
@@ -267,13 +303,25 @@
         "glideslopeDeg": 4,
         "patternRadius": 25,
         "breakG": 3,
-        "tRecover": 3
+        "tRecover": 3,
+        "patternAgl": 60
       },
       "aim": {
         "coneDeg": [
           -3,
           3
         ]
+      },
+      "ground": {
+        "wheelbase": 5,
+        "track": 3,
+        "mainFraction": 0.12,
+        "tailWheel": 1,
+        "reverseThrust": 0,
+        "maxSink": 2.5,
+        "rotatePitchDeg": 8,
+        "flapTakeoff": 0.2,
+        "taxiSpeed": 5
       }
     },
     "gunship": {
@@ -334,13 +382,25 @@
         "glideslopeDeg": 3.5,
         "patternRadius": 90,
         "breakG": 1.8,
-        "tRecover": 6
+        "tRecover": 6,
+        "patternAgl": 100
       },
       "aim": {
         "coneDeg": [
           -6,
           6
         ]
+      },
+      "ground": {
+        "wheelbase": 10,
+        "track": 6,
+        "mainFraction": 0.15,
+        "tailWheel": 0,
+        "reverseThrust": 0.4,
+        "maxSink": 4,
+        "rotatePitchDeg": 8,
+        "flapTakeoff": 0.5,
+        "taxiSpeed": 5
       }
     }
   },

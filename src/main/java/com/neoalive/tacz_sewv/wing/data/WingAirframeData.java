@@ -188,6 +188,22 @@ public final class WingAirframeData {
         if (!(af.cruiseSpeed >= 1.3 * vs && af.cruiseSpeed <= af.vMax)) p.add("procedures.cruiseSpeed must be in [1.3 vs, vMax]");
         if (!(af.runSpeed <= af.vMax)) p.add("procedures.runSpeed must be <= vMax");
 
+        // Wheels: a sane footprint and tyres, and a takeoff roll the thrust can finish.
+        if (!(af.wheelbase > 0.0 && af.track > 0.0)) p.add("ground.wheelbase and ground.track must be positive");
+        if (!(af.mainFraction > 0.0 && af.mainFraction < 0.5)) p.add("ground.mainFraction must be in (0, 0.5)");
+        if (!(af.rollFriction >= 0.0 && af.brakeFriction > 0.0 && af.lateralFriction > 0.0)) {
+            p.add("ground frictions must be positive");
+        }
+        if (!(af.steerFadeSpeed > 0.0 && af.steerMax > 0.0)) p.add("ground.steerMaxDeg and steerFadeSpeed must be positive");
+        if (!(af.maxSink > 0.0 && af.taxiSpeed > 0.0)) p.add("ground.maxSink and ground.taxiSpeed must be positive");
+        if (!(af.flapTakeoff >= 0.0 && af.flapTakeoff <= 1.0)) p.add("ground.flapTakeoff must be in [0, 1]");
+        if (!(af.reverseThrust >= 0.0 && af.reverseThrust <= 1.0)) p.add("ground.reverseThrust must be in [0, 1]");
+        double rotDeg = StrictMath.toDegrees(af.rotatePitch);
+        if (rotDeg < 3.0 || rotDeg > 15.0) p.add("ground.rotatePitchDeg must be in [3, 15]");
+        if (!(af.patternAgl > 0.0)) p.add("procedures.patternAgl must be positive");
+        double roll = com.neoalive.tacz_sewv.wing.physics.WingGear.groundRoll(af, g, rho, af.flapTakeoff, af.vRotate);
+        if (!(roll < 400.0)) p.add("cannot reach procedures.vRotate in 400 m of ground roll");
+
         // Controller bandwidths: each loop at least ~3x slower than the one inside it, and the rate
         // loop well inside the sub-step (it is a discrete first-order loop at 120 Hz).
         double tol = 1.0 - 1.0E-9;

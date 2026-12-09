@@ -24,9 +24,18 @@ public final class WingControl {
     /** Airbrake guidance asks for, [0, 1]. The controller never writes it. */
     public double brakeCmd;
     public boolean gearDown;
+    /** Nose (or tail) wheel steering [-1, 1], positive turns right. */
+    public double steer;
+    /** Wheel brakes on the port and starboard mains, [0, 1]. */
+    public double brakeL, brakeR;
+    /** Nose (or tail) wheel free to caster: no side force, for a differential-brake pivot. */
+    public boolean caster;
+    /** Reverse thrust lever [0, 1], effective only with weight on wheels. */
+    public double reverse;
     public boolean engineOn = true;
 
     public void neutral() {
         elevator = aileron = rudder = 0.0;
+        steer = reverse = 0.0;
     }
 }

@@ -35,6 +35,21 @@ public final class WingState {
     public double alpha, beta, airspeed, thrust, cl, cd;
     /** Aerodynamic + thrust acceleration along body up, in g. */
     public double nz;
+    /** Weight on wheels, one bit per contact point (nose/tail, port main, starboard main). */
+    public int wow;
+    /** The last first-contact: sink rate (m/s, down positive), pitch and roll (rad), gear position. */
+    public double tdSink, tdPitch, tdRoll, tdGear = 1.0;
+    /** First contacts so far; a new one means a touchdown to judge. */
+    public int touchdowns;
+
+    public boolean onGround() {
+        return wow != 0;
+    }
+
+    /** Both mains carry weight. */
+    public boolean mainsDown() {
+        return (wow & 6) == 6;
+    }
 
     public WingState copy() {
         WingState c = new WingState();
@@ -56,6 +71,12 @@ public final class WingState {
         c.cl = cl;
         c.cd = cd;
         c.nz = nz;
+        c.wow = wow;
+        c.tdSink = tdSink;
+        c.tdPitch = tdPitch;
+        c.tdRoll = tdRoll;
+        c.tdGear = tdGear;
+        c.touchdowns = touchdowns;
         return c;
     }
 }

@@ -35,6 +35,8 @@ final class WingSim {
     final WingState s = new WingState();
     final WingControl u = new WingControl();
     final Vector3d wind = new Vector3d();
+    /** Ground under the hull; -infinity = none. */
+    double groundY = Double.NEGATIVE_INFINITY;
     long tick;
 
     WingSim(String cls) {
@@ -44,7 +46,7 @@ final class WingSim {
     WingSim(WingAirframe af) {
         assert af != null : "no such class";
         this.af = af;
-        this.physics = new WingPhysics(af, ENERGY_COST_RATE);
+        this.physics = new WingPhysics(af, ENERGY_COST_RATE, G);
     }
 
     static WingAirframeData.Result table() {
@@ -76,8 +78,23 @@ final class WingSim {
         return r;
     }
 
+    /** Parked level on flat ground at y 0, heading +Z, gear down, engine running at idle, brakes on. */
+    WingSim park() {
+        groundY = 0.0;
+        s.p.set(0.0, 0.0, 0.0);
+        s.v.zero();
+        s.q.identity();
+        s.w.zero();
+        s.gear = 1.0;
+        u.gearDown = true;
+        s.throttle = u.throttle = 0.0;
+        u.elevator = u.aileron = u.rudder = u.steer = 0.0;
+        u.brakeL = u.brakeR = 1.0;
+        return this;
+    }
+
     void tick() {
-        WingEnv env = new WingEnv(G, RHO, wind, Double.NEGATIVE_INFINITY, false);
+        WingEnv env = new WingEnv(G, RHO, wind, groundY, s.onGround());
         for (int k = 0; k < 6; k++) physics.step(s, u, env);
         tick++;
     }

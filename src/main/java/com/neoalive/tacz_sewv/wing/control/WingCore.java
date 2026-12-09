@@ -44,7 +44,7 @@ public final class WingCore {
     public WingCore(WingAirframe af, double g, double rho, double energyCostRate) {
         this.af = af;
         this.g = g;
-        this.physics = new WingPhysics(af, energyCostRate);
+        this.physics = new WingPhysics(af, energyCostRate, g);
         this.ctl = new WingController(af, g, rho);
         this.stack = new WingProcedureStack(af, g);
         this.guard = new TerrainGuard(af, g, rho);

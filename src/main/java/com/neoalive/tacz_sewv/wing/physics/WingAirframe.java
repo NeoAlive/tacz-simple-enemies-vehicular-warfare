@@ -44,7 +44,12 @@ public final class WingAirframe {
             "procedures.vRotate", "procedures.approachSpeed", "procedures.cruiseSpeed", "procedures.runSpeed",
             "procedures.bestGlide", "procedures.flareHeight", "procedures.glideslopeDeg", "procedures.patternRadius",
             "procedures.breakG", "procedures.tRecover",
-            "aim.coneDeg.0", "aim.coneDeg.1");
+            "aim.coneDeg.0", "aim.coneDeg.1",
+            "ground.wheelbase", "ground.track", "ground.mainFraction", "ground.tailWheel",
+            "ground.rollFriction", "ground.brakeFriction", "ground.lateralFriction",
+            "ground.steerMaxDeg", "ground.steerFadeSpeed", "ground.reverseThrust", "ground.maxSink",
+            "ground.rotatePitchDeg", "ground.flapTakeoff", "ground.taxiSpeed",
+            "procedures.patternAgl", "procedures.finalLength");
 
     /** Keys a row may omit. */
     public static final Map<String, Double> DEFAULTS = Map.ofEntries(
@@ -64,7 +69,15 @@ public final class WingAirframe {
             Map.entry("control.yawDamper", 1.0),
             Map.entry("procedures.flareHeight", 4.0), Map.entry("procedures.glideslopeDeg", 4.0),
             Map.entry("procedures.tRecover", 4.0),
-            Map.entry("aim.coneDeg.0", -3.0), Map.entry("aim.coneDeg.1", 3.0));
+            Map.entry("aim.coneDeg.0", -3.0), Map.entry("aim.coneDeg.1", 3.0),
+            Map.entry("ground.wheelbase", 6.0), Map.entry("ground.track", 3.0),
+            Map.entry("ground.mainFraction", 0.15), Map.entry("ground.tailWheel", 0.0),
+            Map.entry("ground.rollFriction", 0.02), Map.entry("ground.brakeFriction", 0.5),
+            Map.entry("ground.lateralFriction", 0.8), Map.entry("ground.steerMaxDeg", 45.0),
+            Map.entry("ground.steerFadeSpeed", 15.0), Map.entry("ground.reverseThrust", 0.0),
+            Map.entry("ground.maxSink", 3.0), Map.entry("ground.rotatePitchDeg", 10.0),
+            Map.entry("ground.flapTakeoff", 0.3), Map.entry("ground.taxiSpeed", 6.0),
+            Map.entry("procedures.patternAgl", 90.0), Map.entry("procedures.finalLength", 0.0));
 
     public final String name;
     /** Propeller (power-limited) rather than jet (thrust-limited). */
@@ -89,6 +102,12 @@ public final class WingAirframe {
     public final double bwTecs, tecsZeta, l1Period, l1Zeta, bwAtt, bwRate, rateZeta, yawDamper;
     public final double vRotate, approachSpeed, cruiseSpeed, runSpeed, bestGlide, flareHeight, glideslope,
             patternRadius, breakG, tRecover;
+    /** Wheels: geometry, tyres, steering and brakes (see {@link WingGear}). */
+    public final double wheelbase, track, mainFraction, rollFriction, brakeFriction, lateralFriction,
+            steerMax, steerFadeSpeed, reverseThrust, maxSink, rotatePitch, flapTakeoff, taxiSpeed;
+    public final boolean tailWheel;
+    /** Circuit height above the strip, m; final approach length, m (0 = derived from the turn). */
+    public final double patternAgl, finalLength;
     /** Fire cone [lo, hi] as target depression below the nose, radians. */
     public final double coneLo, coneHi;
 
@@ -186,6 +205,22 @@ public final class WingAirframe {
         tRecover = v.get("procedures.tRecover");
         coneLo = StrictMath.toRadians(v.get("aim.coneDeg.0"));
         coneHi = StrictMath.toRadians(v.get("aim.coneDeg.1"));
+        wheelbase = v.get("ground.wheelbase");
+        track = v.get("ground.track");
+        mainFraction = v.get("ground.mainFraction");
+        tailWheel = v.get("ground.tailWheel") > 0.5;
+        rollFriction = v.get("ground.rollFriction");
+        brakeFriction = v.get("ground.brakeFriction");
+        lateralFriction = v.get("ground.lateralFriction");
+        steerMax = StrictMath.toRadians(v.get("ground.steerMaxDeg"));
+        steerFadeSpeed = v.get("ground.steerFadeSpeed");
+        reverseThrust = v.get("ground.reverseThrust");
+        maxSink = v.get("ground.maxSink");
+        rotatePitch = StrictMath.toRadians(v.get("ground.rotatePitchDeg"));
+        flapTakeoff = v.get("ground.flapTakeoff");
+        taxiSpeed = v.get("ground.taxiSpeed");
+        patternAgl = v.get("procedures.patternAgl");
+        finalLength = v.get("procedures.finalLength");
     }
 
     /** The row's value for {@code key} (one of {@link #KEYS}). */

@@ -15,7 +15,7 @@ import com.neoalive.tacz_sewv.wing.physics.WingState;
 public final class FormationAssist {
 
     /** Reach in slot spacings, share of the error taken per tick, its cap in blocks, velocity blend. */
-    static final double REACH = 4.0, GAIN = 0.1, MAX_STEP = 0.75, V_BLEND = 0.05, CLEARANCE = 15.0;
+    static final double REACH = 8.0, GAIN = 0.1, MAX_STEP = 0.75, V_BLEND = 0.05, CLEARANCE = 15.0;
 
     private FormationAssist() {}
 

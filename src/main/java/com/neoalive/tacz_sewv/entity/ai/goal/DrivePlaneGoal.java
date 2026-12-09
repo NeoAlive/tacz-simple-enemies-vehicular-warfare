@@ -905,9 +905,10 @@ public class DrivePlaneGoal extends Goal {
     private static final double DIVE_LOS_FRACTION = 0.85;
     /**
      * Weight of each tick's estimate in the smoothed leader acceleration, and a cap (m/s^2) that only
-     * a jump, never a turn, reaches: a flight's orbit pulls under 10.
+     * a jump, never a turn, reaches: a flight's orbit pulls under 10. Over rough terrain the leader's
+     * corrections read 5 to 40 from one second to the next; the orbit's own turn is steady.
      */
-    private static final double LEAD_ACCEL_SMOOTHING = 0.15, LEAD_ACCEL_MAX = 40.0;
+    private static final double LEAD_ACCEL_SMOOTHING = 0.05, LEAD_ACCEL_MAX = 40.0;
     /** Height between the bands flight leaders orbit on, and how many bands there are. */
     private static final double FLIGHT_LAYER = 30.0;
     private static final int FLIGHT_LAYERS = 3;

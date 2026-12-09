@@ -896,6 +896,8 @@ public class DrivePlaneGoal extends Goal {
 
     /** Fraction of the dive limit the line of sight may use at the roll-in. */
     private static final double DIVE_LOS_FRACTION = 0.85;
+    /** Steepest line a run may start on: a jet pitches down only so far in the seconds a run lasts. */
+    private static final double MAX_ROLL_IN_LOS = Math.toRadians(30.0);
 
     /** Keeps the store draw independent of the sortie's geometry draws. */
     private static final long STORE_SALT = 0x5DEECE66DL;
@@ -998,7 +1000,7 @@ public class DrivePlaneGoal extends Goal {
         if (!sit.levelDelivery) {
             // A run raised by terrain on the way starts further out, so the target is inside the
             // dive limit at the roll-in; from closer the nose cannot come down onto it.
-            sit.engageRange = Math.max(sit.engageRange, (sit.runY - ty) / Math.tan(DIVE_LOS_FRACTION * sit.maxDive));
+            sit.engageRange = Math.max(sit.engageRange, (sit.runY - ty) / Math.tan(Math.min(DIVE_LOS_FRACTION * sit.maxDive, MAX_ROLL_IN_LOS)));
             sit.runLength = Math.max(sit.runLength, sit.engageRange + OVERFLY_MARGIN);
         }
         if (sit.levelDelivery) {

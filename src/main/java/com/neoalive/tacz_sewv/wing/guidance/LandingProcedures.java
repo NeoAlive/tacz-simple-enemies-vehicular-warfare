@@ -44,7 +44,8 @@ public final class LandingProcedures {
 
     static WingProcedure create(WingProcedureId id, WingAirframe af, double g) {
         return switch (id) {
-            case LAND_PATTERN -> new Land(af, g);
+            case LAND_PATTERN -> new Land(af, g, false);
+            case EMERGENCY_GLIDE -> new Land(af, g, true);
             case ROLLOUT -> new Rollout(af, g);
             default -> null;
         };
@@ -68,27 +69,37 @@ public final class LandingProcedures {
     }
 
     /** The land procedure's phase, for telemetry and the selector's hysteresis. */
-    public enum Phase { PATTERN, FINAL, FLARE, GO_AROUND }
+    public enum Phase { SPIRAL, PATTERN, FINAL, FLARE, GO_AROUND }
+
+    /** A dead-stick circuit is planned on this share of the still-air glide ratio. */
+    static final double DEAD_STICK_GLIDE = 0.7;
+    /** Without an engine the gear and flaps wait until the field is made, m above it. */
+    static final double DEAD_GEAR_AGL = 30.0, DEAD_FLAP_AGL = 20.0;
+    /** A dead stick aims this far into its field, as a share of it. */
+    static final double DEAD_AIM = 0.33;
 
     /** Circuit, final, flare and go-around on one plan. */
     public static final class Land implements WingProcedure {
         private final WingAirframe af;
-        private final double g, radius, finalLen, vsFull;
+        private final double g, radius, finalLen, vsFull, glide;
+        private final boolean deadStick;
         private Phase phase = Phase.PATTERN;
         private int goArounds;
         // The plan: samples along the path and its profiles.
         private double[] px, pz, pdx, pdz, pk, py, pv;
         private int idx;
         /** Arc length (sample index) of the final approach fix and where flaps and gear go. */
-        private int iFaf, iGear, iFlap;
+        private int iFaf, iGear, iFlap, iAim;
         private double aimX, aimZ, aimY, dirX, dirZ;
         private double flareT0 = Double.NaN, flareH0, flareV0, flareT, flareSpeed0;
         private double goStartY;
         private boolean goGearUp;
 
-        Land(WingAirframe af, double g) {
+        Land(WingAirframe af, double g, boolean deadStick) {
             this.af = af;
             this.g = g;
+            this.deadStick = deadStick;
+            this.glide = AeroModel.bestGlide(af)[0];
             this.radius = patternRadius(af, g);
             this.finalLen = finalLength(af, g);
             this.vsFull = AeroModel.stallSpeed(af, g, WingAirframe.RHO0, 1.0);
@@ -96,7 +107,7 @@ public final class LandingProcedures {
 
         @Override
         public WingProcedureId id() {
-            return WingProcedureId.LAND_PATTERN;
+            return deadStick ? WingProcedureId.EMERGENCY_GLIDE : WingProcedureId.LAND_PATTERN;
         }
 
         public Phase phase() {
@@ -115,27 +126,43 @@ public final class LandingProcedures {
         @Override
         public void begin(WingState s, WingSituation sit, double t) {
             plan(s, sit);
+            if (deadStick && tooHigh(s)) phase = Phase.SPIRAL;
+        }
+
+        /** More height than the planned circuit can glide off: spiral it away over the field first. */
+        private boolean tooHigh(WingState s) {
+            double length = 0.0;
+            for (int i = 1; i <= iAim; i++) length += STEP;
+            return s.p.y - aimY > 1.3 * length / (DEAD_STICK_GLIDE * glide);
         }
 
         private void plan(WingState s, WingSituation sit) {
+            plan(s, sit, false);
+        }
+
+        /** {@code direct}: no circuit, straight onto a short final (a dead stick running out of height). */
+        private void plan(WingState s, WingSituation sit, boolean direct) {
             Runway rw = sit.runway;
             dirX = rw.dirX();
             dirZ = rw.dirZ();
             double lane = rw.laneAcross();
-            aimX = rw.x(sit.landAim, lane);
-            aimZ = rw.z(sit.landAim, lane);
+            // Without an engine there is no second try: aim a third of the way in, so a shortfall still lands on it.
+            double aimAlong = deadStick ? Math.max(sit.landAim, DEAD_AIM * rw.length()) : sit.landAim;
+            aimX = rw.x(aimAlong, lane);
+            aimZ = rw.z(aimAlong, lane);
             aimY = rw.y();
             double tan = StrictMath.tan(af.glideslope);
-            double fafAlong = sit.landAim - finalLen;
+            double finalHere = direct ? Math.min(finalLen, 2.0 * radius) : finalLen;
+            double fafAlong = aimAlong - finalHere;
             double fafX = rw.x(fafAlong, lane), fafZ = rw.z(fafAlong, lane);
-            double fafY = aimY + finalLen * tan;
+            double fafY = aimY + finalHere * tan;
             double patternY = Math.max(aimY + af.patternAgl, fafY);
 
             double h = GroundProcedures.heading(s);
             double hx = StrictMath.sin(h), hz = StrictMath.cos(h);
             double along = rw.along(s.p.x, s.p.z), across = rw.across(s.p.x, s.p.z) - lane;
             boolean aligned = hx * dirX + hz * dirZ > StrictMath.cos(StrictMath.toRadians(40.0));
-            boolean straightIn = aligned && along < fafAlong - radius && Math.abs(across) < 0.4 * (sit.landAim - along);
+            boolean straightIn = direct || (aligned && along < fafAlong - radius && Math.abs(across) < 0.4 * (aimAlong - along));
 
             List<double[]> pts = new ArrayList<>();
             double[] out = new double[5];
@@ -144,7 +171,7 @@ public final class LandingProcedures {
             } else {
                 double side = across >= 0.0 ? 1.0 : -1.0;
                 double off = 2.0 * radius * side;
-                double dwStart = Math.max(sit.landAim + radius, Math.min(along, sit.landAim + 4.0 * radius));
+                double dwStart = Math.max(aimAlong + radius, Math.min(along, aimAlong + 4.0 * radius));
                 double sx = rw.x(dwStart, lane + off), sz = rw.z(dwStart, lane + off);
                 double bx = rw.x(fafAlong, lane + off), bz = rw.z(fafAlong, lane + off);
                 add(pts, DubinsPlanar.shortest(s.p.x, s.p.z, hx, hz, sx, sz, -dirX, -dirZ, radius), out);
@@ -184,20 +211,32 @@ public final class LandingProcedures {
                     double f = (i - baseStart) / (double) Math.max(1, faf - baseStart);
                     py[i] = (straightIn ? startY + (fafY - startY) * i / Math.max(1.0, faf) : patternY + (fafY - patternY) * f);
                 } else {
-                    double fromAim = rw.along(px[i], pz[i]) - sit.landAim;
+                    double fromAim = rw.along(px[i], pz[i]) - aimAlong;
                     py[i] = aimY + Math.max(0.0, -fromAim) * tan;
                 }
+            }
+            iAim = n - 1;
+            for (int i = faf; i < n; i++) {
+                if (rw.along(px[i], pz[i]) >= aimAlong) {
+                    iAim = i;
+                    break;
+                }
+            }
+            if (deadStick) {
+                // No engine: one straight glide line from here to the aim, whatever the circuit's shape.
+                for (int i = 0; i < n; i++) py[i] = i >= iAim ? aimY : s.p.y + (aimY - s.p.y) * i / (double) iAim;
             }
             // Speeds: downwind, slowing through the base to approach speed at the fix.
             double vDw = downwindSpeed(af, g);
             for (int i = 0; i < n; i++) {
-                if (i <= baseStart) pv[i] = straightIn ? af.approachSpeed + 4.0 : vDw;
+                if (deadStick) pv[i] = af.bestGlide; // range is everything without an engine
+                else if (i <= baseStart) pv[i] = straightIn ? af.approachSpeed + 4.0 : vDw;
                 else if (i <= faf) pv[i] = vDw + (af.approachSpeed - vDw) * (i - baseStart) / (double) Math.max(1, faf - baseStart);
                 else pv[i] = af.approachSpeed;
             }
             // Gear down at least three gear-times of flying before the fix; flaps half before that.
             int gearLead = (int) StrictMath.ceil(3.0 * af.gearTime * vDw / STEP);
-            iGear = Math.max(0, Math.min(baseStart, faf - gearLead));
+            iGear = deadStick ? faf : Math.max(0, Math.min(baseStart, faf - gearLead));
             iFlap = Math.max(0, iGear - gearLead);
             idx = 0;
             phase = Phase.PATTERN;
@@ -232,8 +271,22 @@ public final class LandingProcedures {
 
         @Override
         public WingReference refAt(double t, WingState s, WingSituation sit) {
+            lastAgl = s.p.y - aimY;
             if (phase == Phase.GO_AROUND) return goAround(t, s, sit);
+            if (phase == Phase.SPIRAL) {
+                if (!tooHighNow(s)) {
+                    plan(s, sit);
+                } else {
+                    return spiral(t, s);
+                }
+            }
             idx = nearest(s);
+            if (deadStick && phase == Phase.PATTERN && !shortened && short_(s)) {
+                // Not enough height for the circuit: cut it, straight onto a short final.
+                plan(s, sit, true);
+                shortened = true;
+                idx = nearest(s);
+            }
             if (phase == Phase.PATTERN && idx >= iFaf) phase = Phase.FINAL;
             if (phase == Phase.FINAL) {
                 if (agl(s) <= af.flareHeight) beginFlare(t, s);
@@ -247,7 +300,14 @@ public final class LandingProcedures {
             double v = pv[i];
             int j = Math.min(px.length - 1, i + 1);
             double slope = (py[j] - py[i]) / STEP;
-            Vector3d p = new Vector3d(px[i], py[i], pz[i]);
+            double y = py[i];
+            if (deadStick) {
+                // Pitch for best glide and take the sink that gives; energy is managed by path and drag.
+                y = s.p.y;
+                slope = -1.0 / glide;
+                lastNeed = Math.max(0.0, s.p.y - aimY) / Math.max(STEP, (iAim - i) * STEP);
+            }
+            Vector3d p = new Vector3d(px[i], y, pz[i]);
             Vector3d vel = new Vector3d(pdx[i] * v, slope * v, pdz[i] * v);
             // Curvature feedforward: the turn's centripetal acceleration, toward its centre.
             double k = pk[i];
@@ -255,8 +315,36 @@ public final class LandingProcedures {
             return WingReference.flypath(t, p, vel, acc);
         }
 
+        private boolean shortened;
+
+        /** The height left will not glide the path left. */
+        private boolean short_(WingState s) {
+            double left = Math.max(0, iAim - idx) * STEP;
+            return s.p.y - aimY < left / (0.8 * glide);
+        }
+
+        private boolean tooHighNow(WingState s) {
+            // The straight distance to the fix, round the base, down the final: what the circuit will need.
+            double toFix = StrictMath.hypot(px[iFaf] - s.p.x, pz[iFaf] - s.p.z);
+            double need = (toFix + Math.PI * radius + finalLen) / (DEAD_STICK_GLIDE * glide);
+            return s.p.y - aimY > 1.2 * need;
+        }
+
+        /** Circling the aim at best glide, giving height away. */
+        private WingReference spiral(double t, WingState s) {
+            double ex = s.p.x - aimX, ez = s.p.z - aimZ;
+            double d = Math.max(1.0, StrictMath.sqrt(ex * ex + ez * ez));
+            double ux = ex / d, uz = ez / d;
+            double v = af.bestGlide;
+            Vector3d p = new Vector3d(aimX + ux * radius, s.p.y - 10.0, aimZ + uz * radius);
+            Vector3d vel = new Vector3d(uz * v, 0.0, -ux * v);
+            Vector3d acc = new Vector3d(-ux * v * v / radius, 0.0, -uz * v * v / radius);
+            return WingReference.flypath(t, p, vel, acc);
+        }
+
         /** Stabilised: on speed, on the path, configured; or it is a go-around. */
         private boolean stable(WingState s, WingSituation sit) {
+            if (deadStick) return true;
             if (sit.laneBlocked || !sit.towerCleared) return false;
             // The upper half of the final is for settling onto it; the gates judge the lower half.
             double gate = Math.max(5.0, Math.min(GATE_AGL, 0.5 * finalLen * StrictMath.tan(af.glideslope)));
@@ -325,14 +413,42 @@ public final class LandingProcedures {
             return false;
         }
 
+        /** Height over the aim at the last reference, for the dead-stick configuration. */
+        private double lastAgl = Double.POSITIVE_INFINITY;
+
+        /** Dead stick: the slope the height left needs over the path left (height over distance). */
+        private double lastNeed;
+        private boolean deadGear;
+        private double deadFlap;
+
+        /** How much steeper than the clean glide the dead stick has to come down. */
+        private double excess() {
+            return lastNeed * glide;
+        }
+
         @Override
         public boolean gearDown() {
+            if (deadStick) {
+                // Bands with hysteresis: drag costs far more glide than the margin that asked for it.
+                double e = excess();
+                if (e > 1.5) deadGear = true;
+                else if (e < 1.2) deadGear = false;
+                return phase == Phase.FLARE || lastAgl < DEAD_GEAR_AGL || deadGear;
+            }
             if (phase == Phase.GO_AROUND) return !goGearUp;
             return idx >= iGear || phase != Phase.PATTERN;
         }
 
         @Override
         public double flap() {
+            if (deadStick) {
+                double e = excess();
+                if (e > 2.5) deadFlap = 1.0;
+                else if (e > 1.9) deadFlap = Math.max(deadFlap, 0.5);
+                else if (e < 1.6) deadFlap = Math.min(deadFlap, e < 1.3 ? 0.0 : 0.5);
+                if (phase == Phase.FLARE) return 1.0;
+                return Math.max(deadFlap, lastAgl < DEAD_FLAP_AGL ? 0.5 : 0.0);
+            }
             if (phase == Phase.GO_AROUND) return 0.5;
             if (phase != Phase.PATTERN || idx >= iGear) return 1.0;
             return idx >= iFlap ? 0.5 : 0.0;
@@ -340,12 +456,12 @@ public final class LandingProcedures {
 
         @Override
         public double brake() {
-            return 0.0;
+            return deadStick && excess() > 3.2 && phase != Phase.FLARE ? 1.0 : 0.0;
         }
 
         @Override
         public Guard guard() {
-            return phase == Phase.PATTERN ? Guard.FULL : Guard.OFF;
+            return phase == Phase.PATTERN || phase == Phase.SPIRAL ? Guard.FULL : Guard.OFF;
         }
 
         @Override
@@ -417,7 +533,9 @@ public final class LandingProcedures {
                 return WingReference.ground(t, carrot, vel, vg >= af.vRotate && !af.tailWheel ? af.rotatePitch : Double.NaN, 0.0);
             }
             double toStop = Math.max(0.0, (Double.isNaN(sit.stopBy) ? rw.length() : sit.stopBy) - a);
-            double target = Math.max(af.taxiSpeed, StrictMath.sqrt(2.0 * ROLLOUT_DECEL_G * g * toStop));
+            // Taxi speed by the stop point; inside the last stretch the floor gives way, so it does stop.
+            double floor = af.taxiSpeed * Math.min(1.0, toStop / 20.0);
+            double target = Math.max(floor, StrictMath.sqrt(2.0 * ROLLOUT_DECEL_G * g * toStop));
             double v = Math.min(target, vg);
             double reverse = af.reverseThrust > 0.0 && vg > 1.5 * af.taxiSpeed ? 1.0 : 0.0;
             Vector3d vel = new Vector3d(rw.dirX() * v, 0.0, rw.dirZ() * v);

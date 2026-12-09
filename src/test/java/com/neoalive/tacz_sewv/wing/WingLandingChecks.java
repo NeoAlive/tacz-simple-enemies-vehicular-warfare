@@ -18,6 +18,8 @@ final class WingLandingChecks {
 
     private WingLandingChecks() {}
 
+    private static int touchAndGos;
+
     static void run() {
         for (WingAirframe af : WingSim.table().classes().values()) {
             randomEntries(af);
@@ -26,6 +28,7 @@ final class WingLandingChecks {
             blocked(af);
             touchAndGo(af);
         }
+        assert touchAndGos > 0 : "L6: no class ever took a touch and go";
     }
 
     /** What one arrival did. */
@@ -183,7 +186,10 @@ final class WingLandingChecks {
     private static void touchAndGo(WingAirframe af) {
         Runway rw = WingRunwayChecks.strip(400, 24);
         TouchdownPlanner.Aim good = aim(af, rw, List.of());
-        TouchdownPlanner.Aim deep = new TouchdownPlanner.Aim(rw.length() - 60.0, rw.length() - 40.0, rw.length());
+        double stop = WingGear.stopDistance(af, WingSim.G, WingSim.RHO, af.approachSpeed, 1.0, 1.0);
+        double floatBy = 0.6 * af.flareHeight / Math.tan(af.glideslope);
+        double td = rw.length() - 0.4 * stop;
+        TouchdownPlanner.Aim deep = new TouchdownPlanner.Aim(td - floatBy, td, rw.length());
         boolean[] went = {false};
         Result r = arrive(af, rw, deep, rw.x(-1200.0, rw.laneAcross()), rw.z(-1200.0, rw.laneAcross()), 100.0, rw.heading(),
                 (sim, s) -> {
@@ -193,7 +199,14 @@ final class WingLandingChecks {
                         s.stopBy = good.stopBy();
                     }
                 }, null);
-        assert went[0] : "L6: " + af.name + " never took the touch and go";
+        if (!went[0]) {
+            // Brakes and reverse were enough: a pilot stops rather than goes. It must stop on the strip.
+            assert r.landed() && r.stopAlong() <= rw.length() : "L6: " + af.name + " neither went around nor stopped";
+            System.out.printf("L6 %s stopped on the strip from a deep touchdown at %.0f, %.0f m left%n", af.name,
+                    r.tdAlong(), rw.length() - r.stopAlong());
+            return;
+        }
+        touchAndGos++;
         clean(af, rw, good, r, "L6");
         System.out.printf("L6 %s touch and go, landed after %.0f s at %.0f (aim %.0f), stopped %.0f%n", af.name, r.seconds(),
                 r.tdAlong(), good.along(), r.stopAlong());

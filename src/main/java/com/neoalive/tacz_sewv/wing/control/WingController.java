@@ -65,6 +65,16 @@ public final class WingController {
 
     private final WingAirframe af;
     private final double g, rho, vStall, qbarFloor, aVdot;
+    /** Stall speed at flap 0, 0.25 .. 1: the floors follow the configuration (a flapped wing flies slower). */
+    private static final double[] STALL_BY_FLAP = new double[5];
+    private final double[] stallByFlap = new double[STALL_BY_FLAP.length];
+
+    /** Stall speed at flap deflection {@code flap}, interpolated. */
+    public double stallSpeed(double flap) {
+        double f = Math.max(0.0, Math.min(1.0, flap)) * (stallByFlap.length - 1);
+        int i = Math.min(stallByFlap.length - 2, (int) f);
+        return stallByFlap[i] + (stallByFlap[i + 1] - stallByFlap[i]) * (f - i);
+    }
     private final double kE, kEi, kB, kBi;
     /**
      * Back-calculation tracking time constant, s: the integrator bleeds (saturated - unsaturated) / tt
@@ -93,6 +103,9 @@ public final class WingController {
         this.g = g;
         this.rho = rho;
         this.vStall = AeroModel.stallSpeed(af, g, rho, 0.0);
+        for (int i = 0; i < STALL_BY_FLAP.length; i++) {
+            this.stallByFlap[i] = AeroModel.stallSpeed(af, g, rho, i / (double) (STALL_BY_FLAP.length - 1));
+        }
         this.qbarFloor = QBAR_FLOOR * 0.5 * rho * vStall * vStall;
         this.aVdot = 1.0 - StrictMath.exp(-H / VDOT_TAU);
         this.kE = 1.0;
@@ -137,12 +150,13 @@ public final class WingController {
         double qbarE = Math.max(qbar, qbarFloor);
         double weight = af.mass * g;
         double tMax = Math.max(Propulsion.maxThrust(af, vAir), 1.0);
+        double vsNow = stallSpeed(s.flap);
 
         // The bank the wing can actually support at this speed (no more than nMax, nor alphaMax).
         double nAvail = Math.min(af.nMax, AeroModel.cl(af, af.alphaMax, s.flap) * qbar * af.area / weight);
         double bankLimit = nAvail > 1.0 ? Math.min(af.bankMax, StrictMath.acos(1.0 / nAvail)) : 0.0;
         bankLimit = Math.min(bankLimit, StrictMath.atan(af.turnRateMax * vAir / g));
-        underspeed = vAir < UNDERSPEED * vStall;
+        underspeed = vAir < UNDERSPEED * vsNow;
         if (underspeed) bankLimit = Math.min(bankLimit, 0.5 * af.bankMax);
 
         double vRef = r.v().length();
@@ -160,7 +174,7 @@ public final class WingController {
             pCmd = af.bwAtt * ROLL_ATT * (phiCmd - phi);
             qCmd = af.bwAtt * epsUp + psiDot * StrictMath.sin(phi);
             rCmd = af.bwAtt * epsRight * StrictMath.cos(phi) + psiDot * StrictMath.cos(phi);
-            speedCmd = Math.max(vRef, SPEED_FLOOR * vStall);
+            speedCmd = Math.max(vRef, SPEED_FLOOR * vsNow);
             hdotDem = hdot; // pitch is the aim's: throttle only holds speed
             vdotDem = clamp(af.bwTecs * (speedCmd - vAir), -0.3 * g, 0.3 * g);
             wh = 0.0;
@@ -180,7 +194,7 @@ public final class WingController {
             alphaCmd = clamp(alphaCmd, -0.6 * af.alphaMax, af.alphaMax);
             qCmd = g / vAir * (nCmd - StrictMath.cos(gamma) * StrictMath.cos(phi)) + 2.0 * af.bwAtt * (alphaCmd - alpha);
             rCmd = 0.0;
-            speedCmd = Math.max(vRef, SPEED_FLOOR * vStall);
+            speedCmd = Math.max(vRef, SPEED_FLOOR * vsNow);
             hdotDem = hdot;
             vdotDem = clamp(af.bwTecs * (speedCmd - vAir), -0.3 * g, 0.3 * g);
             wh = 0.0;
@@ -224,10 +238,10 @@ public final class WingController {
             phiCmd = clamp(StrictMath.atan(aLat / g), -bankLimit, bankLimit);
 
             // --- Longitudinal targets ---------------------------------------------------------------
-            double base = Math.max(vRef, SPEED_FLOOR * vStall);
-            speedCmd = clamp(base - af.bwTecs * 0.5 * along, SPEED_FLOOR * vStall, af.vMax);
+            double base = Math.max(vRef, SPEED_FLOOR * vsNow);
+            speedCmd = clamp(base - af.bwTecs * 0.5 * along, SPEED_FLOOR * vsNow, af.vMax);
             if (base > 1.0) speedCmd = clamp(speedCmd, 0.75 * base, 1.25 * base);
-            speedCmd = clamp(speedCmd, SPEED_FLOOR * vStall, af.vMax);
+            speedCmd = clamp(speedCmd, SPEED_FLOOR * vsNow, af.vMax);
             double drag = qbar * af.area * dragCoeff(s, weight, qbar, gamma, phi);
             double sinClimb = clamp((tMax - drag) / weight, 0.02, StrictMath.sin(GAMMA_CLIMB_MAX));
             hdotDem = clamp(r.v().y() + af.bwTecs * (r.p().y() - s.p.y),

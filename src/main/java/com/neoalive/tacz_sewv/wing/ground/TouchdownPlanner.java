@@ -35,6 +35,12 @@ public final class TouchdownPlanner {
      */
     public static Aim plan(Runway rw, WingAirframe af, double g, double rho, List<double[]> obstacles,
                            double reverse) {
+        return plan(rw, af, g, rho, obstacles, reverse, true);
+    }
+
+    /** As above; {@code turnRoom} false for a field, where nobody turns round to taxi off. */
+    public static Aim plan(Runway rw, WingAirframe af, double g, double rho, List<double[]> obstacles,
+                           double reverse, boolean turnRoom) {
         double tan = StrictMath.tan(af.glideslope);
         double aim = AIM_FRACTION * rw.length();
         for (double[] o : obstacles) {
@@ -45,7 +51,7 @@ public final class TouchdownPlanner {
         double touchdown = aim + floatBy;
         double stop = STOP_MARGIN * WingGear.stopDistance(af, g, rho, af.approachSpeed, 1.0, reverse);
         // Room past the stop to turn round toward a stand behind it.
-        double turn = 2.0 * TaxiRoute.noseRadius(af);
+        double turn = turnRoom ? 2.0 * TaxiRoute.noseRadius(af) : 0.0;
         if (touchdown + stop + turn > rw.length()) return null;
         for (double[] o : obstacles) {
             if (o[0] > touchdown && o[0] < touchdown + stop) return null;

@@ -15,7 +15,7 @@ import com.neoalive.tacz_sewv.compat.PlayerReviveCompat;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationShape;
 import com.neoalive.tacz_sewv.entity.ai.support.RoleKit;
-import com.neoalive.tacz_sewv.entity.ai.support.TimedCeaseFire;
+import com.neoalive.tacz_sewv.entity.ai.support.TimedOrders;
 import com.neoalive.tacz_sewv.fpas.RadarContact;
 import com.neoalive.tacz_sewv.item.PlaneAttackMode;
 import com.neoalive.tacz_sewv.item.PlaneRole;
@@ -142,8 +142,10 @@ public final class QuickCommandRegistry {
         register(ID_QUICK_FOLLOW, new QuickSemOrderPipeline(OrderType.FOLLOW_COMMANDER));
         register(ID_QUICK_HOLD, new QuickSemOrderPipeline(OrderType.HOLD_POSITION));
         register(ID_QUICK_CEASE_FIRE, new QuickSemOrderPipeline(OrderType.CEASE_FIRE));
-        for (int s = TimedCeaseFire.MIN_SECONDS; s <= TimedCeaseFire.MAX_SECONDS; s += TimedCeaseFire.STEP_SECONDS) {
-            register(ceaseFireId(s), new QuickTimedCeaseFirePipeline(s));
+        for (int s = TimedOrders.MIN_SECONDS; s <= TimedOrders.MAX_SECONDS; s += TimedOrders.STEP_SECONDS) {
+            register(ceaseFireId(s), new QuickTimedOrderPipeline(OrderType.CEASE_FIRE, TimedOrders.Kind.CEASE_FIRE, s));
+            register(freeFireId(s), new QuickTimedOrderPipeline(OrderType.FREE_FIRE, TimedOrders.Kind.FREE_FIRE, s));
+            register(holdId(s), new QuickTimedOrderPipeline(OrderType.HOLD_POSITION, TimedOrders.Kind.HOLD, s));
         }
         register(ID_QUICK_FREE_FIRE, new QuickSemOrderPipeline(OrderType.FREE_FIRE));
         register(ID_QUICK_DISMOUNT, new QuickDismountPipeline());
@@ -330,6 +332,24 @@ public final class QuickCommandRegistry {
     /** The id Cease Fire sends: the plain order for 0, otherwise the timed one of {@code seconds}. */
     public static String ceaseFireId(int seconds) {
         return seconds <= 0 ? ID_QUICK_CEASE_FIRE : ID_QUICK_CEASE_FIRE + "_" + seconds;
+    }
+
+    public static String freeFireId(int seconds) {
+        return seconds <= 0 ? ID_QUICK_FREE_FIRE : ID_QUICK_FREE_FIRE + "_" + seconds;
+    }
+
+    public static String holdId(int seconds) {
+        return seconds <= 0 ? ID_QUICK_HOLD : ID_QUICK_HOLD + "_" + seconds;
+    }
+
+    /** The id a timed leaf sends for its scale value, or the leaf's own id. */
+    public static String timedId(String pipelineId, int seconds) {
+        return switch (pipelineId) {
+            case ID_QUICK_CEASE_FIRE -> ceaseFireId(seconds);
+            case ID_QUICK_FREE_FIRE -> freeFireId(seconds);
+            case ID_QUICK_HOLD -> holdId(seconds);
+            default -> pipelineId;
+        };
     }
 
     /** The registered id for Deploy Equipment, crewed by the placing unit or just set down. */

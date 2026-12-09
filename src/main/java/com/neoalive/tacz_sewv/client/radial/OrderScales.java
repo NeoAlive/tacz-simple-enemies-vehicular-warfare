@@ -5,7 +5,7 @@ import javax.annotation.Nullable;
 import com.neoalive.tacz_sewv.bridge.IHelicopterPilot;
 import com.neoalive.tacz_sewv.command.quick.QuickCommandRegistry;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
-import com.neoalive.tacz_sewv.entity.ai.support.TimedCeaseFire;
+import com.neoalive.tacz_sewv.entity.ai.support.TimedOrders;
 import com.neoalive.tacz_sewv.network.PacketHelicopterCommand;
 import com.neoalive.tacz_sewv.network.PacketPatrolVehicle;
 
@@ -25,7 +25,11 @@ public final class OrderScales {
         /** Cover and Hold time in seconds; 0, the default, is until the next order. */
         HOLD(0, CoverHoldOrders.MAX_HOLD_SECONDS, CoverHoldOrders.HOLD_STEP_SECONDS, 0),
         /** Cease Fire time in seconds; 0, the default, is the plain order until the next one. */
-        CEASE_FIRE(0, TimedCeaseFire.MAX_SECONDS, TimedCeaseFire.STEP_SECONDS, 0);
+        CEASE_FIRE(0, TimedOrders.MAX_SECONDS, TimedOrders.STEP_SECONDS, 0),
+        /** Free Fire time in seconds; 0, the default, is until the next one. */
+        FREE_FIRE(0, TimedOrders.MAX_SECONDS, TimedOrders.STEP_SECONDS, 0),
+        /** Hold Position time in seconds; 0, the default, is until the next order. */
+        HOLD_POSITION(0, TimedOrders.MAX_SECONDS, TimedOrders.STEP_SECONDS, 0);
 
         public final int min;
         public final int max;
@@ -87,6 +91,11 @@ public final class OrderScales {
         return Math.max(s.min, Math.min(s.max, value));
     }
 
+    /** True for the seconds scales, where 0 means until the next order. */
+    public static boolean timed(Scale s) {
+        return s == Scale.HOLD || s == Scale.CEASE_FIRE || s == Scale.FREE_FIRE || s == Scale.HOLD_POSITION;
+    }
+
     /** The scale a wheel leaf carries, or null. */
     @Nullable
     public static Scale forPipeline(String pipelineId) {
@@ -96,6 +105,8 @@ public final class OrderScales {
             case QuickCommandRegistry.ID_QUICK_TAKEOFF, QuickCommandRegistry.ID_QUICK_RETRIM -> Scale.ALTITUDE;
             case QuickCommandRegistry.ID_QUICK_COVER_HOLD -> Scale.HOLD;
             case QuickCommandRegistry.ID_QUICK_CEASE_FIRE -> Scale.CEASE_FIRE;
+            case QuickCommandRegistry.ID_QUICK_FREE_FIRE -> Scale.FREE_FIRE;
+            case QuickCommandRegistry.ID_QUICK_HOLD -> Scale.HOLD_POSITION;
             default -> null;
         };
     }

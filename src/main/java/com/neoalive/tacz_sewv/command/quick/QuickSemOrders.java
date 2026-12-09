@@ -43,7 +43,7 @@ public final class QuickSemOrders {
         };
     }
 
-    /** Told each unit whose fire stance a Cease or Free Fire changed. */
+    /** Told each unit whose fire stance a Cease or Free Fire changed, and each unit an order reached. */
     @FunctionalInterface
     public interface Landing {
         void landed(PmcUnitEntity unit);
@@ -81,10 +81,12 @@ public final class QuickSemOrders {
             // The same formation policy SEM's own order packet goes through: a player formation survives
             // FOLLOW and is dropped by the rest, a UNIT formation's orders go to its leader.
             if (FormationSubjects.routeOrder(issuer, pmc, order, null, -1, false)) {
+                if (landing != null) landing.landed(pmc);
                 ok++;
                 continue;
             }
             pmc.setOrder(order);
+            if (landing != null) landing.landed(pmc);
             if (pmc.getVehicle() instanceof VehicleEntity hull && hull.getFirstPassenger() == pmc) {
                 CrewRadio.play(hull, CrewRadio.Line.ORDER_DISPATCH);
             }

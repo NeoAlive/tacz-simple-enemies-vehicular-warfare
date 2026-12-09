@@ -424,6 +424,11 @@ public final class QuickCommandWheelScreen extends Screen {
         return scale != null && OrderScales.step(scale, dir, coarse);
     }
 
+    private static boolean timedLeaf(String pipelineId) {
+        OrderScales.Scale s = OrderScales.forPipeline(pipelineId);
+        return s != null && s != OrderScales.Scale.HOLD && OrderScales.timed(s);
+    }
+
     private static boolean hasScale(String pipelineId) {
         return QuickCommandRegistry.ID_SUPPORT_MORTAR.equals(pipelineId)
                 || RoleChoice.isRoleLeaf(pipelineId)
@@ -663,8 +668,9 @@ public final class QuickCommandWheelScreen extends Screen {
                 || QuickCommandRegistry.isMinefield(pipelineId) ? aim.block() : null;
         String sendId = coverHold
                 ? QuickCommandRegistry.coverHoldId(OrderScales.get(OrderScales.Scale.HOLD))
-                : QuickCommandRegistry.ID_QUICK_CEASE_FIRE.equals(pipelineId)
-                ? QuickCommandRegistry.ceaseFireId(OrderScales.get(OrderScales.Scale.CEASE_FIRE)) : pipelineId;
+                : timedLeaf(pipelineId)
+                ? QuickCommandRegistry.timedId(pipelineId, OrderScales.get(OrderScales.forPipeline(pipelineId)))
+                : pipelineId;
         NetworkHandler.CHANNEL.sendToServer(
                 new PacketQuickCommand(sendId, units, WheelScope.explicit(), aimBlock));
         return true;
@@ -1040,18 +1046,22 @@ public final class QuickCommandWheelScreen extends Screen {
         }
         OrderScales.Scale scale = OrderScales.forPipeline(pipelineId);
         if (scale == null) throw new IllegalArgumentException(pipelineId);
-        if (scale == OrderScales.Scale.HOLD || scale == OrderScales.Scale.CEASE_FIRE) {
-            boolean hold = scale == OrderScales.Scale.HOLD;
+        if (OrderScales.timed(scale)) {
+            String key = switch (scale) {
+                case HOLD -> "hold";
+                case FREE_FIRE -> "free_fire";
+                case HOLD_POSITION -> "hold_position";
+                default -> "cease_fire";
+            };
             int seconds = OrderScales.get(scale);
             String value = seconds <= 0
                     ? I18n.get("gui.tacz_sewv.wheel.scale.forever")
                     : I18n.get("gui.tacz_sewv.wheel.scale.seconds", seconds);
             String forever = I18n.get("gui.tacz_sewv.wheel.scale.forever");
             String longest = I18n.get("gui.tacz_sewv.wheel.scale.seconds", scale.max);
-            return new ScaleCardDraw.Card(I18n.get(hold ? "gui.tacz_sewv.wheel.scale.hold"
-                    : "gui.tacz_sewv.wheel.scale.cease_fire"), value,
+            return new ScaleCardDraw.Card(I18n.get("gui.tacz_sewv.wheel.scale." + key), value,
                     forever.length() > longest.length() ? forever : longest,
-                    I18n.get(hold ? "gui.tacz_sewv.wheel.scale.tag.hold" : "gui.tacz_sewv.wheel.scale.tag.cease_fire"),
+                    I18n.get("gui.tacz_sewv.wheel.scale.tag." + key),
                     scale.fraction(seconds), true);
         }
         boolean altitude = scale == OrderScales.Scale.ALTITUDE;

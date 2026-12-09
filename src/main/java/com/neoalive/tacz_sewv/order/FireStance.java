@@ -8,7 +8,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import com.neoalive.tacz_sewv.bridge.IFormationMember;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationSubjects;
 import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
-import com.neoalive.tacz_sewv.entity.ai.support.TimedCeaseFire;
+import com.neoalive.tacz_sewv.entity.ai.support.TimedOrders;
 
 /**
  * Whether a PMC may fire, kept apart from what it was told to do. Cease Fire and Free Fire set this and
@@ -41,14 +41,21 @@ public final class FireStance {
     public static void set(PmcUnitEntity pmc, boolean hold) {
         if (hold) {
             pmc.getPersistentData().putBoolean(TAG, true);
+            clearTimed(pmc);
             pmc.setTarget(null);
             pmc.setAttackTargetId(-1);
             pmc.setLastHurtByMob(null);
         } else {
             pmc.getPersistentData().remove(TAG);
             ((IFormationMember) pmc).sewv$setFormationHoldFire(false);
-            TimedCeaseFire.clear(pmc);
+            clearTimed(pmc);
         }
+    }
+
+    /** Any new stance ends a timed one; a timed order writes its deadline after this. */
+    private static void clearTimed(PmcUnitEntity pmc) {
+        TimedOrders.clear(pmc, TimedOrders.Kind.CEASE_FIRE);
+        TimedOrders.clear(pmc, TimedOrders.Kind.FREE_FIRE);
     }
 
     /** A player's Cease or Free Fire: the whole UNIT formation the unit belongs to, else the unit. Returns who changed. */

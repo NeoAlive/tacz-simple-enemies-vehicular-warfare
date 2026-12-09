@@ -12,6 +12,7 @@ import com.neoalive.tacz_sewv.command.quick.QuickCommandRegistry;
 import com.neoalive.tacz_sewv.command.quick.QuickMinefieldPipeline;
 import com.neoalive.tacz_sewv.command.quick.QuickPlaneRolePipeline;
 import com.neoalive.tacz_sewv.entity.ai.support.mines.MinefieldPlanner;
+import com.neoalive.tacz_sewv.item.PlaneAttackMode;
 import com.neoalive.tacz_sewv.item.PlaneRole;
 
 /**
@@ -27,6 +28,7 @@ public final class FieldChoice {
     private static int mineIndex = 0;
     private static MinefieldPlanner.ShapeChoice shape = MinefieldPlanner.ShapeChoice.AUTO;
     private static PlaneRole planeRole = PlaneRole.AUTO;
+    private static PlaneAttackMode airMode = PlaneAttackMode.AUTO;
 
     private FieldChoice() {}
 
@@ -38,7 +40,12 @@ public final class FieldChoice {
     public static boolean isChoiceLeaf(String pipelineId) {
         return QuickCommandRegistry.ID_QUICK_DEPLOY_EQUIPMENT.equals(pipelineId)
                 || QuickCommandRegistry.ID_QUICK_MINEFIELD.equals(pipelineId)
-                || QuickCommandRegistry.ID_PLANE_ROLE.equals(pipelineId);
+                || QuickCommandRegistry.ID_PLANE_ROLE.equals(pipelineId)
+                || isAirLeaf(pipelineId);
+    }
+
+    public static boolean isAirLeaf(String pipelineId) {
+        return QuickCommandRegistry.ID_SUPPORT_AIR.equals(pipelineId);
     }
 
     public static boolean isPlaneRoleLeaf(String pipelineId) {
@@ -57,6 +64,11 @@ public final class FieldChoice {
         }
         if (isPlaneRoleLeaf(pipelineId)) {
             planeRole = dir > 0 ? planeRole.next() : planeRole.previous();
+            return true;
+        }
+        if (isAirLeaf(pipelineId)) {
+            PlaneAttackMode[] all = PlaneAttackMode.values();
+            airMode = all[Math.floorMod(airMode.ordinal() + Integer.signum(dir), all.length)];
             return true;
         }
         if (isMinefieldLeaf(pipelineId)) {
@@ -79,6 +91,7 @@ public final class FieldChoice {
             return QuickCommandRegistry.deployEquipmentId(manNow);
         }
         if (isPlaneRoleLeaf(pipelineId)) return QuickCommandRegistry.planeRoleId(planeRole);
+        if (isAirLeaf(pipelineId)) return QuickCommandRegistry.supportAirId(airMode);
         if (isMinefieldLeaf(pipelineId)) {
             String item = mineIndex == 0 ? QuickMinefieldPipeline.AUTO : minePool.get(mineIndex - 1);
             return QuickMinefieldPipeline.id(shape.ordinal(), item);
@@ -92,6 +105,7 @@ public final class FieldChoice {
             return I18n.get(key, I18n.get(manValueKey()));
         }
         if (isPlaneRoleLeaf(pipelineId)) return I18n.get(key, planeRoleName());
+        if (isAirLeaf(pipelineId)) return I18n.get(key, airModeName());
         return I18n.get(key, mineName());
     }
 
@@ -127,6 +141,27 @@ public final class FieldChoice {
         String widest = "";
         for (PlaneRole role : PlaneRole.values()) {
             String n = planeRoleName(role);
+            if (n.length() > widest.length()) widest = n;
+        }
+        return widest;
+    }
+
+    public static PlaneAttackMode airMode() {
+        return airMode;
+    }
+
+    public static String airModeName() {
+        return airModeName(airMode);
+    }
+
+    private static String airModeName(PlaneAttackMode mode) {
+        return I18n.get("gui.tacz_sewv.wheel.scale.air." + mode.name().toLowerCase(Locale.ROOT));
+    }
+
+    public static String widestAirModeName() {
+        String widest = "";
+        for (PlaneAttackMode mode : PlaneAttackMode.values()) {
+            String n = airModeName(mode);
             if (n.length() > widest.length()) widest = n;
         }
         return widest;

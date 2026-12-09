@@ -42,6 +42,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.VehicleFormation;
 import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 import com.neoalive.tacz_sewv.init.ModSounds;
 import com.neoalive.tacz_sewv.item.HandheldRadioItem;
+import com.neoalive.tacz_sewv.item.PlaneAttackMode;
 import com.neoalive.tacz_sewv.item.PlaneRole;
 import com.neoalive.tacz_sewv.item.RadioSettings;
 import com.neoalive.tacz_sewv.item.SignalRelayItem;
@@ -1003,6 +1004,13 @@ public final class QuickCommandWheelScreen extends Screen {
                     FieldChoice.planeRoleName(), FieldChoice.widestPlaneRoleName(),
                     I18n.get("gui.tacz_sewv.wheel.scale.tag." + pipelineId),
                     role.ordinal() / (float) (PlaneRole.values().length - 1), role != PlaneRole.AUTO);
+        }
+        if (FieldChoice.isAirLeaf(pipelineId)) {
+            PlaneAttackMode mode = FieldChoice.airMode();
+            return new ScaleCardDraw.Card(I18n.get("gui.tacz_sewv.wheel.scale.air"),
+                    FieldChoice.airModeName(), FieldChoice.widestAirModeName(),
+                    I18n.get("gui.tacz_sewv.wheel.scale.tag." + pipelineId),
+                    mode.ordinal() / (float) (PlaneAttackMode.values().length - 1), mode != PlaneAttackMode.AUTO);
         }
         if (FieldChoice.isMinefieldLeaf(pipelineId)) {
             return new ScaleCardDraw.Card(I18n.get("gui.tacz_sewv.wheel.scale.mine"), FieldChoice.mineName(),

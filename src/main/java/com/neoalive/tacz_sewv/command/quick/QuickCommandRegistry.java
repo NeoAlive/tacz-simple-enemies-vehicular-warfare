@@ -78,6 +78,9 @@ public final class QuickCommandRegistry {
     public static final String ID_FORM_LINE = "form_line";
     public static final String ID_FORM_ECHELON_LEFT = "form_echelon_left";
     public static final String ID_FORM_ECHELON_RIGHT = "form_echelon_right";
+    /** Wheel-only Air leaf; the strike picked with scroll turns it into one of the four ids below. */
+    public static final String ID_SUPPORT_AIR = "support_air";
+    public static final String ID_SUPPORT_AIR_AUTO = "support_air_auto";
     public static final String ID_SUPPORT_CARPET_BOMB = "support_carpet_bomb";
     public static final String ID_SUPPORT_AGM = "support_agm";
     public static final String ID_SUPPORT_CANNON = "support_cannon";
@@ -113,9 +116,7 @@ public final class QuickCommandRegistry {
     private static final String AIR_GLYPH = "\u2708";
     /** Radio leaves, grouped by subcategory; the wheel drops them without a radio. */
     public static final List<WedgeEntry> RADIO_LEAVES = List.of(
-            leaf(ID_SUPPORT_CARPET_BOMB, AIR_GLYPH, SUPPORT_AIR_ACCENT),
-            leaf(ID_SUPPORT_AGM, AIR_GLYPH, SUPPORT_AIR_ACCENT),
-            leaf(ID_SUPPORT_CANNON, AIR_GLYPH, SUPPORT_AIR_ACCENT),
+            leaf(ID_SUPPORT_AIR, AIR_GLYPH, SUPPORT_AIR_ACCENT),
             leaf(ID_SUPPORT_ARTILLERY, "\u2739", SUPPORT_ARTILLERY_ACCENT),
             leaf(ID_SUPPORT_MORTAR, "\u2604", SUPPORT_MORTAR_ACCENT));
     /** Signal leaves; the wheel drops them without a bound Signal Relay. */
@@ -288,12 +289,23 @@ public final class QuickCommandRegistry {
     @Nullable
     public static RadioSettings.State supportSettings(String pipelineId, int delaySeconds) {
         return switch (pipelineId) {
+            case ID_SUPPORT_AIR_AUTO -> new RadioSettings.State(RadioFrequency.AIR, 0, PlaneAttackMode.AUTO);
             case ID_SUPPORT_CARPET_BOMB -> new RadioSettings.State(RadioFrequency.AIR, 0, PlaneAttackMode.BOMB);
             case ID_SUPPORT_AGM -> new RadioSettings.State(RadioFrequency.AIR, 0, PlaneAttackMode.GUIDED);
             case ID_SUPPORT_CANNON -> new RadioSettings.State(RadioFrequency.AIR, 0, PlaneAttackMode.CANNON);
             case ID_SUPPORT_ARTILLERY -> new RadioSettings.State(RadioFrequency.ARTILLERY, 0, PlaneAttackMode.AUTO);
             case ID_SUPPORT_MORTAR -> new RadioSettings.State(RadioFrequency.MORTAR, delaySeconds, PlaneAttackMode.AUTO);
             default -> null;
+        };
+    }
+
+    /** The concrete id the Air leaf sends for {@code mode}. */
+    public static String supportAirId(PlaneAttackMode mode) {
+        return switch (mode) {
+            case AUTO -> ID_SUPPORT_AIR_AUTO;
+            case BOMB -> ID_SUPPORT_CARPET_BOMB;
+            case CANNON -> ID_SUPPORT_CANNON;
+            case GUIDED -> ID_SUPPORT_AGM;
         };
     }
 

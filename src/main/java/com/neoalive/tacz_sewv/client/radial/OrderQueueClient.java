@@ -76,6 +76,8 @@ public final class OrderQueueClient {
                  // Names two hulls, no units: nothing to hold for later.
                  QuickCommandRegistry.ID_TOW,
                  // A crosshair shot fired now; replaying it later would aim wherever the view went.
+                 QuickCommandRegistry.ID_SUPPORT_AIR,
+                 QuickCommandRegistry.ID_SUPPORT_AIR_AUTO,
                  QuickCommandRegistry.ID_SUPPORT_CARPET_BOMB,
                  QuickCommandRegistry.ID_SUPPORT_AGM,
                  QuickCommandRegistry.ID_SUPPORT_CANNON,

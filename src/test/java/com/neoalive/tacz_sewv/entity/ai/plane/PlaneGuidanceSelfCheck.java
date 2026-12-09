@@ -825,6 +825,25 @@ public final class PlaneGuidanceSelfCheck {
         var after = PlaneFlights.cluster(List.of(jet.apply(2), jet.apply(6)), joined);
         assert after.get(2).leads() && after.get(6).leaderId() == 2 : "flights: the lowest id takes over";
 
+        // Bands: three flights in reach never share one; a far flight may reuse band 0; a rebuild keeps them.
+        List<PlaneFlights.Member> three = new java.util.ArrayList<>();
+        for (int f = 0; f < 3; f++) {
+            for (int k = 0; k < 2; k++) three.add(new PlaneFlights.Member(10 * f + k + 1, f * 500.0 + k * 10.0, 0.0, 0, 50.0, 4.0));
+        }
+        three.add(new PlaneFlights.Member(91, 5000.0, 0.0, 0, 50.0, 4.0));
+        three.add(new PlaneFlights.Member(92, 5010.0, 0.0, 0, 50.0, 4.0));
+        var banded = PlaneFlights.cluster(three, java.util.Map.of());
+        assert banded.get(1).band() != banded.get(11).band() && banded.get(11).band() != banded.get(21).band()
+                : "flights: neighbouring flights never share a band";
+        assert banded.get(91).band() == 0 : "flights: a far flight reuses band 0";
+        assert PlaneFlights.cluster(three, banded).equals(banded) : "flights: a rebuild keeps every band";
+        var joinedLow = new java.util.ArrayList<>(three);
+        joinedLow.add(new PlaneFlights.Member(0, 250.0, 0.0, 0, 50.0, 4.0));
+        joinedLow.add(new PlaneFlights.Member(-1, 260.0, 0.0, 0, 50.0, 4.0));
+        var after2 = PlaneFlights.cluster(joinedLow, banded);
+        assert after2.get(1).band() == banded.get(1).band() && after2.get(11).band() == banded.get(11).band()
+                : "flights: a new flight never bumps one on station";
+
         // Geometry: a two ship's wingman sits behind and to the right; a vic's are either side.
         double[] e = PlaneFlights.slotPoint(0.0, 100.0, 0.0, 0.0, 1.0, 1, 2, 20.0);
         assert e[2] < 0.0 && e[0] < 0.0 && e[1] > 100.0 : "flights: echelon right is behind, to the right (-x facing +z), stepped up";

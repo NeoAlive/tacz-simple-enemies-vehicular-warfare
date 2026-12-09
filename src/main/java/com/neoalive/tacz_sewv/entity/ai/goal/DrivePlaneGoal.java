@@ -909,9 +909,8 @@ public class DrivePlaneGoal extends Goal {
      * corrections read 5 to 40 from one second to the next; the orbit's own turn is steady.
      */
     private static final double LEAD_ACCEL_SMOOTHING = 0.05, LEAD_ACCEL_MAX = 40.0;
-    /** Height between the bands flight leaders orbit on, and how many bands there are. */
+    /** Height between the bands flight leaders orbit on. */
     private static final double FLIGHT_LAYER = 30.0;
-    private static final int FLIGHT_LAYERS = 3;
     private int flightLeadId = -1;
     private Vec3 flightLeadV;
     private Vec3 flightLeadA = Vec3.ZERO;
@@ -990,8 +989,8 @@ public class DrivePlaneGoal extends Goal {
         if (slot.leads()) {
             sit.speedCap = slot.speedCap();
             sit.orbitMin = slot.orbitMin();
-            // Flights given the same centre fly the same circle: each takes its own height band.
-            if (!Double.isNaN(sit.cruiseY)) sit.cruiseY -= FLIGHT_LAYER * Math.floorMod(this.vehicle.getId(), FLIGHT_LAYERS);
+            // Flights given the same centre fly the same circle: each has its own height band.
+            if (!Double.isNaN(sit.cruiseY)) sit.cruiseY -= FLIGHT_LAYER * slot.band();
             return;
         }
         VehicleEntity lead = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.leader(this.vehicle.level(), slot);

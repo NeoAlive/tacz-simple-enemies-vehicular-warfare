@@ -29,7 +29,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.FormationShape;
 public final class PlaneFlights {
 
     public static final int MAX_SIZE = 4;
-    static final double JOIN = 400.0, LEAVE = 600.0, SPEED_BAND = 1.25;
+    static final double JOIN = 400.0, LEAVE = 600.0, SPEED_BAND = 1.25, BAND_REACH = 800.0;
     /** The leader's share of the slowest member's cruise. */
     public static final double LEADER_SPEED = 1.0;
     /**
@@ -46,7 +46,7 @@ public final class PlaneFlights {
     public record Member(int id, double x, double z, int faction, double cruise, double width) {}
 
     /** Where a member flies: its leader, its index (0 = leader) and the flight's geometry. */
-    public record Slot(int leaderId, int index, int size, double spacing, double speedCap, double orbitMin) {
+    public record Slot(int leaderId, int index, int size, double spacing, double speedCap, double orbitMin, int band) {
         public boolean leads() {
             return this.index == 0;
         }
@@ -207,6 +207,7 @@ public final class PlaneFlights {
             for (Member m : f) taken.put(m.id(), true);
         }
 
+        Map<Integer, Integer> bands = bands(flights, previous);
         Map<Integer, Slot> out = new HashMap<>();
         for (List<Member> f : flights.values()) {
             double width = 0.0, slowest = Double.POSITIVE_INFINITY;
@@ -217,7 +218,7 @@ public final class PlaneFlights {
             double spacing = Math.max(MIN_SPACING, SPACING_PER_WIDTH * width);
             for (int i = 0; i < f.size(); i++) {
                 out.put(f.get(i).id(), new Slot(f.get(0).id(), i, f.size(), spacing, LEADER_SPEED * slowest,
-                        ORBIT_PER_OFFSET * widestOffset(f.size(), spacing)));
+                        ORBIT_PER_OFFSET * widestOffset(f.size(), spacing), bands.get(f.get(0).id())));
             }
         }
         return out;
@@ -229,6 +230,31 @@ public final class PlaneFlights {
         for (int i = 1; i < size; i++) {
             double[] p = slotPoint(0.0, 0.0, 0.0, 0.0, 1.0, i, size, spacing);
             out = Math.max(out, Math.abs(p[0]));
+        }
+        return out;
+    }
+
+    /**
+     * Height band per flight, keyed by leader id: no two flights whose leaders are within
+     * {@link #BAND_REACH} share one. Flights that existed last pass go first and keep their band if it
+     * is still free, so a newcomer never bumps a flight already on station; the rest take the lowest
+     * free band, in leader id order.
+     */
+    private static Map<Integer, Integer> bands(Map<Integer, List<Member>> flights, Map<Integer, Slot> previous) {
+        List<Integer> order = new ArrayList<>(flights.keySet());
+        order.sort(Comparator.comparing((Integer id) -> previous.containsKey(id) && previous.get(id).leads() ? 0 : 1)
+                .thenComparing(id -> id));
+        Map<Integer, Integer> out = new HashMap<>();
+        for (int lead : order) {
+            Member me = flights.get(lead).get(0);
+            java.util.Set<Integer> used = new java.util.HashSet<>();
+            out.forEach((other, band) -> {
+                if (dist(me, flights.get(other).get(0)) <= BAND_REACH) used.add(band);
+            });
+            Slot was = previous.get(lead);
+            int band = was != null && was.leads() && !used.contains(was.band()) ? was.band() : 0;
+            while (used.contains(band)) band++;
+            out.put(lead, band);
         }
         return out;
     }

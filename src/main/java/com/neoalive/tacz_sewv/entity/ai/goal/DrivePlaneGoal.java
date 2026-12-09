@@ -908,6 +908,9 @@ public class DrivePlaneGoal extends Goal {
      * a jump, never a turn, reaches: a flight's orbit pulls under 10.
      */
     private static final double LEAD_ACCEL_SMOOTHING = 0.15, LEAD_ACCEL_MAX = 40.0;
+    /** Height between the bands flight leaders orbit on, and how many bands there are. */
+    private static final double FLIGHT_LAYER = 30.0;
+    private static final int FLIGHT_LAYERS = 3;
     private int flightLeadId = -1;
     private Vec3 flightLeadV;
     private Vec3 flightLeadA = Vec3.ZERO;
@@ -986,6 +989,8 @@ public class DrivePlaneGoal extends Goal {
         if (slot.leads()) {
             sit.speedCap = slot.speedCap();
             sit.orbitMin = slot.orbitMin();
+            // Flights given the same centre fly the same circle: each takes its own height band.
+            if (!Double.isNaN(sit.cruiseY)) sit.cruiseY -= FLIGHT_LAYER * Math.floorMod(this.vehicle.getId(), FLIGHT_LAYERS);
             return;
         }
         VehicleEntity lead = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.leader(this.vehicle.level(), slot);
@@ -3285,7 +3290,8 @@ public class DrivePlaneGoal extends Goal {
         AbstractUnit best = null;
         double bestD = Double.MAX_VALUE;
         for (AbstractUnit other : this.unit.level().getEntitiesOfClass(AbstractUnit.class, box,
-                a -> a != this.unit && a.isAlive() && VehicleTargeting.isSameFaction(this.unit, a))) {
+                a -> a != this.unit && a.isAlive() && VehicleTargeting.isSameFaction(this.unit, a)
+                        && !ridesAircraft(a))) {
             double d = other.distanceToSqr(this.vehicle);
             if (d < bestD) {
                 bestD = d;
@@ -3293,6 +3299,14 @@ public class DrivePlaneGoal extends Goal {
             }
         }
         return best;
+    }
+
+    /**
+     * A unit in an aircraft is no ground ally to orbit: a two-seat plane found its own back-seater,
+     * orbited itself and wandered, and its flight with it.
+     */
+    private static boolean ridesAircraft(AbstractUnit a) {
+        return a.getRootVehicle() instanceof VehicleEntity v && (HullFacts.isPlaneHull(v) || HullFacts.isHelicopterHull(v));
     }
 
     // --- Altitude ------------------------------------------------------------------------------

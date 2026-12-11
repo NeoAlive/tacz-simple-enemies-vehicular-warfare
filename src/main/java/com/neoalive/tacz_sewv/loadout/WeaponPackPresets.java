@@ -107,18 +107,18 @@ public final class WeaponPackPresets {
         return new Builder()
                 .put(TankFaction.RU, cc, "a545", "ak103", "ak12_2014", "ak12m", "ak15m", "ak74", "ak74m", "km_ak74m",
                         "aks74u", "as_val", "vss", "sr_3m", "ots_14_2a", "rpk16", "rpk74m", "qbu_191", "qbz_191",
-                        "type_95_longbow", "shield_ots33")
+                        "type_95_longbow", "shield_ots33", "zenit_ak104", "zenit_ak105")
                 .put(TankFaction.RU, cr, "ak12", "qbz191_renewed")
                 .put(TankFaction.US, cc, "m4_cqbr", "m4_sopmod2_fsp", "camg_m4_sopmod2", "m4_urgi", "m4_urgi_10",
                         "hk416", "hk416c", "hk416a8", "hk417", "hk_g28", "hk_g28_patrol", "g95a1", "mk17", "sig277",
                         "m249_saw", "m27_iar", "mg36", "m110", "m110a3", "m39_emr", "mk13_mod5", "sr25", "m38_spr",
                         "mp5_sd", "mp5k", "mp5k_pdw", "apc_9k_pro_g", "x95r", "x95_smg", "f90", "f90_mbr", "uzi45",
-                        "lmt_m203")
+                        "lmt_m203", "scar_sc", "hk416_sopmod", "hk433")
                 .put(TankFaction.US, cr, "hk416_a5", "mk18_mod1", "ngsw_r_renewed", "spr_15", "scar_mk20", "m24_renewed",
                         "msr", "mrad", "m82a2", "mp7", "m92fs", "minigun")
                 .put(TankFaction.PMC, cc, "akmn", "aks74u", "rpk_203", "type56b_akmsu", "m16a3", "m305a",
                         "type_97_gen2", "car_15", "m14_hbar", "hk21", "m231", "ro635", "aug_a3", "aug_a3_dmr",
-                        "aug_hbar", "aug_para", "uzi45")
+                        "aug_hbar", "aug_para", "uzi45", "cslr_42a", "cslr_43a", "cslr_44")
                 .put(TankFaction.PMC, cr, "m60", "b93r", "glock_18", "mp9", "mac10", "tec_9", "mgl_40mm")
                 .freeze();
     }
@@ -140,7 +140,7 @@ public final class WeaponPackPresets {
         return new Builder()
                 .put(TankFaction.RU, ns, "pm", "apb", "9258", "qcw05")
                 .put(TankFaction.US, ns, "m45a1", "mk23", "fn57", "p226", "p30l", "p99", "mp510", "ump40")
-                .put(TankFaction.PMC, ns, "pm", "hipower", "g18d")
+                .put(TankFaction.PMC, ns, "pm", "hipower", "g18d", "cslr44", "cslp12b")
                 .freeze();
     }
 
@@ -148,7 +148,7 @@ public final class WeaponPackPresets {
         String ns = "rainforest";
         return new Builder()
                 .put(TankFaction.RU, ns, "56")
-                .put(TankFaction.US, ns, "at4", "m72")
+                .put(TankFaction.US, ns, "at4", "m72", "l86a2")
                 .put(TankFaction.PMC, ns, "fal", "famas", "frf2", "l85a1", "m60", "pm12s", "pm63", "rpd", "vz64",
                         "vz68", "m72")
                 .freeze();
@@ -161,8 +161,8 @@ public final class WeaponPackPresets {
                         "qbz192", "qbz951", "qbz951b", "qbu191", "qbu88", "qcq171", "qjb951", "qjb_201", "qjz171",
                         "type81_lmg", "qsz92g", "qlu11", "qlz87", "pf98a")
                 .put(TankFaction.US, ns, "xm7", "mg338", "mk3", "l119a2", "l115a3", "axmc", "axsr", "aw50", "gm6",
-                        "ump45", "usp45", "usp45_black", "m203", "m32a1")
-                .put(TankFaction.PMC, ns, "aks74u", "tt33", "np762", "famas", "spas12", "tec9", "m79", "aiyasinrpg")
+                        "ump45", "usp45", "usp45_black", "m203", "m32a1", "rm277")
+                .put(TankFaction.PMC, ns, "aks74u", "tt33", "np762", "famas", "spas12", "tec9", "m79", "aiyasinrpg", "cslr4", "qba221")
                 .freeze();
     }
 }

@@ -243,7 +243,7 @@ public final class MiscPackPresets {
     private static Tables fracturePoint() {
         // PackEngine registers Fracture Point gear under its own namespace. Only plate carriers, helmets,
         // leggings and boots: uniforms, backpacks and shoulder pads also take the chest slot.
-        // Killa/Tagilla (named characters) and Beta 7 are left out.
+        // Killa/Tagilla (named characters) and Beta 7 are left out. IZ and Shturmovik V2 carry a Russian flag.
         String ns = "packengine";
         String fp = "fracturepoint_";
         return new Builder()
@@ -251,7 +251,16 @@ public final class MiscPackPresets {
                         "ratnik_helmet", "ratnik_chestplate", "ratnik_chestplate_variant", "ratnik_leggings",
                         "ratnik_boots", "ratnik_crew_helmet", "rys_t_olive_helmet", "rys_t_camo_helmet", "ru_helmet",
                         "shturmovik_ru_chestplate", "mashinegunner_ru_chestplate", "squad_lider_ru_chestplate",
-                        "razvetchik_chestplate",
+                        "razvetchik_chestplate", "shturmovikv2_chestplate", "iz_helmet_desert", "iz_helmet_forest",
+                        "iz_helmet_ops", "iz_helmet_snow", "iz_helmet_urban", "iz_chestplate_desert",
+                        "iz_chestplate_forest", "iz_chestplate_ops", "iz_chestplate_snow", "iz_chestplate_urban",
+                        "iz_leggings_desert", "iz_leggings_forest", "iz_leggings_ops", "iz_leggings_snow",
+                        "iz_leggings_urban", "iz_boots_desert", "iz_boots_forest", "iz_boots_ops", "iz_boots_snow",
+                        "iz_boots_urban", "iz_machine_gunner_helmet_desert", "iz_machine_gunner_helmet_forest",
+                        "iz_machine_gunner_helmet_ops", "iz_machine_gunner_helmet_snow",
+                        "iz_machine_gunner_helmet_urban", "iz_machine_gunner_chestplate_desert",
+                        "iz_machine_gunner_chestplate_forest", "iz_machine_gunner_chestplate_ops",
+                        "iz_machine_gunner_chestplate_snow", "iz_machine_gunner_chestplate_urban",
                         "fsb_soldier_helmet", "fsb_soldier_chestplate", "fsb_machine_gunner_helmet",
                         "fsb_machine_gunner_chestplate", "fsb_squad_leader_helmet", "fsb_squad_leader_chestplate",
                         "fsb_leggings", "fsb_boots",
@@ -267,22 +276,10 @@ public final class MiscPackPresets {
                         "nato_sqad_leader_helmet", "nato_sqad_leader_helmet_woodland",
                         "nato_sqad_leader_chestplate", "nato_sqad_leader_chestplate_woodland"))
                 .armor(TankFaction.PMC, ns, prefixed(fp,
-                        "iz_helmet_desert", "iz_helmet_forest", "iz_helmet_ops", "iz_helmet_snow", "iz_helmet_urban",
-                        "iz_chestplate_desert", "iz_chestplate_forest", "iz_chestplate_ops", "iz_chestplate_snow",
-                        "iz_chestplate_urban",
-                        "iz_leggings_desert", "iz_leggings_forest", "iz_leggings_ops", "iz_leggings_snow",
-                        "iz_leggings_urban",
-                        "iz_boots_desert", "iz_boots_forest", "iz_boots_ops", "iz_boots_snow", "iz_boots_urban",
-                        "iz_machine_gunner_helmet_desert", "iz_machine_gunner_helmet_forest",
-                        "iz_machine_gunner_helmet_ops", "iz_machine_gunner_helmet_snow",
-                        "iz_machine_gunner_helmet_urban",
-                        "iz_machine_gunner_chestplate_desert", "iz_machine_gunner_chestplate_forest",
-                        "iz_machine_gunner_chestplate_ops", "iz_machine_gunner_chestplate_snow",
-                        "iz_machine_gunner_chestplate_urban",
                         "insurgency_commander_helmet", "insurgency_commander_chestplate",
                         "insurgency_commander_leggings", "insurgency_commander_boots",
                         "insurgency_shturmovik_helmet", "insurgency_shturmovik_chestplate",
-                        "shturmovikv2_chestplate", "soviet_soldier_helmet", "soviet_soldier_chestplate", "soviet_officer_helmet",
+                        "soviet_soldier_helmet", "soviet_soldier_chestplate", "soviet_officer_helmet",
                         "soviet_officer_chestplate", "soviet_leggings", "soviet_boots",
                         "nato_ukr_helmet", "nato_ukr_helmet_woodland", "nato_ukr_chestplate",
                         "nato_ukr_chestplate_woodland", "rys_t_black_helmet"))

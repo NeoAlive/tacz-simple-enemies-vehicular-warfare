@@ -82,8 +82,6 @@ public final class MiscPackPresets {
         out.put(Pack.MARBLEDS_ARSENAL, marbled());
         out.put(Pack.BRIMM, brimm());
         out.put(Pack.FRACTURE_POINT, fracturePoint());
-        out.put(Pack.LES_RAISINS, lesRaisins());
-        out.put(Pack.RECON_OMEGA, reconOmega());
         return Collections.unmodifiableMap(out);
     }
 
@@ -253,6 +251,7 @@ public final class MiscPackPresets {
                         "ratnik_helmet", "ratnik_chestplate", "ratnik_chestplate_variant", "ratnik_leggings",
                         "ratnik_boots", "ratnik_crew_helmet", "rys_t_olive_helmet", "rys_t_camo_helmet", "ru_helmet",
                         "shturmovik_ru_chestplate", "mashinegunner_ru_chestplate", "squad_lider_ru_chestplate",
+                        "razvetchik_chestplate",
                         "fsb_soldier_helmet", "fsb_soldier_chestplate", "fsb_machine_gunner_helmet",
                         "fsb_machine_gunner_chestplate", "fsb_squad_leader_helmet", "fsb_squad_leader_chestplate",
                         "fsb_leggings", "fsb_boots",
@@ -283,39 +282,14 @@ public final class MiscPackPresets {
                         "insurgency_commander_helmet", "insurgency_commander_chestplate",
                         "insurgency_commander_leggings", "insurgency_commander_boots",
                         "insurgency_shturmovik_helmet", "insurgency_shturmovik_chestplate",
-                        "soviet_soldier_helmet", "soviet_soldier_chestplate", "soviet_officer_helmet",
+                        "shturmovikv2_chestplate", "soviet_soldier_helmet", "soviet_soldier_chestplate", "soviet_officer_helmet",
                         "soviet_officer_chestplate", "soviet_leggings", "soviet_boots",
                         "nato_ukr_helmet", "nato_ukr_helmet_woodland", "nato_ukr_chestplate",
                         "nato_ukr_chestplate_woodland", "rys_t_black_helmet"))
                 .freeze();
     }
 
-    private static Tables lesRaisins() {
-        String ns = "lrarmor";
-        // No faction cues in the pack (all khaki), so the military sets are split arbitrarily.
-        // Agency and chemical kits are left out.
-        return new Builder()
-                .armor(TankFaction.RU, ns,
-                        "defender_helmet", "defender_chestplate", "defender_leggings", "defender_boots")
-                .armor(TankFaction.US, ns,
-                        "attacker_helmet", "attacker_chestplate", "attacker_leggings", "attacker_boots")
-                .armor(TankFaction.PMC, ns,
-                        "scout_helmet", "scout_chestplate", "scout_leggings", "scout_boots")
-                .freeze();
-    }
 
-    private static Tables reconOmega() {
-        String ns = "omegarecon";
-        return new Builder()
-                .armor(TankFaction.RU, ns,
-                        "arctic_helmet_helmet", "arctic_vest_chestplate", "arctic_pants_leggings", "arctic_boots_boots")
-                .armor(TankFaction.US, ns,
-                        "kevlar_helmet_helmet", "kevlar_vest_chestplate", "kevlar_chinguard_leggings", "combat_boots_boots")
-                .armor(TankFaction.PMC, ns,
-                        "blackout_helmet_helmet", "blackout_vest_chestplate", "blackout_pants_leggings", "blackout_boots_boots",
-                        "viper_helmet_helmet", "viper_vest_chestplate", "viper_pants_leggings", "viper_boots_boots")
-                .freeze();
-    }
 
 
     private static Tables ultima() {

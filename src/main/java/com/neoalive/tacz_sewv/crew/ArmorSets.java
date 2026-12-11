@@ -18,8 +18,6 @@ public final class ArmorSets {
     private static final String MA = "marbledsarsenal:";
     private static final String BR = "brimm:";
     private static final String FP = "packengine:fracturepoint_";
-    private static final String LR = "lrarmor:";
-    private static final String RO = "omegarecon:";
 
     /**
      * Matching groups. One piece per slot per set; overlapping ids across sets are allowed
@@ -60,15 +58,6 @@ public final class ArmorSets {
             List.of(FP + "iz_helmet_urban", FP + "iz_chestplate_urban", FP + "iz_leggings_urban", FP + "iz_boots_urban"),
             List.of(FP + "nato_helmet", FP + "nato_shturmovik_chestplate"),
             List.of(FP + "nato_helmet_woodland", FP + "nato_shturmovik_chestplate_woodland"),
-            // LesRaisinsArmor
-            List.of(LR + "defender_helmet", LR + "defender_chestplate", LR + "defender_leggings", LR + "defender_boots"),
-            List.of(LR + "attacker_helmet", LR + "attacker_chestplate", LR + "attacker_leggings", LR + "attacker_boots"),
-            List.of(LR + "scout_helmet", LR + "scout_chestplate", LR + "scout_leggings", LR + "scout_boots"),
-            // Recon Omega
-            List.of(RO + "arctic_helmet_helmet", RO + "arctic_vest_chestplate", RO + "arctic_pants_leggings", RO + "arctic_boots_boots"),
-            List.of(RO + "kevlar_helmet_helmet", RO + "kevlar_vest_chestplate", RO + "kevlar_chinguard_leggings", RO + "combat_boots_boots"),
-            List.of(RO + "blackout_helmet_helmet", RO + "blackout_vest_chestplate", RO + "blackout_pants_leggings", RO + "blackout_boots_boots"),
-            List.of(RO + "viper_helmet_helmet", RO + "viper_vest_chestplate", RO + "viper_pants_leggings", RO + "viper_boots_boots"),
             // Yul's Armor
             List.of("yulsarmormod:wanderershelmet_helmet", "yulsarmormod:wandererschestplate_chestplate")
     );

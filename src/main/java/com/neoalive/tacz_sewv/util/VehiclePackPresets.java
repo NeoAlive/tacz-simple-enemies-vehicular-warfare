@@ -29,9 +29,7 @@ public final class VehiclePackPresets {
         LIMITLESS_VEHICLES("ywzj_vehicle", "gui.tacz_sewv.pool.preset.pack.limitless"),
         MARBLEDS_ARSENAL("marbledsarsenal", "gui.tacz_sewv.pool.preset.pack.marbledsarsenal"),
         BRIMM("brimm", "gui.tacz_sewv.pool.preset.pack.brimm"),
-        FRACTURE_POINT("fracturepoint", "gui.tacz_sewv.pool.preset.pack.fracturepoint"),
-        LES_RAISINS("lrarmor", "gui.tacz_sewv.pool.preset.pack.lrarmor"),
-        RECON_OMEGA("omegarecon", "gui.tacz_sewv.pool.preset.pack.omegarecon");
+        FRACTURE_POINT("fracturepoint", "gui.tacz_sewv.pool.preset.pack.fracturepoint");
 
         public final String modId;
         public final String langKey;
@@ -86,8 +84,7 @@ public final class VehiclePackPresets {
         out.put(Pack.ULTIMA_RATIO, ultima());
         out.put(Pack.NEO_ARMS, neoarms());
         out.put(Pack.LIMITLESS_VEHICLES, limitless());
-        for (Pack armourOnly : new Pack[] {Pack.MARBLEDS_ARSENAL, Pack.BRIMM, Pack.FRACTURE_POINT,
-                Pack.LES_RAISINS, Pack.RECON_OMEGA}) {
+        for (Pack armourOnly : new Pack[] {Pack.MARBLEDS_ARSENAL, Pack.BRIMM, Pack.FRACTURE_POINT}) {
             out.put(armourOnly, new Builder().freeze());
         }
         return Collections.unmodifiableMap(out);

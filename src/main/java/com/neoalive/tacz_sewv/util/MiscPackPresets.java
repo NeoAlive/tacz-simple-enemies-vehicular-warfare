@@ -84,7 +84,6 @@ public final class MiscPackPresets {
         out.put(Pack.FRACTURE_POINT, fracturePoint());
         out.put(Pack.LES_RAISINS, lesRaisins());
         out.put(Pack.RECON_OMEGA, reconOmega());
-        out.put(Pack.YULS_ARMOR, yuls());
         return Collections.unmodifiableMap(out);
     }
 
@@ -130,6 +129,12 @@ public final class MiscPackPresets {
         }
     }
 
+    private static String[] prefixed(String prefix, String... paths) {
+        String[] out = new String[paths.length];
+        for (int i = 0; i < paths.length; i++) out[i] = prefix + paths[i];
+        return out;
+    }
+
     private static Tables empty() {
         return new Builder().freeze();
     }
@@ -170,21 +175,22 @@ public final class MiscPackPresets {
         String ns = "dragonrise_reforge";
         return new Builder()
                 .cue(CueKind.IFV,
-                        "bmp3", "bmd4m", "cv90", "zbd", "zbl", "zsl", "m2", "m3a3", "aav7", "aavc7")
-                .cue(CueKind.ANTI_AIR, "tunguska", "zsu234", "flarakpz1", "wlhgzu23")
+                        "bmp3", "bmd4m", "cv90", "zbd", "zbl", "zsl", "m2", "m3a3", "aav7", "aavc7", "m1126", "m1296")
+                .cue(CueKind.ANTI_AIR, "tunguska", "zsu234", "flarakpz1", "wlhgzu23", "l1a2", "625e")
                 .cue(CueKind.MISSILE_SYSTEM, "9m133", "hj8")
                 .cue(CueKind.ARTILLERY, "2s25m", "2s38", "m270")
                 .cue(CueKind.CARRIER, "m113", "ural4320")
-                // Sets (ArmorSets): msv / gorka3 / type21 lock together when ≥2 pieces are in the
-                // list; loose helmets fill HEAD when a set has none. KR06 is fictional — omitted.
+                // Type 07 and Type 21 are PLA kit, so RU. Sets lock via ArmorSets. KR06 is fictional and
+                // the Aljin helmet is left out.
                 .armor(TankFaction.RU, ns,
                         "msv_chest", "msv_pants", "gorka3", "gorka3_leggings",
-                        "cn21", "cnchest", "pants21", "aljin_helmet")
-                .armor(TankFaction.US, ns,
-                        "fast_helmet", "desert07_helmet", "desert07_chest", "desert07_pants",
-                        "ocean07_helmet", "ocean07_chest", "ocean07_pants", "un_helmet")
-                .armor(TankFaction.PMC, ns,
-                        "fast_helmet", "t21_helmet", "sniper21_helmet", "med21_chest", "pants21", "gorka3")
+                        "cn21", "cnchest", "pants21", "t21_helmet", "sniper21_helmet", "med21_chest", "cnfast",
+                        "desert07_helmet", "desert07_chest", "desert07_pants",
+                        "ocean07_helmet", "ocean07_chest", "ocean07_pants",
+                        "jungle07_helmet", "jungle07_chest", "jungle07_pants",
+                        "jungle07_medic_helmet", "jungle07_medic_chest", "jungle07_medic_pants")
+                .armor(TankFaction.US, ns, "fast_helmet")
+                .armor(TankFaction.PMC, ns, "fast_helmet", "gorka3", "kevlar")
                 .freeze();
     }
 
@@ -208,40 +214,79 @@ public final class MiscPackPresets {
 
     private static Tables brimm() {
         String ns = "brimm";
-        // _h head, _p kneepads, _b boots, bare id the vest. Police, civilian, hazard and named
-        // character kits are left out.
+        // _h head, _p kneepads, _b boots, bare id the vest. Ukrainian kit goes to PMC. Police, SWAT/SOBR,
+        // civilian, hazard, press and named character kits are left out.
         return new Builder()
                 .armor(TankFaction.RU, ns,
                         "ratnik", "six_b_four_seven_dark_h", "ratnik_basic_p", "ratnik_b",
                         "ratnik_mobilized", "ratnik_mobilized_h", "ratnik_mobilized_p", "ratnik_mobilized_b",
-                        "ratnik_veteran", "ratnik_veteran_h", "ratnik_veteran_p", "ratnik_veteran_b")
+                        "ratnik_veteran", "ratnik_veteran_h", "ratnik_veteran_p", "ratnik_veteran_b",
+                        "ratnik_advance", "six_b_four_seven_h",
+                        "defender", "defender_iii", "zch_h", "zabralo_h", "defender_p", "defender_mobilized_p",
+                        "defender_b", "defender_mobilized_b", "tshfour_h", "tshfour_green_h")
                 .armor(TankFaction.US, ns,
                         "us", "us_h", "us_p", "us_b",
                         "us_mobilized", "us_mobilized_h", "us_mobilized_p", "us_mobilized_b",
-                        "us_veteran", "us_veteran_h", "us_veteran_p", "us_veteran_b")
+                        "us_veteran", "us_veteran_h", "us_veteran_p", "us_veteran_b",
+                        "osprey", "osprey_h", "osprey_p", "osprey_b",
+                        "infantry_h", "nato", "nato_h", "nato_ii", "marine")
                 .armor(TankFaction.PMC, ns,
                         "pmc", "pmc_h", "generic_dark_tan_p", "generic_dark_tan_b",
-                        "cqb_kit", "cqb_kit_h", "cqb_kit_p", "cqb_kit_b")
+                        "cqb_kit", "cqb_kit_h", "cqb_kit_p", "cqb_kit_b",
+                        "ukrainian", "ukrainian_h", "ukrainian_p", "ukrainian_b",
+                        "ukrainian_mobilized", "ukrainian_mobilized_h", "ukrainian_mobilized_p", "ukrainian_mobilized_b",
+                        "ukrainian_veteran", "ukrainian_veteran_h", "ukrainian_veteran_p", "ukrainian_veteran_b",
+                        "vietnamese_basic", "vietnamese_basic_h",
+                        "assault", "assault_h", "guard", "base", "base_h", "base_p", "base_b",
+                        "airframe_h", "gpnvg_h", "horse")
                 .freeze();
     }
 
     private static Tables fracturePoint() {
-        // PackEngine registers Fracture Point gear under its own namespace.
+        // PackEngine registers Fracture Point gear under its own namespace. Only plate carriers, helmets,
+        // leggings and boots: uniforms, backpacks and shoulder pads also take the chest slot.
+        // Killa/Tagilla (named characters) and Beta 7 are left out.
         String ns = "packengine";
+        String fp = "fracturepoint_";
         return new Builder()
-                .armor(TankFaction.RU, ns,
-                        "fracturepoint_ratnik_helmet", "fracturepoint_ratnik_chestplate",
-                        "fracturepoint_ratnik_leggings", "fracturepoint_ratnik_boots",
-                        "fracturepoint_ratnik_chestplate_variant", "fracturepoint_rys_t_olive_helmet",
-                        "fracturepoint_shturmovik_ru_chestplate", "fracturepoint_mashinegunner_ru_chestplate")
-                .armor(TankFaction.US, ns,
-                        "fracturepoint_nato_helmet", "fracturepoint_nato_helmet_woodland",
-                        "fracturepoint_nato_shturmovik_chestplate", "fracturepoint_nato_shturmovik_chestplate_woodland",
-                        "fracturepoint_nato_mg_chestplate", "fracturepoint_nato_mg_chestplate_woodland")
-                .armor(TankFaction.PMC, ns,
-                        "fracturepoint_iz_helmet_ops", "fracturepoint_iz_chestplate_ops",
-                        "fracturepoint_iz_leggings_ops", "fracturepoint_iz_boots_ops",
-                        "fracturepoint_rys_t_black_helmet")
+                .armor(TankFaction.RU, ns, prefixed(fp,
+                        "ratnik_helmet", "ratnik_chestplate", "ratnik_chestplate_variant", "ratnik_leggings",
+                        "ratnik_boots", "ratnik_crew_helmet", "rys_t_olive_helmet", "rys_t_camo_helmet", "ru_helmet",
+                        "shturmovik_ru_chestplate", "mashinegunner_ru_chestplate", "squad_lider_ru_chestplate",
+                        "fsb_soldier_helmet", "fsb_soldier_chestplate", "fsb_machine_gunner_helmet",
+                        "fsb_machine_gunner_chestplate", "fsb_squad_leader_helmet", "fsb_squad_leader_chestplate",
+                        "fsb_leggings", "fsb_boots",
+                        "sso_soldier_helmet", "sso_soldier_chestplate", "sso_soldier_leggings",
+                        "sso_machine_gunner_helmet", "sso_machine_gunner_chestplate", "sso_machine_gunner_leggings",
+                        "sso_squad_leader_helmet", "sso_squad_leader_chestplate", "sso_squad_leader_leggings",
+                        "sso_boots"))
+                .armor(TankFaction.US, ns, prefixed(fp,
+                        "nato_helmet", "nato_helmet_woodland",
+                        "nato_shturmovik_chestplate", "nato_shturmovik_chestplate_woodland",
+                        "nato_shturmovik2_chestplate", "nato_shturmovik2_chestplate_woodland",
+                        "nato_mg_chestplate", "nato_mg_chestplate_woodland",
+                        "nato_sqad_leader_helmet", "nato_sqad_leader_helmet_woodland",
+                        "nato_sqad_leader_chestplate", "nato_sqad_leader_chestplate_woodland"))
+                .armor(TankFaction.PMC, ns, prefixed(fp,
+                        "iz_helmet_desert", "iz_helmet_forest", "iz_helmet_ops", "iz_helmet_snow", "iz_helmet_urban",
+                        "iz_chestplate_desert", "iz_chestplate_forest", "iz_chestplate_ops", "iz_chestplate_snow",
+                        "iz_chestplate_urban",
+                        "iz_leggings_desert", "iz_leggings_forest", "iz_leggings_ops", "iz_leggings_snow",
+                        "iz_leggings_urban",
+                        "iz_boots_desert", "iz_boots_forest", "iz_boots_ops", "iz_boots_snow", "iz_boots_urban",
+                        "iz_machine_gunner_helmet_desert", "iz_machine_gunner_helmet_forest",
+                        "iz_machine_gunner_helmet_ops", "iz_machine_gunner_helmet_snow",
+                        "iz_machine_gunner_helmet_urban",
+                        "iz_machine_gunner_chestplate_desert", "iz_machine_gunner_chestplate_forest",
+                        "iz_machine_gunner_chestplate_ops", "iz_machine_gunner_chestplate_snow",
+                        "iz_machine_gunner_chestplate_urban",
+                        "insurgency_commander_helmet", "insurgency_commander_chestplate",
+                        "insurgency_commander_leggings", "insurgency_commander_boots",
+                        "insurgency_shturmovik_helmet", "insurgency_shturmovik_chestplate",
+                        "soviet_soldier_helmet", "soviet_soldier_chestplate", "soviet_officer_helmet",
+                        "soviet_officer_chestplate", "soviet_leggings", "soviet_boots",
+                        "nato_ukr_helmet", "nato_ukr_helmet_woodland", "nato_ukr_chestplate",
+                        "nato_ukr_chestplate_woodland", "rys_t_black_helmet"))
                 .freeze();
     }
 
@@ -272,11 +317,6 @@ public final class MiscPackPresets {
                 .freeze();
     }
 
-    private static Tables yuls() {
-        return new Builder()
-                .armor(TankFaction.PMC, "yulsarmormod", "wanderershelmet_helmet", "wandererschestplate_chestplate")
-                .freeze();
-    }
 
     private static Tables ultima() {
         return new Builder()

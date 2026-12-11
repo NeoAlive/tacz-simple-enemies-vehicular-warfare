@@ -26,9 +26,11 @@ public final class ArmorSets {
      * (e.g. {@code pants21} in both Type-21 variants).
      */
     public static final List<List<String>> ALL = List.of(
-            // DragonRise — Type 07 desert / ocean
+            // DragonRise, Type 07 desert / ocean / jungle
             List.of(DR + "desert07_helmet", DR + "desert07_chest", DR + "desert07_pants"),
             List.of(DR + "ocean07_helmet", DR + "ocean07_chest", DR + "ocean07_pants"),
+            List.of(DR + "jungle07_helmet", DR + "jungle07_chest", DR + "jungle07_pants"),
+            List.of(DR + "jungle07_medic_helmet", DR + "jungle07_medic_chest", DR + "jungle07_medic_pants"),
             // DragonRise — RU field kits
             List.of(DR + "msv_chest", DR + "msv_pants"),
             List.of(DR + "gorka3", DR + "gorka3_leggings"),
@@ -52,6 +54,10 @@ public final class ArmorSets {
             // Fracture Point
             List.of(FP + "ratnik_helmet", FP + "ratnik_chestplate", FP + "ratnik_leggings", FP + "ratnik_boots"),
             List.of(FP + "iz_helmet_ops", FP + "iz_chestplate_ops", FP + "iz_leggings_ops", FP + "iz_boots_ops"),
+            List.of(FP + "iz_helmet_desert", FP + "iz_chestplate_desert", FP + "iz_leggings_desert", FP + "iz_boots_desert"),
+            List.of(FP + "iz_helmet_forest", FP + "iz_chestplate_forest", FP + "iz_leggings_forest", FP + "iz_boots_forest"),
+            List.of(FP + "iz_helmet_snow", FP + "iz_chestplate_snow", FP + "iz_leggings_snow", FP + "iz_boots_snow"),
+            List.of(FP + "iz_helmet_urban", FP + "iz_chestplate_urban", FP + "iz_leggings_urban", FP + "iz_boots_urban"),
             List.of(FP + "nato_helmet", FP + "nato_shturmovik_chestplate"),
             List.of(FP + "nato_helmet_woodland", FP + "nato_shturmovik_chestplate_woodland"),
             // LesRaisinsArmor

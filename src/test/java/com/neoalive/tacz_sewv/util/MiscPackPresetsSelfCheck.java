@@ -94,7 +94,7 @@ public final class MiscPackPresetsSelfCheck {
         check(MiscPackPresets.armorCount(Pack.DRAGONRISE) > 0, "dr armor");
         check(MiscPackPresets.armorCount(Pack.MARBLEDS_ARSENAL) == 14, "marbled armor");
         check(VehiclePackPresets.allIds(Pack.MARBLEDS_ARSENAL).isEmpty(), "marbled no vehicles");
-        for (Pack p : new Pack[] {Pack.BRIMM, Pack.FRACTURE_POINT, Pack.LES_RAISINS, Pack.RECON_OMEGA, Pack.YULS_ARMOR}) {
+        for (Pack p : new Pack[] {Pack.BRIMM, Pack.FRACTURE_POINT, Pack.LES_RAISINS, Pack.RECON_OMEGA}) {
             check(MiscPackPresets.armorCount(p) > 0, p + " armor");
             check(VehiclePackPresets.allIds(p).isEmpty(), p + " no vehicles");
         }

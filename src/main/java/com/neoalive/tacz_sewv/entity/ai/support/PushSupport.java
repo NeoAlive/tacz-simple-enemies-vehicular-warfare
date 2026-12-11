@@ -79,6 +79,7 @@ public final class PushSupport {
             }
             clear(unit);
         }
+        if (UnitHolster.isThrowingGrenade(unit)) return;
 
         AABB box = unit.getBoundingBox().inflate(2.0);
         List<Player> hits = unit.level().getEntitiesOfClass(Player.class, box, player ->

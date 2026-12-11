@@ -92,6 +92,7 @@ public class ClientModEvents {
         event.registerReloadListener(new DownedUnitPose.Loader());
         event.registerReloadListener(new PushPose.Loader());
         event.registerReloadListener(new UnitStancePose.Loader());
+        event.registerReloadListener(new GrenadeTossPose.Loader());
         // SBM bakes of this mod's bedrock models (FOB, FPAS, runway).
         event.registerReloadListener((ResourceManagerReloadListener) resources -> FobBlockClient.rebake(resources));
         event.registerReloadListener((ResourceManagerReloadListener) resources -> {
@@ -163,6 +164,7 @@ public class ClientModEvents {
                 renderer.addLayer(new GeckoArmorLayer<>(renderer));
             }
             renderer.addLayer(new SmallArmsLayer<>(renderer));
+            renderer.addLayer(new GrenadeHandLayer<>(renderer));
             renderer.addLayer(new HolsterLayer<>(renderer));
             renderer.addLayer(new CuriosHeadLayer<>(renderer));
         }

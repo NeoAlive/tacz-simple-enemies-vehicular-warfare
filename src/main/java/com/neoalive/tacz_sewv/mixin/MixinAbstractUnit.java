@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.mixin;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -135,7 +136,8 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         if (UnitHolster.MANNING_MORTAR == null) {
             throw new ExceptionInInitializerError("UnitHolster.MANNING_MORTAR");
         }
-        if (UnitHolster.THROWING_GRENADE == null) {
+        if (UnitHolster.THROWING_GRENADE == null || UnitHolster.GRENADE_ITEM == null
+                || UnitHolster.GRENADE_STARTED == null) {
             throw new ExceptionInInitializerError("UnitHolster.THROWING_GRENADE");
         }
         if (PushSupport.CLIP == null || PushSupport.STARTED == null) {
@@ -164,6 +166,8 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         Entity self = (Entity) (Object) this;
         self.getEntityData().define(UnitHolster.MANNING_MORTAR, false);
         self.getEntityData().define(UnitHolster.THROWING_GRENADE, false);
+        self.getEntityData().define(UnitHolster.GRENADE_ITEM, ItemStack.EMPTY);
+        self.getEntityData().define(UnitHolster.GRENADE_STARTED, 0);
         self.getEntityData().define(PushSupport.CLIP, PushSupport.NONE);
         self.getEntityData().define(PushSupport.STARTED, 0);
         self.getEntityData().define(UnitStance.STATE, UnitStance.STANDING);

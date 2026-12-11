@@ -40,9 +40,22 @@ public final class UnitHolster {
     public static final EntityDataAccessor<Boolean> MANNING_MORTAR =
             SynchedEntityData.defineId(AbstractUnit.class, EntityDataSerializers.BOOLEAN);
 
-    /** Synched: main hand is a grenade mid-throw; rifle is stashed for body-holster draw. */
+    /** Synched: a grenade toss is under way. The rifle stays in hand; rifle fire is held off. */
     public static final EntityDataAccessor<Boolean> THROWING_GRENADE =
             SynchedEntityData.defineId(AbstractUnit.class, EntityDataSerializers.BOOLEAN);
+
+    /** Synched: the grenade drawn in the left hand during the toss clip. Display only. */
+    public static final EntityDataAccessor<ItemStack> GRENADE_ITEM =
+            SynchedEntityData.defineId(AbstractUnit.class, EntityDataSerializers.ITEM_STACK);
+
+    /** Synched: game time the toss clip started, 0 when none is playing. */
+    public static final EntityDataAccessor<Integer> GRENADE_STARTED =
+            SynchedEntityData.defineId(AbstractUnit.class, EntityDataSerializers.INT);
+
+    /** Toss clip length and its two events, in ticks (grenade.animation.json). */
+    public static final int TOSS_TICKS = 30;
+    public static final int TOSS_GRAB_TICK = 8;
+    public static final int TOSS_RELEASE_TICK = 22;
 
     private static final String TAG_THROW_DEADLINE = "sewv:grenade_throw_deadline";
     private static final int THROW_STALE_TICKS = 80;
@@ -62,8 +75,8 @@ public final class UnitHolster {
      * prone is not holding anything up either). Commander / Climb seats keep the rifle visible.
      * Approach / path failure / overrun / dead tube clear the mortar flag so the rifle shows again.
      *
-     * <p>Grenade throws are <b>not</b> covered here — {@link SmallArmsLayer} draws the grenade
-     * while {@link #holsteredGun} draws the stashed rifle on the body.
+     * <p>Grenade tosses are not covered here: the rifle stays in hand and
+     * {@code GrenadeHandLayer} draws the grenade on the left arm.
      */
     public static boolean hideHeldItems(LivingEntity entity) {
         if (entity instanceof Mob mob && VehicleWeapons.controlsVehicleWeapon(mob)) return true;
@@ -88,41 +101,44 @@ public final class UnitHolster {
         unit.getEntityData().set(MANNING_MORTAR, manning);
     }
 
-    // --- Grenade throw holster ---------------------------------------------------------------
+    // --- Grenade toss -----------------------------------------------------------------------
 
     /**
-     * Stash both hands to NBT, put the prior main-hand weapon in OFF (client-synced for body
-     * holster), and put {@code grenade} in MAIN.
+     * Starts the toss clip. Hands are not touched: the rifle stays in MAIN and the grenade is
+     * only drawn on the left arm from {@link #GRENADE_ITEM}.
      */
-    public static void beginGrenadeThrow(AbstractUnit unit, ItemStack grenade) {
-        if (unit.level().isClientSide() || grenade.isEmpty()) return;
-        if (isThrowingGrenade(unit)) return;
-
-        CompoundTag data = unit.getPersistentData();
-        ItemStack main = unit.getMainHandItem();
-        ItemStack off = unit.getOffhandItem();
-        data.put(GrenadeSupport.TAG_STASH_MAIN, main.save(new CompoundTag()));
-        data.put(GrenadeSupport.TAG_STASH_OFF, off.save(new CompoundTag()));
-        data.putBoolean(GrenadeSupport.TAG_STASH_PRESENT, true);
-        data.putLong(TAG_THROW_DEADLINE, unit.level().getGameTime() + THROW_STALE_TICKS);
-        // Offhand carries the rifle for client-synced HolsterLayer / body draw.
-        unit.setItemInHand(InteractionHand.OFF_HAND, main.copy());
-        unit.setItemInHand(InteractionHand.MAIN_HAND, grenade);
+    public static void beginGrenadeThrow(AbstractUnit unit, ItemStack shown) {
+        if (unit.level().isClientSide() || isThrowingGrenade(unit)) return;
+        unit.getPersistentData().putLong(TAG_THROW_DEADLINE, unit.level().getGameTime() + THROW_STALE_TICKS);
+        unit.getEntityData().set(GRENADE_ITEM, shown.copyWithCount(1));
+        unit.getEntityData().set(GRENADE_STARTED, (int) unit.level().getGameTime());
         unit.getEntityData().set(THROWING_GRENADE, true);
     }
 
-    /** Restore both hands from stash and clear throwing state. Always safe to call. */
-    public static void endGrenadeThrow(AbstractUnit unit) {
+    /** Ticks since the toss clip started, or -1 when none is playing. */
+    public static long tossElapsed(AbstractUnit unit) {
+        int started = unit.getEntityData().get(GRENADE_STARTED);
+        if (started == 0) return -1;
+        long elapsed = unit.level().getGameTime() - (started & 0xFFFFFFFFL);
+        return elapsed < 0 || elapsed >= TOSS_TICKS ? -1 : elapsed;
+    }
+
+    /**
+     * Ends the toss. {@code released} keeps the clip playing through its follow-through; an
+     * aborted toss cuts it. Also restores hands left stashed by the pre-animation throw path.
+     */
+    public static void endGrenadeThrow(AbstractUnit unit, boolean released) {
         if (unit.level().isClientSide()) return;
         CompoundTag data = unit.getPersistentData();
-        boolean hadStash = data.getBoolean(GrenadeSupport.TAG_STASH_PRESENT);
-        if (hadStash) {
-            ItemStack main = ItemStack.of(data.getCompound(GrenadeSupport.TAG_STASH_MAIN));
-            ItemStack off = ItemStack.of(data.getCompound(GrenadeSupport.TAG_STASH_OFF));
-            unit.setItemInHand(InteractionHand.MAIN_HAND, main);
-            unit.setItemInHand(InteractionHand.OFF_HAND, off);
+        if (data.getBoolean(GrenadeSupport.TAG_STASH_PRESENT)) {
+            unit.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.of(data.getCompound(GrenadeSupport.TAG_STASH_MAIN)));
+            unit.setItemInHand(InteractionHand.OFF_HAND, ItemStack.of(data.getCompound(GrenadeSupport.TAG_STASH_OFF)));
         } else if (GrenadeSupport.isGrenadeItem(unit.getMainHandItem())) {
             unit.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        }
+        if (!released) unit.getEntityData().set(GRENADE_STARTED, 0);
+        if (!unit.getEntityData().get(GRENADE_ITEM).isEmpty()) {
+            unit.getEntityData().set(GRENADE_ITEM, ItemStack.EMPTY);
         }
         clearGrenadeThrowState(unit);
     }
@@ -143,7 +159,7 @@ public final class UnitHolster {
         boolean expired = deadline > 0 && unit.level().getGameTime() >= deadline;
         // Stash with throwing cleared, or throw past its safety deadline.
         if ((stash && !throwing) || expired) {
-            endGrenadeThrow(unit);
+            endGrenadeThrow(unit, false);
         }
     }
 
@@ -179,8 +195,9 @@ public final class UnitHolster {
         ItemStack main = entity.getMainHandItem();
         ItemStack off = entity.getOffhandItem();
 
-        // Mid-grenade-throw: rifle is in OFF (synced) for body-holster draw; MAIN is the grenade.
-        if (entity instanceof AbstractUnit unit && isThrowingGrenade(unit)) {
+        // Saves from the old throw path can still hold the rifle in OFF with the grenade in MAIN.
+        if (entity instanceof AbstractUnit unit && isThrowingGrenade(unit)
+                && GrenadeSupport.isGrenadeItem(main)) {
             if (IGun.getIGunOrNull(off) != null) return off;
             CompoundTag data = unit.getPersistentData();
             if (data.getBoolean(GrenadeSupport.TAG_STASH_PRESENT)) {

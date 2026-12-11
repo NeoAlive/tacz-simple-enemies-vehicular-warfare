@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
+import com.neoalive.tacz_sewv.client.GrenadeTossPose;
 import com.neoalive.tacz_sewv.client.PushPose;
 import com.neoalive.tacz_sewv.client.SandbagSeatPose;
 import com.neoalive.tacz_sewv.client.UnitStancePose;
@@ -98,10 +99,12 @@ public abstract class MixinUnitModelSeatPose {
                 String clip = UnitStance.clip(state);
                 if (clip != null) {
                     float partial = ageInTicks - (float) Math.floor(ageInTicks);
-                    UnitStancePose.apply(root, clip, UnitStance.poseSeconds(soldier, partial));
+                    float seconds = UnitStance.poseSeconds(soldier, partial);
+                    UnitStancePose.apply(root, clip, seconds, UnitStancePose.armLock(state, clip, seconds));
                 }
             }
             PushPose.applyShove(root, soldier, ageInTicks);
+            GrenadeTossPose.apply(root, soldier, ageInTicks);
         }
     }
 

@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
@@ -16,22 +17,23 @@ import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 
 /**
- * On-foot grenade throw: holster rifle → aim → spawn SBW projectile → restore.
+ * On-foot grenade toss, timed to the {@code grenade_toss} clip: reach for the pouch, pin at the
+ * mouth, throw on {@link UnitHolster#TOSS_RELEASE_TICK}.
  *
- * <p>Claims LOOK only so SEM's approach goal keeps MOVE. Priority 2 (below {@link AtWeaponGoal}).
+ * <p>Claims MOVE and LOOK, so the unit stands still for the whole toss, and
+ * {@code MixinRangedGunAttackGoal} keeps the rifle silent while {@link UnitHolster#THROWING_GRENADE}
+ * is set. The rifle stays in hand. The grenade is only taken from the unit at the release, so an
+ * aborted toss spends nothing. Priority 2, below {@link AtWeaponGoal}.
  */
 public class GrenadeThrowGoal extends Goal {
 
-    private static final int AIM_TICKS = 12;
-
     private final AbstractUnit unit;
-    private int aimTicks;
     private String pendingId;
     private boolean thrown;
 
     public GrenadeThrowGoal(AbstractUnit unit) {
         this.unit = unit;
-        this.setFlags(EnumSet.of(Flag.LOOK));
+        this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
     @Override
@@ -49,7 +51,7 @@ public class GrenadeThrowGoal extends Goal {
         if (GrenadeSupport.onCooldown(this.unit)) return false;
         if (UnitHolster.isThrowingGrenade(this.unit)) return false;
         if (SmallArmsSupport.holdsLauncher(this.unit)) return false;
-        // Lifetime NBT ceilings — bail before LOS / pick when nothing left to throw.
+        // Lifetime NBT ceilings: bail before LOS / pick when nothing left to throw.
         if (GrenadeSupport.allCapsExhausted(this.unit)) return false;
         if (!this.unit.getSensing().hasLineOfSight(target)) return false;
 
@@ -61,40 +63,34 @@ public class GrenadeThrowGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        if (this.thrown) return false;
-        if (this.unit.getVehicle() instanceof VehicleEntity) return false;
+        if (this.thrown || this.pendingId == null) return false;
+        if (this.unit.getVehicle() != null) return false;
+        if (this.unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return false;
         LivingEntity target = this.unit.getTarget();
         if (target == null || !target.isAlive()) return false;
-        if (this.pendingId == null) return false;
-        return this.aimTicks <= AIM_TICKS + 2;
+        return UnitHolster.tossElapsed(this.unit) >= 0;
     }
 
     @Override
     public void start() {
-        this.aimTicks = 0;
         this.thrown = false;
         this.pendingId = null;
 
         LivingEntity target = this.unit.getTarget();
         if (target == null) return;
-
         String id = GrenadeSupport.pick(this.unit, target);
-        if (id == null) return;
-
-        ItemStack grenade = GrenadeSupport.takeForThrow(this.unit, id);
-        if (grenade.isEmpty()) return;
+        Item item = id == null ? null : GrenadeSupport.itemFor(id);
+        if (item == null) return;
 
         this.pendingId = id;
-        UnitHolster.beginGrenadeThrow(this.unit, grenade);
+        hold();
+        UnitHolster.beginGrenadeThrow(this.unit, new ItemStack(item));
     }
 
     @Override
     public void stop() {
-        // Aborted before the throw (target died / LOS lost): the PMC's grenade is not spent.
-        if (!this.thrown && this.pendingId != null) GrenadeSupport.refund(this.unit, this.pendingId);
-        UnitHolster.endGrenadeThrow(this.unit);
+        UnitHolster.endGrenadeThrow(this.unit, this.thrown);
         this.pendingId = null;
-        this.aimTicks = 0;
         this.thrown = false;
     }
 
@@ -106,27 +102,34 @@ public class GrenadeThrowGoal extends Goal {
     @Override
     public void tick() {
         LivingEntity target = this.unit.getTarget();
-        if (target == null || this.pendingId == null) return;
+        if (target == null || this.pendingId == null || this.thrown) return;
 
+        hold();
         this.unit.getLookControl().setLookAt(target, 30.0F, 30.0F);
         faceTarget(target);
 
+        if (UnitHolster.tossElapsed(this.unit) < UnitHolster.TOSS_RELEASE_TICK) return;
+
+        // Pin is out by now, but a grenade into a wall at arm's length is worse than none.
         if (!this.unit.getSensing().hasLineOfSight(target)) {
-            this.aimTicks = 0;
+            this.pendingId = null;
             return;
         }
-
-        if (this.aimTicks < AIM_TICKS) {
-            this.aimTicks++;
-            return;
-        }
-
-        if (this.thrown) return;
-        if (GrenadeSupport.throwGrenade(this.unit, this.pendingId)) {
+        if (!GrenadeSupport.takeForThrow(this.unit, this.pendingId).isEmpty()
+                && GrenadeSupport.throwGrenade(this.unit, this.pendingId)) {
             GrenadeSupport.armCooldown(this.unit);
+            this.thrown = true;
+        } else {
+            this.pendingId = null;
         }
-        this.thrown = true;
-        // stop() restores the rifle on the next goal teardown.
+    }
+
+    private void hold() {
+        this.unit.getNavigation().stop();
+        this.unit.setSprinting(false);
+        this.unit.setZza(0.0F);
+        this.unit.setXxa(0.0F);
+        this.unit.setSpeed(0.0F);
     }
 
     private void faceTarget(LivingEntity target) {

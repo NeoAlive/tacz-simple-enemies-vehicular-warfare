@@ -38,7 +38,7 @@ public final class UnitStance {
     private static final int KNEEL_IN_TICKS = 14;
     private static final int KNEEL_OUT_TICKS = 12;
     private static final int PRONE_IN_TICKS = 19;
-    private static final int PRONE_OUT_TICKS = 20;
+    private static final int PRONE_OUT_TICKS = 27;
     private static final Map<AbstractUnit, Integer> TARGETS = new WeakHashMap<>();
 
     private UnitStance() {}

@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 
 import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.client.fpas.BedrockClip;
+import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 
 /** Additive SEM kneel and prone clips exported from {@code tools/sem_unit_dummy.bbmodel}. */
 public final class UnitStancePose {
@@ -29,11 +30,23 @@ public final class UnitStancePose {
     private static final String[] BONES = {
             "fakeRoot", "unit", "head", "body", "rightArm", "leftArm", "rightLeg", "leftLeg"};
 
+    private static final float LOCK_FADE_IN = 0.2F;
+    private static final float LOCK_FADE_OUT = 0.25F;
+
     private static volatile Map<String, BedrockClip> clips = Map.of();
 
     private UnitStancePose() {}
 
     public static void apply(ModelPart fakeRoot, String name, float seconds) {
+        apply(fakeRoot, name, seconds, 0.0F);
+    }
+
+    /**
+     * {@code armLock} 0 adds the arm keys to SEM's pose, 1 poses the arms from the bind plus the
+     * clip. Prone needs the lock: SEM bends both arms by the head's pitch, and stacking the
+     * clip's 76 degree counter-rotation on that swings the arms up off the ground.
+     */
+    public static void apply(ModelPart fakeRoot, String name, float seconds, float armLock) {
         BedrockClip clip = clips.get(name);
         if (clip == null) return;
         ModelPart unit = fakeRoot.hasChild("unit") ? fakeRoot.getChild("unit") : null;
@@ -42,6 +55,19 @@ public final class UnitStancePose {
             if (part == null) continue;
             float[] rot = clip.sample(bone, BedrockClip.Channel.ROTATION, seconds);
             float[] pos = clip.sample(bone, BedrockClip.Channel.POSITION, seconds);
+            if (rot == null && pos == null) continue;
+            boolean arm = "rightArm".equals(bone) || "leftArm".equals(bone);
+            if (arm && armLock > 0.0F) {
+                float x = part.xRot, y = part.yRot, z = part.zRot;
+                float px = part.x, py = part.y, pz = part.z;
+                part.resetPose();
+                part.xRot = Mth.lerp(armLock, x, part.xRot);
+                part.yRot = Mth.lerp(armLock, y, part.yRot);
+                part.zRot = Mth.lerp(armLock, z, part.zRot);
+                part.x = Mth.lerp(armLock, px, part.x);
+                part.y = Mth.lerp(armLock, py, part.y);
+                part.z = Mth.lerp(armLock, pz, part.z);
+            }
             if (rot != null) {
                 part.xRot += rot[0] * Mth.DEG_TO_RAD;
                 part.yRot += rot[1] * Mth.DEG_TO_RAD;
@@ -53,6 +79,21 @@ public final class UnitStancePose {
                 part.z += pos[2];
             }
         }
+    }
+
+    /** Arm lock for a stance state: faded in at the start of prone_in, out at the end of prone_out. */
+    public static float armLock(byte state, String name, float seconds) {
+        float w = switch (state) {
+            case UnitStance.PRONE -> 1.0F;
+            case UnitStance.PRONE_IN -> seconds / LOCK_FADE_IN;
+            case UnitStance.PRONE_OUT -> {
+                BedrockClip clip = clips.get(name);
+                yield clip == null ? 0.0F : (clip.length() - seconds) / LOCK_FADE_OUT;
+            }
+            default -> 0.0F;
+        };
+        w = Mth.clamp(w, 0.0F, 1.0F);
+        return w * w * (3.0F - 2.0F * w);
     }
 
     @Nullable

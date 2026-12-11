@@ -221,8 +221,8 @@ public final class VehiclePackPresets {
         return new Builder()
                 .put(TankFaction.RU, Category.GROUND, ns,
                         "2s25m", "2s38", "625e", "bmd4m", "bmp3", "bmpt72", "brdm2", "csk181", "t72b3", "t80",
-                        "t80b", "t90mh", "tunguska", "ural4320", "ural4320_supply", "ural4320_zu23", "vt4a1",
-                        "vt4b", "zbd04a", "zbd05", "zbl08", "zlt11", "zsl10", "zsu234", "ztd05", "ztq15", "ztz59a",
+                        "t80b", "t90mh", "tunguska", "ural4320", "ural4320_supply", "ural4320_zu23",
+                        "zbd04a", "zbd05", "zbl08", "zlt11", "zsl10", "zsu234", "ztd05", "ztq15", "ztz59a",
                         "ztz96a", "ztz99a", "ztz99ah", "ztz99bh")
                 .put(TankFaction.RU, Category.ROTOR, ns, "ka50", "mi24v", "mi24p", "z10a", "z10me", "z20", "z9")
                 .put(TankFaction.RU, Category.PLANE, ns,
@@ -238,7 +238,7 @@ public final class VehiclePackPresets {
                 .put(TankFaction.US, Category.TOW, ns, "mk19", "m2")
                 .put(TankFaction.PMC, Category.GROUND, ns,
                         "t72b3", "bmp3", "brdm2", "ztz59a", "zsu234", "m113", "humvee", "humveetow", "ural4320",
-                        "ural4320_zu23", "mv3", "mv3_armed", "mv3_supply", "wlsc", "wlhgzu23")
+                        "ural4320_zu23", "mv3", "mv3_armed", "mv3_supply", "wlsc", "wlhgzu23", "vt4a1", "vt4b")
                 .put(TankFaction.PMC, Category.ROTOR, ns, "uh60", "mi24v", "mi24p", "ah1f", "z9")
                 .put(TankFaction.PMC, Category.PLANE, ns, "f16c", "jf17", "su24m", "av8b")
                 .put(TankFaction.PMC, Category.TOW, ns, "dshk", "zu23", "spg9", "m2", "mk19", "hj8", "9m133")

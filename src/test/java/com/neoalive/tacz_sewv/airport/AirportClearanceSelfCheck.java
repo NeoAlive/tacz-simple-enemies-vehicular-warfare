@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.airport;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 
 /**
  * Headless geometry checks for {@link AirportClearance} and {@link RunwaySlots}. Run with
@@ -18,6 +19,11 @@ public final class AirportClearanceSelfCheck {
     private static final int RUNWAY_Y = 64;
 
     public static void main(String[] args) {
+        assert AirportClearance.preserve(true, true, AirportClearance.Status.OBSTRUCTED);
+        assert !AirportClearance.preserve(false, true, AirportClearance.Status.OBSTRUCTED);
+        assert !AirportClearance.preserve(true, false, AirportClearance.Status.OBSTRUCTED);
+        assert !AirportClearance.preserve(true, true, AirportClearance.Status.OK);
+        unpinnedStand();
         aspectRejectsSquare();
         lengthRejectsShort();
         areaRejectsHuge();
@@ -29,6 +35,19 @@ public final class AirportClearanceSelfCheck {
         capacityFits();
         centrelineClamps();
         System.out.println("AirportClearanceSelfCheck OK");
+    }
+
+    private static void unpinnedStand() {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt(RunwayTraffic.TAG_SLOT, 1);
+        assert RunwayTraffic.assignedSlot(tag, 0) == -1;
+        tag.putLong(RunwayTraffic.TAG_RUNWAY, 42);
+        assert RunwayTraffic.assignedSlot(tag, 42) == 1;
+        assert RunwayTraffic.assignedSlot(tag, 43) == -1;
+        tag.putInt(RunwayTraffic.TAG_SLOT, -2);
+        assert RunwayTraffic.assignedSlot(tag, 42) == -1;
+        tag.remove(RunwayTraffic.TAG_SLOT);
+        assert RunwayTraffic.assignedSlot(tag, 42) == -1;
     }
 
     private static void aspectRejectsSquare() {

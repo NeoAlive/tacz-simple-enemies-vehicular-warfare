@@ -53,6 +53,10 @@ public final class LandingProcedures {
         };
     }
 
+    public static double assistedLength(double speed) {
+        return Math.max(80, Math.min(140, 4 * speed));
+    }
+
     /** Length of the straight final, m. */
     public static double finalLength(WingAirframe af, double g) {
         if (af.finalLength > 0.0) return af.finalLength;
@@ -155,6 +159,9 @@ public final class LandingProcedures {
             aimY = rw.y();
             double tan = StrictMath.tan(af.glideslope);
             double finalHere = direct ? Math.min(finalLen, 2.0 * radius) : finalLen;
+            if (sit.assistedRunway && !deadStick) {
+                finalHere = sit.finalDistance >= 40 ? sit.finalDistance : assistedLength(af.approachSpeed);
+            }
             double fafAlong = aimAlong - finalHere;
             double fafX = rw.x(fafAlong, lane), fafZ = rw.z(fafAlong, lane);
             double fafY = aimY + finalHere * tan;
@@ -164,7 +171,8 @@ public final class LandingProcedures {
             double hx = StrictMath.sin(h), hz = StrictMath.cos(h);
             double along = rw.along(s.p.x, s.p.z), across = rw.across(s.p.x, s.p.z) - lane;
             boolean aligned = hx * dirX + hz * dirZ > StrictMath.cos(StrictMath.toRadians(40.0));
-            boolean straightIn = direct || (aligned && along < fafAlong - radius && Math.abs(across) < 0.4 * (aimAlong - along));
+            boolean straightIn = direct || (sit.assistedRunway && aligned && along <= fafAlong + 1
+                    && Math.abs(across) < 0.2 * (aimAlong - along)) || (aligned && along < fafAlong - radius && Math.abs(across) < 0.4 * (aimAlong - along));
 
             List<double[]> pts = new ArrayList<>();
             double[] out = new double[5];
@@ -303,6 +311,12 @@ public final class LandingProcedures {
             int j = Math.min(px.length - 1, i + 1);
             double slope = (py[j] - py[i]) / STEP;
             double y = py[i];
+            if (sit.assistedRunway && phase == Phase.PATTERN && !deadStick) {
+                for (int k = 0; k < sit.floor.length && k * sit.floorStep < 120; k++) {
+                    if (sit.floor[k] > aimY + 2) y = Math.max(y, sit.floor[k] + 8 - k * sit.floorStep * 0.15);
+                }
+                if (y > py[i]) slope = Math.max(0, slope);
+            }
             if (deadStick) {
                 // Pitch for best glide and take the sink that gives; energy is managed by path and drag.
                 y = s.p.y;
@@ -348,6 +362,8 @@ public final class LandingProcedures {
         private boolean stable(WingState s, WingSituation sit) {
             if (deadStick) return true;
             if (sit.laneBlocked || !sit.towerCleared) return false;
+            if (sit.assistedRunway && s.gear >= 0.9 && s.v.length() <= af.approachSpeed * 1.3
+                    && Math.abs(sit.runway.across(s.p.x, s.p.z) - sit.runway.laneAcross()) < sit.runway.laneHalf()) return true;
             // The upper half of the final is for settling onto it; the gates judge the lower half.
             double gate = Math.max(5.0, Math.min(GATE_AGL, 0.5 * finalLen * StrictMath.tan(af.glideslope)));
             if (agl(s) > gate) return true;

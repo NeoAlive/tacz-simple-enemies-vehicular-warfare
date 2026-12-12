@@ -3,30 +3,26 @@ package com.neoalive.tacz_sewv.airport;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.goal.DrivePlaneGoal;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneNav;
+import com.neoalive.tacz_sewv.util.LoadedTerrain;
+import com.neoalive.tacz_sewv.wing.ground.StandReservations;
 
-/**
- * Who is standing where on a runway, and which slot an arrival may have.
- *
- * <p>Occupancy is <b>read off the world, not kept in a table</b>. A slot is taken if something is
- * parked in it or if an aircraft on its way there says so, and both of those answers die with the
- * entity — so a hull that is destroyed, flown away or unloaded releases its slot with no bookkeeping
- * and no lifecycle hook to forget. This is the same self-healing shape a mortar claim uses, and the
- * reason is the same: the alternative is a reservation table that leaks a slot every time something
- * disappears in a way nobody anticipated, and a runway that slowly fills up with ghosts.
- *
- * <p>The written reservation exists only to stop two aircraft landing in the same minute from
- * choosing the same empty slot; the parked-hull test is what actually keeps them apart afterwards.
- */
+/** Parked hulls own their slots. Incoming flights hold temporary reservations. */
 public final class RunwayTraffic {
 
     /** Index of the slot this hull holds. */
@@ -36,42 +32,155 @@ public final class RunwayTraffic {
 
     private RunwayTraffic() {}
 
-    /**
-     * The first slot that is neither occupied nor spoken for, written onto {@code claimant}.
-     *
-     * @return the slot index, or -1 when the runway is full (or has no slots at all)
-     */
+    private record Operation(long strip, long until) {}
+    private static final Map<VehicleEntity, Operation> ACTIVE = new WeakHashMap<>();
+    private static final Map<Level, StandReservations> BOOKINGS = new WeakHashMap<>();
+
+    private static StandReservations bookings(Level level) {
+        StandReservations book = BOOKINGS.computeIfAbsent(level, k -> new StandReservations());
+        book.expire(level.getGameTime());
+        return book;
+    }
+
+    public static void participate(VehicleEntity hull, long strip) {
+        ACTIVE.put(hull, new Operation(strip, hull.level().getGameTime() + 5));
+    }
+
+    public static boolean participating(VehicleEntity hull, long strip) {
+        Operation op = ACTIVE.get(hull);
+        return op != null && op.strip == strip && hull.level().getGameTime() < op.until
+                && hull.getFirstPassenger() instanceof AbstractUnit;
+    }
+
+    /** A parked peer still owns its stand but does not close the lane. */
+    public static boolean peer(VehicleEntity hull, long strip) {
+        if (participating(hull, strip)) return true;
+        if (hull.isWreck() || hull.getFirstPassenger() instanceof Player) return false;
+        return assignedSlot(hull.getPersistentData(), strip) >= 0;
+    }
+
+    // The parking pose can be cleared independently of stand ownership, including on reload.
+    static int assignedSlot(CompoundTag tag, long strip) {
+        if (!tag.contains(TAG_RUNWAY, CompoundTag.TAG_LONG) || tag.getLong(TAG_RUNWAY) != strip
+                || !tag.contains(TAG_SLOT, CompoundTag.TAG_INT)) return -1;
+        return Math.max(-1, tag.getInt(TAG_SLOT));
+    }
+
+    public static boolean shared(VehicleEntity self, Entity other) {
+        if (!(other instanceof VehicleEntity v) || self.level().isClientSide || self == v) return false;
+        Operation a = ACTIVE.get(self);
+        if (a != null && participating(self, a.strip)) return peer(v, a.strip);
+        Operation b = ACTIVE.get(v);
+        return b != null && participating(v, b.strip) && peer(self, b.strip);
+    }
+
+    static void leave(VehicleEntity hull) {
+        Operation op = ACTIVE.get(hull);
+        if (op != null) RunwayTower.release(hull.level(), op.strip, hull.getId());
+        finish(hull);
+    }
+
+    public static void finish(VehicleEntity v) {
+        ACTIVE.remove(v);
+        StandReservations book = BOOKINGS.get(v.level());
+        if (book != null) book.release(v.getUUID());
+        v.getPersistentData().remove(TAG_BUSY);
+    }
+
+    public static boolean hasSpace(Level level, RunwaySlots slots) {
+        StandReservations book = bookings(level);
+        var present = level.getEntitiesOfClass(VehicleEntity.class, slots.area(), Entity::isAlive);
+        for (var slot : slots.slots()) {
+            if (book.available(null, slots.threshold().asLong(), slot.index()) && !isTaken(slot, slots, present)) return true;
+        }
+        return false;
+    }
+
+    public static int reserve(VehicleEntity v, RunwaySlots slots) {
+        Level level = v.level();
+        StandReservations book = bookings(level);
+        long strip = slots.threshold().asLong();
+        int held = book.held(v.getUUID(), strip);
+        if (held >= 0 && held < slots.capacity()) {
+            book.reserve(v.getUUID(), strip, held, level.getGameTime());
+            return held;
+        }
+        var present = level.getEntitiesOfClass(VehicleEntity.class, slots.area(), e -> e != v && e.isAlive());
+        for (var slot : slots.slots()) {
+            if (!isTaken(slot, slots, present) && book.reserve(v.getUUID(), strip, slot.index(), level.getGameTime()))
+                return slot.index();
+        }
+        return -1;
+    }
+
     public static int claim(Level level, RunwaySlots slots, VehicleEntity claimant) {
         int held = heldSlot(claimant, slots);
         if (held >= 0) return held;
+        int index = reserve(claimant, slots);
+        if (index >= 0) assign(claimant, slots, index);
+        return index;
+    }
 
-        List<VehicleEntity> present = level.getEntitiesOfClass(VehicleEntity.class, slots.area(),
-                v -> v != claimant && v.isAlive());
-        for (RunwaySlots.Slot slot : slots.slots()) {
-            if (isTaken(slot, slots, present)) continue;
-            CompoundTag tag = claimant.getPersistentData();
-            tag.putInt(TAG_SLOT, slot.index());
-            tag.putLong(TAG_RUNWAY, slots.threshold().asLong());
-            return slot.index();
+    private static void assign(VehicleEntity v, RunwaySlots slots, int index) {
+        v.getPersistentData().putInt(TAG_SLOT, index);
+        v.getPersistentData().putLong(TAG_RUNWAY, slots.threshold().asLong());
+        bookings(v.level()).release(v.getUUID());
+    }
+
+    /** Recheck the actual destination, including blocks and non-aircraft occupants. */
+    public static RunwaySlots.Slot safeStand(VehicleEntity v, RunwaySlots slots) {
+        var book = bookings(v.level());
+        long strip = slots.threshold().asLong();
+        int first = book.held(v.getUUID(), strip);
+        if (first < 0) first = heldSlot(v, slots);
+        var present = v.level().getEntitiesOfClass(VehicleEntity.class, slots.area(), e -> e != v && e.isAlive());
+        for (int i = -1; i < slots.capacity(); i++) {
+            var slot = slots.slot(i < 0 ? first : i);
+            if (slot == null || !book.available(v.getUUID(), strip, slot.index()) || isTaken(slot, slots, present)) continue;
+            BlockPos p = slot.center();
+            if (!safe(v, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, true, strip)) continue;
+            assign(v, slots, slot.index());
+            return slot;
         }
-        return -1;
+        return null;
+    }
+
+    public static boolean safe(VehicleEntity v, double x, double y, double z, boolean ground) {
+        Operation op = ACTIVE.get(v);
+        long strip = op != null ? op.strip : v.getPersistentData().getLong(TAG_RUNWAY);
+        return safe(v, x, y, z, ground, strip);
+    }
+
+    private static boolean safe(VehicleEntity v, double x, double y, double z, boolean ground, long strip) {
+        Level level = v.level();
+        AABB box = v.getBoundingBox().move(x - v.getX(), y - v.getY(), z - v.getZ());
+        if (!Double.isFinite(x + y + z) || box.maxY >= level.getMaxBuildHeight() || box.minY <= level.getMinBuildHeight()
+                || !level.getWorldBorder().isWithinBounds(box)) return false;
+        for (int cx = (int) Math.floor(box.minX - 2) >> 4; cx <= (int) Math.floor(box.maxX + 2) >> 4; cx++) {
+            for (int cz = (int) Math.floor(box.minZ - 2) >> 4; cz <= (int) Math.floor(box.maxZ + 2) >> 4; cz++) {
+                if (!LoadedTerrain.loaded(level, cx, cz)) return false;
+            }
+        }
+        if (ground && !level.getBlockState(BlockPos.containing(x, y - 0.1, z)).blocksMotion()) return false;
+        if (level.getBlockCollisions(v, box).iterator().hasNext()) return false;
+        return level.getEntities(v, box, e -> e.isAlive() && !e.isSpectator() && !v.hasPassenger(e)
+                && (e instanceof Player || e instanceof VehicleEntity other && !peer(other, strip))).isEmpty();
     }
 
     private static boolean isTaken(RunwaySlots.Slot slot, RunwaySlots slots,
                                    List<VehicleEntity> present) {
         for (VehicleEntity other : present) {
+            int held = heldSlot(other, slots);
+            if (held == slot.index()) return true;
+            if (participating(other, slots.threshold().asLong())) continue;
             if (slot.bounds().contains(other.position())) return true;
-            if (heldSlot(other, slots) == slot.index()) return true;
         }
         return false;
     }
 
     /** The slot this hull already holds on this runway, or -1. */
     public static int heldSlot(VehicleEntity v, RunwaySlots slots) {
-        CompoundTag tag = v.getPersistentData();
-        if (!tag.contains(TAG_SLOT)) return -1;
-        if (tag.getLong(TAG_RUNWAY) != slots.threshold().asLong()) return -1;
-        int index = tag.getInt(TAG_SLOT);
+        int index = assignedSlot(v.getPersistentData(), slots.threshold().asLong());
         return index < slots.capacity() ? index : -1;
     }
 
@@ -94,7 +203,7 @@ public final class RunwayTraffic {
     public static int marshal(Level level, RunwaySlots slots) {
         List<VehicleEntity> planes = new ArrayList<>(level.getEntitiesOfClass(
                 VehicleEntity.class, slots.area(),
-                v -> v.isAlive() && v.onGround() && HullFacts.isPlaneHull(v)));
+                v -> v.isAlive() && v.onGround() && !participating(v, slots.threshold().asLong()) && HullFacts.isPlaneHull(v)));
         if (planes.isEmpty()) return 0;
 
         // Nearest the threshold first, so the order they are standing in is the order they are
@@ -106,8 +215,7 @@ public final class RunwayTraffic {
         float yaw = PlaneNav.yawFromBearingDeg(slots.parkHeadingDeg());
         int parked = 0;
         for (VehicleEntity plane : planes) {
-            int index = claim(level, slots, plane);
-            RunwaySlots.Slot slot = index < 0 ? null : slots.slot(index);
+            RunwaySlots.Slot slot = safeStand(plane, slots);
             if (slot == null) continue;
             plane.setDeltaMovement(Vec3.ZERO);
             plane.moveTo(slot.center().getX() + 0.5, slot.center().getY(),

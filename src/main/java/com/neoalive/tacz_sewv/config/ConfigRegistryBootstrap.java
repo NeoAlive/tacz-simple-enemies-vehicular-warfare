@@ -944,6 +944,8 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.AIRPORT_SLOT_BUFFER_FACTOR, SewvConfig.AIRPORT_SLOT_BUFFER_FACTOR::set);
         b.doubleRange(ConfigScope.SERVER, "flight", "airportExtraTakeoffFactor", 0.0, 0.5,
                 SewvConfig.AIRPORT_EXTRA_TAKEOFF_FACTOR, SewvConfig.AIRPORT_EXTRA_TAKEOFF_FACTOR::set);
+        b.bool(ConfigScope.SERVER, "flight", "softRunwayRequirements",
+                SewvConfig.SOFT_RUNWAY_REQUIREMENTS, SewvConfig.SOFT_RUNWAY_REQUIREMENTS::set);
         b.doubleRange(ConfigScope.SERVER, "flight", "airportTaxiSpeed", 0.02, 1.0,
                 SewvConfig.AIRPORT_TAXI_SPEED, SewvConfig.AIRPORT_TAXI_SPEED::set);
     }

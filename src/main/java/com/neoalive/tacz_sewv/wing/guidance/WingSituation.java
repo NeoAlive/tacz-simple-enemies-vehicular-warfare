@@ -32,6 +32,10 @@ public final class WingSituation {
     public boolean laneBlocked;
     /** Weight on wheels at the snapshot. */
     public boolean wheels;
+    public double taxiStep;
+    public boolean acceleratedTaxi;
+    public boolean assistedRunway;
+    public double finalDistance;
     /** Height over the ground below at the snapshot, m. */
     public double agl = Double.POSITIVE_INFINITY;
 

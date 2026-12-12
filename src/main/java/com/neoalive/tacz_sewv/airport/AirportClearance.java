@@ -6,10 +6,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.goal.DrivePlaneGoal;
+import com.neoalive.tacz_sewv.entity.ai.support.AirframeSupport;
 
 /**
  * Pure strip geometry + the two world scans a strip has to pass: an XZ footprint air check, and
@@ -24,6 +24,10 @@ import com.neoalive.tacz_sewv.entity.ai.goal.DrivePlaneGoal;
  * and the parking slots are one calculation rather than two that can disagree.
  */
 public final class AirportClearance {
+
+    public static boolean preserve(boolean soft, boolean cleared, Status result) {
+        return soft && cleared && result != Status.OK;
+    }
 
     public enum Status {
         NONE,
@@ -188,14 +192,13 @@ public final class AirportClearance {
         double axisZ = Math.cos(rad);
         double padX = touchdown.getX() + 0.5;
         double padZ = touchdown.getZ() + 0.5;
-        int padY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                Mth.floor(padX), Mth.floor(padZ));
+        int padY = touchdown.getY();
         for (double d = DrivePlaneGoal.APPROACH_SAMPLE_STEP;
                 d <= DrivePlaneGoal.FINAL_LEG_LENGTH;
                 d += DrivePlaneGoal.APPROACH_SAMPLE_STEP) {
             int x = Mth.floor(padX - axisX * d);
             int z = Mth.floor(padZ - axisZ * d);
-            int surf = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+            int surf = AirframeSupport.surfaceAtLoaded(level, x, z);
             double allowed = padY + Math.max(2.0,
                     d * DrivePlaneGoal.LAND_GLIDE_RATIO - DrivePlaneGoal.APPROACH_CLEARANCE);
             if (surf > allowed) return false;

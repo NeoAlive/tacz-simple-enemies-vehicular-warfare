@@ -23,6 +23,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import com.neoalive.tacz_sewv.block.HelipadBlockEntity;
 import com.neoalive.tacz_sewv.block.RunwayBlockEntity;
+import com.neoalive.tacz_sewv.config.SewvConfig;
 
 /**
  * Voids a cleared strip or pad when the world changes under it. Clearance is baked once, so without
@@ -94,6 +95,7 @@ public final class RunwayIntegrity {
     }
 
     private static Collection<Map.Entry<Long, AirportRegistry.Airport>> snapshot(ServerLevel level) {
+        if (SewvConfig.SOFT_RUNWAY_REQUIREMENTS.get()) return List.of();
         Map<Long, AirportRegistry.Airport> all = AirportRegistry.get(level).entries();
         return all.isEmpty() ? List.of() : new ArrayList<>(all.entrySet());
     }

@@ -91,6 +91,7 @@ final class WingRunwayChecks {
         s.standHeading = rw.parkHeading();
         for (int t = 0; t < 40; t++) sim.fly(s, null);
         s.groundOp = WingSituation.GroundOp.PUSHBACK;
+        s.taxiStep = 0.30;
         s.lineupX = rw.x(stand[0] + 4.0, lane);
         s.lineupZ = rw.z(stand[0] + 4.0, lane);
         s.lineupHeading = rw.heading();
@@ -101,6 +102,7 @@ final class WingRunwayChecks {
         }
         double off = Math.hypot(s.lineupX - sim.core.s.p.x, s.lineupZ - sim.core.s.p.z);
         System.out.printf("T1 %s pushback %.0f s, off lineup %.2f%n", af.name, t / 20.0, off);
+        assert t < 120 : "default towing speed too slow";
         assert off < 0.3 && Math.abs(wrap(s.lineupHeading - heading(sim))) < Math.toRadians(2.0)
                 : "T1: " + af.name + " pushback ended " + off + " m off";
     }
@@ -115,12 +117,20 @@ final class WingRunwayChecks {
         s.lineupX = sim.core.s.p.x;
         s.lineupZ = sim.core.s.p.z;
         s.lineupHeading = rw.heading();
+        sim.core.s.q.rotateY(1.7).rotateX(0.13).rotateZ(-0.4);
+        sim.core.s.w.set(0.1, -0.5, 0.3);
+        sim.core.s.wow = 7;
         double liftoff = Double.NaN, worstLine = 0.0, maxPitch = 0.0, gearAt = Double.NaN, vLof = Double.NaN;
         boolean airborne = false;
         int clear = 0;
         double firstClear = Double.NaN, firstV = Double.NaN;
         for (int i = 0; i < 20 * 90 && sim.core.s.p.y < 80.0; i++) {
             sim.fly(s, null);
+            if (i == 0) {
+                assert Math.abs(wrap(heading(sim) - rw.heading())) < 0.01 : af.name + " did not align";
+                assert Math.abs(WingGear.roll(sim.core.s)) < 0.01 : af.name + " rolled at lineup";
+                assert Math.abs(WingGear.pitch(sim.core.s)) < 0.03 : af.name + " pitched at lineup";
+            }
             assert sim.finite() : "T2: " + af.name + " went non-finite";
             var p = sim.core.s.p;
             if (sim.core.s.onGround()) {

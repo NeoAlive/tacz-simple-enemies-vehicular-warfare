@@ -46,7 +46,7 @@ public final class WingModeSelector {
             case HOLD_SHORT -> WingProcedureId.HOLD_SHORT;
             case PUSHBACK -> WingProcedureId.PUSHBACK;
             case LINEUP -> WingProcedureId.LINEUP;
-            case HOLDING -> WingProcedureId.HOLDING;
+            case HOLDING -> WingProcedureId.ORBIT;
             // The mains carry it: the rollout. A bounce off the strip stays a rollout below 3 m.
             case LAND -> s.wheels || (s.active == WingProcedureId.ROLLOUT && s.agl < 3.0)
                     ? WingProcedureId.ROLLOUT : s.engineOut ? WingProcedureId.EMERGENCY_GLIDE : WingProcedureId.LAND_PATTERN;

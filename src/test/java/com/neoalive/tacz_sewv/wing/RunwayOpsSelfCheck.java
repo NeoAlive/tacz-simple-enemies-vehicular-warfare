@@ -1,12 +1,15 @@
 package com.neoalive.tacz_sewv.wing;
 
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 
 import com.neoalive.tacz_sewv.airport.RunwaySlots;
 import com.neoalive.tacz_sewv.wing.ground.DepartureCheck;
 import com.neoalive.tacz_sewv.wing.ground.Runway;
+import com.neoalive.tacz_sewv.wing.ground.RunwayProgress;
+import com.neoalive.tacz_sewv.wing.ground.StandReservations;
 import com.neoalive.tacz_sewv.wing.ground.TaxiRoute;
 import com.neoalive.tacz_sewv.wing.ground.TouchdownPlanner;
 import com.neoalive.tacz_sewv.wing.ground.TowerQueue;
@@ -26,6 +29,15 @@ public final class RunwayOpsSelfCheck {
             touchdown(af);
             departure(af);
         }
+        WingAirframe jet = WingSim.table().classes().get("attack_jet");
+        Runway lane = strip(66, 17);
+        assert DepartureCheck.lineup(lane, jet, G, RHO, 4) == 4;
+        double start = DepartureCheck.lineup(lane, jet, G, RHO, 14);
+        assert start == 9 : start;
+        assert DepartureCheck.check(lane, jet, G, RHO, start, List.of()) == DepartureCheck.Verdict.GO;
+        Runway shortLane = strip(50, 15);
+        double earliest = DepartureCheck.lineup(shortLane, jet, G, RHO, 14);
+        assert DepartureCheck.check(shortLane, jet, G, RHO, earliest, List.of()) == DepartureCheck.Verdict.SHORT;
         tower();
         System.out.println("runway ops self-check: OK (R1-R6)");
     }
@@ -130,22 +142,45 @@ public final class RunwayOpsSelfCheck {
                 : "R5: " + af.name + " would climb into a cliff";
     }
 
-    /** R6: one holder, arrivals first, first come otherwise, expiry. */
     private static void tower() {
         TowerQueue q = new TowerQueue();
-        assert q.request(1, TowerQueue.Kind.DEPARTURE, 0) : "R6: an empty tower refuses";
-        assert !q.request(2, TowerQueue.Kind.DEPARTURE, 1) : "R6: two holders";
-        assert !q.request(3, TowerQueue.Kind.ARRIVAL, 2) : "R6: arrival took a held lane";
-        assert q.position(3) == 1 && q.position(2) == 2 : "R6: arrivals go first";
-        q.release(1);
-        assert !q.request(2, TowerQueue.Kind.DEPARTURE, 3) : "R6: departure jumped an arrival";
-        assert q.request(3, TowerQueue.Kind.ARRIVAL, 4) : "R6: arrival not cleared";
-        assert q.request(3, TowerQueue.Kind.ARRIVAL, 5) : "R6: holder lost the lane";
-        q.request(2, TowerQueue.Kind.DEPARTURE, 5);
-        assert q.request(2, TowerQueue.Kind.DEPARTURE, 5 + TowerQueue.EXPIRY + 1) : "R6: a silent holder kept the lane";
-        long t = 5 + TowerQueue.EXPIRY + 2;
-        q.release(2, t, 200);
-        assert !q.request(4, TowerQueue.Kind.DEPARTURE, t + 1) : "R6: the next departure did not wait its spacing";
-        assert q.request(4, TowerQueue.Kind.DEPARTURE, t + 201) : "R6: the lane never reopened after the spacing";
+        assert q.request(1, 0, 0);
+        assert !q.request(2, 0, 1);
+        assert !q.request(3, 0, 2);
+        assert q.position(2) == 1 && q.position(3) == 2;
+        q.release(1, 3, 40);
+        assert !q.request(2, 0, 42);
+        assert q.request(2, 0, 43);
+        assert !q.request(4, 80, 44);
+        assert q.position(4) == 1;
+        assert q.request(4, 80, 144);
+        assert !RunwayProgress.clear(19, 20, true, 10);
+        assert !RunwayProgress.clear(20, 1, true, 10);
+        assert RunwayProgress.clear(20, 12, false, 10);
+        assert RunwayProgress.clear(20, 5, true, 10);
+        assert !RunwayProgress.recoverLanding(0, 0, false);
+        assert !RunwayProgress.recoverLanding(1199, 1, false);
+        assert RunwayProgress.recoverLanding(1200, 1, false);
+        assert RunwayProgress.recoverLanding(800, 2, false);
+        assert !RunwayProgress.recoverLanding(1200, 2, true);
+        assert RunwayProgress.recoverLanding(1400, 2, true);
+        RunwayProgress p = new RunwayProgress();
+        assert p.update("taxi", 0, 30, 0.3) == RunwayProgress.Action.MOVE;
+        assert p.update("taxi", 60, 31, 0.3) == RunwayProgress.Action.ACCELERATE;
+        assert p.update("taxi", 100, 30, 0.3) == RunwayProgress.Action.RECOVER;
+        assert p.update("tow", 600, 5, 0.3) == RunwayProgress.Action.RECOVER;
+        p.reset();
+        assert p.update("tow", 610, 3, 0.3) == RunwayProgress.Action.MOVE;
+        StandReservations book = new StandReservations();
+        UUID a = new UUID(0, 1), b = new UUID(0, 2);
+        assert book.reserve(a, 42, 0, 0);
+        assert !book.reserve(b, 42, 0, 1);
+        assert book.reserve(b, 42, 1, 1);
+        assert book.held(a, 42) == 0 && book.held(b, 42) == 1;
+        assert book.available(null, 43, 0);
+        book.expire(101);
+        assert book.available(null, 42, 0) && !book.available(null, 42, 1);
+        book.release(b);
+        assert book.available(null, 42, 1);
     }
 }

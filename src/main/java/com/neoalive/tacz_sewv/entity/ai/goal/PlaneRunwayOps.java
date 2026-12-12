@@ -7,17 +7,21 @@ import javax.annotation.Nullable;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.airport.AirportRegistry;
+import com.neoalive.tacz_sewv.airport.RunwayTerrain;
 import com.neoalive.tacz_sewv.airport.RunwayTower;
 import com.neoalive.tacz_sewv.airport.RunwayTraffic;
 import com.neoalive.tacz_sewv.airport.StaticCarrierAirports;
 import com.neoalive.tacz_sewv.bridge.IHelicopterPilot;
 import com.neoalive.tacz_sewv.compat.NeoArmsCarrierAccess;
+import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneMode;
 import com.neoalive.tacz_sewv.entity.ai.support.AirframeSupport;
@@ -27,9 +31,9 @@ import com.neoalive.tacz_sewv.wing.WingRuntime;
 import com.neoalive.tacz_sewv.wing.ground.DepartureCheck;
 import com.neoalive.tacz_sewv.wing.ground.FieldScan;
 import com.neoalive.tacz_sewv.wing.ground.Runway;
+import com.neoalive.tacz_sewv.wing.ground.RunwayProgress;
 import com.neoalive.tacz_sewv.wing.ground.TaxiRoute;
 import com.neoalive.tacz_sewv.wing.ground.TouchdownPlanner;
-import com.neoalive.tacz_sewv.wing.ground.TowerQueue;
 import com.neoalive.tacz_sewv.wing.guidance.GroundProcedures;
 import com.neoalive.tacz_sewv.wing.guidance.LandingProcedures;
 import com.neoalive.tacz_sewv.wing.guidance.WingProcedureId;
@@ -47,12 +51,10 @@ import com.neoalive.tacz_sewv.wing.physics.WingState;
  */
 final class PlaneRunwayOps {
 
-    private enum Dep { NONE, WAIT, PUSHBACK, TAXI, ROLL }
+    private enum Dep { NONE, WAIT, PUSHBACK, ROLL }
 
     private enum Arr { NONE, AIR, TAXI, TOW }
 
-    /** An arrival asks the tower for the lane inside this distance of the strip, m. */
-    static final double TOWER_RANGE = 2500.0;
     /** Columns a field search may read per tick. */
     static final int FIELD_BUDGET = 512;
     /** Lane obstacles and the aim are re-read this often, ticks. */
@@ -62,7 +64,7 @@ final class PlaneRunwayOps {
     /** A departure is pushed back along the lane to this far from the threshold, m. */
     static final double LINEUP_ALONG = 6.0;
     /** Spacing between departures off one strip, ticks. */
-    static final long DEPARTURE_GAP = 200;
+    static final long DEPARTURE_GAP = 40;
     /** Height between holding aircraft over one spot, m (by entity id), so they never share a level. */
     static final double STACK_STEP = 15.0;
     /** An arrival with no aim point gives up after this long, ticks. */
@@ -86,6 +88,14 @@ final class PlaneRunwayOps {
     private long noAimSince = Long.MIN_VALUE;
     /** A departure off open ground, queued with others on the same patch. */
     private boolean fieldTower;
+    private final RunwayProgress progress = new RunwayProgress();
+    private long blockedSince = -1, airborneSince = -1, localSince = -1, fullSince = -1, rollSince = -1;
+    private double liftX, liftZ;
+    private boolean released, assisted;
+    private int reserved = -1;
+    private long retryAt;
+    private double finalDistance;
+    private RunwayTerrain terrain;
 
     /** A tower key for open ground: a 64 block cell, marked so it never meets a runway threshold's key. */
     private static long fieldKey(double x, double z) {
@@ -94,6 +104,15 @@ final class PlaneRunwayOps {
 
     void reset(VehicleEntity hull) {
         if (hull != null && (rw != null || fieldTower)) RunwayTower.release(hull.level(), key, hull.getId());
+        if (hull != null && airport != null) RunwayTraffic.finish(hull);
+        progress.reset();
+        blockedSince = airborneSince = localSince = fullSince = rollSince = -1;
+        released = assisted = false;
+        routeIndex = 0;
+        reserved = -1;
+        retryAt = 0;
+        terrain = null;
+        finalDistance = 0;
         fieldTower = false;
         airport = null;
         rw = null;
@@ -124,7 +143,7 @@ final class PlaneRunwayOps {
     boolean wants(PlaneMode next, VehicleEntity hull, @Nullable BlockPos pad) {
         if (!WingFlight.enabled() || carrier(hull, pad)) return false;
         return switch (next) {
-            case LANDED, GROUNDED -> arr == Arr.TAXI || arr == Arr.TOW || dep != Dep.NONE;
+            case LANDED, GROUNDED -> airport != null || dep != Dep.NONE;
             case TAKEOFF, CLIMBOUT, LAND_PATTERN, LAND_FINAL, LAND_TAXI, EMERGENCY_LAND -> true;
             default -> false;
         };
@@ -145,9 +164,39 @@ final class PlaneRunwayOps {
         sit.wheels = s.onGround();
         sit.agl = s.p.y - sit.groundBelow;
         sit.engineOut = engineOut;
+        if (engineOut && !sit.wheels) {
+            if (airport != null || dep != Dep.NONE) reset(hull);
+            fieldLanding(goal, hull, sit, rt, pilot, now);
+            return;
+        }
+        if (airport != null) {
+            boolean landing = next == PlaneMode.LAND_PATTERN || next == PlaneMode.LAND_FINAL || next == PlaneMode.LAND_TAXI;
+            boolean departing = next == PlaneMode.TAKEOFF || next == PlaneMode.CLIMBOUT;
+            boolean gone = !registered(hull);
+            if (gone || (arr != Arr.NONE && !landing) || (dep != Dep.NONE && !departing)) {
+                if (dep == Dep.ROLL && !released && s.v.length() > 5 && !gone) {
+                    departure(goal, hull, sit, rt, pilot, now);
+                    return;
+                }
+                if (sit.wheels || dep == Dep.WAIT || dep == Dep.PUSHBACK || arr == Arr.TAXI || arr == Arr.TOW) {
+                    if (gone) reset(hull);
+                    finishGround(goal, hull, sit, rt, pilot, gone);
+                } else {
+                    if (gone) goal.clearLanding(pilot);
+                    reset(hull);
+                }
+                return;
+            }
+        }
+        sit.taxiStep = SewvConfig.AIRPORT_TAXI_SPEED.get();
         fillOp(goal, hull, sit, rt, next, pilot, pad, engineOut, now);
+        if (airport != null && now % 20 == 0 && SewvDiag.planeVerbose()) {
+            SewvDiag.plane("runway #{} strip={} dep={} arr={} queue={} stand={} local={} assisted={}",
+                    hull.getId(), key, dep, arr, RunwayTower.position(hull.level(), key, hull.getId()),
+                    reserved, localSince < 0 ? 0 : now - localSince, assisted);
+        }
         // Moving on the ground under a strip operation: no player orders or hands on the hull until it stops.
-        boolean busy = arr == Arr.TAXI || arr == Arr.TOW || dep == Dep.PUSHBACK || dep == Dep.TAXI
+        boolean busy = arr == Arr.TAXI || arr == Arr.TOW || dep == Dep.PUSHBACK
                 || (dep == Dep.ROLL && sit.wheels) || (sit.wheels && rt.activeId() == WingProcedureId.ROLLOUT);
         if (busy) RunwayTraffic.markBusy(hull);
     }
@@ -173,19 +222,145 @@ final class PlaneRunwayOps {
         }
     }
 
+    /** The SBW fallback uses the same admission, parking and recovery rules. */
+    boolean legacy(DrivePlaneGoal goal, VehicleEntity hull, PlaneMode next, IHelicopterPilot pilot, BlockPos pad,
+                   long now, double agl) {
+        boolean arrival = next == PlaneMode.LAND_PATTERN || next == PlaneMode.LAND_FINAL || next == PlaneMode.LAND_TAXI;
+        boolean departure = next == PlaneMode.TAKEOFF;
+        if (!arrival && !departure && airport == null) return true;
+        if (airport != null && !registered(hull)) {
+            report(hull, "blocked");
+            if (hull.onGround()) goal.settleLanded(pilot);
+            else goal.clearLanding(pilot);
+            reset(hull);
+            return false;
+        }
+        if (carrier(hull, pad)) {
+            reset(hull);
+            return true;
+        }
+        if (airport != null && ((arr != Arr.NONE && !arrival) || (dep != Dep.NONE && !departure))) {
+            if (dep == Dep.ROLL && !released && hull.getDeltaMovement().length() > 0.25 && pilot != null) {
+                pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_TAKEOFF);
+                return false;
+            }
+            if (hull.onGround() && (arr == Arr.TAXI || dep != Dep.NONE)) {
+                legacyPark(goal, hull, pilot);
+                return false;
+            }
+            reset(hull);
+        }
+        if (!arrival && !departure) return true;
+        AirportRegistry.Airport target = arrival ? (pad == null ? null : goal.airportOf(pad))
+                : airport != null ? airport : stripUnder(hull);
+        if (target == null) {
+            if (airport != null) reset(hull);
+            return true;
+        }
+        if (target != airport) {
+            reset(hull);
+            airport = target;
+            rw = airport.slots().toRunway();
+            key = airport.threshold().asLong();
+        }
+        if (arrival) {
+            RunwayTraffic.participate(hull, key);
+            arr = next == PlaneMode.LAND_TAXI ? Arr.TAXI : Arr.AIR;
+            if (arr == Arr.TAXI) {
+                RunwayTraffic.markBusy(hull);
+                return true;
+            }
+            if (reserve(hull, now)) return true;
+            if (fullSince < 0) fullSince = now;
+            if (now - fullSince >= 1200) {
+                report(hull, "full");
+                goal.clearLanding(pilot);
+                reset(hull);
+            }
+            goal.holdRunway(target.touchdown());
+            return false;
+        }
+        if (dep == Dep.NONE) dep = Dep.WAIT;
+        double along = rw.along(hull.getX(), hull.getZ());
+        if (!released && !grant(hull, now)) {
+            if (timedOut(now)) {
+                report(hull, "blocked");
+                legacyPark(goal, hull, pilot);
+            }
+            return false;
+        }
+        if (!released) RunwayTraffic.participate(hull, key);
+        if (dep == Dep.WAIT) {
+            double start = rw.apron() ? LINEUP_ALONG : along;
+            double x = rw.x(start, rw.laneAcross()), z = rw.z(start, rw.laneAcross());
+            if (!RunwayTraffic.safe(hull, x, rw.y(), z, true)) {
+                report(hull, "blocked");
+                legacyPark(goal, hull, pilot);
+                return false;
+            }
+            goal.standAt(x, rw.y(), z, -airport.headingDeg());
+            along = start;
+            DrivePlaneGoal.clearPark(hull);
+            RunwayTraffic.release(hull);
+            dep = Dep.ROLL;
+        }
+        if (hull.onGround()) {
+            RunwayTraffic.markBusy(hull);
+            airborneSince = -1;
+            if (progress.update("ROLL", now, rw.length() - along, 0.3) == RunwayProgress.Action.RECOVER) {
+                report(hull, "blocked");
+                legacyPark(goal, hull, pilot);
+                return false;
+            }
+        } else {
+            if (airborneSince < 0) airborneSince = now;
+            if (!released && RunwayProgress.clear(now - airborneSince, Math.min(agl, hull.getY() - rw.y()),
+                    along >= rw.length(), hull.getDeltaMovement().dot(legacyHeading()))) {
+                RunwayTower.release(hull.level(), key, hull.getId(), DEPARTURE_GAP);
+                released = true;
+                RunwayTraffic.finish(hull);
+            }
+        }
+        return true;
+    }
+
+    Vec3 legacyHeading() {
+        return dep == Dep.ROLL && rw != null ? new Vec3(rw.dirX(), 0, rw.dirZ()) : null;
+    }
+
+    boolean canHandOver() {
+        return airport == null || released;
+    }
+
+    void legacyPark(DrivePlaneGoal goal, VehicleEntity hull, IHelicopterPilot pilot) {
+        var stand = RunwayTraffic.safeStand(hull, airport.slots());
+        if (stand != null) {
+            var p = stand.center();
+            goal.standAt(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, -airport.headingDeg());
+        } else {
+            RunwayTraffic.release(hull);
+            report(hull, "blocked");
+        }
+        goal.park(-hull.getYRot());
+        goal.settleLanded(pilot);
+        reset(hull);
+    }
+
     // --- Departure --------------------------------------------------------------------------------
 
     private void departure(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt,
                            @Nullable IHelicopterPilot pilot, long now) {
         WingState s = rt.state();
         if (dep == Dep.NONE) {
-            if (!sit.wheels) {
+            if (!sit.wheels && !hull.getPersistentData().contains(DrivePlaneGoal.TAG_PARKED)
+                    && !(sit.agl < 2 && stripUnder(hull) != null)) {
                 // Already flying with a takeoff order (an air spawn, a goal rebuild): climb out from here.
                 lineupX = s.p.x;
                 lineupZ = s.p.z;
                 lineupH = GroundProcedures.heading(s);
                 dep = Dep.ROLL;
             } else if (!beginDeparture(goal, hull, rt, pilot)) {
+                park(sit, s);
                 return;
             }
         }
@@ -193,17 +368,26 @@ final class PlaneRunwayOps {
         sit.lineupX = lineupX;
         sit.lineupZ = lineupZ;
         sit.lineupHeading = lineupH;
-        boolean towered = rw != null || fieldTower;
-        boolean cleared = !towered || RunwayTower.request(hull.level(), key, hull.getId(), TowerQueue.Kind.DEPARTURE);
-        sit.towerCleared = cleared;
+        sit.towerCleared = released || (rw == null && !fieldTower) || grant(hull, now);
+        if (!sit.towerCleared) {
+            if (timedOut(now)) finishGround(goal, hull, sit, rt, pilot, true);
+            else park(sit, s);
+            return;
+        }
+        if (airport != null && !released) RunwayTraffic.participate(hull, key);
+        if (dep == Dep.PUSHBACK) {
+            double tx = Double.isNaN(towX) ? lineupX : towX;
+            double tz = Double.isNaN(towZ) ? lineupZ : towZ;
+            if (stuck(hull, sit, now, dep.name() + (Double.isNaN(towX) ? "" : "1"), tx, tz, lineupH)) {
+                dep = Dep.ROLL;
+            }
+        }
         switch (dep) {
             case WAIT -> {
-                if (!cleared || !laneClearAhead(hull)) {
-                    park(sit, s);
-                    return;
-                }
-                dep = route != null ? Dep.TAXI : rw != null && rw.apron() && rw.across(s.p.x, s.p.z) < rw.laneAcross() - 2.0
-                        ? Dep.PUSHBACK : Dep.ROLL;
+                DrivePlaneGoal.clearPark(hull);
+                RunwayTraffic.release(hull);
+                if (rw != null && !Double.isNaN(towX)) rt.alignDeparture(hull, lineupH, sit);
+                dep = Double.isNaN(towX) ? Dep.ROLL : Dep.PUSHBACK;
                 departure(goal, hull, sit, rt, pilot, now);
             }
             case PUSHBACK -> {
@@ -223,29 +407,44 @@ final class PlaneRunwayOps {
                     }
                 }
             }
-            case TAXI -> {
-                sit.groundOp = WingSituation.GroundOp.TAXI;
-                sit.taxiRoute = route;
-                if (rt.activeId() == WingProcedureId.TAXI && rt.activeComplete(now)) {
-                    route = null;
-                    dep = Dep.ROLL;
-                }
-            }
             case ROLL -> {
+                if (rollSince < 0) {
+                    if (rw != null && !lineUp(goal, hull, sit, rt)) {
+                        finishGround(goal, hull, sit, rt, pilot, true);
+                        return;
+                    }
+                    rollSince = now;
+                }
                 sit.groundOp = WingSituation.GroundOp.DEPART;
-                if (sit.wheels && rt.activeId() == WingProcedureId.TAKEOFF_ROLL && rt.activeComplete(now)) {
-                    // Rejected and stopped: think again from where it stands.
-                    SewvDiag.plane("takeoff rejected #{}", hull.getId());
-                    if (towered) RunwayTower.release(hull.level(), key, hull.getId());
-                    dep = Dep.NONE;
+                if (sit.wheels) {
+                    airborneSince = -1;
+                    if ((rt.activeId() == WingProcedureId.TAKEOFF_ROLL && rt.activeComplete(now))
+                            || now - rollSince >= 600 || (rw != null && stuck(hull, sit, now, "ROLL",
+                            rw.x(rw.length(), rw.laneAcross()), rw.z(rw.length(), rw.laneAcross()), lineupH))) {
+                        finishGround(goal, hull, sit, rt, pilot, true);
+                    }
                     return;
                 }
-                if (!sit.wheels && (sit.agl >= DEPARTED_AGL || goal.climbOutCapped())) {
-                    // Clear of the circuit: the next departure follows after its spacing, not on top of it.
-                    if (towered) RunwayTower.release(hull.level(), key, hull.getId(), DEPARTURE_GAP);
-                    if (pilot != null && pilot.sewv$getHeliCommand() == IHelicopterPilot.HELI_CMD_TAKEOFF) {
-                        pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_NONE);
+                if (airborneSince < 0) {
+                    airborneSince = now;
+                    liftX = s.p.x;
+                    liftZ = s.p.z;
+                }
+                if (rw != null) {
+                    assistClimb(goal, hull, sit, rt, now);
+                    double forward = s.v.x * rw.dirX() + s.v.z * rw.dirZ();
+                    if (!released && RunwayProgress.clear(now - airborneSince, Math.min(sit.agl, s.p.y - rw.y()),
+                            rw.along(s.p.x, s.p.z) >= rw.length(), forward)) {
+                        RunwayTower.release(hull.level(), key, hull.getId(), DEPARTURE_GAP);
+                        RunwayTraffic.finish(hull);
+                        released = true;
                     }
+                }
+                if ((rw == null || released) && (sit.agl >= DEPARTED_AGL || goal.climbOutCapped()
+                        || now - airborneSince >= 400 || Math.hypot(s.p.x - liftX, s.p.z - liftZ) >= 256)) {
+                    if (fieldTower) RunwayTower.release(hull.level(), key, hull.getId(), 200);
+                    if (pilot != null && pilot.sewv$getHeliCommand() == IHelicopterPilot.HELI_CMD_TAKEOFF)
+                        pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_NONE);
                     SewvDiag.plane("departed #{}", hull.getId());
                     reset(hull);
                 }
@@ -256,8 +455,6 @@ final class PlaneRunwayOps {
 
     /** Off the stand: which strip, where the roll starts, and whether it is long enough. */
     private boolean beginDeparture(DrivePlaneGoal goal, VehicleEntity hull, WingRuntime rt, @Nullable IHelicopterPilot pilot) {
-        DrivePlaneGoal.clearPark(hull);
-        RunwayTraffic.release(hull);
         WingState s = rt.state();
         WingAirframe af = rt.airframe();
         airport = stripUnder(hull);
@@ -282,7 +479,6 @@ final class PlaneRunwayOps {
         key = airport.threshold().asLong();
         double along = rw.along(s.p.x, s.p.z), across = rw.across(s.p.x, s.p.z);
         double lane = rw.laneAcross();
-        double h = GroundProcedures.heading(s);
         if (rw.apron() && across < lane - 2.0) {
             // Pushed back: out onto the lane beside the stand, then tail first down to the threshold end,
             // so the roll has the whole strip. The first leg's end waits in the tow point.
@@ -291,18 +487,15 @@ final class PlaneRunwayOps {
             lineupX = rw.x(LINEUP_ALONG, lane);
             lineupZ = rw.z(LINEUP_ALONG, lane);
         } else {
-            lineupX = rw.x(along, lane);
-            lineupZ = rw.z(along, lane);
-            boolean aligned = Math.cos(h - rw.heading()) > Math.cos(Math.toRadians(20.0)) && Math.abs(across - lane) < 2.0;
-            if (!aligned) {
-                route = TaxiRoute.build(rw, af, rt.gravity(), 0.5 * hull.getBbWidth(), List.of(), s.p.x, s.p.z, h,
-                        lineupX, lineupZ, rw.heading());
-            }
+            double start = DepartureCheck.lineup(rw, af, rt.gravity(), WingAirframe.RHO0, along);
+            lineupX = rw.x(start, lane);
+            lineupZ = rw.z(start, lane);
         }
         lineupH = rw.heading();
         DepartureCheck.Verdict go = DepartureCheck.check(rw, af, rt.gravity(), WingAirframe.RHO0,
                 rw.along(lineupX, lineupZ), terrainPastEnd(hull));
-        if (go != DepartureCheck.Verdict.GO) {
+        if (go == DepartureCheck.Verdict.SHORT || (go == DepartureCheck.Verdict.TERRAIN
+                && terrain.top(hull.level(), rw.length(), rw.length() + 200) + 12 + hull.getBbHeight() >= hull.level().getMaxBuildHeight())) {
             SewvDiag.plane("departure refused #{}: {}", hull.getId(), go);
             goal.abortTakeoff(pilot);
             reset(hull);
@@ -321,7 +514,7 @@ final class PlaneRunwayOps {
         if (tag.contains(RunwayTraffic.TAG_RUNWAY)) {
             long threshold = tag.getLong(RunwayTraffic.TAG_RUNWAY);
             for (AirportRegistry.Airport a : registry.entries().values()) {
-                if (a.threshold().asLong() == threshold) return a;
+                if (a.threshold().asLong() == threshold && a.slots().area().inflate(2).contains(hull.position())) return a;
             }
         }
         for (AirportRegistry.Airport a : registry.entries().values()) {
@@ -334,21 +527,59 @@ final class PlaneRunwayOps {
     private List<double[]> terrainPastEnd(VehicleEntity hull) {
         List<double[]> out = new ArrayList<>();
         if (rw == null) return out;
-        for (double d = 20.0; d <= 200.0; d += 20.0) {
-            int y = AirframeSupport.surfaceAtLoaded(hull.level(), (int) Math.floor(rw.x(rw.length() + d, rw.laneAcross())),
-                    (int) Math.floor(rw.z(rw.length() + d, rw.laneAcross())));
+        terrain = RunwayTerrain.read(hull.level(), rw);
+        for (double d = 4; d <= 200; d += 4) {
+            int y = terrain.top(hull.level(), rw.length() + d - 4, rw.length() + d);
             if (y != Integer.MIN_VALUE) out.add(new double[] {d, y - rw.y()});
         }
         return out;
     }
 
-    /** No other hull on the lane between here and the far end (a single lane runs in strict order). */
-    private boolean laneClearAhead(VehicleEntity hull) {
-        if (rw == null) return true;
-        double from = rw.along(hull.getX(), hull.getZ());
-        for (double[] o : laneHulls(hull)) {
-            if (o[0] > from + 2.0) return false;
+    private boolean registered(VehicleEntity hull) {
+        if (!(hull.level() instanceof ServerLevel level)) return false;
+        for (var current : AirportRegistry.get(level).entries().values()) {
+            if (current == airport) return true;
+            if (current.threshold().equals(airport.threshold()) && current.headingDeg() == airport.headingDeg()
+                    && current.length() == airport.length() && current.width() == airport.width()
+                    && current.slots().slotLength() == airport.slots().slotLength()
+                    && current.slots().bufferLength() == airport.slots().bufferLength()
+                    && current.slots().capacity() == airport.slots().capacity()) {
+                airport = current;
+                return true;
+            }
         }
+        return false;
+    }
+
+    private boolean timedOut(long now) {
+        return blockedSince >= 0 && now - blockedSince >= 200;
+    }
+
+    private boolean grant(VehicleEntity hull, long now) {
+        boolean narrow = rw != null && !rw.apron();
+        double along = narrow ? rw.along(hull.getX(), hull.getZ()) : 0;
+        if (!RunwayTower.request(hull.level(), key, hull.getId(), along)) {
+            blockedSince = -1;
+            return false;
+        }
+        if (rw != null && dep == Dep.WAIT) {
+            for (VehicleEntity other : hull.level().getEntitiesOfClass(VehicleEntity.class, airport.slots().area(),
+                    v -> v != hull && v.isAlive())) {
+                if (Math.abs(rw.across(other.getX(), other.getZ()) - rw.laneAcross()) > rw.laneHalf()
+                        || rw.along(other.getX(), other.getZ()) <= along + 2) continue;
+                if (RunwayTraffic.participating(other, key)) continue;
+                if (other.getFirstPassenger() instanceof IHelicopterPilot pilot
+                        && pilot.sewv$getHeliCommand() == IHelicopterPilot.HELI_CMD_TAKEOFF && narrow) {
+                    RunwayTower.release(hull.level(), key, hull.getId());
+                    blockedSince = -1;
+                    return false;
+                }
+                if (RunwayTraffic.peer(other, key)) continue;
+                if (blockedSince < 0) blockedSince = now;
+                return false;
+            }
+        }
+        blockedSince = -1;
         return true;
     }
 
@@ -363,6 +594,7 @@ final class PlaneRunwayOps {
         WingState s = rt.state();
         WingAirframe af = rt.airframe();
         if (airport != a) {
+            if (airport != null) reset(hull);
             airport = a;
             rw = a.slots().toRunway();
             key = a.threshold().asLong();
@@ -370,11 +602,41 @@ final class PlaneRunwayOps {
             refreshAt = Long.MIN_VALUE;
         }
         sit.runway = rw;
+        RunwayTraffic.participate(hull, key);
         if (arr == Arr.TAXI || arr == Arr.TOW) {
             taxiIn(goal, hull, sit, rt, pilot, now);
             return;
         }
         arr = Arr.AIR;
+        double distance = Math.hypot(s.p.x - rw.thrX(), s.p.z - rw.thrZ());
+        boolean space = reserve(hull, now);
+        if (distance > (space ? 1000 : Math.max(256, rw.length())) && !sit.wheels && fullSince < 0 && localSince < 0) {
+            sit.groundOp = WingSituation.GroundOp.NONE;
+            sit.hasDestination = true;
+            sit.destDistance = distance;
+            sit.destX = rw.thrX();
+            sit.destZ = rw.thrZ();
+            sit.destY = rw.y();
+            sit.underOrders = true;
+            sit.leash = WingSituation.Leash.FREE;
+            return;
+        }
+        if (!space) {
+            if (sit.wheels) {
+                finishGround(goal, hull, sit, rt, pilot, true);
+                return;
+            }
+            if (fullSince < 0) fullSince = now;
+            if (now - fullSince >= 1200) {
+                report(hull, "full");
+                goal.clearLanding(pilot);
+                reset(hull);
+                return;
+            }
+            hold(hull, sit, af);
+            return;
+        }
+        if (distance <= Math.max(384, rw.length()) && localSince < 0) localSince = now;
         if (now >= refreshAt) {
             refreshAt = now + REFRESH;
             List<double[]> lane = laneHulls(hull);
@@ -394,45 +656,75 @@ final class PlaneRunwayOps {
             taxiIn(goal, hull, sit, rt, pilot, now);
             return;
         }
-        double toStrip = Math.hypot(rw.x(0.0, 0.0) - s.p.x, rw.z(0.0, 0.0) - s.p.z);
-        boolean cleared = rolling || (toStrip < TOWER_RANGE
-                && RunwayTower.request(hull.level(), key, hull.getId(), TowerQueue.Kind.ARRIVAL));
-        if (aim == null) {
+        if (sit.wheels && aim == null) {
+            finishGround(goal, hull, sit, rt, pilot, false);
+            return;
+        }
+        if (aim == null || laneBlocked && !rolling) {
             if (noAimSince == Long.MIN_VALUE) noAimSince = now;
-            if (now - noAimSince > NO_AIM_TICKS) {
-                // Nowhere on this strip to put it down: give the landing up rather than circle forever.
-                SewvDiag.plane("landing given up #{}: strip too short or blocked", hull.getId());
-                if (pilot != null) {
-                    pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_NONE);
-                    pilot.sewv$setHeliLandPos(null);
-                }
-                DrivePlaneGoal.clearForcedLand(hull);
+            if (now - noAimSince >= NO_AIM_TICKS) {
+                report(hull, "blocked");
+                goal.clearLanding(pilot);
                 reset(hull);
                 return;
             }
-        } else {
-            noAimSince = Long.MIN_VALUE;
-        }
-        if (aim == null || (!cleared && !inFinal(rt))) {
-            // Hold over the field at circuit height until the lane is ours.
-            sit.groundOp = WingSituation.GroundOp.HOLDING;
-            sit.holdX = rw.x(0.5 * rw.length(), 0.0);
-            sit.holdZ = rw.z(0.5 * rw.length(), 0.0);
-            sit.hasDestination = false;
-            sit.cruiseY = rw.y() + af.patternAgl + 40.0 + STACK_STEP * Math.floorMod(hull.getId(), 3);
+            hold(hull, sit, af);
             return;
         }
+        noAimSince = Long.MIN_VALUE;
         sit.groundOp = WingSituation.GroundOp.LAND;
         sit.landAim = aim.along();
         sit.stopBy = aim.stopBy();
-        sit.shortField = aim.shortField();
-        sit.towerCleared = cleared;
-        sit.laneBlocked = laneBlocked;
+        sit.shortField = aim.shortField() || assisted;
+        sit.towerCleared = true;
+        sit.assistedRunway = true;
+        if (rolling) {
+            if (sit.wheels && stuck(hull, sit, now, "ROLLOUT", rw.x(aim.stopBy(), rw.laneAcross()),
+                    rw.z(aim.stopBy(), rw.laneAcross()), rw.heading())) finishGround(goal, hull, sit, rt, pilot, false);
+            return;
+        }
+        if (terrain == null || now % REFRESH == 0) {
+            terrain = RunwayTerrain.read(hull.level(), rw);
+            finalDistance = terrain.clearFinal(hull.level(), aim.along(), Math.tan(af.glideslope),
+                    LandingProcedures.assistedLength(af.approachSpeed));
+        }
+        sit.finalDistance = finalDistance;
+        if (localSince < 0 && distance < 1000 && rt.activeProcedure() instanceof LandingProcedures.Land l
+                && l.phase() == LandingProcedures.Phase.FINAL) localSince = now;
+        if (localSince < 0) return;
+        if (!(rt.activeProcedure() instanceof LandingProcedures.Land land)) return;
+        if (RunwayProgress.recoverLanding(now - localSince, land.goArounds(),
+                land.phase() == LandingProcedures.Phase.FLARE)) {
+            SewvDiag.plane("landing recovery #{} elapsed={} attempts={} final={}",
+                    hull.getId(), now - localSince, land.goArounds(), finalDistance);
+            sit.shortField = true;
+            if (!assisted && finalDistance >= 40 && shortFinal(goal, hull, sit, rt)) {
+                assisted = true;
+                localSince = now - 1000;
+            } else if (!rollout(goal, hull, sit, rt)) {
+                report(hull, "blocked");
+                goal.clearLanding(pilot);
+                sit.groundOp = WingSituation.GroundOp.NONE;
+                reset(hull);
+            }
+        }
     }
 
-    private static boolean inFinal(WingRuntime rt) {
-        return rt.activeProcedure() instanceof LandingProcedures.Land l && l.phase() != LandingProcedures.Phase.PATTERN
-                && l.phase() != LandingProcedures.Phase.SPIRAL;
+    private boolean reserve(VehicleEntity hull, long now) {
+        if (reserved >= 0 || now >= retryAt) {
+            reserved = RunwayTraffic.reserve(hull, airport.slots());
+            retryAt = now + REFRESH;
+        }
+        if (reserved >= 0) fullSince = -1;
+        return reserved >= 0;
+    }
+
+    private void hold(VehicleEntity hull, WingSituation sit, WingAirframe af) {
+        sit.groundOp = WingSituation.GroundOp.HOLDING;
+        sit.holdX = rw.x(0.5 * rw.length(), 0.0);
+        sit.holdZ = rw.z(0.5 * rw.length(), 0.0);
+        sit.hasDestination = false;
+        sit.cruiseY = Math.max(sit.cruiseY, rw.y() + af.patternAgl + 40 + STACK_STEP * Math.floorMod(hull.getId(), 3));
     }
 
     /** Off the runway: claim a stand and build the way to the lane abeam it; a tug puts it on the stand. */
@@ -461,19 +753,11 @@ final class PlaneRunwayOps {
                         @Nullable IHelicopterPilot pilot, long now) {
         WingState s = rt.state();
         if (arr == Arr.TAXI && route != null && rt.activeId() == WingProcedureId.TAXI && rt.activeComplete(now)) {
-            // Abeam the stand: off the lane; the tug takes it from here.
-            RunwayTower.release(hull.level(), key, hull.getId());
             arr = Arr.TOW;
         }
         boolean towed = arr == Arr.TOW && rt.activeId() == WingProcedureId.PUSHBACK && rt.activeComplete(now);
-        if (route == null || towed) {
-            RunwayTower.release(hull.level(), key, hull.getId());
-            double heading = rw != null && route != null ? rw.parkHeading() : GroundProcedures.heading(s);
-            goal.park((float) Math.toDegrees(heading));
-            goal.settleLanded(pilot);
-            SewvDiag.plane("parked #{}", hull.getId());
-            park(sit, s);
-            reset(hull);
+        if (route == null || towed || stuck(hull, sit, now, arr.name(), standX, standZ, rw.parkHeading())) {
+            finishGround(goal, hull, sit, rt, pilot, false);
             return;
         }
         if (arr == Arr.TOW) {
@@ -488,11 +772,126 @@ final class PlaneRunwayOps {
     }
 
     /** Hulls standing on the lane: {along, height over the strip}. */
+    private int routeIndex;
+
+    private boolean stuck(VehicleEntity hull, WingSituation sit, long now, String phase,
+                          double x, double z, double heading) {
+        double remaining = Math.hypot(hull.getX() - x, hull.getZ() - z);
+        if (phase.equals("TAXI") && route != null && route.size() > 0) {
+            routeIndex = route.nearest(hull.getX(), hull.getZ(), Math.min(routeIndex, route.size() - 1));
+            remaining = (route.size() - 1 - routeIndex) * TaxiRoute.STEP
+                    + Math.hypot(hull.getX() - route.x[routeIndex], hull.getZ() - route.z[routeIndex]);
+        }
+        if (remaining < 2) remaining += 2 * (1 - Math.cos(Math.toRadians(hull.getYRot()) + heading));
+        var action = progress.update(phase, now, remaining, sit.taxiStep);
+        if (action == RunwayProgress.Action.ACCELERATE) {
+            sit.acceleratedTaxi = true;
+            sit.taxiStep = Math.max(0.5, sit.taxiStep);
+        }
+        if (action != RunwayProgress.Action.RECOVER) return false;
+        SewvDiag.plane("runway recovery #{} {} remaining={}", hull.getId(), phase, remaining);
+        return true;
+    }
+
+    private boolean lineUp(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt) {
+        double start = rw.along(lineupX, lineupZ);
+        for (double d = start; d < start + 24 && d < rw.length(); d += 4) {
+            if (DepartureCheck.check(rw, rt.airframe(), rt.gravity(), WingAirframe.RHO0, d, List.of())
+                    != DepartureCheck.Verdict.GO) break;
+            double x = rw.x(d, rw.laneAcross()), z = rw.z(d, rw.laneAcross());
+            if (!move(goal, hull, sit, rt, x, rw.y(), z, 0, 0)) continue;
+            sit.lineupX = lineupX = x;
+            sit.lineupZ = lineupZ = z;
+            progress.reset();
+            return true;
+        }
+        return false;
+    }
+
+    private boolean shortFinal(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt) {
+        double d = finalDistance;
+        double along = aim.along() - d;
+        double slope = Math.tan(rt.airframe().glideslope);
+        double speed = rt.airframe().approachSpeed;
+        return move(goal, hull, sit, rt, rw.x(along, rw.laneAcross()), rw.y() + d * slope,
+                rw.z(along, rw.laneAcross()), speed, -speed * slope);
+    }
+
+    private boolean rollout(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt) {
+        for (double a = aim.touchdown(); a <= aim.stopBy(); a += 6) {
+            if (move(goal, hull, sit, rt, rw.x(a, rw.laneAcross()), rw.y(), rw.z(a, rw.laneAcross()), 0, 0)) return true;
+        }
+        return false;
+    }
+
+    private void assistClimb(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt, long now) {
+        WingState s = rt.state();
+        double a = rw.along(s.p.x, s.p.z);
+        if (terrain == null || now % REFRESH == 0) terrain = RunwayTerrain.read(hull.level(), rw);
+        int y = terrain.top(hull.level(), a, a + 96);
+        if (y <= rw.y() || y + 8 <= s.p.y) return;
+        s.v.y = Math.max(s.v.y, Math.min(12, (y + 8 - s.p.y) * 0.5));
+        int near = terrain.top(hull.level(), a, a + 32);
+        if (near > rw.y() && near + 4 > s.p.y && s.v.length() >= rt.airframe().vRotate * 0.8) {
+            assisted = move(goal, hull, sit, rt, hull.getX(), near + 10, hull.getZ(),
+                    Math.max(rt.airframe().vRotate, Math.hypot(s.v.x, s.v.z)), 6);
+        }
+    }
+
+    private boolean move(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt,
+                         double x, double y, double z, double speed, double vertical) {
+        boolean ground = speed == 0;
+        if (!RunwayTraffic.safe(hull, x, y, z, ground)) return false;
+        goal.standAt(x, y, z, (float) -Math.toDegrees(rw.heading()));
+        hull.setOnGround(ground);
+        hull.setDeltaMovement(speed * rw.dirX() / 20, vertical / 20, speed * rw.dirZ() / 20);
+        hull.setOldPosAndRot();
+        hull.hurtMarked = true;
+        rt.reposition(hull, ground, sit);
+        SewvDiag.plane("runway reposition #{} strip={} ground={}", hull.getId(), key, ground);
+        return true;
+    }
+
+    private void finishGround(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt,
+                              @Nullable IHelicopterPilot pilot, boolean failed) {
+        var slot = airport == null ? null : RunwayTraffic.safeStand(hull, airport.slots());
+        if (slot != null) {
+            BlockPos p = slot.center();
+            move(goal, hull, sit, rt, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0, 0);
+        } else {
+            RunwayTraffic.release(hull);
+            failed = true;
+            if (rw != null && !RunwayTraffic.safe(hull, hull.getX(), hull.getY(), hull.getZ(), true)) {
+                for (double a = 6; a < rw.length(); a += 6) {
+                    if (move(goal, hull, sit, rt, rw.x(a, rw.laneAcross()), rw.y(), rw.z(a, rw.laneAcross()), 0, 0)) break;
+                }
+            }
+        }
+        if (slot == null) {
+            goal.standAt(hull.getX(), hull.getY(), hull.getZ(), hull.getYRot());
+            rt.reposition(hull, true, sit);
+        }
+        if (failed) report(hull, "blocked");
+        goal.park(-hull.getYRot());
+        goal.settleLanded(pilot);
+        park(sit, rt.state());
+        RunwayTraffic.finish(hull);
+        reset(hull);
+    }
+
+    static void report(VehicleEntity hull, String message) {
+        if (hull.getFirstPassenger() instanceof PmcUnitEntity pmc && pmc.getOwnerUUID() != null) {
+            var owner = hull.level().getPlayerByUUID(pmc.getOwnerUUID());
+            if (owner != null) owner.displayClientMessage(Component.translatable("message.tacz_sewv.runway." + message), false);
+        }
+    }
+
     private List<double[]> laneHulls(VehicleEntity self) {
         List<double[]> out = new ArrayList<>();
         if (rw == null || airport == null) return out;
         AABB area = airport.slots().area().inflate(0.0, 16.0, 0.0);
         for (VehicleEntity v : self.level().getEntitiesOfClass(VehicleEntity.class, area, v -> v != self && v.isAlive())) {
+            if (RunwayTraffic.peer(v, key)) continue;
             double across = rw.across(v.getX(), v.getZ());
             if (Math.abs(across - rw.laneAcross()) > rw.laneHalf() + 0.5 * v.getBbWidth()) continue;
             out.add(new double[] {rw.along(v.getX(), v.getZ()), v.getBoundingBox().maxY - rw.y()});

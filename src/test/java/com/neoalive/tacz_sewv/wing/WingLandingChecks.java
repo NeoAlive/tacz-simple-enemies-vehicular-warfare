@@ -22,6 +22,7 @@ final class WingLandingChecks {
 
     static void run() {
         for (WingAirframe af : WingSim.table().classes().values()) {
+            assisted(af);
             randomEntries(af);
             unstable(af);
             overParked(af);
@@ -30,6 +31,28 @@ final class WingLandingChecks {
             shortField(af);
         }
         assert touchAndGos > 0 : "L6: no class ever took a touch and go";
+    }
+
+    private static void assisted(WingAirframe af) {
+        Runway rw = WingRunwayChecks.strip(240, 24);
+        TouchdownPlanner.Aim aim = aim(af, rw, List.of());
+        double d = LandingProcedures.assistedLength(af.approachSpeed);
+        assert d >= 80 && d <= 140;
+        double a = aim.along() - d;
+        Result r = arrive(af, rw, aim, rw.x(a, rw.laneAcross()), rw.z(a, rw.laneAcross()),
+                d * Math.tan(af.glideslope), rw.heading(), (sim, sit) -> {
+                    sit.assistedRunway = true;
+                    sit.finalDistance = d;
+                    sit.shortField = true;
+                    sit.towerCleared = true;
+                    if (sim.tick == 0) {
+                        sim.core.s.gear = sim.core.s.flap = 1;
+                        sim.core.s.v.set(af.approachSpeed * rw.dirX(), -af.approachSpeed * Math.tan(af.glideslope),
+                                af.approachSpeed * rw.dirZ());
+                    }
+                }, null);
+        assert r.landed && r.goArounds == 0 && r.stopAlong < rw.length()
+                && r.verdict == WingGear.Verdict.CLEAN : af.name + " assisted landing " + r;
     }
 
     /** What one arrival did. */

@@ -55,6 +55,14 @@ public final class GroundProcedures {
         return StrictMath.atan2(f.x, f.z);
     }
 
+    public static void alignForDeparture(WingState s, double heading) {
+        s.q.rotationY(heading);
+        s.v.zero();
+        s.w.zero();
+        s.gear = 1;
+        s.wow = 7;
+    }
+
     static double groundSpeed(WingState s) {
         double h = heading(s);
         return s.v.x * StrictMath.sin(h) + s.v.z * StrictMath.cos(h);
@@ -134,6 +142,11 @@ public final class GroundProcedures {
             double look = Math.max(3.0, Math.max(1.5 * af.wheelbase, 0.8 * Math.abs(groundSpeed(s))));
             int c = Math.min(route.size() - 1, idx + (int) StrictMath.ceil(look / TaxiRoute.STEP));
             double v = route.speed[idx];
+            if (sit.taxiStep > 0) {
+                double limit = 20 * sit.taxiStep;
+                if (sit.acceleratedTaxi && v >= af.taxiSpeed - 0.01) v = Math.max(v, limit);
+                else v = Math.min(v, limit);
+            }
             double dEnd = StrictMath.hypot(route.x[route.size() - 1] - s.p.x, route.z[route.size() - 1] - s.p.z);
             if (dEnd < 0.6) v = 0.0;
             Vector3d carrot = new Vector3d(route.x[c], s.p.y, route.z[c]);
@@ -275,7 +288,7 @@ public final class GroundProcedures {
             double want = sit.lineupHeading + swing * StrictMath.sin(Math.PI * progress);
             double yawErr = wrap(want - heading(s));
             double px = s.p.x, pz = s.p.z;
-            pull(s, sit.lineupX, sit.lineupZ, TOW_STEP);
+            pull(s, sit.lineupX, sit.lineupZ, sit.taxiStep > 0 ? sit.taxiStep : TOW_STEP);
             yaw(s, Math.max(-TOW_YAW, Math.min(TOW_YAW, yawErr)));
             s.v.set((s.p.x - px) * 20.0, s.v.y, (s.p.z - pz) * 20.0);
             s.w.zero();
@@ -334,6 +347,7 @@ public final class GroundProcedures {
             double h = Double.isNaN(sit.lineupHeading) ? heading(s) : sit.lineupHeading;
             dx = StrictMath.sin(h);
             dz = StrictMath.cos(h);
+            if (sit.runway != null && sit.wheels && s.v.length() < 2) alignForDeparture(s, h);
             liftoffAt = Double.NaN;
             lastContact = t;
             prevT = Double.NaN;

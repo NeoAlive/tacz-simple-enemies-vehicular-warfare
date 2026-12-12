@@ -53,7 +53,7 @@ public final class WingRuntime {
 
     private WingSituation sit;
     private WingModeSelector.Choice requested;
-    private boolean seated, warnedNaN;
+    private boolean warnedNaN;
     private double energyDebt;
 
     WingRuntime(WingAirframe af, int pilotId, VehicleEntity hull) {
@@ -62,6 +62,7 @@ public final class WingRuntime {
         this.g = 400.0 * hull.computed().getGravity();
         this.core = new WingCore(af, g, WingAirframe.RHO0, energyCostRate(hull));
         this.s = core.s;
+        seatFull(hull);
         this.orbitRadius = WingProcedures.orbitRadius(af, g);
     }
 
@@ -125,8 +126,7 @@ public final class WingRuntime {
     int tick(VehicleEntity hull) {
         long gt = hull.level().getGameTime();
         double t0 = gt / 20.0;
-        if (!seated) seatFull(hull);
-        else if (bridge.reconcile(hull, s.p, s.v, s.onGround())) reseat(hull);
+        if (bridge.reconcile(hull, s.p, s.v, s.onGround())) reseat(hull);
 
         double fuel0 = hull.getEnergy();
         s.fuel = fuel0;
@@ -191,17 +191,51 @@ public final class WingRuntime {
     /** First contact: the entity's pose, SBW's power and gear become our state. */
     private void seatFull(VehicleEntity hull) {
         reseat(hull);
+        s.wow = hull.onGround() ? 7 : 0;
         boolean fuelled = hull.getEnergy() > 0;
         s.engine = fuelled ? WingState.Engine.RUN : WingState.Engine.OFF;
         s.throttle = Math.max(0.0, Math.min(1.0, hull.getPower() / WingPhysics.SBW_FULL_POWER));
         s.gear = 1.0 - Math.max(0.0, Math.min(1.0, hull.getSynchedGearRot()));
         s.flap = s.brake = 0.0;
-        seated = true;
+    }
+
+    public void alignDeparture(VehicleEntity hull, double heading, WingSituation snapshot) {
+        hull.setYRot((float) -Math.toDegrees(heading));
+        hull.setXRot(0);
+        hull.setZRot(0);
+        hull.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        hull.setOnGround(true);
+        hull.setOldPosAndRot();
+        hull.hurtMarked = true;
+        reposition(hull, true, snapshot);
+        com.neoalive.tacz_sewv.wing.guidance.GroundProcedures.alignForDeparture(s, heading);
+    }
+
+    public void reposition(VehicleEntity hull, boolean ground, WingSituation snapshot) {
+        reseat(hull);
+        s.wow = ground ? 7 : 0;
+        if (ground || snapshot.groundOp == WingSituation.GroundOp.LAND) {
+            s.gear = 1;
+            s.flap = ground ? 0 : 1;
+            hull.setGearUp(false);
+            hull.setSynchedGearRot(0);
+        }
+        s.brake = ground ? 1 : 0;
+        if (ground) s.throttle = 0;
+        snapshot.wheels = ground;
+        snapshot.groundBelow = WorldObstacleField.groundUnder(hull);
+        snapshot.agl = s.p.y - snapshot.groundBelow;
+        long tick = hull.level().getGameTime();
+        core.stack.switchTo(ground ? WingProcedureId.PARKED : WingProcedureId.SAFETY_HOLD, s, snapshot, tick / 20.0, tick);
+        bridge.publishPose(hull, s.p, s.q, true);
+        hull.setDeltaMovement(s.v.x / 20, s.v.y / 20, s.v.z / 20);
+        for (var passenger : hull.getPassengers()) hull.positionRider(passenger);
     }
 
     private void reseat(VehicleEntity hull) {
         bridge.reseat(hull, s.p, s.v, s.q, s.w);
         core.ctl.reset();
+        core.ground.reset();
     }
 
     private void publish(VehicleEntity hull, double fuel0, long gt, double groundY) {

@@ -24,6 +24,13 @@ public final class DepartureCheck {
 
     private DepartureCheck() {}
 
+    /** Back up only as far as the roll requires on a single lane. The normal check still vets the result. */
+    public static double lineup(Runway rw, WingAirframe af, double g, double rho, double along) {
+        if (rw.apron()) return along;
+        double latest = rw.length() - ROLL_MARGIN * WingGear.liftoffRoll(af, g, rho);
+        return along <= latest ? along : Math.max(0.0, Math.floor(latest));
+    }
+
     /** Still-air climb gradient (rise over run) at 1.3 Vs, flaps up, gear down. */
     public static double climbGradient(WingAirframe af, double g, double rho) {
         double vs = AeroModel.stallSpeed(af, g, rho, 0.0);

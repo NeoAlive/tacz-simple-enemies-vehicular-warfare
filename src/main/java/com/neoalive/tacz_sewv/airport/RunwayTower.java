@@ -3,8 +3,10 @@ package com.neoalive.tacz_sewv.airport;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
@@ -27,8 +29,8 @@ public final class RunwayTower {
     }
 
     /** Ask for the lane; true when {@code hullId} holds it. */
-    public static boolean request(Level level, long runway, int hullId, TowerQueue.Kind kind) {
-        return queue(level, runway).request(hullId, kind, level.getGameTime());
+    public static boolean request(Level level, long runway, int hullId, double priority) {
+        return queue(level, runway).request(hullId, priority, level.getGameTime());
     }
 
     public static void release(Level level, long runway, int hullId) {
@@ -50,6 +52,13 @@ public final class RunwayTower {
         Map<Long, TowerQueue> byRunway = TOWERS.get(level.dimension());
         TowerQueue q = byRunway == null ? null : byRunway.get(runway);
         return q == null ? -1 : q.position(hullId);
+    }
+
+    @SubscribeEvent
+    public static void onLeave(EntityLeaveLevelEvent event) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof VehicleEntity hull) {
+            RunwayTraffic.leave(hull);
+        }
     }
 
     @SubscribeEvent

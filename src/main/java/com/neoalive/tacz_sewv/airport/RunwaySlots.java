@@ -206,8 +206,11 @@ public final class RunwaySlots {
     public int capacity() { return this.slots.size(); }
     public List<Slot> slots() { return this.slots; }
 
+    private com.neoalive.tacz_sewv.wing.ground.Runway frame;
+
     /** This strip in the pure frame the wing's ground planners use. */
     public com.neoalive.tacz_sewv.wing.ground.Runway toRunway() {
+        if (frame != null) return frame;
         Vec3 dir = PlaneNav.directionFromBearingDeg(this.headingDeg);
         double tx = this.threshold.getX() + 0.5, tz = this.threshold.getZ() + 0.5;
         List<double[]> spots = new ArrayList<>(this.slots.size());
@@ -215,7 +218,7 @@ public final class RunwaySlots {
             double cx = slot.center().getX() + 0.5 - tx, cz = slot.center().getZ() + 0.5 - tz;
             spots.add(new double[] {cx * dir.x + cz * dir.z, -cx * dir.z + cz * dir.x});
         }
-        return new com.neoalive.tacz_sewv.wing.ground.Runway(tx, this.threshold.getY(), tz, dir.x, dir.z,
+        return frame = new com.neoalive.tacz_sewv.wing.ground.Runway(tx, this.threshold.getY(), tz, dir.x, dir.z,
                 this.length, this.width, laneAcross(), this.apron, this.usableLength, this.slotLength,
                 List.copyOf(spots));
     }

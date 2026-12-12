@@ -723,6 +723,7 @@ public class DrivePlaneGoal extends Goal {
         // With the wing model an aircraft out of fuel glides: it is flown dead stick to a field.
         if ((max > 0.0F && this.vehicle.getHealth() < max * CRASH_HEALTH_FRACTION)
                 || (engineOut && (!WingFlight.enabled() || this.vehicle.onGround()))) {
+            runwayOps.reset(this.vehicle);
             WingFlight.detach(this.vehicle); // SBW's own crash sequence runs inside its engine
             this.control.release();
             return;
@@ -755,6 +756,7 @@ public class DrivePlaneGoal extends Goal {
                 || (engineOut && WingFlight.enabled());
         if (!wing) {
             WingFlight.detach(this.vehicle);
+            if (!legacyRunway(next, pilot, now)) return;
             if (next != this.mode) {
                 onModeChange(this.mode, next, target);
                 this.mode = next;
@@ -779,6 +781,7 @@ public class DrivePlaneGoal extends Goal {
         // engine is not running for this hull.
         if (wing) {
             if (wingTick(target, mark, now)) return;
+            if (!legacyRunway(next, pilot, now)) return;
             if (next != this.mode) { // no runtime after all: the legacy path takes the mode change
                 onModeChange(this.mode, next, target);
                 this.mode = next;
@@ -852,9 +855,7 @@ public class DrivePlaneGoal extends Goal {
     }
 
     /**
-     * Modes the fixed-wing flight model flies: airborne navigation and combat. Takeoff, climb-out
-     * and landing keep the legacy SBW-driven path (the landing phase moves over next); the runtime
-     * detaches whenever the mode leaves this set, and SBW resumes from the state it leaves.
+     * Airborne navigation and combat. PlaneRunwayOps selects the runway procedures separately.
      */
     private boolean wingApplies(PlaneMode next) {
         if (!WingFlight.enabled() || this.vehicle.onGround()) return false;
@@ -916,10 +917,10 @@ public class DrivePlaneGoal extends Goal {
             freshStick(target, mark);
         }
         WingSituation sit = buildSituation(runtime, now);
-        this.runwayOps.fill(this, this.vehicle, sit, runtime, this.pendingNext,
-                this.unit instanceof IHelicopterPilot p ? p : null, this.pendingPad, this.pendingEngineOut, now);
         fillCombat(sit, runtime, target, mark);
         fillFlight(sit, runtime, own, target, now);
+        this.runwayOps.fill(this, this.vehicle, sit, runtime, this.pendingNext,
+                this.unit instanceof IHelicopterPilot p ? p : null, this.pendingPad, this.pendingEngineOut, now);
         sampleLocalTop(sit, runtime, now);
         runtime.setGuidance(sit, WingModeSelector.select(sit));
         // On a strip operation the mode stays what the crew wants (takeoff, landing, parked), which
@@ -1558,7 +1559,8 @@ public class DrivePlaneGoal extends Goal {
         if (from == PlaneMode.ATTACK) {
             resetRun();
         }
-        if (from == PlaneMode.LANDED || from == PlaneMode.GROUNDED) {
+        if ((from == PlaneMode.LANDED || from == PlaneMode.GROUNDED)
+                && to != PlaneMode.LANDED && to != PlaneMode.GROUNDED) {
             // Off the slot: the pin only means "stand still where you are", so it has to go the
             // moment the aircraft is doing anything else. Clearing it on the way OUT rather than
             // only on takeoff is what stops the worst version of this — a hull that is sent away,
@@ -1702,9 +1704,24 @@ public class DrivePlaneGoal extends Goal {
 
     // --- Takeoff ------------------------------------------------------------------------------
 
+    private boolean legacyRunway(PlaneMode next, IHelicopterPilot pilot, long now) {
+        if (runwayOps.legacy(this, vehicle, next, pilot, pendingPad, now, kinematics.agl())) return true;
+        if (next == PlaneMode.TAKEOFF) {
+            control.idleAndBrake();
+            holdPark();
+        }
+        return false;
+    }
+
+    void holdRunway(BlockPos pad) {
+        holdCentre = Vec3.atCenterOf(pad);
+        holdAbout(holdCentre, cruiseAltitudeHere());
+    }
+
     private void doTakeoff(@Nullable IHelicopterPilot pilot) {
         if (Double.isNaN(this.takeoffDirX)) {
-            Vec3 clear = pickRunwayHeading();
+            Vec3 clear = runwayOps.legacyHeading();
+            if (clear == null) clear = pickRunwayHeading();
             if (clear == null) {
                 abortTakeoff(pilot);
                 return;
@@ -1720,7 +1737,7 @@ public class DrivePlaneGoal extends Goal {
         }
         // Airborne and clear of the terrain, or climbed out by time / distance / range: gear up,
         // hand over to the climbout.
-        if (!this.vehicle.onGround() && (this.kinematics.agl() >= CLIMBOUT_ABOVE_GROUND || climbOutCapped())) {
+        if (!this.vehicle.onGround() && runwayOps.canHandOver() && (this.kinematics.agl() >= CLIMBOUT_ABOVE_GROUND || climbOutCapped())) {
             this.control.gear(true);
             if (pilot != null) pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_NONE);
             this.takeoffDirX = Double.NaN;
@@ -2544,7 +2561,7 @@ public class DrivePlaneGoal extends Goal {
         return tag.contains(TAG_LAND_PAD) ? BlockPos.of(tag.getLong(TAG_LAND_PAD)) : null;
     }
 
-    private void clearLanding(@Nullable IHelicopterPilot pilot) {
+    void clearLanding(@Nullable IHelicopterPilot pilot) {
         if (pilot != null) {
             pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_NONE);
             pilot.sewv$setHeliLandPos(null);
@@ -3003,9 +3020,14 @@ public class DrivePlaneGoal extends Goal {
                 deckY = strip.threshold().y;
             }
         }
+        if (!PlaneRunwayOps.carrier(vehicle, pad) && !RunwayTraffic.safe(vehicle, spot.x, deckY, spot.z, true)) {
+            runwayOps.legacyPark(this, vehicle, pilot);
+            return true;
+        }
         placeOnStrip(spot.x, deckY, spot.z, slots.headingDeg());
 
         int index = RunwayTraffic.claim(this.unit.level(), slots, this.vehicle);
+        if (!PlaneRunwayOps.carrier(vehicle, pad)) RunwayTraffic.markBusy(vehicle);
         this.vehicle.getPersistentData().putLong(TAG_TAXI_DEADLINE,
                 this.unit.level().getGameTime() + TAXI_TIMEOUT_TICKS);
         this.mode = PlaneMode.LAND_TAXI;
@@ -3065,6 +3087,10 @@ public class DrivePlaneGoal extends Goal {
         boolean overdue = this.unit.level().getGameTime()
                 >= this.vehicle.getPersistentData().getLong(TAG_TAXI_DEADLINE);
 
+        if (!PlaneRunwayOps.carrier(vehicle, pad) && (dist <= TAXI_ARRIVE_DISTANCE || overdue)) {
+            runwayOps.legacyPark(this, vehicle, pilot);
+            return;
+        }
         if (dist <= TAXI_ARRIVE_DISTANCE || overdue) {
             placeOnStrip(tx, y, tz, slots.headingDeg());
             park(slots.headingDeg());
@@ -3074,8 +3100,12 @@ public class DrivePlaneGoal extends Goal {
         }
 
         double step = Math.min(SewvConfig.AIRPORT_TAXI_SPEED.get(), dist);
-        placeOnStrip(this.vehicle.getX() + dx / dist * step, y,
-                this.vehicle.getZ() + dz / dist * step, slots.headingDeg());
+        double x = vehicle.getX() + dx / dist * step, z = vehicle.getZ() + dz / dist * step;
+        if (!PlaneRunwayOps.carrier(vehicle, pad) && !RunwayTraffic.safe(vehicle, x, y, z, true)) {
+            runwayOps.legacyPark(this, vehicle, pilot);
+            return;
+        }
+        placeOnStrip(x, y, z, slots.headingDeg());
         SewvDiag.planeThrottled(this.unit.level().getGameTime(), "taxi to slot {} dist={}",
                 slot.index(), String.format("%.1f", dist));
     }
@@ -3119,7 +3149,7 @@ public class DrivePlaneGoal extends Goal {
      * lock — while the position and a resync packet are only issued when the hull has actually
      * moved, because this also runs every tick of every parked aircraft's life.
      */
-    private void standAt(double x, double y, double z, float yaw) {
+    void standAt(double x, double y, double z, float yaw) {
         this.vehicle.setDeltaMovement(Vec3.ZERO);
         this.vehicle.setOnGround(true);
         this.vehicle.setXRot(0.0F);

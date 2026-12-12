@@ -58,6 +58,8 @@
     "MixinVehicleTurretNaN",
     "MixinNpcHullYaw",
     "MixinVehicleTurretLockConsume",
+    "MixinRunwayMotion",
+    "MixinRunwayCollision",
     "MixinVehicleWingGround",
     "MixinVehiclePassengerNaN",
     "MixinVehicleFactionEnergy",

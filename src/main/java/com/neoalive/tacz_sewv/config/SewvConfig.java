@@ -348,6 +348,7 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.DoubleValue AIRPORT_SLOT_SIZE_FACTOR;
     public static final ForgeConfigSpec.DoubleValue AIRPORT_SLOT_BUFFER_FACTOR;
     public static final ForgeConfigSpec.DoubleValue AIRPORT_EXTRA_TAKEOFF_FACTOR;
+    public static final ForgeConfigSpec.BooleanValue SOFT_RUNWAY_REQUIREMENTS;
     public static final ForgeConfigSpec.DoubleValue AIRPORT_TAXI_SPEED;
     public static final ForgeConfigSpec.BooleanValue DEBUG_AUTO_PLANE_DEPLOY;
     // planeCombatDebug → ClientConfig (Config UI Client → Debug).
@@ -1358,8 +1359,8 @@ public final class SewvConfig {
         // toml holds the old default false, and migrating it would keep planes on SBW's engine.
         WING_FLIGHT_MODEL = builder.comment(
                         "Fly AI-crewed planes with this mod's own 6DoF fixed-wing flight model (aerodynamics,",
-                        "TECS/attitude controller, banked turns, aerobatic breaks, IP run-ins) instead of",
-                        "SBW's engine while airborne; SBW keeps takeoff, landing and taxi. Off falls back to",
+                        "TECS/attitude controller, banked turns, aerobatic breaks, IP run-ins) including",
+                        "runway procedures. Off falls back to",
                         "the legacy rudder-steered path. Player-flown planes are never affected.")
                 .define("fixedWingFlightModel", true);
         PLANE_FAR_LOD_BLOCKS = builder.comment(
@@ -1558,10 +1559,11 @@ public final class SewvConfig {
                         "length. The baseline is interpolated from the runway's size and always applies;",
                         "this can only ADD to it, at the cost of parking slots.")
                 .defineInRange("airportExtraTakeoffFactor", 0.0, 0.0, 0.5);
-        AIRPORT_TAXI_SPEED = builder.comment(
-                        "Blocks per tick an aircraft backs up the runway toward its parking slot after",
-                        "touchdown.")
-                .defineInRange("airportTaxiSpeed", 0.18, 0.02, 1.0);
+        SOFT_RUNWAY_REQUIREMENTS = builder.comment(
+                        "Keep cleared runways registered after obstruction or damage. Players maintain the surface.")
+                .define("softRunwayRequirements", true);
+        AIRPORT_TAXI_SPEED = builder.comment("Runway taxi and tow speed in blocks per tick.")
+                .defineInRange("airportTaxiSpeed", 0.30, 0.02, 1.0);
         DEBUG_AUTO_PLANE_DEPLOY = builder.comment(
                         "Testing shortcut: Deploy Plane spawns a fresh aircraft, fuelled, armed and with a",
                         "full PMC crew already aboard, ignoring whatever the container was holding. Off, the",

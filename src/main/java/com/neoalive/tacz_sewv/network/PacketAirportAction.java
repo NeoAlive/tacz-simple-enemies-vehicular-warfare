@@ -105,18 +105,21 @@ public class PacketAirportAction {
     }
 
     private void check(ServerPlayer player, ServerLevel level, RunwayBlockEntity be) {
-        be.setCorners(this.x1, this.z1, this.x2, this.z2);
-        // Clamped server-side: the sliders cannot send a bad value, but a packet can.
-        be.setFactors(Mth.clamp(this.slotFactor, 0.02, 0.5),
-                Mth.clamp(this.bufferFactor, 0.0, 0.2),
-                Mth.clamp(this.extraFactor, 0.0, 0.5));
-        be.setFromHighEnd(this.fromHighEnd);
+        double slot = Mth.clamp(this.slotFactor, 0.02, 0.5);
+        double buffer = Mth.clamp(this.bufferFactor, 0.0, 0.2);
+        double extra = Mth.clamp(this.extraFactor, 0.0, 0.5);
+        int y = be.getBlockPos().getY();
+        AirportClearance.Result result = AirportClearance.check(level, be.getBlockPos(),
+                new BlockPos(x1, y, z1), new BlockPos(x2, y, z2),
+                AirportClearance.Rules.forRunway(slot, buffer, extra), fromHighEnd);
+        if (AirportClearance.preserve(SewvConfig.SOFT_RUNWAY_REQUIREMENTS.get(), be.isCleared(), result.status())) {
+            reply(player, be, result.status(), result.blocker());
+            return;
+        }
+        be.setCorners(x1, z1, x2, z2);
+        be.setFactors(slot, buffer, extra);
+        be.setFromHighEnd(fromHighEnd);
         be.clearClearance();
-        AirportClearance.Result result = AirportClearance.check(
-                level, be.getBlockPos(), be.corner1(), be.corner2(),
-                AirportClearance.Rules.forRunway(this.slotFactor, this.bufferFactor,
-                        this.extraFactor),
-                this.fromHighEnd);
         if (result.status() == AirportClearance.Status.OK && result.touchdown() != null) {
             be.applyClearance(result);
             AirportRegistry.Airport airport = be.airport();
@@ -145,6 +148,11 @@ public class PacketAirportAction {
             reply(player, be, AirportClearance.Status.NONE, null);
             return;
         }
+        if (!RunwayTraffic.hasSpace(level, airport.slots())) {
+            player.displayClientMessage(Component.translatable("message.tacz_sewv.runway.full"), false);
+            reply(player, be, AirportClearance.Status.NONE, null);
+            return;
+        }
         String entityId = tag.getString("EntityType");
         // The container is unpacked, not used as a spawn token: whatever aircraft was put in it
         // comes back out in the state it went in, with nobody aboard. The crewed-and-fuelled
@@ -159,17 +167,20 @@ public class PacketAirportAction {
             reply(player, be, AirportClearance.Status.NOT_POOLED, null);
             return;
         }
-        // Park it in a slot rather than on the threshold: the threshold is slot 0, so a second
-        // deploy would otherwise drop a plane on top of the first one.
-        int slot = RunwayTraffic.claim(level, airport.slots(), plane);
-        RunwaySlots.Slot parking = airport.slots().slot(slot);
-        // The strip's heading is a compass bearing; an entity's yaw is its negation.
-        float yaw = PlaneNav.yawFromBearingDeg(airport.slots().parkHeadingDeg());
-        if (parking != null) {
-            plane.moveTo(parking.center().getX() + 0.5, parking.center().getY(),
-                    parking.center().getZ() + 0.5, yaw, 0.0F);
-            plane.setOldPosAndRot();
+        RunwayTraffic.release(plane);
+        RunwaySlots.Slot parking = RunwayTraffic.safeStand(plane, airport.slots());
+        if (parking == null) {
+            for (var passenger : plane.getPassengers()) passenger.discard();
+            plane.discard();
+            player.displayClientMessage(Component.translatable("message.tacz_sewv.runway.blocked"), false);
+            reply(player, be, AirportClearance.Status.NONE, null);
+            return;
         }
+        float yaw = PlaneNav.yawFromBearingDeg(airport.slots().parkHeadingDeg());
+        plane.moveTo(parking.center().getX() + 0.5, parking.center().getY(),
+                parking.center().getZ() + 0.5, yaw, 0.0F);
+        plane.setOldPosAndRot();
+        plane.setOnGround(true);
         plane.setYRot(yaw);
         plane.yRotO = yaw;
         // Held on its slot until it is ordered off it, exactly like an aircraft that landed here.

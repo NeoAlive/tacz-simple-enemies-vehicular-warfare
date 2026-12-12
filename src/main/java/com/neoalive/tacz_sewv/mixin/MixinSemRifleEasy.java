@@ -25,6 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.config.EasyTuning;
+import com.neoalive.tacz_sewv.entity.ai.support.TacticalRun;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 
 /**
@@ -101,6 +102,7 @@ public abstract class MixinSemRifleEasy {
             this.tacz_sewv$nextStanceShot = 0L;
             return operator.shoot(pitch, yaw);
         }
+        if (TacticalRun.active(unit)) return ShootResult.COOL_DOWN;
         float scale = UnitStance.cooldownScale(unit);
         if (scale <= 1.0F) {
             this.tacz_sewv$nextStanceShot = 0L;

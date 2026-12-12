@@ -31,15 +31,20 @@ public final class PushPoseSelfCheck {
                 BedrockClip run = Objects.requireNonNull(runs.get(name), name);
                 checkJoin(name, run, run);
                 BedrockClip.Channel rotation = BedrockClip.Channel.ROTATION;
-                float half = run.length() / 2;
-                for (float time : new float[]{0, half}) {
+                assert near(run.length(), 0.6F, 0.001F) : name;
+                for (int frame = 0; frame < 24; frame++) {
+                    float time = run.length() * frame / 24;
                     float lean = 5.002F + run.sample("unit", rotation, time)[0];
-                    float right = lean + 7.5F + run.sample("rightLeg", rotation, time)[0];
-                    float left = lean - 9.998F + run.sample("leftLeg", rotation, time)[0];
-                    assert lean > 15 && lean < 25 : name;
-                    assert near(right, time == 0 ? -24 : 24, 0.1F) : name;
-                    assert near(left, -right, 0.1F) : name;
-                    assert lean - 96.939F + run.sample("rightArm", rotation, time)[0] > -70 : name;
+                    float head = lean - 0.602F + run.sample("head", rotation, time)[0];
+                    assert lean > 9 && lean < 15 : name;
+                    assert Math.abs(head) < 4 : name;
+                    if (frame % 12 == 0) {
+                        float right = lean + 7.5F + run.sample("rightLeg", rotation, time)[0];
+                        float left = lean - 9.998F + run.sample("leftLeg", rotation, time)[0];
+                        float front = frame == 0 ? right : left;
+                        float rear = frame == 0 ? left : right;
+                        assert front < -15 && rear > 30 && rear > -front : name;
+                    }
                 }
             }
         }

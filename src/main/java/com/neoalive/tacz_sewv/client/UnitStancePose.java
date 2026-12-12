@@ -64,12 +64,12 @@ public final class UnitStancePose {
                            float age, float yaw, float pitch) {
         float weight = TacticalRun.of(unit).weight(age - Mth.floor(age))
                 * Mth.clamp((amount - 0.05F) * 2.0F, 0.0F, 1.0F);
-        if (weight <= 0.0F || !TacticalRun.allowed(unit) || !unit.onGround()) return;
+        if (weight <= 0.0F || !TacticalRun.allowed(unit)) return;
         BedrockClip clip = clips.get(RoleKit.isPistol(unit.getMainHandItem()) ? "run_pistol" : "run_rifle");
-        if (clip == null) return;
+        if (clip == null || clip.length() <= 0.0F) return;
 
         // WalkAnimationState advances up to one unit per tick.
-        float cycle = swing / 9.0F;
+        float cycle = swing / (20.0F * clip.length());
         blend(root, clip, (cycle - Mth.floor(cycle)) * clip.length(), weight);
         ModelPart head = root.getChild("unit").getChild("head");
         head.yRot += Mth.clamp(yaw, -65.0F, 65.0F) * Mth.DEG_TO_RAD * weight;

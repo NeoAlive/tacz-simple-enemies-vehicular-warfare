@@ -50,7 +50,8 @@ public final class TacticalRun {
         // Movement speed modifiers are already synced to tracking clients.
         if (unit.level().isClientSide()) {
             previous = blend;
-            blend = Mth.clamp(blend + (boosted || otherRun ? 0.25F : -0.25F), 0.0F, 1.0F);
+            boolean running = (boosted || otherRun) && unit.onGround();
+            blend = Mth.clamp(blend + (running ? 0.25F : -0.25F), 0.0F, 1.0F);
             return;
         }
 
@@ -68,6 +69,12 @@ public final class TacticalRun {
         if (run == boosted) return;
         if (run) speed.addTransientModifier(BOOST);
         else speed.removeModifier(BOOST.getId());
+    }
+
+    public static boolean active(AbstractUnit unit) {
+        AttributeInstance speed = unit.getAttribute(Attributes.MOVEMENT_SPEED);
+        return speed != null && allowed(unit) && (speed.getModifier(BOOST.getId()) != null
+                || unit.isSprinting() || RepairGoal.hasSpeedBoost(speed));
     }
 
     public static boolean allowed(AbstractUnit unit) {

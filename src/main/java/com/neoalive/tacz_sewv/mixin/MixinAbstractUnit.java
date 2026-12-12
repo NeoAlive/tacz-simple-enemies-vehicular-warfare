@@ -176,8 +176,8 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
     private void tacz_sewv$onTickTail(CallbackInfo ci) {
         AbstractUnit unit = (AbstractUnit) (Object) this;
         PushSupport.tryPush(unit);
-        UnitStance.tick(unit);
         this.tacz_sewv$run.tick(unit);
+        UnitStance.tick(unit);
     }
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))

@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.mixin;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.nekoyuni.SimpleEnemyMod.entity.ai.goals.RangedGunAttackGoal;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -16,6 +17,7 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehiclePathObstacles;
 import com.neoalive.tacz_sewv.entity.ai.support.GrenadeSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SuppressOrders;
+import com.neoalive.tacz_sewv.entity.ai.support.TacticalRun;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 
 /**
@@ -42,6 +44,10 @@ public abstract class MixinRangedGunAttackGoal {
 
     @Inject(method = "canUse", at = @At("HEAD"), cancellable = true)
     private void tacz_sewv$blockGunWhenCrewingVehicle(CallbackInfoReturnable<Boolean> cir) {
+        if (this.mob instanceof AbstractUnit unit && TacticalRun.active(unit)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (VehicleWeapons.controlsVehicleWeapon(this.mob) || LvCompat.controlsWeapon(this.mob)) {
             cir.setReturnValue(false);
             return;
@@ -56,6 +62,10 @@ public abstract class MixinRangedGunAttackGoal {
 
     @Inject(method = "canContinueToUse", at = @At("HEAD"), cancellable = true)
     private void tacz_sewv$stopGunWhenCrewingVehicle(CallbackInfoReturnable<Boolean> cir) {
+        if (this.mob instanceof AbstractUnit unit && TacticalRun.active(unit)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (VehicleWeapons.controlsVehicleWeapon(this.mob) || LvCompat.controlsWeapon(this.mob)) {
             cir.setReturnValue(false);
             return;

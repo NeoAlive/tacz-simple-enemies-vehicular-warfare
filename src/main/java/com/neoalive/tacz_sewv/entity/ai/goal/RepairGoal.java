@@ -176,6 +176,11 @@ public class RepairGoal extends Goal {
                 SPEED_BOOST_ID, "sewv_repair_speed_boost", amount, AttributeModifier.Operation.MULTIPLY_TOTAL));
     }
 
+    public static boolean hasSpeedBoost(AttributeInstance speed) {
+        AttributeModifier boost = speed.getModifier(SPEED_BOOST_ID);
+        return boost != null && boost.getAmount() > 0;
+    }
+
     private void clearSpeedBoost() {
         AttributeInstance speed = this.unit.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) speed.removeModifier(SPEED_BOOST_ID);

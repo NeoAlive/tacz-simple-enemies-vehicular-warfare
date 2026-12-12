@@ -16,10 +16,13 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import org.slf4j.Logger;
 
 import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.client.fpas.BedrockClip;
+import com.neoalive.tacz_sewv.entity.ai.support.RoleKit;
+import com.neoalive.tacz_sewv.entity.ai.support.TacticalRun;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 
 /** Additive SEM kneel and prone clips exported from {@code tools/sem_unit_dummy.bbmodel}. */
@@ -32,6 +35,8 @@ public final class UnitStancePose {
             new ResourceLocation(TaczSewv.MODID, "animations/drone.animation.json");
     private static final ResourceLocation HEALING =
             new ResourceLocation(TaczSewv.MODID, "animations/healing.animation.json");
+    private static final ResourceLocation RUN =
+            new ResourceLocation(TaczSewv.MODID, "animations/run.animation.json");
     private static final String[] BONES = {
             "fakeRoot", "unit", "head", "body", "rightArm", "leftArm", "rightLeg", "leftLeg"};
 
@@ -53,6 +58,22 @@ public final class UnitStancePose {
      */
     public static void apply(ModelPart fakeRoot, String name, float seconds, float armLock) {
         apply(fakeRoot, clips.get(name), seconds, armLock, false);
+    }
+
+    public static void run(ModelPart root, AbstractUnit unit, float swing, float amount,
+                           float age, float yaw, float pitch) {
+        float weight = TacticalRun.of(unit).weight(age - Mth.floor(age))
+                * Mth.clamp((amount - 0.05F) * 2.0F, 0.0F, 1.0F);
+        if (weight <= 0.0F || !TacticalRun.allowed(unit) || !unit.onGround()) return;
+        BedrockClip clip = clips.get(RoleKit.isPistol(unit.getMainHandItem()) ? "run_pistol" : "run_rifle");
+        if (clip == null) return;
+
+        // WalkAnimationState advances up to one unit per tick.
+        float cycle = swing / 9.0F;
+        blend(root, clip, (cycle - Mth.floor(cycle)) * clip.length(), weight);
+        ModelPart head = root.getChild("unit").getChild("head");
+        head.yRot += Mth.clamp(yaw, -65.0F, 65.0F) * Mth.DEG_TO_RAD * weight;
+        head.xRot += Mth.clamp(pitch, -35.0F, 35.0F) * Mth.DEG_TO_RAD * weight;
     }
 
     static BedrockClip clip(String name) {
@@ -135,6 +156,7 @@ public final class UnitStancePose {
             result.putAll(read(manager, RESOURCE));
             result.putAll(read(manager, DRONE));
             result.putAll(read(manager, HEALING));
+            result.putAll(read(manager, RUN));
             return Map.copyOf(result);
         }
 

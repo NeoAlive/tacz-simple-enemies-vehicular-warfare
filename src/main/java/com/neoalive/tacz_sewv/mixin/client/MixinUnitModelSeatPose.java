@@ -107,6 +107,7 @@ public abstract class MixinUnitModelSeatPose {
                     UnitStancePose.apply(root, clip, seconds, UnitStancePose.armLock(state, clip, seconds));
                 }
             }
+            UnitStancePose.run(root, soldier, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
             DronePose.apply(root, soldier, ageInTicks);
             HealingPose.apply(root, soldier, ageInTicks, netHeadYaw);
             PushPose.applyShove(root, soldier, ageInTicks);

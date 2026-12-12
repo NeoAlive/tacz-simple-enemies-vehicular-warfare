@@ -13,6 +13,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.ai.support.TacticalRun;
 
 /**
  * Make an RU/US medic flee when it spots a nearby hostile. Runs at priority 1 so it outranks
@@ -106,10 +107,11 @@ public class MedicFleeGoal extends Goal {
 
     @Override
     public void start() {
+        TacticalRun.of(this.medic).hurry(true);
         this.moveFailCount = 0;
         if (this.fleeTarget != null) {
             this.medic.getNavigation().moveTo(this.fleeTarget.getX() + 0.5, this.fleeTarget.getY(),
-                    this.fleeTarget.getZ() + 0.5, 1.2);
+                    this.fleeTarget.getZ() + 0.5, 1.0);
         }
     }
 
@@ -119,7 +121,7 @@ public class MedicFleeGoal extends Goal {
             this.moveFailCount++;
             if (this.moveFailCount >= REPATH_INTERVAL && this.fleeTarget != null) {
                 this.medic.getNavigation().moveTo(this.fleeTarget.getX() + 0.5, this.fleeTarget.getY(),
-                        this.fleeTarget.getZ() + 0.5, 1.2);
+                        this.fleeTarget.getZ() + 0.5, 1.0);
                 this.moveFailCount = 0;
             }
         }
@@ -127,6 +129,7 @@ public class MedicFleeGoal extends Goal {
 
     @Override
     public void stop() {
+        TacticalRun.of(this.medic).hurry(false);
         this.medic.getNavigation().stop();
         this.fleeTarget = null;
     }

@@ -25,6 +25,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.PushSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SupportRole;
+import com.neoalive.tacz_sewv.entity.ai.support.TacticalRun;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitLod;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
@@ -53,7 +54,15 @@ import com.neoalive.tacz_sewv.order.AttackOrderRestore;
  * — every goal that fights, chases or drives at something reads getTarget().
  */
 @Mixin(AbstractUnit.class)
-public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation, ILodUnit {
+public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation, ILodUnit, TacticalRun.Holder {
+
+    @Unique
+    private final TacticalRun tacz_sewv$run = new TacticalRun();
+
+    @Override
+    public TacticalRun sewv$run() {
+        return tacz_sewv$run;
+    }
 
     // FireHesitation state: the target the clock was started for, and when it may fire.
     @Unique
@@ -168,6 +177,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         AbstractUnit unit = (AbstractUnit) (Object) this;
         PushSupport.tryPush(unit);
         UnitStance.tick(unit);
+        this.tacz_sewv$run.tick(unit);
     }
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))

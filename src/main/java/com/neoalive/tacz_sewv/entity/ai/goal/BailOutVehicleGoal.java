@@ -1,7 +1,6 @@
 package com.neoalive.tacz_sewv.entity.ai.goal;
 
 import java.util.EnumSet;
-import java.util.UUID;
 
 import javax.annotation.Nullable;
 
@@ -13,9 +12,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -31,6 +27,7 @@ import com.neoalive.tacz_sewv.compat.VehicleAmmoStorage;
 import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.entity.ai.support.BailOutSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.EntrenchSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.TacticalRun;
 import com.neoalive.tacz_sewv.invasion.InvasionTags;
 
 /**
@@ -86,13 +83,6 @@ public class BailOutVehicleGoal extends Goal {
     private static final int MAX_ESCAPE_ELEVATION = 8;
 
     private static final double ARRIVE_DISTANCE_SQ = 4.0; // 2 blocks
-    private static final double SCRAMBLE_SPEED = 1.3;     // navigation multiplier for RU/US
-    // Transient attribute boost so PMC (order-driven) and RU/US both scramble faster;
-    // restored in stop() so it cannot leak past the goal.
-    private static final UUID SCRAMBLE_SPEED_UUID =
-            UUID.fromString("a7c3e91f-4b2d-4e8a-9f01-6d5c8b3a2e14");
-    private static final AttributeModifier SCRAMBLE_SPEED_MOD = new AttributeModifier(
-            SCRAMBLE_SPEED_UUID, "sewv_bail_scramble", 0.4D, AttributeModifier.Operation.MULTIPLY_TOTAL);
     // Goals tick every other game tick, so these constants are ~2x wall clock:
     // ~20 s to reach the escape point, repath attempts ~1 s apart.
     private static final int MAX_SCRAMBLE_TICKS = 200;
@@ -255,6 +245,7 @@ public class BailOutVehicleGoal extends Goal {
 
     @Override
     public void start() {
+        TacticalRun.of(this.unit).hurry(true);
         this.scrambleTicks = 0;
         this.sandbagScramble = hasSandbagScramble(this.unit);
         clearSandbagScramble(this.unit);
@@ -274,14 +265,12 @@ public class BailOutVehicleGoal extends Goal {
         if (this.sandbagScramble) {
             this.escapePos = findEscapePosNear(this.unit.getX(), this.unit.getY(), this.unit.getZ(),
                     null);
-            applyScrambleSpeed();
             if (this.escapePos != null) moveToEscapePos();
             return;
         }
 
         VehicleEntity vehicle = (VehicleEntity) this.unit.getVehicle();
         this.escapePos = BailOutSupport.triggerVehicleBail(this.unit, vehicle);
-        applyScrambleSpeed();
         if (!this.commandable && this.escapePos != null) {
             moveToEscapePos();
         }
@@ -320,7 +309,7 @@ public class BailOutVehicleGoal extends Goal {
 
     @Override
     public void stop() {
-        clearScrambleSpeed();
+        TacticalRun.of(this.unit).hurry(false);
         // The PMC order stands after arrival: the unit holds where it scrambled to,
         // and the player retasks it from there.
         if (!this.commandable) this.unit.getNavigation().stop();
@@ -335,7 +324,6 @@ public class BailOutVehicleGoal extends Goal {
     private void startPointScramble(Vec3 from, double clearance) {
         EntrenchSupport.clear(this.unit);
         this.escapePos = BailOutSupport.escapeFrom(this.unit, from, clearance);
-        applyScrambleSpeed();
         if (this.unit instanceof PmcUnitEntity pmc && this.escapePos != null) {
             pmc.setMoveToTarget(Vec3.atBottomCenterOf(this.escapePos));
         }
@@ -344,25 +332,13 @@ public class BailOutVehicleGoal extends Goal {
         }
     }
 
-    private void applyScrambleSpeed() {
-        AttributeInstance speed = this.unit.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (speed == null) return;
-        speed.removeModifier(SCRAMBLE_SPEED_UUID);
-        speed.addTransientModifier(SCRAMBLE_SPEED_MOD);
-    }
-
-    private void clearScrambleSpeed() {
-        AttributeInstance speed = this.unit.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (speed != null) speed.removeModifier(SCRAMBLE_SPEED_UUID);
-    }
-
     private Vec3 escapeTarget() {
         return Vec3.atBottomCenterOf(this.escapePos);
     }
 
     private void moveToEscapePos() {
         Vec3 target = escapeTarget();
-        this.unit.getNavigation().moveTo(target.x, target.y, target.z, SCRAMBLE_SPEED);
+        this.unit.getNavigation().moveTo(target.x, target.y, target.z, 1.0);
     }
 
     /** Sandbag leave: scramble a few blocks clear of the bag with no hull volume to avoid. */

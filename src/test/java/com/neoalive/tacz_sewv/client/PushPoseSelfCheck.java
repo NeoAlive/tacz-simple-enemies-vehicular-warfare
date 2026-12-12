@@ -24,6 +24,25 @@ public final class PushPoseSelfCheck {
                 "/assets/tacz_sewv/animations/push.animation.json")), StandardCharsets.UTF_8)) {
             clips = BedrockClip.parse(r);
         }
+        try (Reader r = new InputStreamReader(Objects.requireNonNull(PushPoseSelfCheck.class.getResourceAsStream(
+                "/assets/tacz_sewv/animations/run.animation.json")), StandardCharsets.UTF_8)) {
+            Map<String, BedrockClip> runs = BedrockClip.parse(r);
+            for (String name : new String[]{"run_rifle", "run_pistol"}) {
+                BedrockClip run = Objects.requireNonNull(runs.get(name), name);
+                checkJoin(name, run, run);
+                BedrockClip.Channel rotation = BedrockClip.Channel.ROTATION;
+                float half = run.length() / 2;
+                for (float time : new float[]{0, half}) {
+                    float lean = 5.002F + run.sample("unit", rotation, time)[0];
+                    float right = lean + 7.5F + run.sample("rightLeg", rotation, time)[0];
+                    float left = lean - 9.998F + run.sample("leftLeg", rotation, time)[0];
+                    assert lean > 15 && lean < 25 : name;
+                    assert near(right, time == 0 ? -24 : 24, 0.1F) : name;
+                    assert near(left, -right, 0.1F) : name;
+                    assert lean - 96.939F + run.sample("rightArm", rotation, time)[0] > -70 : name;
+                }
+            }
+        }
         BedrockClip rifle = clips.get("push_rifle");
         BedrockClip pistol = clips.get("push_pistol");
         BedrockClip idle = clips.get("push_idle");

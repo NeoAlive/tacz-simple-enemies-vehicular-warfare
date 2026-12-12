@@ -73,6 +73,11 @@ public final class UnitStance {
     public static void tick(AbstractUnit unit) {
         if (unit.level().isClientSide()) return;
         long now = unit.level().getGameTime();
+        if (TacticalRun.of(unit).urgent()) {
+            COMMITS.remove(unit);
+            if (state(unit) != STANDING) begin(unit, STANDING, now);
+            return;
+        }
         advance(unit, now);
 
         byte state = state(unit);

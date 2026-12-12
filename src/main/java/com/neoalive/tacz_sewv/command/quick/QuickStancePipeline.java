@@ -28,6 +28,6 @@ public final class QuickStancePipeline implements QuickCommandPipeline {
         units.forEach(unit -> UnitStance.setAuto(unit, enabled));
         NetworkHandler.orderFeedback(issuer, "stance",
                 enabled ? "message.tacz_sewv.stance.on" : "message.tacz_sewv.stance.off",
-                units.size(), ChatFormatting.GREEN, units.size());
+                units.size(), ChatFormatting.GREEN);
     }
 }

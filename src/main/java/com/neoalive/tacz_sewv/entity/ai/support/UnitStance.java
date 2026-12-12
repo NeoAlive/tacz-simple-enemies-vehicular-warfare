@@ -5,10 +5,14 @@ import java.util.WeakHashMap;
 
 import javax.annotation.Nullable;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.RUunitEntity;
@@ -39,9 +43,32 @@ public final class UnitStance {
     private static final int KNEEL_OUT_TICKS = 12;
     private static final int PRONE_IN_TICKS = 19;
     private static final int PRONE_OUT_TICKS = 27;
-    private static final Map<AbstractUnit, Integer> TARGETS = new WeakHashMap<>();
+    /** Settled pose, not counting the in or out clip. */
+    private static final int HOLD_MIN = 40;
+    private static final int HOLD_MAX = 200;
+    private static final int COOLDOWN_MIN = 40;
+    private static final int COOLDOWN_MAX = 100;
+    private static final int STAND_WAIT_MIN = 20;
+    private static final int STAND_WAIT_MAX = 60;
+    private static final Map<AbstractUnit, Commit> COMMITS = new WeakHashMap<>();
+    private static final Map<AbstractUnit, Integer> BODY = new WeakHashMap<>();
 
     private UnitStance() {}
+
+    /** Both sides. The box follows the synced pose, and a turn while down updates the shift. */
+    public static void applyBody(AbstractUnit unit) {
+        int key = bodyKey(unit);
+        Integer prev = BODY.get(unit);
+        if (prev == null || prev != key) {
+            BODY.put(unit, key);
+            unit.refreshDimensions();
+            return;
+        }
+        if (key <= 1) return;
+        EntityDimensions dims = unit.getDimensions(unit.getPose());
+        AABB shifted = shiftBox(unit, dims.makeBoundingBox(unit.position()));
+        if (shifted != null) unit.setBoundingBox(shifted);
+    }
 
     public static void tick(AbstractUnit unit) {
         if (unit.level().isClientSide()) return;
@@ -57,19 +84,47 @@ public final class UnitStance {
             }
         }
 
-        LivingEntity target = unit.getTarget();
-        if (!eligible(unit) || target == null || !target.isAlive()) {
-            TARGETS.remove(unit);
+        if (!eligible(unit)) {
+            COMMITS.remove(unit);
             beginExit(unit, now);
             return;
         }
-        if (state != STANDING || TARGETS.getOrDefault(unit, -1) == target.getId()) return;
 
-        TARGETS.put(unit, target.getId());
+        Commit commit = COMMITS.get(unit);
+        if (state == KNEEL || state == PRONE) {
+            if (commit == null) {
+                commit = new Commit();
+                commit.holdUntil = now + between(unit, HOLD_MIN, HOLD_MAX);
+                COMMITS.put(unit, commit);
+            }
+            if (now >= commit.holdUntil) {
+                beginExit(unit, now);
+                commit.holdUntil = Long.MAX_VALUE;
+                commit.cooldownUntil = now + between(unit, COOLDOWN_MIN, COOLDOWN_MAX);
+            }
+            return;
+        }
+        if (state != STANDING) return;
+
+        LivingEntity target = unit.getTarget();
+        if (target == null || !target.isAlive()) return;
+        if (commit != null && now < commit.cooldownUntil) return;
+
         double distance = Math.sqrt(unit.distanceToSqr(target));
-        Kind chosen = choose(distance, unit.getRandom().nextFloat(), unit.getRandom().nextFloat());
-        if (chosen == Kind.KNEEL) begin(unit, KNEEL_IN, now);
-        if (chosen == Kind.PRONE) begin(unit, PRONE_IN, now);
+        float personality = (unit.getUUID().getLeastSignificantBits() & 1023L) / 1023.0F;
+        float sample = personality * 0.55F + unit.getRandom().nextFloat() * 0.45F;
+        Kind chosen = choose(distance, sample);
+        if (commit == null) {
+            commit = new Commit();
+            COMMITS.put(unit, commit);
+        }
+        if (chosen == Kind.STAND) {
+            commit.cooldownUntil = now + between(unit, STAND_WAIT_MIN, STAND_WAIT_MAX);
+            return;
+        }
+        begin(unit, chosen == Kind.KNEEL ? KNEEL_IN : PRONE_IN, now);
+        int entry = chosen == Kind.KNEEL ? KNEEL_IN_TICKS : PRONE_IN_TICKS;
+        commit.holdUntil = now + entry + between(unit, HOLD_MIN, HOLD_MAX);
     }
 
     private static boolean eligible(AbstractUnit unit) {
@@ -82,10 +137,20 @@ public final class UnitStance {
         return unit instanceof RUunitEntity || unit instanceof USunitEntity;
     }
 
-    static Kind choose(double distance, float distanceGate, float overrideGate) {
-        if (overrideGate < 0.10F) return distance > 48.0 ? Kind.PRONE : Kind.KNEEL;
-        if (distanceGate >= 0.50F || distance < 24.0) return Kind.STAND;
-        return distance > 48.0 ? Kind.PRONE : Kind.KNEEL;
+    /**
+     * Distance only biases the roll. {@code sample} is 0..1 and already mixes a per-unit lean
+     * with a fresh roll, so a squad at one range does not all pick the same pose.
+     */
+    static Kind choose(double distance, float sample) {
+        float standCut = distance < 16.0 ? 0.72F : distance < 32.0 ? 0.42F : distance < 56.0 ? 0.22F : 0.10F;
+        float kneelSpan = distance < 24.0 ? 0.22F : distance < 56.0 ? 0.40F : 0.28F;
+        if (sample < standCut) return Kind.STAND;
+        if (sample < standCut + kneelSpan) return Kind.KNEEL;
+        return Kind.PRONE;
+    }
+
+    private static int between(AbstractUnit unit, int min, int max) {
+        return min + unit.getRandom().nextInt(max - min + 1);
     }
 
     private static void advance(AbstractUnit unit, long now) {
@@ -126,13 +191,69 @@ public final class UnitStance {
         };
     }
 
+    /** Missing tag is on, so a PMC kneels and goes prone until the player turns it off. */
     public static boolean autoEnabled(PmcUnitEntity pmc) {
-        return pmc.getPersistentData().getBoolean(TAG_AUTO);
+        CompoundTag tag = pmc.getPersistentData();
+        return !tag.contains(TAG_AUTO) || tag.getBoolean(TAG_AUTO);
     }
 
     public static void setAuto(PmcUnitEntity pmc, boolean enabled) {
         pmc.getPersistentData().putBoolean(TAG_AUTO, enabled);
-        if (!enabled) TARGETS.remove(pmc);
+        if (!enabled) COMMITS.remove(pmc);
+    }
+
+    /** Null keeps the type box. A seat stays standing even if the pose byte has not caught up. */
+    @Nullable
+    public static EntityDimensions dimensions(AbstractUnit unit, EntityDimensions standing) {
+        if (unit.getVehicle() != null) return null;
+        float scale = switch (kind(unit)) {
+            case KNEEL -> 0.65F;
+            case PRONE -> 0.30F;
+            case STAND -> 0.0F;
+        };
+        if (scale == 0.0F) return null;
+        return EntityDimensions.scalable(standing.width, standing.height * scale);
+    }
+
+    /** Null leaves the box where vanilla put it. The shift is the body folding forward of the feet. */
+    @Nullable
+    public static AABB shiftBox(AbstractUnit unit, AABB box) {
+        double lead = lead(unit);
+        if (lead == 0.0) return null;
+        double yaw = unit.getYRot() * (Math.PI / 180.0);
+        return box.move(-Math.sin(yaw) * lead, 0.0, Math.cos(yaw) * lead);
+    }
+
+    /** Same shift as the box, so a shot leaves the head end rather than the feet. */
+    @Nullable
+    public static Vec3 shiftEye(AbstractUnit unit, Vec3 eye) {
+        double lead = lead(unit);
+        if (lead == 0.0) return null;
+        double yaw = unit.getYRot() * (Math.PI / 180.0);
+        return eye.add(-Math.sin(yaw) * lead, 0.0, Math.cos(yaw) * lead);
+    }
+
+    private static double lead(AbstractUnit unit) {
+        if (unit.getVehicle() != null) return 0.0;
+        return switch (kind(unit)) {
+            case KNEEL -> 0.15;
+            case PRONE -> 0.35;
+            case STAND -> 0.0;
+        };
+    }
+
+    private static int bodyKey(AbstractUnit unit) {
+        if (unit.getVehicle() != null) return 0;
+        return switch (kind(unit)) {
+            case KNEEL -> 2;
+            case PRONE -> 3;
+            case STAND -> 1;
+        };
+    }
+
+    private static final class Commit {
+        long holdUntil;
+        long cooldownUntil;
     }
 
     @Nullable

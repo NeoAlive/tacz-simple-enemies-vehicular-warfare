@@ -144,9 +144,9 @@ public class MedicGoal extends Goal {
             this.unit.getNavigation().stop();
         }
 
-        // Hold treating for the whole in-range session (like engineer drone lock), not one pulse.
-        if (this.patient == this.unit) MedicControl.setTreating(this.unit, true);
-        else MedicControl.healOther(this.unit);
+        // The reach clip covers self care too. A PMC medic is hurt first, so the flag-only path
+        // never played it. Revives stay on the flag.
+        MedicControl.healOther(this.unit);
         if (this.pulseCooldown > 0) {
             this.pulseCooldown--;
             return;

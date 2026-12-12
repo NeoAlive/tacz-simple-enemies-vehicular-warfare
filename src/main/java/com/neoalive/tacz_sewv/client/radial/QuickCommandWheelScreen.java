@@ -952,7 +952,8 @@ public final class QuickCommandWheelScreen extends Screen {
 
         if (hot instanceof WedgeEntry.CategoryEntry) {
             rows.add(row("lmb", "open"));
-        } else if (hotId != null && QuickCommandRegistry.isSelectLeaf(hotId)) {
+        } else if (hotId != null && (QuickCommandRegistry.isSelectLeaf(hotId)
+                || QuickCommandRegistry.ID_QUICK_STANCE.equals(hotId))) {
             rows.add(row("lmb", "toggle"));
         } else if (hotId != null && isEnabled(hotId)) {
             rows.add(row("lmb", "give"));

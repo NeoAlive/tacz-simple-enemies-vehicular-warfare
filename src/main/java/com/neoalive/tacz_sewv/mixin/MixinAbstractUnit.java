@@ -158,6 +158,11 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         if ((Object) this instanceof PmcUnitEntity pmc) AttackOrderRestore.tick(pmc);
     }
 
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void tacz_sewv$stanceBody(CallbackInfo ci) {
+        UnitStance.applyBody((AbstractUnit) (Object) this);
+    }
+
     @Inject(method = "tick", at = @At("TAIL"))
     private void tacz_sewv$onTickTail(CallbackInfo ci) {
         AbstractUnit unit = (AbstractUnit) (Object) this;

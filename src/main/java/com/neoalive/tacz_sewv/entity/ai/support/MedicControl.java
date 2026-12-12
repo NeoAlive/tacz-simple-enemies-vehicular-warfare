@@ -9,7 +9,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import com.neoalive.tacz_sewv.bridge.IMedicTreat;
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
 
-/** Only aid to another unit has a healing timeline. Revives and self care share the treating flag. */
+/** Aid, including a medic treating itself, has a healing timeline. Revives only raise the flag. */
 public final class MedicControl {
     public static final EntityDataAccessor<Long> HEAL_STARTED =
             SynchedEntityData.defineId(AbstractUnit.class, EntityDataSerializers.LONG);

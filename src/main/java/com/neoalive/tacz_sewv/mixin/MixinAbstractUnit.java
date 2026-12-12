@@ -20,6 +20,7 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneRoleFilter;
 import com.neoalive.tacz_sewv.entity.ai.sensor.ContactBoard;
 import com.neoalive.tacz_sewv.entity.ai.support.AutoFormation;
+import com.neoalive.tacz_sewv.entity.ai.support.MedicControl;
 import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.PushSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
@@ -140,6 +141,9 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
                 || UnitHolster.GRENADE_STARTED == null) {
             throw new ExceptionInInitializerError("UnitHolster.THROWING_GRENADE");
         }
+        if (MedicControl.HEAL_STARTED == null || MedicControl.HEAL_STOPPED == null) {
+            throw new ExceptionInInitializerError("MedicControl");
+        }
         if (PushSupport.CLIP == null || PushSupport.STARTED == null) {
             throw new ExceptionInInitializerError("PushSupport");
         }
@@ -168,6 +172,8 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         self.getEntityData().define(UnitHolster.THROWING_GRENADE, false);
         self.getEntityData().define(UnitHolster.GRENADE_ITEM, ItemStack.EMPTY);
         self.getEntityData().define(UnitHolster.GRENADE_STARTED, 0);
+        self.getEntityData().define(MedicControl.HEAL_STARTED, -1L);
+        self.getEntityData().define(MedicControl.HEAL_STOPPED, -1L);
         self.getEntityData().define(PushSupport.CLIP, PushSupport.NONE);
         self.getEntityData().define(PushSupport.STARTED, 0);
         self.getEntityData().define(UnitStance.STATE, UnitStance.STANDING);

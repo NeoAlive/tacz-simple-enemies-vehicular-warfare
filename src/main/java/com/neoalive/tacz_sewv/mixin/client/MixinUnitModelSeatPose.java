@@ -19,11 +19,14 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
+import com.neoalive.tacz_sewv.client.DronePose;
 import com.neoalive.tacz_sewv.client.GrenadeTossPose;
+import com.neoalive.tacz_sewv.client.HealingPose;
 import com.neoalive.tacz_sewv.client.PushPose;
 import com.neoalive.tacz_sewv.client.SandbagSeatPose;
 import com.neoalive.tacz_sewv.client.UnitStancePose;
 import com.neoalive.tacz_sewv.entity.SandbagSeatEntity;
+import com.neoalive.tacz_sewv.entity.ai.support.MedicControl;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 import com.neoalive.tacz_sewv.entity.client.pmc_commander.PmcCommanderModel;
 
@@ -62,7 +65,8 @@ public abstract class MixinUnitModelSeatPose {
         Entity entity = this.tacz_sewv$animEntity;
         if (entity instanceof AbstractUnit unit
                 && state == unit.hurtAnimationState
-                && UnitStance.kind(unit) != UnitStance.Kind.STAND) {
+                && (UnitStance.kind(unit) != UnitStance.Kind.STAND || DronePose.active(unit)
+                    || MedicControl.playingHeal(unit))) {
             return false;
         }
         return state.isStarted();
@@ -103,6 +107,8 @@ public abstract class MixinUnitModelSeatPose {
                     UnitStancePose.apply(root, clip, seconds, UnitStancePose.armLock(state, clip, seconds));
                 }
             }
+            DronePose.apply(root, soldier, ageInTicks);
+            HealingPose.apply(root, soldier, ageInTicks, netHeadYaw);
             PushPose.applyShove(root, soldier, ageInTicks);
             GrenadeTossPose.apply(root, soldier, ageInTicks);
         }

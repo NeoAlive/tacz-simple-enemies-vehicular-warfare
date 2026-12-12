@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.client;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Map;
 
 import javax.annotation.Nullable;
@@ -27,6 +28,10 @@ public final class UnitStancePose {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceLocation RESOURCE =
             new ResourceLocation(TaczSewv.MODID, "animations/stance.animation.json");
+    private static final ResourceLocation DRONE =
+            new ResourceLocation(TaczSewv.MODID, "animations/drone.animation.json");
+    private static final ResourceLocation HEALING =
+            new ResourceLocation(TaczSewv.MODID, "animations/healing.animation.json");
     private static final String[] BONES = {
             "fakeRoot", "unit", "head", "body", "rightArm", "leftArm", "rightLeg", "leftLeg"};
 
@@ -47,7 +52,27 @@ public final class UnitStancePose {
      * clip's 76 degree counter-rotation on that swings the arms up off the ground.
      */
     public static void apply(ModelPart fakeRoot, String name, float seconds, float armLock) {
-        BedrockClip clip = clips.get(name);
+        apply(fakeRoot, clips.get(name), seconds, armLock, false);
+    }
+
+    static BedrockClip clip(String name) {
+        return clips.get(name);
+    }
+
+    static BedrockClip droneClip(boolean entering) {
+        return clips.get(entering ? "drone_in" : "drone_out");
+    }
+
+    static void apply(ModelPart fakeRoot, BedrockClip clip, float seconds, float weight, boolean fullBody) {
+        apply(fakeRoot, clip, seconds, weight, fullBody, 1.0F);
+    }
+
+    static void blend(ModelPart root, BedrockClip clip, float seconds, float weight) {
+        apply(root, clip, seconds, weight, true, weight);
+    }
+
+    private static void apply(ModelPart fakeRoot, BedrockClip clip, float seconds, float weight,
+                              boolean fullBody, float scale) {
         if (clip == null) return;
         ModelPart unit = fakeRoot.hasChild("unit") ? fakeRoot.getChild("unit") : null;
         for (String bone : BONES) {
@@ -55,28 +80,28 @@ public final class UnitStancePose {
             if (part == null) continue;
             float[] rot = clip.sample(bone, BedrockClip.Channel.ROTATION, seconds);
             float[] pos = clip.sample(bone, BedrockClip.Channel.POSITION, seconds);
-            if (rot == null && pos == null) continue;
+            if (!fullBody && rot == null && pos == null) continue;
             boolean arm = "rightArm".equals(bone) || "leftArm".equals(bone);
-            if (arm && armLock > 0.0F) {
+            if (fullBody || (arm && weight > 0.0F)) {
                 float x = part.xRot, y = part.yRot, z = part.zRot;
                 float px = part.x, py = part.y, pz = part.z;
                 part.resetPose();
-                part.xRot = Mth.lerp(armLock, x, part.xRot);
-                part.yRot = Mth.lerp(armLock, y, part.yRot);
-                part.zRot = Mth.lerp(armLock, z, part.zRot);
-                part.x = Mth.lerp(armLock, px, part.x);
-                part.y = Mth.lerp(armLock, py, part.y);
-                part.z = Mth.lerp(armLock, pz, part.z);
+                part.xRot = Mth.lerp(weight, x, part.xRot);
+                part.yRot = Mth.lerp(weight, y, part.yRot);
+                part.zRot = Mth.lerp(weight, z, part.zRot);
+                part.x = Mth.lerp(weight, px, part.x);
+                part.y = Mth.lerp(weight, py, part.y);
+                part.z = Mth.lerp(weight, pz, part.z);
             }
             if (rot != null) {
-                part.xRot += rot[0] * Mth.DEG_TO_RAD;
-                part.yRot += rot[1] * Mth.DEG_TO_RAD;
-                part.zRot += rot[2] * Mth.DEG_TO_RAD;
+                part.xRot += rot[0] * Mth.DEG_TO_RAD * scale;
+                part.yRot += rot[1] * Mth.DEG_TO_RAD * scale;
+                part.zRot += rot[2] * Mth.DEG_TO_RAD * scale;
             }
             if (pos != null) {
-                part.x += pos[0];
-                part.y -= pos[1];
-                part.z += pos[2];
+                part.x += pos[0] * scale;
+                part.y -= pos[1] * scale;
+                part.z += pos[2] * scale;
             }
         }
     }
@@ -106,17 +131,25 @@ public final class UnitStancePose {
     public static final class Loader extends SimplePreparableReloadListener<Map<String, BedrockClip>> {
         @Override
         protected Map<String, BedrockClip> prepare(ResourceManager manager, ProfilerFiller profiler) {
+            Map<String, BedrockClip> result = new HashMap<>();
+            result.putAll(read(manager, RESOURCE));
+            result.putAll(read(manager, DRONE));
+            result.putAll(read(manager, HEALING));
+            return Map.copyOf(result);
+        }
+
+        private Map<String, BedrockClip> read(ResourceManager manager, ResourceLocation location) {
             try {
-                Resource resource = manager.getResource(RESOURCE).orElse(null);
+                Resource resource = manager.getResource(location).orElse(null);
                 if (resource == null) {
-                    LOGGER.warn("Missing stance clips {}", RESOURCE);
+                    LOGGER.warn("Missing stance clips {}", location);
                     return Map.of();
                 }
                 try (Reader reader = new InputStreamReader(resource.open(), StandardCharsets.UTF_8)) {
-                    return Map.copyOf(BedrockClip.parse(reader));
+                    return BedrockClip.parse(reader);
                 }
             } catch (Exception ex) {
-                LOGGER.error("Failed to load stance clips {}", RESOURCE, ex);
+                LOGGER.error("Failed to load stance clips {}", location, ex);
                 return Map.of();
             }
         }

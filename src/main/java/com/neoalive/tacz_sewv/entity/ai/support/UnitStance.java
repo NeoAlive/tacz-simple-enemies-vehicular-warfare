@@ -76,6 +76,7 @@ public final class UnitStance {
         if (!unit.isAlive() || unit.getVehicle() != null || unit.getEntityData().get(PushSupport.CLIP) != PushSupport.NONE) {
             return false;
         }
+        if (DroneControl.isLocked(unit)) return false;
         if (unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return false;
         if (unit instanceof PmcUnitEntity pmc) return autoEnabled(pmc);
         return unit instanceof RUunitEntity || unit instanceof USunitEntity;

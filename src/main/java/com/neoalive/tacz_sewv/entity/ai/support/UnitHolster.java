@@ -84,7 +84,7 @@ public final class UnitHolster {
             return true;
         }
         if (!(entity instanceof AbstractUnit unit)) return false;
-        if (MedicControl.isTreating(unit)) return true;
+        if (MedicControl.isTreating(unit) || MedicControl.playingHeal(unit)) return true;
         if (unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return true;
         return entity.getEntityData().get(MANNING_MORTAR);
     }

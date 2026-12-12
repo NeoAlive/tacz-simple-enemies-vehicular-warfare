@@ -145,7 +145,8 @@ public class MedicGoal extends Goal {
         }
 
         // Hold treating for the whole in-range session (like engineer drone lock), not one pulse.
-        MedicControl.setTreating(this.unit, true);
+        if (this.patient == this.unit) MedicControl.setTreating(this.unit, true);
+        else MedicControl.healOther(this.unit);
         if (this.pulseCooldown > 0) {
             this.pulseCooldown--;
             return;

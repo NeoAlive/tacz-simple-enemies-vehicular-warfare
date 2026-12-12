@@ -50,6 +50,11 @@ public class SmallArmsLayer<T extends LivingEntity, M extends EntityModel<T>> ex
         if (entity.isDeadOrDying()) return;
         if (UnitHolster.hideHeldItems(entity) && !UnitHolster.isThrowingGrenade(entity)) return;
 
+        if (DronePose.active(entity) && this.getParentModel() instanceof HierarchicalModel<?> model) {
+            DronePose.renderItems(model.root(), entity, poseStack, buffer, packedLight, partialTicks);
+            return;
+        }
+
         ItemStack stack = entity.getItemInHand(InteractionHand.MAIN_HAND);
         if (!(stack.getItem() instanceof GunItem)
                 && !(stack.getItem() instanceof MedicalKitItem)

@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.neoalive.tacz_sewv.client.DronePose;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 
 /** Suppresses SEM's GunLayer while holstered. TACZ held guns stay on stock GunLayer. */
@@ -22,7 +23,7 @@ public abstract class MixinGunLayerRenderer {
                                          float partialTicks, float ageInTicks,
                                          float netHeadYaw, float headPitch,
                                          CallbackInfo ci) {
-        if (UnitHolster.hideHeldItems(entity)) {
+        if (UnitHolster.hideHeldItems(entity) || DronePose.active(entity)) {
             ci.cancel();
         }
     }

@@ -45,6 +45,7 @@ public class HolsterLayer<T extends LivingEntity, M extends EntityModel<T>> exte
     public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, T entity,
                        float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks,
                        float netHeadYaw, float headPitch) {
+        if (DronePose.active(entity)) return;
         ItemStack stack = UnitHolster.holsteredGun(entity);
         if (stack.isEmpty()) return;
 

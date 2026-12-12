@@ -10,6 +10,7 @@ import net.minecraft.world.level.Level;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.USunitEntity;
 
 import com.neoalive.tacz_sewv.entity.ai.goal.SupportUnitGoals;
+import com.neoalive.tacz_sewv.entity.ai.support.DronePoseData;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 
 /** US mechanical engineer. See {@link RuEngineerEntity}. */
@@ -17,6 +18,9 @@ public class UsEngineerEntity extends USunitEntity {
 
     public static final EntityDataAccessor<Boolean> DRONE_CONTROL_LOCKED =
             SynchedEntityData.defineId(UsEngineerEntity.class, EntityDataSerializers.BOOLEAN);
+    public static final DronePoseData DRONE_POSE = new DronePoseData(
+            SynchedEntityData.defineId(UsEngineerEntity.class, EntityDataSerializers.LONG),
+            SynchedEntityData.defineId(UsEngineerEntity.class, EntityDataSerializers.ITEM_STACK));
 
     public UsEngineerEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -26,6 +30,7 @@ public class UsEngineerEntity extends USunitEntity {
     protected void defineSynchedData() {
         super.defineSynchedData();
         this.entityData.define(DRONE_CONTROL_LOCKED, false);
+        DRONE_POSE.define(this.entityData);
     }
 
     @Override
@@ -39,6 +44,7 @@ public class UsEngineerEntity extends USunitEntity {
         super.readAdditionalSaveData(tag);
         if (tag.contains("SewvDroneControlLocked")) {
             this.entityData.set(DRONE_CONTROL_LOCKED, tag.getBoolean("SewvDroneControlLocked"));
+            if (tag.getBoolean("SewvDroneControlLocked")) DRONE_POSE.remember(this);
         }
     }
 

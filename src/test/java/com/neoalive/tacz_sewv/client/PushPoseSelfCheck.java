@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.client;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
 
@@ -29,32 +30,33 @@ public final class PushPoseSelfCheck {
         BedrockClip minigun = clips.get("push_minigun");
         assert rifle != null && pistol != null && idle != null && minigun != null : clips.keySet();
 
-        // length is the last key, not animation_length
+        clips.forEach((name, clip) -> checkJoin(name, clip, clip));
+
         assert near(rifle.length(), 1.25F, 1e-3F) : rifle.length();
         assert near(pistol.length(), 1.0417F, 1e-3F) : pistol.length();
         assert near(idle.length(), 0.7917F, 1e-3F) : idle.length();
-        assert near(minigun.length(), 1.15F, 1e-3F) : minigun.length();
+        assert near(minigun.length(), 1.1458F, 1e-3F) : minigun.length();
 
-        assert vec(rifle, "body", BedrockClip.Channel.ROTATION, 0.4167F, 10, -56, 0);
-        assert vec(rifle, "rightArm", BedrockClip.Channel.POSITION, 0.4167F, -0.8F, 0, -5.4F);
-        assert vec(rifle, "rightLeg", BedrockClip.Channel.ROTATION, 0.1667F, -46, -4, 0);
+        assert vec(rifle, "body", BedrockClip.Channel.ROTATION, 0.4167F, 3, -4, 0);
+        assert vec(rifle, "rightArm", BedrockClip.Channel.POSITION, 0.4167F, 0, 0, -4);
+        assert vec(rifle, "leftLeg", BedrockClip.Channel.ROTATION, 0.4167F, -47, 0, 0);
         assert vec(rifle, "body", BedrockClip.Channel.ROTATION, 1.25F, 0, 0, 0);
 
         assert vec(pistol, "rightArm", BedrockClip.Channel.ROTATION, 0.0F, 0, -6.9F, 2.3F);
         assert vec(pistol, "leftArm", BedrockClip.Channel.ROTATION, 1.0417F, 0, 6.9F, -2.3F);
-        assert vec(pistol, "unit", BedrockClip.Channel.ROTATION, 0.4583F, 0, -85, 0);
-        assert vec(pistol, "rightLeg", BedrockClip.Channel.ROTATION, 0.4583F, -22, 0, 90);
+        assert vec(pistol, "unit", BedrockClip.Channel.ROTATION, 0.4583F, -13, 0, 0);
+        assert vec(pistol, "rightLeg", BedrockClip.Channel.ROTATION, 0.4583F, -92, 0, 0);
 
-        assert vec(idle, "body", BedrockClip.Channel.ROTATION, 0.3333F, -26, 0, 0);
-        assert vec(idle, "rightLeg", BedrockClip.Channel.POSITION, 0.3333F, -1.1F, 1.4F, -5.1F);
-        assert vec(idle, "unit", BedrockClip.Channel.POSITION, 0.3333F, 0, 0, -2.6F);
-        assert vec(idle, "rightArm", BedrockClip.Channel.ROTATION, 0.0F, 50.1F, -19.9F, -14.7F);
-        assert vec(idle, "rightArm", BedrockClip.Channel.ROTATION, 0.7917F, 50.1F, -19.9F, -14.7F);
+        assert vec(idle, "body", BedrockClip.Channel.ROTATION, 0.3333F, 4, 0, 0);
+        assert vec(idle, "rightArm", BedrockClip.Channel.POSITION, 0.3333F, 0, 0, -3.5F);
+        assert vec(idle, "unit", BedrockClip.Channel.POSITION, 0.3333F, 0, -2.014F, -5.188F);
+        assert vec(idle, "rightArm", BedrockClip.Channel.ROTATION, 0.0F, 0, 0, 0);
+        assert vec(idle, "rightArm", BedrockClip.Channel.ROTATION, 0.7917F, 0, 0, 0);
 
-        assert vec(minigun, "rightArm", BedrockClip.Channel.ROTATION, 0.0F, 84.8F, -2.9F, 6.9F);
-        assert vec(minigun, "leftArm", BedrockClip.Channel.ROTATION, 1.15F, 14.9F, 6.9F, -14.3F);
-        assert vec(minigun, "unit", BedrockClip.Channel.ROTATION, 0.5F, 0, 50, 0);
-        assert vec(minigun, "unit", BedrockClip.Channel.POSITION, 0.5F, 0, 0, -3.6F);
+        assert vec(minigun, "rightArm", BedrockClip.Channel.ROTATION, 0.0F, 57.3F, -8.6F, 6.9F);
+        assert vec(minigun, "leftArm", BedrockClip.Channel.ROTATION, 1.1458F, 18.9F, 25.8F, -14.3F);
+        assert vec(minigun, "unit", BedrockClip.Channel.ROTATION, 0.5F, 10, 40, 0);
+        assert vec(minigun, "unit", BedrockClip.Channel.POSITION, 0.5F, -3.985F, -0.858F, -2.254F);
 
         try (Reader r = new InputStreamReader(Objects.requireNonNull(PushPoseSelfCheck.class.getResourceAsStream(
                 "/assets/tacz_sewv/animations/stance.animation.json")), StandardCharsets.UTF_8)) {
@@ -65,16 +67,74 @@ public final class PushPoseSelfCheck {
         BedrockClip proneIn = clips.get("prone_in");
         BedrockClip proneOut = clips.get("prone_out");
         assert kneelIn != null && kneelOut != null && proneIn != null && proneOut != null : clips.keySet();
-        assert near(kneelIn.length(), 0.6667F, 1e-3F);
-        assert near(kneelOut.length(), 0.5833F, 1e-3F);
+        checkJoin("kneel", kneelIn, kneelOut);
+        checkJoin("stand", kneelOut, kneelIn);
+        assert near(kneelIn.length(), 0.65F, 1e-3F);
+        assert near(kneelOut.length(), 0.6F, 1e-3F);
         assert near(proneIn.length(), 0.9167F, 1e-3F);
-        assert near(proneOut.length(), 0.9583F, 1e-3F);
-        assert vec(kneelIn, "unit", BedrockClip.Channel.POSITION, 0.6667F, 0, -5.6F, 0.4F);
+        assert near(proneOut.length(), 1.3333F, 1e-3F);
+        assert vec(kneelIn, "unit", BedrockClip.Channel.POSITION, 0.65F, 0, -5.6F, 0.4F);
         assert vec(kneelOut, "unit", BedrockClip.Channel.POSITION, 0.0F, 0, -5.6F, 0.4F);
-        assert vec(proneIn, "unit", BedrockClip.Channel.ROTATION, 0.9167F, 75, 0, 0);
-        assert vec(proneOut, "unit", BedrockClip.Channel.ROTATION, 0.0F, 75, 0, 0);
+        assert vec(proneIn, "unit", BedrockClip.Channel.ROTATION, 0.9167F, 75, 35.75F, 0);
+        assert vec(proneOut, "unit", BedrockClip.Channel.ROTATION, 0.0F, 75, 35.75F, 0);
         assert kneelIn.sample("rightArm", BedrockClip.Channel.ROTATION, 0.6F) == null;
         assert kneelOut.sample("leftArm", BedrockClip.Channel.ROTATION, 0.0F) == null;
+
+        try (Reader r = new InputStreamReader(Objects.requireNonNull(PushPoseSelfCheck.class.getResourceAsStream(
+                "/assets/tacz_sewv/animations/grenade.animation.json")), StandardCharsets.UTF_8)) {
+            BedrockClip toss = BedrockClip.parse(r).get("grenade_toss");
+            assert near(toss.length(), 1.4667F, 1e-3F);
+            assert vec(toss, "leftArm", BedrockClip.Channel.ROTATION, 1.0933F, -43, -0.75F, 0);
+            checkJoin("grenade_toss", toss, toss);
+        }
+
+        try (Reader r = new InputStreamReader(Objects.requireNonNull(PushPoseSelfCheck.class.getResourceAsStream(
+                "/assets/tacz_sewv/animations/drone.animation.json")), StandardCharsets.UTF_8)) {
+            clips = BedrockClip.parse(r);
+        }
+        BedrockClip deploy = clips.get("drone_in");
+        BedrockClip rise = clips.get("drone_out");
+        assert deploy != null && rise != null : clips.keySet();
+        assert near(deploy.length(), 2.2F, 1e-4F);
+        assert near(rise.length(), 1.6F, 1e-4F);
+        checkJoin("drone seated", deploy, rise);
+        checkJoin("drone standing", rise, deploy);
+        assert vec(deploy, "unit", BedrockClip.Channel.POSITION, 0, 0, 0, 0);
+        assert vec(deploy, "monitor", BedrockClip.Channel.POSITION, 0.9F, -1.345F, -3.588F, 6.715F);
+        assert vec(deploy, "monitor", BedrockClip.Channel.POSITION, 2.2F, 0, 0.039F, -7.25F);
+        assert vec(deploy, "sidearm", BedrockClip.Channel.POSITION, 2.2F, -6.25F, -4.85F, 0.3F);
+        assert vec(deploy, "unit", BedrockClip.Channel.POSITION, 2.2F, 0, -10.144F, 4.219F);
+        assert vec(deploy, "sidearm", BedrockClip.Channel.POSITION, 1, -5.8F, -5.35F, 1.65F);
+        assert vec(deploy, "sidearm", BedrockClip.Channel.ROTATION, 1, 84, 0, 0);
+        assert vec(deploy, "sidearm", BedrockClip.Channel.ROTATION, 2.2F, -6, 13, 0);
+
+        try (Reader r = new InputStreamReader(Objects.requireNonNull(PushPoseSelfCheck.class.getResourceAsStream(
+                "/assets/tacz_sewv/animations/healing.animation.json")), StandardCharsets.UTF_8)) {
+            clips = BedrockClip.parse(r);
+        }
+        BedrockClip reach = clips.get("healing_in");
+        BedrockClip work = clips.get("healing_mid");
+        BedrockClip withdraw = clips.get("healing_out");
+        assert reach != null && work != null && withdraw != null : clips.keySet();
+        assert near(reach.length(), 0.6F, 1e-4F);
+        assert near(work.length(), 1.2F, 1e-4F);
+        assert near(withdraw.length(), 0.55F, 1e-4F);
+        checkJoin("reach", reach, work);
+        checkJoin("repeat", work, work);
+        checkJoin("withdraw", work, withdraw);
+        checkJoin("idle", withdraw, reach);
+        assert vec(work, "rightArm", BedrockClip.Channel.ROTATION, 0.3F, 22.939F, -18.862F, 3.214F);
+        assert vec(work, "leftArm", BedrockClip.Channel.ROTATION, 0.6F, -5.51F, -14.769F, -9.076F);
+    }
+
+    private static void checkJoin(String name, BedrockClip from, BedrockClip to) {
+        for (String bone : new String[]{"unit", "body", "head", "rightArm", "leftArm", "rightLeg", "leftLeg",
+                "monitor", "sidearm"}) {
+            for (BedrockClip.Channel channel : BedrockClip.Channel.values()) {
+                assert Arrays.equals(from.sample(bone, channel, from.length()), to.sample(bone, channel, 0))
+                        : name + " " + bone + " " + channel;
+            }
+        }
     }
 
     private static boolean vec(BedrockClip clip, String bone, BedrockClip.Channel channel, float t,

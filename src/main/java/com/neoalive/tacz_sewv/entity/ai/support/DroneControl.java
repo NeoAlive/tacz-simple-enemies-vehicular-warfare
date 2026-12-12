@@ -50,6 +50,9 @@ public final class DroneControl {
     }
 
     public static void setLocked(AbstractUnit unit, boolean locked) {
+        if (isLocked(unit) == locked) return;
+        DronePoseData pose = DronePoseData.of(unit);
+        if (pose != null) pose.transition(unit, locked);
         if (unit instanceof RuEngineerEntity ru) {
             ru.getEntityData().set(RuEngineerEntity.DRONE_CONTROL_LOCKED, locked);
         } else if (unit instanceof UsEngineerEntity us) {

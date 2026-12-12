@@ -27,8 +27,9 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.init.ModSounds;
 
 /**
- * On-foot shove. A hostile player inside 2 blocks is knocked back for 3 hearts, and the unit
- * plays the clip that matches the gun in its hand. One shove, then nothing until that clip ends.
+ * On-foot shove. A hostile player inside 2 blocks starts the clip that matches the gun in the
+ * unit's hand; whoever is still in reach on the clip's strike frame is knocked back for 3 hearts.
+ * One shove, then nothing until that clip ends.
  */
 public final class PushSupport {
 
@@ -54,11 +55,17 @@ public final class PushSupport {
     private static final int IDLE_TICKS = 16;
     private static final int MINIGUN_TICKS = 23;
 
+    /** Impact ticks match the sound clips. */
+    private static final int RIFLE_IMPACT = 8;
+    private static final int PISTOL_IMPACT = 9;
+    private static final int IDLE_IMPACT = 7;
+    private static final int MINIGUN_IMPACT = 10;
+
     private static final double REACH_SQR = 4.0;
     private static final float DAMAGE = 6.0F;
     private static final double KNOCKBACK = 0.8;
 
-    /** Nearest player this shove hit, so the unit keeps facing them after they leave the ball. */
+    /** Keep facing the nearest player from the start of the shove. */
     private static final Map<Integer, Integer> FACING = new HashMap<>();
 
     private PushSupport() {}
@@ -73,27 +80,26 @@ public final class PushSupport {
         }
         long now = unit.level().getGameTime();
         if (clip != NONE) {
-            if (now < (unit.getEntityData().get(STARTED) & 0xFFFFFFFFL) + ticks(clip)) {
+            long elapsed = now - (unit.getEntityData().get(STARTED) & 0xFFFFFFFFL);
+            if (elapsed < ticks(clip)) {
                 face(unit);
+                if (elapsed == impact(clip)) strike(unit);
                 return;
             }
             clear(unit);
         }
         if (UnitHolster.isThrowingGrenade(unit)) return;
 
-        AABB box = unit.getBoundingBox().inflate(2.0);
-        List<Player> hits = unit.level().getEntitiesOfClass(Player.class, box, player ->
-                player.isAlive() && !VehicleTargeting.isNonHostile(unit, player)
-                        && unit.distanceToSqr(player) < REACH_SQR);
-        if (hits.isEmpty()) return;
+        List<Player> near = targets(unit);
+        if (near.isEmpty()) return;
 
-        Player nearest = hits.get(0);
+        Player nearest = near.get(0);
         double best = unit.distanceToSqr(nearest);
-        for (int i = 1; i < hits.size(); i++) {
-            double d = unit.distanceToSqr(hits.get(i));
+        for (int i = 1; i < near.size(); i++) {
+            double d = unit.distanceToSqr(near.get(i));
             if (d < best) {
                 best = d;
-                nearest = hits.get(i);
+                nearest = near.get(i);
             }
         }
 
@@ -101,14 +107,35 @@ public final class PushSupport {
         unit.getEntityData().set(CLIP, next);
         unit.getEntityData().set(STARTED, (int) now);
         FACING.put(unit.getId(), nearest.getId());
+        face(unit);
+        // The clip's audio carries its own windup, so it starts with the clip.
+        unit.level().playSound(null, unit, sound(next), SoundSource.HOSTILE, 1.0F, 1.0F);
+    }
 
+    private static void strike(AbstractUnit unit) {
+        List<Player> hits = targets(unit);
         for (Player player : hits) {
             player.hurt(unit.damageSources().mobAttack(unit), DAMAGE);
             player.knockback(KNOCKBACK, unit.getX() - player.getX(), unit.getZ() - player.getZ());
         }
-        face(unit);
-        unit.level().playSound(null, unit, sound(next), SoundSource.HOSTILE, 1.0F, 1.0F);
-        ShakeClientMessage.Companion.sendToNearbyPlayers(unit, 8.0, 5.8, 2.08);
+        if (!hits.isEmpty()) ShakeClientMessage.Companion.sendToNearbyPlayers(unit, 8.0, 5.8, 2.08);
+    }
+
+    private static List<Player> targets(AbstractUnit unit) {
+        AABB box = unit.getBoundingBox().inflate(Math.sqrt(REACH_SQR));
+        return unit.level().getEntitiesOfClass(Player.class, box, player ->
+                player.isAlive() && !VehicleTargeting.isNonHostile(unit, player)
+                        && unit.distanceToSqr(player) < REACH_SQR);
+    }
+
+    private static int impact(byte clip) {
+        return switch (clip) {
+            case RIFLE -> RIFLE_IMPACT;
+            case PISTOL -> PISTOL_IMPACT;
+            case IDLE -> IDLE_IMPACT;
+            case MINIGUN -> MINIGUN_IMPACT;
+            default -> -1;
+        };
     }
 
     /** Clip length in ticks, or 0 when {@code clip} is not a shove. */

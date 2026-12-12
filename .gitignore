@@ -4,6 +4,7 @@ build/
 !gradle/wrapper/gradle-wrapper.jar
 CLAUDE.md
 CLAUDE.md.bak
+AGENTS.md
 .cursor
 .claude
 scripts/

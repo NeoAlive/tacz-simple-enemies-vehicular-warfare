@@ -18,6 +18,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.USunitEntity;
 
 import com.neoalive.tacz_sewv.bridge.IHullRadio;
 import com.neoalive.tacz_sewv.config.SewvConfig;
+import com.neoalive.tacz_sewv.debug.AudioSample;
 import com.neoalive.tacz_sewv.entity.ai.support.FireMissionSupport;
 import com.neoalive.tacz_sewv.entity.ai.utility.Action;
 import com.neoalive.tacz_sewv.init.ModSounds;
@@ -821,6 +822,9 @@ public final class CrewRadio {
             long now = hull.level().getGameTime();
             hull.getPersistentData().putLong(TYPE_KEY + line.cooldownKey(), now + line.cooldown);
             int index = pool.draw();
+            if (AudioSample.on) {
+                AudioSample.note(now, hull.getId(), line.name(), pool.prefix(), index, pool.size());
+            }
             hull.level().playSound(null, hull, pool.event(index), SoundSource.VOICE, VOICELINE_VOLUME, 1.0f);
             if (line.tier == Tier.SOFT && hull.level() instanceof ServerLevel sl) {
                 recordAirtime(sl, hull.position(), now);

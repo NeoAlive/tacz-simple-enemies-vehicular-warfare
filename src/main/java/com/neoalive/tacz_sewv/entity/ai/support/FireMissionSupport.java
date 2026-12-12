@@ -31,6 +31,7 @@ import com.neoalive.tacz_sewv.compat.AshMissileSupport;
 import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.crew.CrewFacts;
 import com.neoalive.tacz_sewv.crew.CrewRadio;
+import com.neoalive.tacz_sewv.debug.AudioSample;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneRoleFilter;
@@ -295,19 +296,25 @@ public final class FireMissionSupport {
     @Nullable
     public static SoundEvent ackFor(Set<Kind> triggered, PlaneAttackMode mode, String voice) {
         if (triggered.contains(Kind.CAS)) {
-            SoundPool pool = switch (mode) {
-                case BOMB -> ModSounds.PILOT_BOMB;
-                case CANNON -> ModSounds.PILOT_CANNON;
-                case GUIDED -> ModSounds.PILOT_AGM;
-                case AUTO -> CrewRadio.poolFor(voice, CrewRadio.Line.SUPPORT_ACK_AIR);
+            return switch (mode) {
+                case BOMB -> draw(ModSounds.PILOT_BOMB, "PILOT_BOMB");
+                case CANNON -> draw(ModSounds.PILOT_CANNON, "PILOT_CANNON");
+                case GUIDED -> draw(ModSounds.PILOT_AGM, "PILOT_AGM");
+                case AUTO -> draw(CrewRadio.poolFor(voice, CrewRadio.Line.SUPPORT_ACK_AIR), "SUPPORT_ACK_AIR");
             };
-            return pool == null ? null : pool.next();
         }
         if (triggered.contains(Kind.MORTAR) || triggered.contains(Kind.TOW)) {
-            SoundPool pool = CrewRadio.poolFor(voice, CrewRadio.Line.SUPPORT_ACK_MORTAR);
-            return pool == null ? null : pool.next();
+            return draw(CrewRadio.poolFor(voice, CrewRadio.Line.SUPPORT_ACK_MORTAR), "SUPPORT_ACK_MORTAR");
         }
         return null;
+    }
+
+    /** Draws one clip and logs it when {@code /sewv debug audio} is on. */
+    private static SoundEvent draw(SoundPool pool, String line) {
+        if (pool == null) return null;
+        int index = pool.draw();
+        if (AudioSample.on) AudioSample.note(0L, 0, line, pool.prefix(), index, pool.size());
+        return pool.event(index);
     }
 
     /** How many crews took the mission, and which support kinds they were. */

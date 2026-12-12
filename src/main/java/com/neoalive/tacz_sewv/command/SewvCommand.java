@@ -199,6 +199,8 @@ public class SewvCommand {
                                                 IntegerArgumentType.getInteger(ctx, "seconds")))))
                         .then(Commands.literal("artillery")
                                 .executes(ctx -> debugArtillery(ctx.getSource())))
+                        .then(Commands.literal("audio")
+                                .executes(ctx -> debugAudio(ctx.getSource())))
                         .then(Commands.literal("StartConfigFix")
                                 .executes(ctx -> debugStartConfigFix(ctx.getSource())))
                         .then(Commands.literal("structureCatalog")
@@ -998,6 +1000,23 @@ public class SewvCommand {
         source.sendSuccess(() -> Component.translatable(
                 "command.tacz_sewv.debug.InvasionResetAllPoints.ok", n), true);
         return 1;
+    }
+
+    /** Toggles the crew-clip CSV ({@code logs/sewv-audio.csv}). One row per clip that actually plays. */
+    private static int debugAudio(CommandSourceStack source) {
+        try {
+            boolean was = com.neoalive.tacz_sewv.debug.AudioSample.on;
+            Path path = com.neoalive.tacz_sewv.debug.AudioSample.toggle();
+            int rows = com.neoalive.tacz_sewv.debug.AudioSample.rows();
+            source.sendSuccess(() -> Component.literal(was
+                    ? "Audio sample OFF, " + rows + " rows in " + path
+                    : "Audio sample ON, appending " + path
+                            + " (time,hull,line,pool,clip,pool_size; clip matches the ogg number)"), true);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(Component.literal("Audio sample failed: " + e.getMessage()));
+            return 0;
+        }
     }
 
     /** Toggles the per-tick {@code [sewv-artillery]} log line (server log; silent for idle crews). */

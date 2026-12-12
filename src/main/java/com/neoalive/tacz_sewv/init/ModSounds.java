@@ -827,6 +827,10 @@ public final class ModSounds {
             return prefix;
         }
 
+        public int size() {
+            return bag.length;
+        }
+
         public synchronized SoundEvent next() {
             return event(draw());
         }

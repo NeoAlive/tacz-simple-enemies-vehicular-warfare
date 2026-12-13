@@ -21,6 +21,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
@@ -73,7 +74,7 @@ public final class PushSupport {
     public static void tryPush(AbstractUnit unit) {
         if (unit.level().isClientSide()) return;
         byte clip = unit.getEntityData().get(CLIP);
-        if (!unit.isAlive() || unit.getVehicle() != null
+        if (!unit.isAlive() || unit.getVehicle() != null || VehicleTargeting.isFactionFriendly(unit)
                 || (unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced())) {
             if (clip != NONE) clear(unit);
             return;
@@ -124,8 +125,16 @@ public final class PushSupport {
     private static List<Player> targets(AbstractUnit unit) {
         AABB box = unit.getBoundingBox().inflate(Math.sqrt(REACH_SQR));
         return unit.level().getEntitiesOfClass(Player.class, box, player ->
-                player.isAlive() && !VehicleTargeting.isNonHostile(unit, player)
-                        && unit.distanceToSqr(player) < REACH_SQR);
+                unit.distanceToSqr(player) < REACH_SQR && canPush(unit, player));
+    }
+
+    private static boolean canPush(AbstractUnit unit, Player player) {
+        if (unit.isAlliedTo(player) || !VehicleTargeting.isValidHostileTarget(unit, player)) {
+            return false;
+        }
+        // PMC only engages players marked as enemies by diplomacy or invasion.
+        return !(unit instanceof PmcUnitEntity pmc)
+                || (!player.getUUID().equals(pmc.getOwnerUUID()) && VehicleTargeting.isDiplomacyEnemy(unit, player));
     }
 
     private static int impact(byte clip) {

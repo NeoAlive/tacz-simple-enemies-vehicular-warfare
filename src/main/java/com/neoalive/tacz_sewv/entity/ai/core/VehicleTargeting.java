@@ -36,6 +36,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.diplomacy.DiplomacyData;
 import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
+import com.neoalive.tacz_sewv.entity.ai.support.ArtillerySupport;
 import com.neoalive.tacz_sewv.entity.ai.support.EntrenchSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.MarchObjective;
@@ -137,6 +138,9 @@ public final class VehicleTargeting {
 
         BlockPos fobPark = FobSupport.parkDestination(unit, vehicle);
         if (fobPark != null) return fobPark;
+
+        BlockPos artillery = ArtillerySupport.driverDestination(unit, vehicle);
+        if (artillery != null) return artillery;
 
         if (!(unit instanceof PmcUnitEntity pmc)) {
             LivingEntity target = unit.getTarget();

@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.neoalive.tacz_sewv.compat.fcp.FcpCompat;
 import com.neoalive.tacz_sewv.compat.fcp.FcpMortarCompat;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleMissileAim;
@@ -55,6 +56,19 @@ public abstract class MixinVehicleMissileAim {
             tacz_sewv$aimFcpMortar(vehicle, controller, targetUuid);
             ci.cancel();
             return;
+        }
+
+        // FCP HIMARS in coordinate mode lays itself from adjustTurretAngle, which SBW never calls
+        // for a mob gunner: apply the same lay here. Server only while laying, the client always
+        // (the stored coordinate is synced, so both sides compute one lay).
+        if (FcpCompat.himarsCoordinateMode(vehicle)
+                && (vehicle.level().isClientSide() || ArtillerySupport.isLaying(vehicle))) {
+            Vec3 lay = FcpCompat.himarsLay(vehicle);
+            if (lay != null) {
+                vehicle.turretAutoAimFromVector(lay);
+                ci.cancel();
+                return;
+            }
         }
 
         // Artillery: the turret follows shootVec, which MixinArtilleryShootVec owns. Server only while

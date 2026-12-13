@@ -162,7 +162,7 @@ public final class MiscPackPresets {
                 .cue(CueKind.IFV, "bmp", "brm3k", "btr", "brdm", "lav25", "stryker", "aavp",
                         "m2a2", "m2a3", "puma", "marder", "skif")
                 .cue(CueKind.ANTI_AIR, "pantsir", "avenger", "asrad", "zu23", "m6a2")
-                .cue(CueKind.ARTILLERY, "msta", "m109", "2s31", "ural_grad", "stryker_mortar",
+                .cue(CueKind.ARTILLERY, "msta", "m109", "2s31", "ural_grad", "himars", "stryker_mortar",
                         "toyota_hilux_mortar", "toyota_hilux_rocket_pod")
                 .cue(CueKind.CARRIER, "kamaz", "ural", "gaz66", "m113", "fmtv", "m939", "man_hx",
                         "hmmwv_cargo", "uaz_452", "uaz_3303", "zis5", "toyota_hilux")

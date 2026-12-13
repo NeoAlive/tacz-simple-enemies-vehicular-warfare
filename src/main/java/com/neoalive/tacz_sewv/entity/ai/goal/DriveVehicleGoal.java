@@ -198,8 +198,9 @@ public class DriveVehicleGoal extends Goal {
         com.neoalive.tacz_sewv.entity.ai.command.CommandCoordinator.noteSeatedDriver(this.unit.getId());
         // ASH Sapsan (and similar): ManMissileSystemGoal owns MOVE while engaging.
         if (this.hull.isMissileSystem() && AshMissileSupport.shouldEngage(this.unit)) return false;
-        // Artillery: ManArtilleryGoal lays and fires — do not close on the designation.
-        if (this.hull.isArtillery() && ArtillerySupport.hasFireWork(this.unit)) return false;
+        // Artillery: ManArtilleryGoal lays and fires, do not close on the designation. The driver
+        // still turns the bow onto a bearing past the traverse stops, and displaces after a salvo.
+        if (this.hull.isArtillery() && ArtillerySupport.driverYields(this.unit)) return false;
         // FCP vehicle mortar: park while the gunner lays/fires.
         if (VehicleMortarSupport.shouldPark(v)) return false;
 
@@ -218,7 +219,7 @@ public class DriveVehicleGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         if (this.hull.isMissileSystem() && AshMissileSupport.shouldEngage(this.unit)) return false;
-        if (this.hull.isArtillery() && ArtillerySupport.hasFireWork(this.unit)) return false;
+        if (this.hull.isArtillery() && ArtillerySupport.driverYields(this.unit)) return false;
         if (this.vehicle != null && VehicleMortarSupport.shouldPark(this.vehicle)) return false;
         return this.unit.getVehicle() == this.vehicle
                 && this.vehicle != null

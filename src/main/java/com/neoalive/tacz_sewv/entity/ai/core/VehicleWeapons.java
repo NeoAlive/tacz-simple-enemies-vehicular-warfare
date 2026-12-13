@@ -265,6 +265,8 @@ public final class VehicleWeapons {
     public static WeaponSelection selectWeaponForTarget(VehicleEntity vehicle, int seatIndex,
             LivingEntity target, @javax.annotation.Nullable AbstractUnit shooter) {
         if (seatIndex < 0) return new WeaponSelection(UNCLASSIFIED, null);
+        // HIMARS: ammo types are guidance modes; ManArtilleryGoal keeps it in coordinate mode.
+        if (com.neoalive.tacz_sewv.compat.fcp.FcpCompat.isHimars(vehicle)) return new WeaponSelection(UNCLASSIFIED, null);
         SeatInfo seat = vehicle.getSeat(seatIndex);
         int weaponCount = seat == null ? 0 : seat.weapons().size();
         if (weaponCount == 0) return new WeaponSelection(UNCLASSIFIED, null);
@@ -757,6 +759,8 @@ public final class VehicleWeapons {
      */
     public static boolean indexIdleRound(VehicleEntity vehicle, int seatIndex, AbstractUnit unit) {
         if (seatIndex < 0 || !com.neoalive.tacz_sewv.config.SewvConfig.SCORED_WEAPON_SELECTION.get()) return false;
+        // HIMARS: its ammo types are guidance modes, and only the coordinate one works for a mob.
+        if (com.neoalive.tacz_sewv.compat.fcp.FcpCompat.isHimars(vehicle)) return false;
         try {
             com.neoalive.tacz_sewv.entity.ai.core.gunnery.Round r =
                     com.neoalive.tacz_sewv.entity.ai.core.gunnery.SeatWeaponPicker.idleRound(vehicle, seatIndex, unit);

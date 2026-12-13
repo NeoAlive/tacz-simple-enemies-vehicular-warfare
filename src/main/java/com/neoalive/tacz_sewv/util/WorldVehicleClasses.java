@@ -54,7 +54,7 @@ public class WorldVehicleClasses extends SavedData {
             "gepard", "pantsir", "pa_pantsir");
     private static final List<String> DEFAULT_MISSILE = List.of("sapsan", "grim2");
     private static final List<String> DEFAULT_ARTILLERY = List.of(
-            "plz_05", "mk_42", "mle_1934", "bl_132", "tos");
+            "plz_05", "mk_42", "mle_1934", "bl_132", "tos", "himars");
     private static final List<String> DEFAULT_PLANE_MISSILE = List.of(
             "missile", "anti_ground_missile", "anti_air_missile", "agm", "kh_", "atgm", "maverick");
     private static final List<String> DEFAULT_PLANE_BOMB = List.of(

@@ -43,7 +43,7 @@ public final class HullFacts {
     private static final List<String> MISSILE_SYSTEM_NAME_CLUES = List.of("sapsan", "grim2");
     private static final List<String> ANTI_AIR_NAME_CLUES = List.of("gepard", "pantsir", "pa_pantsir");
     private static final List<String> ARTILLERY_NAME_CLUES = List.of(
-            "plz_05", "mk_42", "mle_1934", "bl_132", "tos");
+            "plz_05", "mk_42", "mle_1934", "bl_132", "tos", "himars");
     /** Substrings that look like IFV clues but are softskin technicals. */
     private static final List<String> IFV_DENY = List.of("hilux_bmp", "toyota_hilux_bmp");
     /** Substrings that put an armed or special-purpose truck variant outside the carrier class. */
@@ -489,6 +489,9 @@ public final class HullFacts {
     }
 
     private static boolean artilleryId(String id, @Nullable Level level) {
+        // FCP rocket artillery has a procedure of its own, so it is artillery whatever a world's cue list says.
+        if (com.neoalive.tacz_sewv.entity.ai.support.ArtilleryProcedure.ofId(id)
+                != com.neoalive.tacz_sewv.entity.ai.support.ArtilleryProcedure.TUBE) return true;
         return idMatchesClues(id, cuesFor(level, WorldVehicleClasses.CueKind.ARTILLERY, ARTILLERY_NAME_CLUES));
     }
 

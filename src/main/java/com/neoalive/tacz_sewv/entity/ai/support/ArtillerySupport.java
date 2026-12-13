@@ -2,6 +2,7 @@ package com.neoalive.tacz_sewv.entity.ai.support;
 
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nullable;
 
@@ -10,8 +11,14 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils;
 import com.atsuishio.superbwarfare.tools.TrajectoryCalculator;
 import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.nekoyuni.SimpleEnemyMod.entity.ai.orders.OrderType;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
@@ -20,8 +27,10 @@ import org.slf4j.Logger;
 
 import com.neoalive.tacz_sewv.bridge.FireMission;
 import com.neoalive.tacz_sewv.bridge.IMortarCrew;
+import com.neoalive.tacz_sewv.compat.fcp.FcpCompat;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
+import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 
 /**
  * Aim for AI-crewed SPH / coastal artillery ({@link ArtilleryEntity} on the artillery clue list,
@@ -40,21 +49,43 @@ public final class ArtillerySupport {
 
     private ArtillerySupport() {}
 
+    private static final Map<EntityType<?>, ArtilleryProcedure> PROCEDURES = new ConcurrentHashMap<>();
+
+    /** How this hull is laid and fired. FCP procedures only resolve with FCP 2.0+ installed. */
+    public static ArtilleryProcedure procedureOf(VehicleEntity hull) {
+        if (!FcpCompat.supported()) return ArtilleryProcedure.TUBE;
+        return PROCEDURES.computeIfAbsent(hull.getType(), t -> {
+            ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(t);
+            return ArtilleryProcedure.ofId(key == null ? null : key.toString());
+        });
+    }
+
     public static boolean isCrewing(AbstractUnit unit) {
         if (!(unit.getVehicle() instanceof VehicleEntity hull)) return false;
-        if (!HullFacts.isArtilleryHull(hull)) return false;
-        if (!(hull instanceof ArtilleryEntity)) return false;
+        if (!isArtilleryHull(hull)) return false;
         int seat = hull.getSeatIndex(unit);
         return seat >= 0 && (seat == 0 || seat == hull.getTurretControllerIndex());
     }
 
+    /** Artillery class, and a hull one of the procedures can work: an SBW gun or the HIMARS. */
     public static boolean isArtilleryHull(VehicleEntity hull) {
-        return HullFacts.isArtilleryHull(hull) && hull instanceof ArtilleryEntity;
+        if (!HullFacts.isArtilleryHull(hull)) return false;
+        return hull instanceof ArtilleryEntity || procedureOf(hull) == ArtilleryProcedure.GUIDED_COORD;
     }
 
-    /** True when the crew has a designation worth firing on. */
+    /** True when the crew has a designation worth firing on and is not displacing. */
     public static boolean hasFireWork(AbstractUnit unit) {
+        if (unit.getVehicle() instanceof VehicleEntity hull && scootPending(hull)) return false;
         return aimpoint(unit) != null;
+    }
+
+    /**
+     * The driver stands down for the gunner. False while the hull has to turn onto a bearing its
+     * turret cannot traverse to, or while it displaces: then the driver drives.
+     */
+    public static boolean driverYields(AbstractUnit driver) {
+        if (!(driver.getVehicle() instanceof VehicleEntity hull) || !isArtilleryHull(hull)) return false;
+        return hasFireWork(driver) && traverseDestination(driver, hull) == null;
     }
 
     @Nullable
@@ -122,9 +153,16 @@ public final class ArtillerySupport {
      * persistent data the client does not have).
      */
     public static boolean isLaying(VehicleEntity hull) {
-        return hull instanceof ArtilleryEntity && !hull.isWreck() && HullFacts.isArtilleryHull(hull)
+        return !hull.isWreck() && isArtilleryHull(hull)
                 && hull.getNthEntity(hull.getTurretControllerIndex()) instanceof AbstractUnit gunner
                 && hasFireWork(gunner);
+    }
+
+    /** Whoever works the gun: the turret controller when it is a unit, else the driver. */
+    @Nullable
+    public static AbstractUnit gunnerOf(VehicleEntity hull) {
+        if (hull.getNthEntity(hull.getTurretControllerIndex()) instanceof AbstractUnit g) return g;
+        return hull.getFirstPassenger() instanceof AbstractUnit d ? d : null;
     }
 
     /** The gunner's selected weapon (TOS-1A's is "TOS", not "Main"). */
@@ -159,7 +197,8 @@ public final class ArtillerySupport {
         double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
         double v = hull.getProjectileVelocity(weapon), g = hull.getProjectileGravity(weapon);
         double min = hull.getTurretMinPitch(), max = hull.getTurretMaxPitch();
-        if (SewvConfig.ARTILLERY_REDUCED_CHARGE.get()) {
+        // A rocket has one charge: only a gun can be fired light.
+        if (SewvConfig.ARTILLERY_REDUCED_CHARGE.get() && procedureOf(hull) == ArtilleryProcedure.TUBE) {
             ReducedCharge.Charge c = ReducedCharge.solve(dx, dy, dz, g,
                     SewvConfig.ARTILLERY_ARC_ELEVATION_DEG.get(), min, max, v);
             if (c != null) return new Lay(new Vec3(c.x(), c.y(), c.z()), (float) c.velocity());
@@ -232,6 +271,133 @@ public final class ArtillerySupport {
             noteError(t);
             return barrel;
         }
+    }
+
+    // --- Envelope ---
+
+    /**
+     * Can this hull put a round on {@code aim} from where it stands, and if not which limit is in
+     * the way. Pure read. Null only when the inputs cannot be read.
+     */
+    @Nullable
+    public static ArtilleryEnvelope.Verdict envelope(VehicleEntity hull, LivingEntity gunner, Vec3 aim) {
+        try {
+            if (procedureOf(hull) == ArtilleryProcedure.GUIDED_COORD) {
+                return ArtilleryEnvelope.guided(aim.x - hull.getX(), aim.z - hull.getZ(),
+                        SewvConfig.HIMARS_MIN_RANGE.get(), SewvConfig.HIMARS_MAX_RANGE.get());
+            }
+            if (!(hull instanceof ArtilleryEntity art)) return null;
+            String weapon = weaponOf(art, gunner);
+            Vec3 from = muzzle(art, weapon);
+            Vec3 to = dropAim(from, aim);
+            double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+            double bearing = Math.toDegrees(Math.atan2(-dx, dz));
+            double rel = ArtilleryEnvelope.wrap(bearing - hull.getYRot());
+            return ArtilleryEnvelope.ballistic(dx, dy, dz,
+                    art.getProjectileVelocity(weapon), art.getProjectileGravity(weapon),
+                    art.getTurretMinPitch(), art.getTurretMaxPitch(),
+                    rel, art.getTurretMinYaw(), art.getTurretMaxYaw());
+        } catch (Throwable t) {
+            noteError(t);
+            return null;
+        }
+    }
+
+    /** Blocks ahead of the hull, along the target bearing, that the driver steers for to bring the bow round. */
+    private static final double TRAVERSE_LEAD = 16.0;
+
+    /**
+     * Where the driver should head to bring a bearing inside the turret's traverse stops, or null
+     * when the gun can already bear (or there is nothing to fire at).
+     */
+    @Nullable
+    public static BlockPos traverseDestination(AbstractUnit unit, VehicleEntity hull) {
+        if (!isArtilleryHull(hull) || scootPending(hull)) return null;
+        AbstractUnit gunner = gunnerOf(hull);
+        if (gunner == null) return null;
+        Vec3 aim = aimpoint(gunner);
+        if (aim == null) aim = aimpoint(unit);
+        if (aim == null) return null;
+        ArtilleryEnvelope.Verdict v = envelope(hull, gunner, aim);
+        if (v == null || v.kind() != ArtilleryEnvelope.Kind.TRAVERSE) return null;
+        Vec3 to = aim.subtract(hull.position());
+        double h = Math.sqrt(to.x * to.x + to.z * to.z);
+        if (h < 1.0e-3) return null;
+        return BlockPos.containing(hull.getX() + to.x / h * TRAVERSE_LEAD, hull.getY(),
+                hull.getZ() + to.z / h * TRAVERSE_LEAD);
+    }
+
+    // --- Shoot and scoot ---
+
+    private static final String TAG_SCOOT = "sewv:art_scoot";
+    private static final long SCOOT_TIMEOUT_TICKS = 600L;
+
+    public static boolean scootPending(VehicleEntity hull) {
+        CompoundTag t = hull.getPersistentData().getCompound(TAG_SCOOT);
+        if (t.isEmpty()) return false;
+        if (hull.level().getGameTime() > t.getLong("until")) {
+            hull.getPersistentData().remove(TAG_SCOOT);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * After a salvo: stamp a firing point {@code artilleryScootMin..Max} blocks away, on the side of
+     * the hull away from where it was shooting. No-op for a gun, with the option off, or when no
+     * drivable spot turns up.
+     */
+    public static void startScoot(VehicleEntity hull, Vec3 aim) {
+        if (!procedureOf(hull).salvo() || !SewvConfig.ARTILLERY_SHOOT_AND_SCOOT.get()) return;
+        int min = SewvConfig.ARTILLERY_SCOOT_MIN.get();
+        int max = Math.max(min, SewvConfig.ARTILLERY_SCOOT_MAX.get());
+        Vec3 away = hull.position().subtract(aim);
+        double h = Math.sqrt(away.x * away.x + away.z * away.z);
+        if (h < 1.0e-3) return;
+        RandomSource random = hull.getRandom();
+        double side = (random.nextDouble() - 0.5) * Math.PI;
+        double cos = Math.cos(side), sin = Math.sin(side);
+        double ux = away.x / h, uz = away.z / h;
+        double dx = ux * cos - uz * sin, dz = ux * sin + uz * cos;
+        double dist = (min + max) * 0.5;
+        BlockPos centre = BlockPos.containing(hull.getX() + dx * dist, hull.getY(), hull.getZ() + dz * dist);
+        BlockPos spot = PatrolSupport.pickWaypoint(hull.level(), centre, Math.max(1, (max - min) / 2), random);
+        if (spot == null) return;
+        CompoundTag t = new CompoundTag();
+        t.putInt("x", spot.getX());
+        t.putInt("y", spot.getY());
+        t.putInt("z", spot.getZ());
+        t.putLong("until", hull.level().getGameTime() + SCOOT_TIMEOUT_TICKS);
+        hull.getPersistentData().put(TAG_SCOOT, t);
+    }
+
+    /**
+     * The displacement point for the driver, or null. Never for a PMC under a positional order
+     * (only FREE_FIRE and ATTACK_THAT_TARGET, the orders a battery fires under). Cleared on arrival.
+     */
+    @Nullable
+    public static BlockPos scootDestination(AbstractUnit unit, VehicleEntity hull) {
+        if (!scootPending(hull)) return null;
+        if (unit instanceof PmcUnitEntity pmc
+                && pmc.getOrder() != OrderType.FREE_FIRE && pmc.getOrder() != OrderType.ATTACK_THAT_TARGET) {
+            return null;
+        }
+        CompoundTag t = hull.getPersistentData().getCompound(TAG_SCOOT);
+        BlockPos spot = new BlockPos(t.getInt("x"), t.getInt("y"), t.getInt("z"));
+        double arrive = VehicleTargeting.arrivalDistance(unit, hull);
+        if (hull.position().distanceToSqr(Vec3.atBottomCenterOf(spot)) <= arrive * arrive) {
+            hull.getPersistentData().remove(TAG_SCOOT);
+            return null;
+        }
+        return spot;
+    }
+
+    /** Artillery steering for the driver: bring the bow round, else displace. */
+    @Nullable
+    public static BlockPos driverDestination(AbstractUnit unit, VehicleEntity hull) {
+        if (!isArtilleryHull(hull)) return null;
+        BlockPos turn = traverseDestination(unit, hull);
+        return turn != null ? turn : scootDestination(unit, hull);
     }
 
     private static void noteError(Throwable t) {

@@ -127,7 +127,11 @@ public final class VehicleAccessLive {
         writeIfEmpty(tag, owner, team);
     }
 
-    /** First authorized player or PMC to mount claims an unstamped hull. Later mounts do not overwrite. */
+    /**
+     * First authorized player or PMC to mount claims an unstamped hull. Later mounts do not
+     * overwrite, except a capture: a rider the stamp does not authorize got in only because the
+     * hull was an enemy's and empty, so the stamp moves to the rider.
+     */
     public static void stampOnMount(Entity hull, Entity rider) {
         if (hull.level().isClientSide()) return;
         if (rider instanceof RUunitEntity || rider instanceof USunitEntity) return;
@@ -141,7 +145,16 @@ public final class VehicleAccessLive {
         } else {
             return;
         }
-        writeIfEmpty(hull.getPersistentData(), owner, team);
+        CompoundTag tag = hull.getPersistentData();
+        Stamp stamp = readStamp(hull);
+        if (owner != null && stamp != null && stamp.present()) {
+            String riderTeam = team != null ? team : liveTeam(hull.level(), owner);
+            if (!VehicleAccess.authorized(viewerFor(hull.level(), owner, riderTeam), stamp.owner(), stamp.team())) {
+                tag.remove(VehicleAccess.TAG_OWNER);
+                tag.remove(VehicleAccess.TAG_TEAM);
+            }
+        }
+        writeIfEmpty(tag, owner, team);
     }
 
     /** USE level: the hull is unstamped, or the stamp lets {@code playerId} use it. */
@@ -202,12 +215,14 @@ public final class VehicleAccessLive {
     }
 
     private static Viewer viewerFor(Level level, @Nullable UUID id, @Nullable String team) {
-        if (id == null || !SewvConfig.VEHICLE_SHARE_WITH_ALLIES.get()
-                || !(level instanceof ServerLevel server) || server.getServer() == null) {
+        if (id == null || !(level instanceof ServerLevel server) || server.getServer() == null) {
             return new Viewer(id, team);
         }
         MinecraftServer mc = server.getServer();
-        return new Viewer(id, team, owner -> SideRelations.vehicleAllied(mc, id, owner));
+        java.util.function.Predicate<UUID> ally = SewvConfig.VEHICLE_SHARE_WITH_ALLIES.get()
+                ? owner -> SideRelations.vehicleAllied(mc, id, owner)
+                : null;
+        return new Viewer(id, team, ally, stamp -> SideRelations.vehicleEnemy(mc, id, stamp.owner(), stamp.team()));
     }
 
     @Nullable

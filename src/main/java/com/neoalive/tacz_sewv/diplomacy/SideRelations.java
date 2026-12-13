@@ -75,6 +75,32 @@ public final class SideRelations {
                 subjectsOf(server, b, profileName(server, b)));
     }
 
+    /**
+     * Whether a hull stamp belongs to a declared enemy of player {@code id}: ENEMY between the
+     * player and the stamp owner, or, for a team-only stamp, any member of that scoreboard team.
+     * The invasion overlay counts, since {@link DiplomacyData#resolve} reads it first.
+     */
+    public static boolean vehicleEnemy(MinecraftServer server, @Nullable UUID id, @Nullable UUID owner,
+                                       @Nullable String team) {
+        if (server == null || id == null || id.equals(owner)) return false;
+        ServerLevel overworld = server.getLevel(Level.OVERWORLD);
+        if (overworld == null) return false;
+        DiplomacyData data = DiplomacyData.get(overworld);
+        if (data.isEmpty() && !OpenPacCompat.isLoaded()) return false;
+        List<Subject> self = subjectsOf(server, id, profileName(server, id));
+        if (self.isEmpty()) return false;
+        if (owner != null) {
+            return data.resolve(self, subjectsOf(server, owner, profileName(server, owner))) == Relation.ENEMY;
+        }
+        if (team == null || team.isEmpty()) return false;
+        net.minecraft.world.scores.PlayerTeam pt = overworld.getScoreboard().getPlayerTeam(team);
+        if (pt == null) return false;
+        for (String member : pt.getPlayers()) {
+            if (data.resolve(self, List.of(Subject.player(member))) == Relation.ENEMY) return true;
+        }
+        return false;
+    }
+
     /** A player's diplomacy subjects: their name, and their OpenPAC party when they have one. */
     public static List<Subject> subjectsOf(MinecraftServer server, UUID id, @Nullable String name) {
         List<Subject> self = new ArrayList<>(2);

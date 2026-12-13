@@ -86,6 +86,14 @@ public final class VehicleAccessSelfCheck {
         check(!VehicleAccess.denies(new Viewer(B, null), facts(List.of(ru), null), bobRu, null),
                 "the resolved party ALLY must open the hull");
 
+        Viewer aliceAtWarWithBob = new Viewer(A, null, null, s -> B.equals(s.owner()));
+        check(!VehicleAccess.denies(aliceAtWarWithBob, facts(List.of(), new Stamp(B, null)), null, null),
+                "an empty hull stamped to a declared enemy must be capturable");
+        check(VehicleAccess.denies(aliceAtWarWithBob, facts(List.of(bobsPmc), new Stamp(B, null)), null, null),
+                "an enemy hull with its crew aboard must still deny");
+        check(VehicleAccess.denies(new Viewer(A, null, null, s -> false), facts(List.of(), new Stamp(B, null)), null, null),
+                "an empty hull stamped to a stranger must still deny");
+
         System.out.println("VehicleAccessSelfCheck OK");
     }
 

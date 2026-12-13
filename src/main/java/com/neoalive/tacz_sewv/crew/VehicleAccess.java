@@ -15,7 +15,8 @@ import com.neoalive.tacz_sewv.diplomacy.DiplomacyData;
  *
  * <p>First deny wins. A player or owned PMC passenger the viewer is not authorized for, then an
  * RU or US passenger unless that side resolved to {@link DiplomacyData.Relation#ALLY}, then a
- * stamp that does not authorize the viewer. An unset side relation is not an alliance, so an
+ * stamp that does not authorize the viewer. An empty hull stamped to a declared enemy is spoils:
+ * the stamp does not refuse, and mounting moves it to the new crew. An unset side relation is not an alliance, so an
  * RU or US crew stays locked until someone stores {@code ALLY}. An ownerless PMC passenger
  * (garrison) does not count as anyone's unit.
  */
@@ -34,11 +35,17 @@ public final class VehicleAccess {
 
     /**
      * The clicker, or the owner a boarding PMC is acting for. {@code allyOf} answers whether an
-     * owner UUID is a mutual vehicle-sharing ally; null means sharing is off.
+     * owner UUID is a mutual vehicle-sharing ally; null means sharing is off. {@code enemyOf}
+     * answers whether a stamp belongs to a declared enemy; null means nobody is.
      */
-    public record Viewer(@Nullable UUID id, @Nullable String team, @Nullable Predicate<UUID> allyOf) {
+    public record Viewer(@Nullable UUID id, @Nullable String team, @Nullable Predicate<UUID> allyOf,
+                         @Nullable Predicate<Stamp> enemyOf) {
         public Viewer(@Nullable UUID id, @Nullable String team) {
-            this(id, team, null);
+            this(id, team, null, null);
+        }
+
+        public Viewer(@Nullable UUID id, @Nullable String team, @Nullable Predicate<UUID> allyOf) {
+            this(id, team, allyOf, null);
         }
     }
 
@@ -83,10 +90,17 @@ public final class VehicleAccess {
             }
         }
         if (facts.stamp != null && facts.stamp.present()
-                && !authorized(viewer, facts.stamp.owner, facts.stamp.team)) {
+                && !authorized(viewer, facts.stamp.owner, facts.stamp.team)
+                && !capturable(viewer, facts)) {
             return Verdict.FOREIGN;
         }
         return Verdict.ALLOW;
+    }
+
+    /** Nobody aboard and the stamp belongs to a declared enemy of the viewer. */
+    public static boolean capturable(Viewer viewer, Facts facts) {
+        return facts.occupants.isEmpty() && facts.stamp != null && facts.stamp.present()
+                && viewer.enemyOf != null && viewer.enemyOf.test(facts.stamp);
     }
 
     /**

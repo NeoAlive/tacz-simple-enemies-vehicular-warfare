@@ -445,6 +445,31 @@ public class DrivePlaneGoal extends Goal {
     private PlaneWeapons weapons;
     private LivingEntity passTarget;
     private long contactUntil;
+    private Object reportedMission;
+    private long missionSince;
+    private long nextReport;
+
+    private void reportMission(@Nullable LivingEntity target, @Nullable Vec3 mark, long now) {
+        if (!(this.unit instanceof PmcUnitEntity pmc) || pmc.getOwnerUUID() == null) return;
+        Object mission = target != null ? target : mark;
+        if (!java.util.Objects.equals(mission, this.reportedMission)) {
+            this.reportedMission = mission;
+            this.missionSince = now;
+            this.nextReport = now + 20;
+        }
+        if (mission == null || this.landingCalled || now < this.nextReport) return;
+        this.nextReport = now + 20;
+        String issue = this.weapons.missionIssue(target);
+        long waiting = now - Math.max(this.missionSince, this.weapons.lastShotTick());
+        if ("unready".equals(issue) && waiting < 100) return;
+        if (issue == null && !this.vehicle.onGround() && waiting >= 600) issue = "no_shot";
+        if (issue == null) return;
+        var owner = pmc.level().getPlayerByUUID(pmc.getOwnerUUID());
+        if (owner == null) return;
+        owner.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                "message.tacz_sewv.plane." + issue, this.vehicle.getDisplayName()), true);
+        this.nextReport = now + 400;
+    }
 
     private PlaneMode mode = PlaneMode.GROUNDED;
     /** The leash verdict chooseMode reached this tick (the fixed-wing snapshot reads it). */
@@ -752,6 +777,7 @@ public class DrivePlaneGoal extends Goal {
         Vec3 mark = target == null && this.carrierAim == null ? resolveStrikeMark() : null;
         updateRangeLimit();
         PlaneMode next = chooseMode(pilot, target, mark, now);
+        reportMission(target, mark, now);
         // Airborne navigation and combat belong to the fixed-wing flight model when it is on: its
         // selector decides INGRESS / runs / BREAK, so the legacy mode change (and its run snap) is
         // skipped and this.mode only mirrors what the runtime is doing.

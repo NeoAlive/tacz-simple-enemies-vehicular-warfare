@@ -190,6 +190,32 @@ public final class PlaneWeapons {
 
     private double windowScale = 1.0;
     private long lastBombTick = Long.MIN_VALUE;
+    private long lastShotTick = Long.MIN_VALUE;
+
+    public long lastShotTick() {
+        return Math.max(this.lastShotTick, this.lastBombTick);
+    }
+
+    @Nullable
+    public String missionIssue(@Nullable LivingEntity target) {
+        scan();
+        boolean airborne = airborneAircraft(target);
+        boolean compatible = false;
+        for (Weapon w : this.weapons) {
+            if (!w.kind().supportsTarget(airborne)) continue;
+            if (target == null && w.kind() != Kind.BOMB) continue;
+            if (!permitted(w.kind(), Kind.BOMB.tier())) continue;
+            compatible = true;
+            if (ready(w)) return null;
+        }
+        if (compatible) return "unready";
+        if (target == null && this.mode != PlaneAttackMode.AUTO && this.mode != PlaneAttackMode.BOMB) {
+            return "grid";
+        }
+        if (target == null || this.mode == PlaneAttackMode.BOMB && !airborne) return "bomb";
+        if (this.mode == PlaneAttackMode.GUIDED && !airborne) return "agm";
+        return "incompatible";
+    }
 
     // Carpet stick state, reset per attack run.
     private int bombsDropped;
@@ -294,7 +320,7 @@ public final class PlaneWeapons {
     }
 
     public void ensureSelectedMark(double range) {
-        if (this.selected == null || !this.selected.kind().supportsTarget(false)) select(null, range);
+        if (!hasBombSelected()) select(null, range);
     }
 
     public boolean hasBombSelected() {
@@ -316,6 +342,7 @@ public final class PlaneWeapons {
         if (!this.scanned) scan();
         boolean airborne = airborneAircraft(target);
         for (Weapon w : this.weapons) {
+            if (target == null && w.kind() != Kind.BOMB) continue;
             if (w.kind().supportsTarget(airborne) && ready(w)) return true;
         }
         return false;
@@ -474,13 +501,14 @@ public final class PlaneWeapons {
     private void select(@Nullable LivingEntity target, double range) {
         scan();
         boolean airborne = airborneAircraft(target);
-        int cap = this.mode == PlaneAttackMode.AUTO
+        int cap = target != null && this.mode == PlaneAttackMode.AUTO
                 ? Math.min(targetTier(target, airborne), tierForRange(range)) : Kind.BOMB.tier();
 
         Weapon best = null;
         Weapon bestUnready = null;
         for (Weapon w : this.weapons) {
-            if (!w.kind().supportsTarget(airborne) || !permitted(w.kind(), cap)) continue;
+            if (target == null && w.kind() != Kind.BOMB) continue;
+            if (!w.kind().supportsTarget(airborne) || (target != null && !permitted(w.kind(), cap))) continue;
             if (ready(w)) {
                 if (best == null || w.kind().tier() > best.kind().tier()) best = w;
             } else if (bestUnready == null || w.kind().tier() > bestUnready.kind().tier()) {
@@ -490,7 +518,7 @@ public final class PlaneWeapons {
         // Nothing loaded within the permitted set: take the lightest loaded thing aboard instead.
         // A crew ordered to bomb that has expended its bombs still has a gun, and an aircraft that
         // refuses to shoot because the requested rack is empty is worse than one that improvises.
-        if (best == null) {
+        if (best == null && target != null) {
             for (Weapon w : this.weapons) {
                 if (!w.kind().supportsTarget(airborne) || !ready(w)) continue;
                 if (best == null || w.kind().tier() < best.kind().tier()) best = w;
@@ -650,6 +678,7 @@ public final class PlaneWeapons {
                     this.vehicle, this.unit, target, aimPoint, cone, false, gunLine());
         }
         if (gate == VehicleWeapons.FireGate.FIRED) {
+            this.lastShotTick = this.vehicle.level().getGameTime();
             SewvDiag.plane("FIRED {} range={} cone={}", kindName(),
                     String.format("%.0f", range), String.format("%.1f", cone));
         } else {

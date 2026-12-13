@@ -167,7 +167,7 @@ public final class PlaneWeapons {
     }
 
     /** Gun-line error and range inside which a shot is steered onto the aim point. */
-    private static final double ASSIST_DEG = 20.0, ASSIST_RANGE = 250.0;
+    private static final double ASSIST_DEG = 30.0, ASSIST_RANGE = 300.0;
     private static final double MISSILE_ASSIST_DEG = 45.0, MISSILE_ASSIST_RANGE = 300.0;
 
     /** How far off the barrel a shot may be steered at this range; 0 for a bomb, which is aimed by release. */
@@ -584,7 +584,7 @@ public final class PlaneWeapons {
         // of the aircraft's attitude, so it is solved at the release instead (bombAimPoint).
         if (!this.selected.kind().leadsTarget()) return targetCentre;
         Vec3 muzzle = shootPos();
-        return PlaneNav.interceptPoint(muzzle, targetCentre, target.getDeltaMovement(),
+        return PlaneNav.interceptPoint(muzzle, targetCentre, target.getRootVehicle().getDeltaMovement(),
                 projectileVelocity(), projectileGravity());
     }
 
@@ -641,14 +641,13 @@ public final class PlaneWeapons {
         if (!steerLaunch && !seekerLocked(target, toAim)) return false;
         // Hand the gate the same line the steering loop is driving, so "on target" means the same
         // thing in both places and both mean the barrel rather than the HUD pip.
-        VehicleWeapons.FireGate gate = VehicleWeapons.tryAiFireAssistResult(
-                this.vehicle, this.unit, target, aimPoint, cone, false, gunLine());
-        if (gate == VehicleWeapons.FireGate.CONE && err <= assist) {
-            // Close enough: steer the round onto the aim point, as the legacy assist did.
-            VehicleWeapons.FireGate[] steered = {gate};
-            ShotSteer.run(this.vehicle, toAim, () -> steered[0] = VehicleWeapons.tryAiFireAssistResult(
-                    this.vehicle, this.unit, target, aimPoint, assist, false, gunLine()));
-            gate = steered[0];
+        VehicleWeapons.FireGate gate;
+        if (assist > 0 && err <= assist) {
+            gate = ShotSteer.run(this.vehicle, toAim, () -> VehicleWeapons.tryAiFireAssistResult(
+                    this.vehicle, this.unit, target, aimPoint, cone, false, toAim));
+        } else {
+            gate = VehicleWeapons.tryAiFireAssistResult(
+                    this.vehicle, this.unit, target, aimPoint, cone, false, gunLine());
         }
         if (gate == VehicleWeapons.FireGate.FIRED) {
             SewvDiag.plane("FIRED {} range={} cone={}", kindName(),

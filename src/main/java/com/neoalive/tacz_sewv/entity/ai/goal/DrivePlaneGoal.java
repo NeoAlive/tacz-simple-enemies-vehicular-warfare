@@ -48,13 +48,16 @@ import com.neoalive.tacz_sewv.entity.ai.plane.PlaneKinematics;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneLeash;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneMode;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneNav;
+import com.neoalive.tacz_sewv.entity.ai.plane.PlaneRoleFilter;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneTerrain;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneWeapons;
 import com.neoalive.tacz_sewv.entity.ai.sensor.AirTerrainSensor;
+import com.neoalive.tacz_sewv.entity.ai.sensor.ContactSight;
 import com.neoalive.tacz_sewv.entity.ai.support.AirLod;
 import com.neoalive.tacz_sewv.entity.ai.support.AirframeSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.BailOutSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.DecoyEpisode;
+import com.neoalive.tacz_sewv.entity.ai.targeting.AssignedTargets;
 import com.neoalive.tacz_sewv.invasion.CaptureOrderSupport;
 import com.neoalive.tacz_sewv.item.PlaneAttackMode;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
@@ -440,6 +443,8 @@ public class DrivePlaneGoal extends Goal {
     private VehicleEntity vehicle;
     private PlaneController control;
     private PlaneWeapons weapons;
+    private LivingEntity passTarget;
+    private long contactUntil;
 
     private PlaneMode mode = PlaneMode.GROUNDED;
     /** The leash verdict chooseMode reached this tick (the fixed-wing snapshot reads it). */
@@ -624,6 +629,7 @@ public class DrivePlaneGoal extends Goal {
 
     @Override
     public void stop() {
+        this.passTarget = null;
         if (this.vehicle != null) {
             WingFlight.detach(this.vehicle);
             com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.remove(this.vehicle);
@@ -1138,7 +1144,7 @@ public class DrivePlaneGoal extends Goal {
         sit.targetY = ty;
         sit.targetZ = tz;
         if (target != null) {
-            Vec3 tv = target.getDeltaMovement();
+            Vec3 tv = target.getRootVehicle().getDeltaMovement();
             sit.targetVx = tv.x * 20.0;
             sit.targetVy = tv.y * 20.0;
             sit.targetVz = tv.z * 20.0;
@@ -1328,6 +1334,7 @@ public class DrivePlaneGoal extends Goal {
                     pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_LANDING);
                     pilot.sewv$setHeliLandPos(pad);
                 }
+                this.passTarget = null;
                 this.unit.setTarget(null); // do not fight while landing
                 // Both post-pattern states are sticky: the aircraft is on the strip by then and
                 // there is no version of "back to the pattern" available to it.
@@ -1608,10 +1615,47 @@ public class DrivePlaneGoal extends Goal {
      */
     @Nullable
     private LivingEntity resolveCombatTarget() {
-        if (this.unit instanceof PmcUnitEntity) {
-            if (flightPinnedByOrder()) return null;
-            return this.unit.getTarget();
+        long now = this.unit.level().getGameTime();
+        if (this.unit instanceof PmcUnitEntity pmc) {
+            if (flightPinnedByOrder() || (pmc.getOrder() != OrderType.ATTACK_THAT_TARGET
+                    && resolveStrikeMark() != null)) {
+                this.passTarget = null;
+                return null;
+            }
+            if (pmc.getOrder() == OrderType.ATTACK_THAT_TARGET) {
+                this.passTarget = null;
+                Entity ordered = pmc.level().getEntity(pmc.getAttackTargetId());
+                if (!(ordered instanceof LivingEntity living) || !living.isAlive()) return null;
+                if (pmc.getTarget() != living) pmc.setTarget(living);
+                return pmc.getTarget() == living ? living : null;
+            }
         }
+
+        LivingEntity current = this.unit.getTarget();
+        if (current != null && current.isAlive()) {
+            if (current == this.passTarget && (now >= this.contactUntil
+                    || PlaneRoleFilter.rejects(this.unit, current))) {
+                this.unit.setTarget(null);
+                this.passTarget = null;
+                return null;
+            }
+            if (current != this.passTarget || (now % 20 == 0 && ContactSight.sees(this.unit, current))) {
+                this.passTarget = current;
+                this.contactUntil = now + 600;
+                AssignedTargets.stamp(this.unit);
+            }
+            return current;
+        }
+        // A turn can take the pilot outside the scan cylinder between passes.
+        if (this.passTarget != null && now < this.contactUntil
+                && this.passTarget.level() == this.unit.level() && !this.passTarget.isRemoved()
+                && VehicleTargeting.isValidHostileTarget(this.unit, this.passTarget)
+                && !PlaneRoleFilter.rejects(this.unit, this.passTarget)) {
+            this.unit.setTarget(this.passTarget);
+            if (this.unit.getTarget() == this.passTarget) return this.passTarget;
+        }
+        this.passTarget = null;
+        if (this.unit instanceof PmcUnitEntity) return null;
         if (this.cachedAllyHull != null
                 && this.cachedAllyHull.getFirstPassenger() instanceof AbstractUnit driver) {
             inheritTarget(driver);
@@ -1622,7 +1666,7 @@ public class DrivePlaneGoal extends Goal {
     }
 
     /**
-     * Standing radio grid mark ({@link FireMission}), or null. Live targets outrank it — see
+     * Standing radio grid mark ({@link FireMission}), or null. See
      * {@link #resolveCombatTarget}.
      */
     @Nullable

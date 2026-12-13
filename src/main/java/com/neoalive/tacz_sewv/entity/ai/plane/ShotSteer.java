@@ -20,11 +20,11 @@ public final class ShotSteer {
 
     private ShotSteer() {}
 
-    public static void run(VehicleEntity vehicle, Vec3 direction, Runnable shot) {
+    public static <T> T run(VehicleEntity vehicle, Vec3 direction, java.util.function.Supplier<T> shot) {
         hull = vehicle;
         dir = direction.normalize();
         try {
-            shot.run();
+            return shot.get();
         } finally {
             hull = null;
             dir = null;

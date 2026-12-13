@@ -379,6 +379,13 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.DoubleValue ARTILLERY_AIM_TOLERANCE_DEG;
     public static final ForgeConfigSpec.BooleanValue ARTILLERY_REDUCED_CHARGE;
     public static final ForgeConfigSpec.DoubleValue ARTILLERY_ARC_ELEVATION_DEG;
+    public static final ForgeConfigSpec.BooleanValue ARTILLERY_ENVELOPE_REPORTS;
+    public static final ForgeConfigSpec.IntValue ARTILLERY_SALVO_ROUNDS;
+    public static final ForgeConfigSpec.BooleanValue ARTILLERY_SHOOT_AND_SCOOT;
+    public static final ForgeConfigSpec.IntValue ARTILLERY_SCOOT_MIN;
+    public static final ForgeConfigSpec.IntValue ARTILLERY_SCOOT_MAX;
+    public static final ForgeConfigSpec.DoubleValue HIMARS_MIN_RANGE;
+    public static final ForgeConfigSpec.DoubleValue HIMARS_MAX_RANGE;
     public static final ForgeConfigSpec.DoubleValue MORTAR_RADIO_RANGE;
 
     public static final ForgeConfigSpec.BooleanValue VEHICLE_VOICELINES_ENABLED;
@@ -1605,6 +1612,27 @@ public final class SewvConfig {
         ARTILLERY_ARC_ELEVATION_DEG = builder.comment(
                         "Preferred barrel elevation (degrees) for AI reduced-charge fire, clamped to each gun's limits.")
                 .defineInRange("artilleryArcElevationDeg", 45.0, 10.0, 85.0);
+        ARTILLERY_ENVELOPE_REPORTS = builder.comment(
+                        "Tell the player on the action bar when a fire mission falls outside a gun's",
+                        "elevation, depression, traverse or range limits.")
+                .define("artilleryEnvelopeReports", true);
+        ARTILLERY_SALVO_ROUNDS = builder.comment(
+                        "Rounds a rocket launcher (Grad, Hilux pod, HIMARS) fires per salvo. 0 = the whole magazine.")
+                .defineInRange("artillerySalvoRounds", 0, 0, 64);
+        ARTILLERY_SHOOT_AND_SCOOT = builder.comment(
+                        "After a salvo, AI rocket artillery drives to a new firing point before the next mission.",
+                        "Never under a positional order.")
+                .define("artilleryShootAndScoot", true);
+        ARTILLERY_SCOOT_MIN = builder.comment("Shortest displacement (blocks) after a salvo.")
+                .defineInRange("artilleryScootMin", 40, 16, 256);
+        ARTILLERY_SCOOT_MAX = builder.comment("Longest displacement (blocks) after a salvo.")
+                .defineInRange("artilleryScootMax", 80, 16, 256);
+        HIMARS_MIN_RANGE = builder.comment(
+                        "Closest target (blocks) an AI HIMARS engages: the missile launches at a fixed 20 degrees",
+                        "and cannot turn down onto anything nearer.")
+                .defineInRange("himarsMinRange", 64.0, 0.0, 1024.0);
+        HIMARS_MAX_RANGE = builder.comment("Farthest target (blocks) an AI HIMARS engages.")
+                .defineInRange("himarsMaxRange", 4000.0, 256.0, 20000.0);
         MORTAR_RADIO_RANGE = builder.comment(
                         "How far (blocks) radios can designate targets and find support crews.",
                         "Needs to be long enough for mortar range (raise toward ~2000 for the longest guns).")

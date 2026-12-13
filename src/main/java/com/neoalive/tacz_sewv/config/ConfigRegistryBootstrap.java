@@ -973,6 +973,20 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.ARTILLERY_REDUCED_CHARGE, SewvConfig.ARTILLERY_REDUCED_CHARGE::set);
         b.doubleRange(ConfigScope.SERVER, "indirect_fire", "artilleryArcElevationDeg", 10.0, 85.0,
                 SewvConfig.ARTILLERY_ARC_ELEVATION_DEG, SewvConfig.ARTILLERY_ARC_ELEVATION_DEG::set);
+        b.bool(ConfigScope.SERVER, "indirect_fire", "artilleryEnvelopeReports",
+                SewvConfig.ARTILLERY_ENVELOPE_REPORTS, SewvConfig.ARTILLERY_ENVELOPE_REPORTS::set);
+        b.intRange(ConfigScope.SERVER, "indirect_fire", "artillerySalvoRounds", 0, 64,
+                SewvConfig.ARTILLERY_SALVO_ROUNDS, SewvConfig.ARTILLERY_SALVO_ROUNDS::set);
+        b.bool(ConfigScope.SERVER, "indirect_fire", "artilleryShootAndScoot",
+                SewvConfig.ARTILLERY_SHOOT_AND_SCOOT, SewvConfig.ARTILLERY_SHOOT_AND_SCOOT::set);
+        b.intRange(ConfigScope.SERVER, "indirect_fire", "artilleryScootMin", 16, 256,
+                SewvConfig.ARTILLERY_SCOOT_MIN, SewvConfig.ARTILLERY_SCOOT_MIN::set);
+        b.intRange(ConfigScope.SERVER, "indirect_fire", "artilleryScootMax", 16, 256,
+                SewvConfig.ARTILLERY_SCOOT_MAX, SewvConfig.ARTILLERY_SCOOT_MAX::set);
+        b.doubleRange(ConfigScope.SERVER, "indirect_fire", "himarsMinRange", 0.0, 1024.0,
+                SewvConfig.HIMARS_MIN_RANGE, SewvConfig.HIMARS_MIN_RANGE::set);
+        b.doubleRange(ConfigScope.SERVER, "indirect_fire", "himarsMaxRange", 256.0, 20000.0,
+                SewvConfig.HIMARS_MAX_RANGE, SewvConfig.HIMARS_MAX_RANGE::set);
         b.doubleRange(ConfigScope.SERVER, "indirect_fire", "mortarRadioRange", 16.0, 2048.0,
                 SewvConfig.MORTAR_RADIO_RANGE, SewvConfig.MORTAR_RADIO_RANGE::set);
     }

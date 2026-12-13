@@ -17,6 +17,15 @@ final class RadarScope {
 
     static void background(GuiGraphics g, int x, int y, boolean sweep) {
         g.blit(RADAR, x, y, 0, 0, WIDTH, HEIGHT, ATLAS_W, ATLAS_H);
+        sweep(g, x, y, sweep);
+    }
+
+    static void insetBackground(GuiGraphics g, int x, int y, boolean sweep) {
+        g.blit(RADAR, x + 7, y + 10, 7, 10, 148, 148, ATLAS_W, ATLAS_H);
+        sweep(g, x, y, sweep);
+    }
+
+    private static void sweep(GuiGraphics g, int x, int y, boolean sweep) {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         if (sweep) {

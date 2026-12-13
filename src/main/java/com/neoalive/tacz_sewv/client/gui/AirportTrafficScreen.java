@@ -125,9 +125,8 @@ public final class AirportTrafficScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.blitNineSliced(PANEL, left, top, WIDTH, HEIGHT, 4, 4, 32, 32, 0, 0);
-        g.drawString(font, Component.translatable("gui.tacz_sewv.airport.title").append("  /  ").append(title),
+        g.drawString(font, Component.translatable("gui.tacz_sewv.airport.title"),
                 left + 8, top + 9, VanillaGui.LABEL, false);
-        VanillaGui.rule(g, left + 8, left + 178, top + 19);
 
         var data = snapshot;
         List<Contact> contacts = data == null ? List.of() : data.contacts();
@@ -167,35 +166,8 @@ public final class AirportTrafficScreen extends Screen {
         }
         VanillaGui.sprite(g, VanillaGui.ARROW_U, VanillaGui.TILE_V, 7, 7, x + 96, top + 45);
 
-        renderStands(g, x, top + 64, data.free(), data.capacity());
-        var departures = data.contacts().stream().filter(c -> c.queue() >= 0).toList();
-        VanillaGui.rule(g, x, x + 105, top + 102);
-        g.drawWordWrap(font, Component.translatable("gui.tacz_sewv.runway.departures", departures.size()),
-                x, top + 109, 106, VanillaGui.LABEL);
-        VanillaGui.well(g, x, top + 130, 106, 15);
-        g.fill(x + 1, top + 131, x + 105, top + 144, 0xFF373737);
-        String queue = departures.isEmpty() ? Component.translatable("gui.tacz_sewv.queue.empty").getString()
-                : departures.stream().limit(5).map(c -> "#" + c.id()).collect(java.util.stream.Collectors.joining("  "));
-        g.drawString(font, VanillaGui.clip(font, queue, 99), x + 4, top + 134,
-                departures.isEmpty() ? VanillaGui.NEUTRAL : VanillaGui.WARN, false);
-    }
-
-    private void renderStands(GuiGraphics g, int x, int y, int value, int capacity) {
-        g.drawWordWrap(font, Component.translatable("gui.tacz_sewv.runway.stands", value, capacity),
-                x, y, 106, VanillaGui.LABEL);
-        VanillaGui.well(g, x, y + 21, 106, 12);
-        g.fill(x + 1, y + 22, x + 105, y + 32, 0xFF373737);
-        int filled = Math.round(102f * value / Math.max(1, capacity));
-        if (filled > 0) {
-            g.fill(x + 2, y + 23, x + 2 + filled, y + 31, 0xFF67AE36);
-            g.fill(x + 2, y + 23, x + 2 + filled, y + 25, 0x50FFFFFF);
-        }
-        if (capacity > 1 && capacity <= 16) {
-            for (int i = 1; i < capacity; i++) {
-                int px = x + 2 + Math.round(102f * i / capacity);
-                g.fill(px, y + 23, px + 1, y + 31, 0xFF373737);
-            }
-        }
+        g.drawWordWrap(font, Component.translatable("gui.tacz_sewv.runway.stands", data.free(), data.capacity()),
+                x, top + 64, 106, VanillaGui.LABEL);
     }
 
     private static Component phaseLabel(Contact contact) {
@@ -231,7 +203,7 @@ public final class AirportTrafficScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(sx, sy, 0);
         g.pose().scale(SCOPE_SCALE, SCOPE_SCALE, 1);
-        RadarScope.background(g, 0, 0, data != null && data.length() > 0);
+        RadarScope.insetBackground(g, 0, 0, data != null && data.length() > 0);
         RadarScope.grid(g, 0, 0);
         if (data != null && data.length() > 0) {
             int halfX = Math.max(1, (int) (scale * (Math.abs(dir.x) * data.length() + Math.abs(dir.z) * data.width()) * 0.5));
@@ -242,9 +214,10 @@ public final class AirportTrafficScreen extends Screen {
             double dx = (contact.x() - centerX) * scale, dz = (contact.z() - centerZ) * scale;
             if (dx * dx + dz * dz > RadarScope.RADIUS * RadarScope.RADIUS) continue;
             int x = RadarScope.CX + (int) Math.round(dx), y = RadarScope.CY + (int) Math.round(dz);
-            g.fill(x - 3, y - 3, x + 4, y + 4, contact.id() == hovered ? 0xFFFFFFFF : 0xFF151515);
-            g.fill(x - 2, y - 2, x + 3, y + 3, color(contact.phase()));
-            if (contact.id() == hovered) g.drawString(font, "#" + contact.id(), x + 5, y - 5, 0xFFFFFFFF);
+            boolean highlighted = contact.id() == hovered;
+            int radius = highlighted ? 3 : 2;
+            g.fill(x - radius, y - radius, x + radius + 1, y + radius + 1, color(contact.phase()));
+            if (highlighted) g.drawString(font, "#" + contact.id(), x + 5, y - 5, 0xFFFFFFFF);
         }
         g.pose().popPose();
 
@@ -262,14 +235,12 @@ public final class AirportTrafficScreen extends Screen {
                     x + LIST_WIDTH / 2, y + LIST_HEIGHT / 2 - 4, VanillaGui.NEUTRAL);
             return;
         }
+        g.fill(x, y, x + LIST_WIDTH, y + LIST_HEIGHT, 0xFFADADAD);
         for (int row = 0; row < ROWS && scroll + row < contacts.size(); row++) {
             Contact contact = contacts.get(scroll + row);
             int ry = y + row * ROW_HEIGHT;
             boolean selected = contact.id() == hovered;
-            g.blitNineSliced(PANEL, x, ry, LIST_WIDTH, ROW_HEIGHT, 3, 3, 16, 16, 32, 0);
-            if (selected) g.fill(x + 1, ry + 1, x + LIST_WIDTH - 1, ry + ROW_HEIGHT - 1, 0x60FFFFFF);
-            VanillaGui.well(g, x + 3, ry + 3, 17, 17);
-            g.fill(x + 4, ry + 4, x + 19, ry + 19, 0xFF373737);
+            if (selected) g.fill(x, ry, x + LIST_WIDTH, ry + ROW_HEIGHT, 0x60FFFFFF);
             g.fill(x + 8, ry + 8, x + 15, ry + 15, color(contact.phase()));
             var label = "#" + contact.id() + " " + contact.name().getString();
             g.drawString(font, VanillaGui.clip(font, label, LIST_WIDTH - 26), x + 23, ry + 3, 0x1C1C1C, false);

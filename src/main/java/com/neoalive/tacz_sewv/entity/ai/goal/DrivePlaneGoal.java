@@ -1029,11 +1029,14 @@ public class DrivePlaneGoal extends Goal {
                 } else if (mark != null && this.weapons.hasBombSelected()) {
                     this.weapons.releaseBombIfOnTarget(this.weapons.bombGroundAim(mark), this.kinematics.forwardFlat(),
                             runAltitude(mark));
+                } else if (mark != null) {
+                    this.weapons.fireAt(mark);
                 }
             }
             case ATTACK_DIVE -> {
                 this.weapons.arm();
                 if (target != null) this.weapons.fire(target, this.weapons.aimPoint(target));
+                else if (mark != null) this.weapons.fireAt(mark);
             }
             case ATTACK_LEVEL -> {
                 this.weapons.arm();
@@ -2376,12 +2379,11 @@ public class DrivePlaneGoal extends Goal {
         }
 
         this.weapons.arm();
-        // Grid marks are area fires — bombs only. Guns / guided need a living lock.
         if (this.weapons.hasBombSelected()) {
             bombRunMark(mark);
             return;
         }
-        // No bomb aboard: hold the line and overfly rather than invent a gun lock on dirt.
+        this.weapons.fireAt(mark);
         this.control.steerYaw(new Vec3(this.runDirX, 0.0, this.runDirZ));
         this.control.holdAltitude(runAltitude(mark));
     }

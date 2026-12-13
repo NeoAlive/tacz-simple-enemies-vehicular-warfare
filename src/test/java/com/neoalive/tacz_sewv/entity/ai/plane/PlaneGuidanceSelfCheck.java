@@ -4,6 +4,8 @@ import java.util.List;
 
 import net.minecraft.world.phys.Vec3;
 
+import com.neoalive.tacz_sewv.item.PlaneAttackMode;
+
 /**
  * Headless check for the fixed-wing guidance geometry. Run via {@code ./gradlew selfCheckPlane}.
  *
@@ -77,6 +79,26 @@ public final class PlaneGuidanceSelfCheck {
         assert PlaneWeapons.drawWeapon(airLoadout, 0.80).slot() == 3;
         assert PlaneWeapons.drawWeapon(airLoadout, 0.95).slot() == 4;
         assert PlaneWeapons.drawWeapon(List.of(), 0.55) == null;
+
+        var cannonW = new PlaneWeapons.Weapon(0, cannon, "Cannon", 0, 0);
+        var aam = new PlaneWeapons.Weapon(1, airMissile, "Missile", 0, 0);
+        var agm = new PlaneWeapons.Weapon(2, groundMissile, "Missile2", 1, 0);
+        var jdam = new PlaneWeapons.Weapon(3, bomb, "Missile3", 1, 0);
+        var hornet = List.of(cannonW, aam, agm, jdam);
+        int heavy = PlaneWeapons.Kind.BOMB.tier();
+        assert PlaneWeapons.pickStore(hornet, false, true, PlaneAttackMode.AUTO, heavy).kind() == PlaneWeapons.Kind.BOMB
+                : "a grid mark takes the bomb when the hull carries one";
+        assert PlaneWeapons.pickStore(hornet, true, false, PlaneAttackMode.AUTO, heavy).kind() == PlaneWeapons.Kind.AIR_MISSILE
+                : "an airborne target takes the air-to-air missile";
+        assert PlaneWeapons.pickStore(hornet, false, false, PlaneAttackMode.AUTO, heavy).kind() == PlaneWeapons.Kind.GUIDED
+                : "a ground target at long range takes the AGM";
+        assert PlaneWeapons.pickStore(List.of(cannonW), false, true, PlaneAttackMode.AUTO, heavy).kind() == PlaneWeapons.Kind.CANNON
+                : "a grid mark with only a gun still attacks";
+        assert PlaneWeapons.pickStore(List.of(cannonW), false, false, PlaneAttackMode.AUTO, PlaneWeapons.Kind.CANNON.tier()).kind()
+                == PlaneWeapons.Kind.CANNON;
+        assert PlaneWeapons.pickStore(List.of(aam), false, true, PlaneAttackMode.AUTO, heavy) == null
+                : "air-to-air only is not a point strike";
+        assert PlaneWeapons.pickStore(List.of(), false, true, PlaneAttackMode.AUTO, heavy) == null;
     }
 
     /**

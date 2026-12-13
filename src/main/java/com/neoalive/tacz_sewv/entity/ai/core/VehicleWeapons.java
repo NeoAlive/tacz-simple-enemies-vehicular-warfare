@@ -719,6 +719,39 @@ public final class VehicleWeapons {
     }
 
     /**
+     * Chamber consumer {@code index} on this slot when it is not already selected, then start the
+     * reload the switch wiped. A no-op when that feed is already in the gun, so a crew that keeps
+     * the same store never pays the reload again.
+     */
+    public static boolean ensureConsumer(VehicleEntity vehicle, int seatIndex, int weaponIndex, int index) {
+        if (index < 0) return false;
+        try {
+            GunData gun = gunData(vehicle, seatIndex, weaponIndex);
+            if (gun == null || gun.selectedAmmoType.get() == index) return false;
+        } catch (Exception e) {
+            return false;
+        }
+        if (switchAmmo(vehicle, seatIndex, weaponIndex, index) == null) return false;
+        kickReload(vehicle, seatIndex, weaponIndex);
+        return true;
+    }
+
+    /** Start a reload when the chamber is empty and the bay still holds rounds. */
+    private static void kickReload(VehicleEntity vehicle, int seatIndex, int weaponIndex) {
+        try {
+            GunData gun = gunData(vehicle, seatIndex, weaponIndex);
+            if (gun == null || gun.reloading()) return;
+            Entity supplier = vehicle.getAmmoSupplier();
+            Entity source = supplier != null ? supplier : vehicle;
+            if (!gun.shouldStartReloading(source)) return;
+            vehicle.modifyGunData(seatIndex, weaponIndex, GunData::startReload);
+            GUN_MAP.get().invalidate();
+        } catch (Exception ignored) {
+            // The vehicle's own gun tick reloads a selected feed. A failed kick just waits for it.
+        }
+    }
+
+    /**
      * Index the doctrine's idle round on this seat's cannon while it has no target. The slot is
      * left alone. Returns whether the ammo changed.
      */

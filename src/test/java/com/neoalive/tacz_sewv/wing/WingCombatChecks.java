@@ -78,6 +78,9 @@ final class WingCombatChecks {
         assert WingModeSelector.select(s).id() == WingProcedureId.ATTACK_LEVEL : "K1: bomb run";
         s.isMark = true;
         assert WingModeSelector.select(s).id() == WingProcedureId.ATTACK_MARK : "K1: grid-mark run";
+        s.levelDelivery = false;
+        assert WingModeSelector.select(s).id() == WingProcedureId.ATTACK_DIVE : "K1: a grid mark with a gun dives";
+        s.levelDelivery = true;
         s.active = WingProcedureId.ATTACK_MARK;
         assert WingModeSelector.select(s).id() == WingProcedureId.BREAK : "K1: a run is followed by a break";
         s.hasAnchor = true;

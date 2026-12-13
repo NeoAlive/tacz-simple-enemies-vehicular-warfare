@@ -13,7 +13,7 @@ import com.neoalive.tacz_sewv.heli.guidance.ModeSelector.Precedence;
  *       recalled: finish a run in progress (BREAK keeps it), else       -> RTB ORDERED
  *       an attack run is active (it runs to completion; then break)     -> BREAK
  *       out of the engage bubble, not lined up, or the run is unsafe    -> INGRESS
- *       otherwise: mark -> ATTACK_MARK, bomb -> ATTACK_LEVEL, else      -> ATTACK_DIVE
+ *       otherwise: bomb on a mark is ATTACK_MARK, bomb on a target is ATTACK_LEVEL, else ATTACK_DIVE
  *  2  a destination, far                                -> TRANSIT      ORDERED if under orders, else FREENAV
  *  3  a destination, near                               -> ORBIT        (about it)
  *  4                                                    -> ORBIT        (about the hold centre; RU/US
@@ -77,7 +77,7 @@ public final class WingModeSelector {
             if (s.targetDistance > s.engageRange || !s.established || !s.runSafe) {
                 return new Choice(WingProcedureId.INGRESS, Precedence.ATTACK);
             }
-            WingProcedureId run = s.isMark ? WingProcedureId.ATTACK_MARK
+            WingProcedureId run = s.isMark && s.levelDelivery ? WingProcedureId.ATTACK_MARK
                     : s.levelDelivery ? WingProcedureId.ATTACK_LEVEL : WingProcedureId.ATTACK_DIVE;
             return new Choice(run, Precedence.ATTACK);
         }

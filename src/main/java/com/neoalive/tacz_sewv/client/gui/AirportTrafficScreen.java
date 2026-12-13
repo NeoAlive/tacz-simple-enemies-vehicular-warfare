@@ -10,8 +10,10 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
+import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.airport.RunwayTraffic.Contact;
 import com.neoalive.tacz_sewv.airport.RunwayTraffic.Phase;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneNav;
@@ -21,11 +23,16 @@ import com.neoalive.tacz_sewv.network.PacketRunwayTraffic;
 
 public final class AirportTrafficScreen extends Screen {
 
-    private static final int WIDTH = 248, ROW_HEIGHT = 18, LIST_Y = 151;
+    private static final ResourceLocation PANEL = new ResourceLocation(TaczSewv.MODID, "textures/gui/radio.png");
+    private static final int WIDTH = 248, HEIGHT = 230;
+    private static final int ROW_HEIGHT = 23, LIST_Y = 153, ROWS = 3, LIST_HEIGHT = ROWS * ROW_HEIGHT;
+    private static final int LIST_WIDTH = 216, SCROLL_X = 227, THUMB_HEIGHT = 15;
     private static final float SCOPE_SCALE = 0.75f;
     private final AirportScreen parent;
     private final BlockPos pos;
-    private int left, top, panelHeight, rows, scroll, ticks, received;
+    private int left, top, scroll, ticks, received;
+    private boolean dragging;
+    private double dragOffset;
     @Nullable private PacketRunwayTraffic snapshot;
 
     AirportTrafficScreen(AirportScreen parent, BlockPos pos) {
@@ -38,18 +45,16 @@ public final class AirportTrafficScreen extends Screen {
         if (Minecraft.getInstance().screen instanceof AirportTrafficScreen screen && screen.pos.equals(packet.pos())) {
             screen.snapshot = packet;
             screen.received = screen.ticks;
-            screen.scroll = Mth.clamp(screen.scroll, 0, Math.max(0, packet.contacts().size() - screen.rows));
+            screen.scroll = Math.min(screen.scroll, screen.maxScroll());
         }
     }
 
     @Override
     protected void init() {
-        panelHeight = Math.min(244, this.height - 4);
-        rows = Math.max(1, (panelHeight - LIST_Y - 4) / ROW_HEIGHT);
         left = (this.width - WIDTH) / 2;
-        top = (this.height - panelHeight) / 2;
+        top = (this.height - HEIGHT) / 2;
         addRenderableWidget(Button.builder(Component.translatable("gui.back"), button -> onClose())
-                .bounds(left + WIDTH - 62, top + 5, 56, 16).build());
+                .bounds(left + WIDTH - 64, top + 5, 57, 16).build());
     }
 
     @Override
@@ -68,42 +73,135 @@ public final class AirportTrafficScreen extends Screen {
         if (this.minecraft != null) this.minecraft.setScreen(parent);
     }
 
+    private int maxScroll() {
+        return snapshot == null ? 0 : Math.max(0, snapshot.contacts().size() - ROWS);
+    }
+
+    private int thumbY() {
+        return top + LIST_Y + Math.round((LIST_HEIGHT - THUMB_HEIGHT) * scroll / (float) Math.max(1, maxScroll()));
+    }
+
     @Override
     public boolean mouseScrolled(double x, double y, double delta) {
-        if (snapshot != null && x >= left && x < left + WIDTH && y >= top + LIST_Y && y < top + panelHeight) {
-            scroll = Mth.clamp(scroll - (int) Math.signum(delta), 0, Math.max(0, snapshot.contacts().size() - rows));
+        if (VanillaGui.inside(x, y, left + 7, top + LIST_Y, WIDTH - 14, LIST_HEIGHT)) {
+            scroll = Mth.clamp(scroll - (int) Math.signum(delta), 0, maxScroll());
             return true;
         }
         return super.mouseScrolled(x, y, delta);
     }
 
     @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (button == 0 && maxScroll() > 0 && VanillaGui.inside(x, y, left + SCROLL_X, top + LIST_Y, 12, LIST_HEIGHT)) {
+            dragging = true;
+            double offset = y - thumbY();
+            dragOffset = offset >= 0 && offset < THUMB_HEIGHT ? offset : THUMB_HEIGHT / 2.0;
+            scrollTo(y);
+            return true;
+        }
+        return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (dragging && button == 0) {
+            scrollTo(y);
+            return true;
+        }
+        return super.mouseDragged(x, y, button, dx, dy);
+    }
+
+    private void scrollTo(double y) {
+        double fraction = (y - top - LIST_Y - dragOffset) / (LIST_HEIGHT - THUMB_HEIGHT);
+        scroll = (int) Math.round(Mth.clamp(fraction, 0, 1) * maxScroll());
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (button == 0) dragging = false;
+        return super.mouseReleased(x, y, button);
+    }
+
+    @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderBackground(g);
-        g.fill(left, top, left + WIDTH, top + panelHeight, 0xFFC6C6C6);
-        g.renderOutline(left, top, WIDTH, panelHeight, 0xFF373737);
-        g.drawString(font, title, left + 8, top + 9, VanillaGui.LABEL, false);
+        g.blitNineSliced(PANEL, left, top, WIDTH, HEIGHT, 4, 4, 32, 32, 0, 0);
+        g.drawString(font, Component.translatable("gui.tacz_sewv.airport.title").append("  /  ").append(title),
+                left + 8, top + 9, VanillaGui.LABEL, false);
+        VanillaGui.rule(g, left + 8, left + 178, top + 19);
 
         var data = snapshot;
         List<Contact> contacts = data == null ? List.of() : data.contacts();
-        var summary = data == null ? Component.translatable("gui.tacz_sewv.runway.waiting")
-                : data.length() == 0 ? Component.translatable("gui.tacz_sewv.runway.uncleared")
-                : Component.translatable("gui.tacz_sewv.runway.stands", data.free(), data.capacity());
-        g.drawWordWrap(font, summary, left + 136, top + 30, WIDTH - 144, VanillaGui.LABEL);
-        if (data != null && data.length() > 0) {
-            long queue = contacts.stream().filter(c -> c.queue() >= 0).count();
-            g.drawString(font, font.plainSubstrByWidth(Component.translatable("gui.tacz_sewv.runway.departures", queue).getString(),
-                    WIDTH - 144), left + 136, top + 52, VanillaGui.LABEL, false);
-        }
+        renderSummary(g, data);
         int hovered = renderTraffic(g, data, contacts, mouseX, mouseY);
         super.render(g, mouseX, mouseY, partialTick);
         for (Contact contact : contacts) {
-            if (contact.id() == hovered) {
-                g.renderTooltip(font, Component.literal("#" + contact.id() + " ").append(contact.name())
-                        .append(" | ").append(Component.translatable(contact.phase().translationKey())), mouseX, mouseY);
-                break;
+            if (contact.id() != hovered) continue;
+            var label = Component.literal("#" + contact.id() + " ").append(contact.name());
+            var phase = phaseLabel(contact);
+            if (mouseY < top + LIST_Y || font.width(label) > LIST_WIDTH - 26 || font.width(phase) > LIST_WIDTH - 26) {
+                g.renderComponentTooltip(font, List.of(label, phase), mouseX, mouseY);
+            }
+            break;
+        }
+    }
+
+    private void renderSummary(GuiGraphics g, @Nullable PacketRunwayTraffic data) {
+        int x = left + 134;
+        if (data == null || data.length() == 0) {
+            VanillaGui.icon(g, VanillaGui.ICON_UNKNOWN_U, VanillaGui.ICON_UNKNOWN_V, x + 45, top + 50);
+            var prompt = Component.translatable(data == null ? "gui.tacz_sewv.runway.waiting" : "gui.tacz_sewv.runway.uncleared");
+            g.drawWordWrap(font, prompt, x + 3, top + 72, 101, VanillaGui.LABEL);
+            return;
+        }
+
+        int heading = Math.floorMod(Math.round(data.heading()), 360);
+        String bearing = String.format(java.util.Locale.ROOT, "%03d°", heading);
+        String size = data.length() + " x " + data.width();
+        g.drawString(font, size, x, top + 28, VanillaGui.LABEL, false);
+        g.drawString(font, bearing, left + WIDTH - 8 - font.width(bearing), top + 28, VanillaGui.LABEL, false);
+        VanillaGui.well(g, x, top + 40, 106, 16);
+        VanillaGui.tile(g, VanillaGui.PAVEMENT_U, VanillaGui.TILE_V, x + 1, top + 41, 104, 14);
+        VanillaGui.sprite(g, VanillaGui.THRESHOLD_U, VanillaGui.TILE_V, 6, 14, x + 2, top + 41);
+        for (int i = 11; i < 95; i += 8) {
+            VanillaGui.sprite(g, VanillaGui.DASH_U, VanillaGui.TILE_V, 8, 1, x + i, top + 48);
+        }
+        VanillaGui.sprite(g, VanillaGui.ARROW_U, VanillaGui.TILE_V, 7, 7, x + 96, top + 45);
+
+        renderStands(g, x, top + 64, data.free(), data.capacity());
+        var departures = data.contacts().stream().filter(c -> c.queue() >= 0).toList();
+        VanillaGui.rule(g, x, x + 105, top + 102);
+        g.drawWordWrap(font, Component.translatable("gui.tacz_sewv.runway.departures", departures.size()),
+                x, top + 109, 106, VanillaGui.LABEL);
+        VanillaGui.well(g, x, top + 130, 106, 15);
+        g.fill(x + 1, top + 131, x + 105, top + 144, 0xFF373737);
+        String queue = departures.isEmpty() ? Component.translatable("gui.tacz_sewv.queue.empty").getString()
+                : departures.stream().limit(5).map(c -> "#" + c.id()).collect(java.util.stream.Collectors.joining("  "));
+        g.drawString(font, VanillaGui.clip(font, queue, 99), x + 4, top + 134,
+                departures.isEmpty() ? VanillaGui.NEUTRAL : VanillaGui.WARN, false);
+    }
+
+    private void renderStands(GuiGraphics g, int x, int y, int value, int capacity) {
+        g.drawWordWrap(font, Component.translatable("gui.tacz_sewv.runway.stands", value, capacity),
+                x, y, 106, VanillaGui.LABEL);
+        VanillaGui.well(g, x, y + 21, 106, 12);
+        g.fill(x + 1, y + 22, x + 105, y + 32, 0xFF373737);
+        int filled = Math.round(102f * value / Math.max(1, capacity));
+        if (filled > 0) {
+            g.fill(x + 2, y + 23, x + 2 + filled, y + 31, 0xFF67AE36);
+            g.fill(x + 2, y + 23, x + 2 + filled, y + 25, 0x50FFFFFF);
+        }
+        if (capacity > 1 && capacity <= 16) {
+            for (int i = 1; i < capacity; i++) {
+                int px = x + 2 + Math.round(102f * i / capacity);
+                g.fill(px, y + 23, px + 1, y + 31, 0xFF373737);
             }
         }
+    }
+
+    private static Component phaseLabel(Contact contact) {
+        var phase = Component.translatable(contact.phase().translationKey());
+        if (contact.queue() > 0) phase.append(" (" + (contact.queue() + 1) + ")");
+        return phase;
     }
 
     private int renderTraffic(GuiGraphics g, @Nullable PacketRunwayTraffic data, List<Contact> contacts, int mouseX, int mouseY) {
@@ -125,9 +223,9 @@ public final class AirportTrafficScreen extends Screen {
                 nearest = distance;
             }
         }
-        if (mouseX >= left + 7 && mouseX < left + WIDTH - 7 && mouseY >= top + LIST_Y) {
+        if (VanillaGui.inside(mouseX, mouseY, left + 8, top + LIST_Y, LIST_WIDTH, LIST_HEIGHT)) {
             int row = (mouseY - top - LIST_Y) / ROW_HEIGHT;
-            if (row < rows && scroll + row < contacts.size()) hovered = contacts.get(scroll + row).id();
+            if (row < ROWS && scroll + row < contacts.size()) hovered = contacts.get(scroll + row).id();
         }
 
         g.pose().pushPose();
@@ -150,27 +248,34 @@ public final class AirportTrafficScreen extends Screen {
         }
         g.pose().popPose();
 
-        for (int row = 0; row < rows && scroll + row < contacts.size(); row++) {
-            Contact contact = contacts.get(scroll + row);
-            int y = top + LIST_Y + row * ROW_HEIGHT;
-            g.fill(left + 7, y, left + WIDTH - 7, y + ROW_HEIGHT - 1,
-                    contact.id() == hovered ? 0xFF525252 : 0xFF373737);
-            g.fill(left + 10, y + 6, left + 16, y + 12, color(contact.phase()));
-            var label = Component.literal("#" + contact.id() + " ").append(contact.name());
-            var phase = Component.translatable(contact.phase().translationKey());
-            if (contact.queue() > 0) phase.append(" (" + (contact.queue() + 1) + ")");
-            g.drawString(font, font.plainSubstrByWidth(label.getString(), WIDTH - 32), left + 20, y + 1, 0xFFFFFFFF, false);
-            g.drawString(font, font.plainSubstrByWidth(phase.getString(), WIDTH - 32), left + 20, y + 9, 0xFFE0E0E0, false);
-        }
-        if (contacts.size() > rows) {
-            int track = rows * ROW_HEIGHT - 1;
-            int thumb = Math.max(6, track * rows / contacts.size());
-            int offset = (track - thumb) * scroll / (contacts.size() - rows);
-            int x = left + WIDTH - 6, y = top + LIST_Y;
-            g.fill(x, y, x + 3, y + track, 0xFF373737);
-            g.fill(x, y + offset, x + 3, y + offset + thumb, 0xFF8B8B8);
-        }
+        renderList(g, contacts, hovered);
         return hovered;
+    }
+
+    private void renderList(GuiGraphics g, List<Contact> contacts, int hovered) {
+        int x = left + 8, y = top + LIST_Y;
+        VanillaGui.well(g, x - 1, y - 1, LIST_WIDTH + 2, LIST_HEIGHT + 2);
+        VanillaGui.well(g, left + SCROLL_X - 1, y - 1, 14, LIST_HEIGHT + 2);
+        VanillaGui.scroller(g, left + SCROLL_X, thumbY(), maxScroll() > 0);
+        if (contacts.isEmpty()) {
+            g.drawCenteredString(font, Component.translatable("gui.tacz_sewv.queue.empty"),
+                    x + LIST_WIDTH / 2, y + LIST_HEIGHT / 2 - 4, VanillaGui.NEUTRAL);
+            return;
+        }
+        for (int row = 0; row < ROWS && scroll + row < contacts.size(); row++) {
+            Contact contact = contacts.get(scroll + row);
+            int ry = y + row * ROW_HEIGHT;
+            boolean selected = contact.id() == hovered;
+            g.blitNineSliced(PANEL, x, ry, LIST_WIDTH, ROW_HEIGHT, 3, 3, 16, 16, 32, 0);
+            if (selected) g.fill(x + 1, ry + 1, x + LIST_WIDTH - 1, ry + ROW_HEIGHT - 1, 0x60FFFFFF);
+            VanillaGui.well(g, x + 3, ry + 3, 17, 17);
+            g.fill(x + 4, ry + 4, x + 19, ry + 19, 0xFF373737);
+            g.fill(x + 8, ry + 8, x + 15, ry + 15, color(contact.phase()));
+            var label = "#" + contact.id() + " " + contact.name().getString();
+            g.drawString(font, VanillaGui.clip(font, label, LIST_WIDTH - 26), x + 23, ry + 3, 0x1C1C1C, false);
+            g.drawString(font, VanillaGui.clip(font, phaseLabel(contact).getString(), LIST_WIDTH - 26),
+                    x + 23, ry + 13, VanillaGui.LABEL, false);
+        }
     }
 
     private static int color(Phase phase) {

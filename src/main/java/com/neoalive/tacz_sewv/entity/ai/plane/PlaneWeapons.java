@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.data.gun.GunData;
 import com.atsuishio.superbwarfare.data.gun.GunProp;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.tools.ProjectileCalculator;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
@@ -16,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import org.jetbrains.annotations.Nullable;
 
+import com.neoalive.tacz_sewv.airport.RunwayTraffic;
 import com.neoalive.tacz_sewv.compat.AshAmmoCompat;
 import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.config.SewvConfig;
@@ -23,6 +25,7 @@ import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
+import com.neoalive.tacz_sewv.entity.ai.goal.DrivePlaneGoal;
 import com.neoalive.tacz_sewv.item.PlaneAttackMode;
 import com.neoalive.tacz_sewv.util.WarnOnce;
 import com.neoalive.tacz_sewv.util.WorldVehicleClasses;
@@ -377,7 +380,7 @@ public final class PlaneWeapons {
      * The flight's line spreads the stick; a wingman's own sight would only hold its bombs back.
      */
     public boolean releaseOnCue() {
-        if (this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()
+        if (stripHold() || this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()
                 || !ready(this.selected)) return false;
         long now = this.vehicle.level().getGameTime();
         if (now < this.nextBombTick) return false;
@@ -781,8 +784,14 @@ public final class PlaneWeapons {
      *
      * @return true if a shot went out
      */
+    /** Wheels down, a stand, or any live strip operation: no trigger. */
+    private boolean stripHold() {
+        return this.vehicle.onGround() || RunwayTraffic.busy(this.vehicle)
+                || this.vehicle.getPersistentData().contains(DrivePlaneGoal.TAG_PARKED, CompoundTag.TAG_COMPOUND);
+    }
+
     public boolean fire(LivingEntity target, Vec3 aimPoint) {
-        if (this.selected == null || !this.selected.kind().supportsTarget(airborneAircraft(target))) return false;
+        if (stripHold() || this.selected == null || !this.selected.kind().supportsTarget(airborneAircraft(target))) return false;
         AbstractUnit shooter = shooter(this.selected);
         Vec3 toAim = toAim(aimPoint);
         double range = toAim.length();
@@ -825,7 +834,7 @@ public final class PlaneWeapons {
      * @return true if a shot went out
      */
     public boolean fireAt(Vec3 point) {
-        if (this.selected == null || this.selected.kind() == Kind.BOMB
+        if (stripHold() || this.selected == null || this.selected.kind() == Kind.BOMB
                 || !this.selected.kind().supportsTarget(false) || !ready(this.selected)) return false;
         AbstractUnit shooter = shooter(this.selected);
         if (VehicleTargeting.friendlyNearPoint(shooter, point,
@@ -955,7 +964,7 @@ public final class PlaneWeapons {
      * @return true when a bomb was released this tick
      */
     public boolean releaseBombIfOnTarget(LivingEntity target, Vec3 forwardFlat, double runAltitude) {
-        if (this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()
+        if (stripHold() || this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()
                 || !ready(this.selected)) return false;
 
         long now = this.vehicle.level().getGameTime();
@@ -1027,7 +1036,7 @@ public final class PlaneWeapons {
 
     /** Grid-mark release: same stick / sight against a fixed aimpoint. */
     public boolean releaseBombIfOnTarget(Vec3 groundAim, Vec3 forwardFlat, double runAltitude) {
-        if (this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()
+        if (stripHold() || this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()
                 || !ready(this.selected)) return false;
 
         long now = this.vehicle.level().getGameTime();

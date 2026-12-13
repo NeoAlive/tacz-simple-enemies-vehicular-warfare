@@ -6,6 +6,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -211,10 +212,13 @@ final class PlaneRunwayOps {
                     hull.getId(), key, dep, arr, RunwayTower.position(hull.level(), key, hull.getId()),
                     reserved, localSince < 0 ? 0 : now - localSince, assisted);
         }
-        // Moving on the ground under a strip operation: no player orders or hands on the hull until it stops.
-        boolean busy = arr == Arr.TAXI || arr == Arr.TOW || dep == Dep.PUSHBACK
-                || (dep == Dep.ROLL && sit.wheels) || (sit.wheels && rt.activeId() == WingProcedureId.ROLLOUT);
-        if (busy) RunwayTraffic.markBusy(hull);
+        // Strip operations hold the hull: no player hands and no AI fire until the op ends.
+        // Includes the airborne climb-out while groundOp is still DEPART/LAND.
+        if (sit.groundOp != WingSituation.GroundOp.NONE
+                || arr == Arr.TAXI || arr == Arr.TOW || dep == Dep.PUSHBACK
+                || (dep == Dep.ROLL && sit.wheels) || (sit.wheels && rt.activeId() == WingProcedureId.ROLLOUT)) {
+            RunwayTraffic.markBusy(hull);
+        }
     }
 
     private void fillOp(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt, PlaneMode next,
@@ -826,15 +830,34 @@ final class PlaneRunwayOps {
         RunwayTraffic.notePhase(hull, key, phase);
         if (lastPhase == phase) return;
         lastPhase = phase;
-        message(hull, phase.translationKey(), true);
+        message(hull, phase, true);
+    }
+
+    private static ChatFormatting phaseTint(RunwayTraffic.Phase phase) {
+        return switch (phase) {
+            case BLOCKED, DIVERTING -> ChatFormatting.RED;
+            case GO_AROUND, RECOVERING, QUEUED, HOLDING -> ChatFormatting.YELLOW;
+            case DEPARTING, TAXIING, APPROACHING -> ChatFormatting.GREEN;
+            case PARKED -> ChatFormatting.GRAY;
+        };
+    }
+
+    private static void message(VehicleEntity hull, RunwayTraffic.Phase phase, boolean overlay) {
+        bar(hull, Component.translatable(phase.translationKey()).withStyle(phaseTint(phase)), overlay);
     }
 
     private static void message(VehicleEntity hull, String translation, boolean overlay) {
-        if (hull.getFirstPassenger() instanceof PmcUnitEntity pmc && pmc.getOwnerUUID() != null) {
-            var owner = hull.level().getPlayerByUUID(pmc.getOwnerUUID());
-            if (owner != null) owner.displayClientMessage(Component.empty().append(hull.getDisplayName()).append(" | ")
-                    .append(Component.translatable(translation)), overlay);
-        }
+        bar(hull, Component.translatable(translation).withStyle(ChatFormatting.RED), overlay);
+    }
+
+    private static void bar(VehicleEntity hull, Component detail, boolean overlay) {
+        if (!(hull.getFirstPassenger() instanceof PmcUnitEntity pmc) || pmc.getOwnerUUID() == null) return;
+        var owner = hull.level().getPlayerByUUID(pmc.getOwnerUUID());
+        if (owner == null) return;
+        owner.displayClientMessage(Component.empty()
+                .append(hull.getDisplayName().copy().withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(detail), overlay);
     }
 
     private boolean reserve(VehicleEntity hull, long now) {

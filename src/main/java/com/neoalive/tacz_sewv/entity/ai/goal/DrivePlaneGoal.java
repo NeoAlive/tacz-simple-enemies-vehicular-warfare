@@ -6,8 +6,10 @@ import java.util.UUID;
 
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -466,8 +468,11 @@ public class DrivePlaneGoal extends Goal {
         if (issue == null) return;
         var owner = pmc.level().getPlayerByUUID(pmc.getOwnerUUID());
         if (owner == null) return;
-        owner.displayClientMessage(net.minecraft.network.chat.Component.translatable(
-                "message.tacz_sewv.plane." + issue, this.vehicle.getDisplayName()), true);
+        ChatFormatting tint = "unready".equals(issue) ? ChatFormatting.YELLOW : ChatFormatting.RED;
+        owner.displayClientMessage(Component.empty()
+                .append(this.vehicle.getDisplayName().copy().withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(Component.translatable("message.tacz_sewv.plane." + issue).withStyle(tint)), true);
         this.nextReport = now + 400;
     }
 
@@ -958,7 +963,10 @@ public class DrivePlaneGoal extends Goal {
         // On a strip operation the mode stays what the crew wants (takeoff, landing, parked), which
         // is what the chunk ticket, the altitude warning and the bail rule read.
         this.mode = sit.groundOp != WingSituation.GroundOp.NONE ? this.pendingNext : planeModeOf(active, this.mode);
-        wingWeapons(runtime, active, target, mark);
+        // Strip ops own the hull: no guns on the taxiway, the roll, the climb-out or a stand.
+        if (sit.groundOp == WingSituation.GroundOp.NONE) {
+            wingWeapons(runtime, active, target, mark);
+        }
         this.lastWingActive = active;
         return true;
     }

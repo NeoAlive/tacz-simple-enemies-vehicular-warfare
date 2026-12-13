@@ -5,6 +5,7 @@ import java.util.UUID;
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -20,6 +21,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.neoalive.tacz_sewv.airport.RunwayTraffic;
 import com.neoalive.tacz_sewv.bridge.IAiFireTracker;
 import com.neoalive.tacz_sewv.compat.fcp.FcpMortarCompat;
 import com.neoalive.tacz_sewv.config.EasyMode;
@@ -27,6 +29,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.LineOfFireCache;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.ai.goal.DrivePlaneGoal;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehiclePathObstacles;
 import com.neoalive.tacz_sewv.entity.ai.sensor.Acquisition;
 import com.neoalive.tacz_sewv.entity.ai.support.FireHesitation;
@@ -116,6 +119,12 @@ public abstract class MixinVehicleFireCooldown implements IAiFireTracker {
 
         VehicleEntity self = (VehicleEntity) (Object) this;
         if (TowRecoverySupport.hasTowOrder(unit) && self.getFirstPassenger() == unit) {
+            return true;
+        }
+
+        // Fixed-wing: no AI fire on the strip, a stand, or with the wheels still down.
+        if (HullFacts.isPlaneHull(self) && (self.onGround() || RunwayTraffic.busy(self)
+                || self.getPersistentData().contains(DrivePlaneGoal.TAG_PARKED, CompoundTag.TAG_COMPOUND))) {
             return true;
         }
 

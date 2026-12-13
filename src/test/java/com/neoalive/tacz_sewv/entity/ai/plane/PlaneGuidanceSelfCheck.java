@@ -42,8 +42,41 @@ public final class PlaneGuidanceSelfCheck {
         checkDubins();
         checkHoldRadius();
         checkFlights();
+        checkSuperHornetStores();
 
         System.out.println("plane guidance self-check: OK");
+    }
+
+    private static void checkSuperHornetStores() {
+        var missileCues = List.of("missile", "agm");
+        var bombCues = List.of("aerial_bomb");
+        var rocketCues = List.of("rocket");
+        var cannon = PlaneWeapons.classify("Cannon", "superbwarfare:small_shell_ap",
+                missileCues, bombCues, rocketCues);
+        var airMissile = PlaneWeapons.classify("Missile", "superbwarfare:medium_anti_air_missile",
+                missileCues, bombCues, rocketCues);
+        var groundMissile = PlaneWeapons.classify("Missile2", "superbwarfare:large_anti_ground_missile",
+                missileCues, bombCues, rocketCues);
+        var bomb = PlaneWeapons.classify("Missile3", "superbwarfare:medium_aerial_bomb",
+                missileCues, bombCues, rocketCues);
+
+        assert cannon == PlaneWeapons.Kind.CANNON && cannon.supportsTarget(true) && cannon.supportsTarget(false);
+        assert airMissile == PlaneWeapons.Kind.AIR_MISSILE && airMissile.guided();
+        assert airMissile.supportsTarget(true) && !airMissile.supportsTarget(false);
+        assert groundMissile == PlaneWeapons.Kind.GUIDED && !groundMissile.supportsTarget(true);
+        assert bomb == PlaneWeapons.Kind.BOMB && bomb.levelDelivery() && !bomb.supportsTarget(true);
+
+        var airLoadout = List.of(new PlaneWeapons.Weapon(0, cannon, "Cannon"),
+                new PlaneWeapons.Weapon(1, airMissile, "Missile"),
+                new PlaneWeapons.Weapon(2, airMissile, "Missile2"),
+                new PlaneWeapons.Weapon(3, airMissile, "Missile3"),
+                new PlaneWeapons.Weapon(4, airMissile, "Missile4"));
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.49).slot() == 0;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.55).slot() == 1;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.68).slot() == 2;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.80).slot() == 3;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.95).slot() == 4;
+        assert PlaneWeapons.drawWeapon(List.of(), 0.55) == null;
     }
 
     /**

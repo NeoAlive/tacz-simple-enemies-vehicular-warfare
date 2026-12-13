@@ -118,7 +118,8 @@ public final class PlaneWeapons {
         ROCKET(2),
         BOMB(3),
         /** Missile: no lead, it steers itself in — but the seeker has to be held on first. */
-        GUIDED(3);
+        GUIDED(3),
+        AIR_MISSILE(3);
 
         private final int tier;
 
@@ -131,7 +132,12 @@ public final class PlaneWeapons {
         }
 
         public boolean guided() {
-            return this == GUIDED;
+            return this == GUIDED || this == AIR_MISSILE;
+        }
+
+        public boolean supportsTarget(boolean airborne) {
+            if (this == CANNON) return true;
+            return airborne ? this == AIR_MISSILE : this != AIR_MISSILE;
         }
 
         /**
@@ -171,12 +177,13 @@ public final class PlaneWeapons {
         return this.selected.kind().leadsTarget() && range <= ASSIST_RANGE ? ASSIST_DEG : 0.0;
     }
 
-    private record Weapon(int slot, Kind kind, String name) {}
+    record Weapon(int slot, Kind kind, String name) {}
 
     private final VehicleEntity vehicle;
     private final AbstractUnit unit;
     private final List<Weapon> weapons = new ArrayList<>();
     private boolean scanned;
+    private long scanTick = Long.MIN_VALUE;
 
     private Weapon selected;
     private PlaneAttackMode mode = PlaneAttackMode.AUTO;
@@ -202,6 +209,7 @@ public final class PlaneWeapons {
     /** A different hull carries different weapons — forget everything. */
     public void reset() {
         this.scanned = false;
+        this.scanTick = Long.MIN_VALUE;
         this.weapons.clear();
         this.selected = null;
         this.bombsDropped = 0;
@@ -238,23 +246,30 @@ public final class PlaneWeapons {
         }
         this.bombsDropped = 0;
         this.nextBombTick = Long.MIN_VALUE;
-        if (!this.scanned) scan();
-        int cap = targetTier(target);
+        scan();
+        boolean airborne = airborneAircraft(target);
+        int cap = targetTier(target, airborne);
+        List<Weapon> candidates = new ArrayList<>();
+        for (Weapon w : this.weapons) {
+            if (w.kind().supportsTarget(airborne) && w.kind().tier() <= cap && ready(w)) candidates.add(w);
+        }
+        this.selected = drawWeapon(candidates, draw);
+        if (this.selected == null) select(target, range);
+    }
+
+    @Nullable
+    static Weapon drawWeapon(List<Weapon> candidates, double draw) {
+        if (candidates.isEmpty()) return null;
+
         List<Kind> kinds = new ArrayList<>();
-        for (Weapon w : this.weapons) {
-            if (w.kind().tier() <= cap && ready(w) && !kinds.contains(w.kind())) kinds.add(w.kind());
+        for (Weapon w : candidates) {
+            if (!kinds.contains(w.kind())) kinds.add(w.kind());
         }
-        if (kinds.isEmpty()) {
-            select(target, range);
-            return;
-        }
-        Kind pick = kinds.get(Math.min(kinds.size() - 1, (int) (draw * kinds.size())));
-        for (Weapon w : this.weapons) {
-            if (w.kind() == pick && ready(w)) {
-                this.selected = w;
-                return;
-            }
-        }
+        double position = draw * kinds.size();
+        int kindIndex = Math.min(kinds.size() - 1, (int) position);
+        Kind kind = kinds.get(kindIndex);
+        List<Weapon> slots = candidates.stream().filter(w -> w.kind() == kind).toList();
+        return slots.get(Math.min(slots.size() - 1, (int) ((position - kindIndex) * slots.size())));
     }
 
     /** Grid-mark run (radio POSITION): same stick reset, target-less selection (prefers bombs). */
@@ -270,16 +285,16 @@ public final class PlaneWeapons {
      * quietly never fires the thing the aircraft is actually carrying.
      */
     public void ensureSelected(LivingEntity target, double range) {
-        // A pick made for the last target can outrank this one (a bomb kept for an aircraft).
-        if (this.selected != null && this.mode == PlaneAttackMode.AUTO
-                && this.selected.kind().tier() > targetTier(target)) {
+        boolean airborne = airborneAircraft(target);
+        if (this.selected != null && (!this.selected.kind().supportsTarget(airborne)
+                || (this.mode == PlaneAttackMode.AUTO && this.selected.kind().tier() > targetTier(target, airborne)))) {
             this.selected = null;
         }
         if (this.selected == null) select(target, range);
     }
 
     public void ensureSelectedMark(double range) {
-        if (this.selected == null) select(null, range);
+        if (this.selected == null || !this.selected.kind().supportsTarget(false)) select(null, range);
     }
 
     public boolean hasBombSelected() {
@@ -296,11 +311,12 @@ public final class PlaneWeapons {
         return this.selected == null ? null : this.selected.kind();
     }
 
-    /** Anything aboard that can fire now. A plane with nothing usable has no run to fly. */
-    public boolean hasUsable() {
+    /** A plane with no ready weapon for its target has no run to fly. */
+    public boolean hasUsable(@Nullable LivingEntity target) {
         if (!this.scanned) scan();
+        boolean airborne = airborneAircraft(target);
         for (Weapon w : this.weapons) {
-            if (ready(w)) return true;
+            if (w.kind().supportsTarget(airborne) && ready(w)) return true;
         }
         return false;
     }
@@ -326,7 +342,8 @@ public final class PlaneWeapons {
      * The flight's line spreads the stick; a wingman's own sight would only hold its bombs back.
      */
     public boolean releaseOnCue() {
-        if (this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()) return false;
+        if (this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()
+                || !ready(this.selected)) return false;
         long now = this.vehicle.level().getGameTime();
         if (now < this.nextBombTick) return false;
         try {
@@ -346,35 +363,23 @@ public final class PlaneWeapons {
      * bomb for a strafe, picked by this pass's draw. Kept while it already matches.
      */
     public void selectLike(Kind lead, LivingEntity target, double range, double draw) {
-        if (!this.scanned) scan();
         boolean wantBomb = lead == Kind.BOMB;
-        if (this.selected != null && (this.selected.kind() == Kind.BOMB) == wantBomb && ready(this.selected)) return;
-        Weapon pick = null;
-        if (wantBomb) {
-            for (Weapon w : this.weapons) {
-                if (w.kind() == Kind.BOMB && ready(w)) {
-                    pick = w;
-                    break;
-                }
+        boolean airborne = airborneAircraft(target);
+        if (this.selected != null && this.selected.kind().supportsTarget(airborne)
+                && (this.selected.kind() == Kind.BOMB) == wantBomb && ready(this.selected)) return;
+
+        scan();
+        List<Weapon> candidates = new ArrayList<>();
+        for (Weapon w : this.weapons) {
+            if (w.kind().supportsTarget(airborne) && (w.kind() == Kind.BOMB) == wantBomb && ready(w)) {
+                candidates.add(w);
             }
         }
-        if (pick == null) {
-            List<Kind> kinds = new ArrayList<>();
-            for (Weapon w : this.weapons) {
-                if (w.kind() != Kind.BOMB && ready(w) && !kinds.contains(w.kind())) kinds.add(w.kind());
-            }
-            if (!kinds.isEmpty()) {
-                Kind k = kinds.get(Math.min(kinds.size() - 1, (int) (draw * kinds.size())));
-                for (Weapon w : this.weapons) {
-                    if (w.kind() == k && ready(w)) {
-                        pick = w;
-                        break;
-                    }
-                }
-            }
-        }
+        Weapon pick = drawWeapon(candidates, draw);
         if (pick != null) this.selected = pick;
-        else if (this.selected == null) select(target, range);
+        else if (this.selected == null || !this.selected.kind().supportsTarget(airborne) || !ready(this.selected)) {
+            select(target, range);
+        }
     }
 
     /** At least one bomb of this stick is away. */
@@ -390,28 +395,23 @@ public final class PlaneWeapons {
     // --- Classification -------------------------------------------------------------------------
 
     /**
-     * Classify the seat's weapons once, against the {@code /sewv pool misc} cue lists.
-     *
-     * <p>Each slot is matched on its <b>name and its ammo item id together</b>. Neither alone is
-     * enough: SBW names the A-10's slots {@code Cannon}/{@code Rocket}/{@code Bomb}/{@code Missile},
-     * which is readable, but the Ju-87 calls its gun {@code MachineGun} and an addon may name a
-     * slot anything at all — while the ammo id is real datapack metadata that says what the round
-     * is ({@code small_shell_ap}, {@code small_rocket}, {@code medium_aerial_bomb},
-     * {@code large_anti_ground_missile}). Placeholder slots are dropped outright, since a
-     * zero-velocity slot cannot fire and picking one disarms the pass.
-     *
-     * <p>Order matters and is guided → bomb → rocket → cannon, so a longer clue can carve a special
-     * case out of a broader one, and anything unrecognised falls through to the gun rather than
-     * becoming unusable.
+     * Read each slot's current ammo at selection time. Addons can assign different
+     * ordnance to the same slot, so the ammo takes precedence over its slot name.
      */
     private void scan() {
-        this.scanned = true;
-        this.weapons.clear();
         Level level = this.vehicle.level();
+        long now = level.getGameTime();
+        if (this.scanned && this.scanTick == now) return;
+        this.scanned = true;
+        this.scanTick = now;
+        this.weapons.clear();
         try {
             int seat = this.vehicle.getSeatIndex(this.unit);
             var info = this.vehicle.getSeat(seat);
             int count = info == null ? 0 : info.weapons().size();
+            var missiles = cues(level, CueKind.PLANE_MISSILE);
+            var bombs = cues(level, CueKind.PLANE_BOMB);
+            var rockets = cues(level, CueKind.PLANE_ROCKET);
             for (int w = 0; w < count; w++) {
                 if (!VehicleWeapons.isRealWeapon(this.vehicle, seat, w)) continue;
                 String raw = this.vehicle.getGunName(seat, w);
@@ -419,9 +419,8 @@ public final class PlaneWeapons {
                 if (AshAmmoCompat.isBannedMunition(raw) || AshAmmoCompat.isBannedMunition(ammo)) continue;
                 String signature = signature(raw, ammo);
                 if (AshAmmoCompat.isBannedMunition(signature)) continue;
-                Kind kind = classify(level, signature);
+                Kind kind = classify(raw, ammo, missiles, bombs, rockets);
                 this.weapons.add(new Weapon(w, kind, raw));
-                SewvDiag.plane("slot {} '{}' [{}] -> {}", w, raw, signature, kind);
             }
         } catch (Exception e) {
             WarnOnce.warn(SewvDiag.LOG, "plane-weapons:" + this.vehicle.getId(),
@@ -430,11 +429,20 @@ public final class PlaneWeapons {
         }
     }
 
-    private static Kind classify(Level level, String signature) {
-        if (matchesAny(signature, cues(level, CueKind.PLANE_MISSILE))) return Kind.GUIDED;
-        if (matchesAny(signature, cues(level, CueKind.PLANE_BOMB))) return Kind.BOMB;
-        if (matchesAny(signature, cues(level, CueKind.PLANE_ROCKET))) return Kind.ROCKET;
-        return Kind.CANNON; // includes every PLANE_CANNON cue and anything unrecognised
+    static Kind classify(@Nullable String name, @Nullable String ammo, List<? extends String> missiles,
+                         List<? extends String> bombs, List<? extends String> rockets) {
+        String round = ammo == null ? "" : ammo.toLowerCase(Locale.ROOT);
+        if (matchesAny(round, missiles) || round.contains("anti_air_missile")) {
+            return round.contains("anti_air") ? Kind.AIR_MISSILE : Kind.GUIDED;
+        }
+        if (matchesAny(round, bombs)) return Kind.BOMB;
+        if (matchesAny(round, rockets)) return Kind.ROCKET;
+
+        String slot = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        if (matchesAny(slot, missiles)) return Kind.GUIDED;
+        if (matchesAny(slot, bombs)) return Kind.BOMB;
+        if (matchesAny(slot, rockets)) return Kind.ROCKET;
+        return Kind.CANNON;
     }
 
     /** Name and ammo id joined, lower-cased, so one {@code contains} test covers both. */
@@ -463,13 +471,16 @@ public final class PlaneWeapons {
      * Pick the heaviest loaded store the caps allow. Two caps apply and the tighter wins: what the
      * player asked for on the radio, and what the target and range justify.
      */
-    private void select(LivingEntity target, double range) {
-        if (!this.scanned) scan();
+    private void select(@Nullable LivingEntity target, double range) {
+        scan();
+        boolean airborne = airborneAircraft(target);
+        int cap = this.mode == PlaneAttackMode.AUTO
+                ? Math.min(targetTier(target, airborne), tierForRange(range)) : Kind.BOMB.tier();
 
         Weapon best = null;
         Weapon bestUnready = null;
         for (Weapon w : this.weapons) {
-            if (!permitted(w.kind(), target, range)) continue;
+            if (!w.kind().supportsTarget(airborne) || !permitted(w.kind(), cap)) continue;
             if (ready(w)) {
                 if (best == null || w.kind().tier() > best.kind().tier()) best = w;
             } else if (bestUnready == null || w.kind().tier() > bestUnready.kind().tier()) {
@@ -481,7 +492,7 @@ public final class PlaneWeapons {
         // refuses to shoot because the requested rack is empty is worse than one that improvises.
         if (best == null) {
             for (Weapon w : this.weapons) {
-                if (!ready(w)) continue;
+                if (!w.kind().supportsTarget(airborne) || !ready(w)) continue;
                 if (best == null || w.kind().tier() < best.kind().tier()) best = w;
             }
         }
@@ -493,13 +504,13 @@ public final class PlaneWeapons {
     }
 
     /** Is this store allowed right now, by the radio order and by the target and range? */
-    private boolean permitted(Kind kind, LivingEntity target, double range) {
+    private boolean permitted(Kind kind, int cap) {
         return switch (this.mode) {
             // "Cannon or rockets depending on availability" — a strafing pass either way.
             case CANNON -> kind == Kind.CANNON || kind == Kind.ROCKET;
             case BOMB -> kind == Kind.BOMB;
-            case GUIDED -> kind == Kind.GUIDED;
-            case AUTO -> kind.tier() <= Math.min(targetTier(target), tierForRange(range));
+            case GUIDED -> kind.guided();
+            case AUTO -> kind.tier() <= cap;
         };
     }
 
@@ -520,10 +531,8 @@ public final class PlaneWeapons {
     }
 
     /** Vehicles justify the heavy tier, faction infantry the medium, everything else the gun. */
-    private static int targetTier(@Nullable LivingEntity target) {
-        if (target == null) return Kind.BOMB.tier();
-        // Ground-attack stores cannot hit an aircraft in flight: guns only.
-        if (airborneAircraft(target)) return Kind.CANNON.tier();
+    private static int targetTier(@Nullable LivingEntity target, boolean airborne) {
+        if (target == null || airborne) return Kind.BOMB.tier();
         return switch (VehicleWeapons.classifyTarget(target)) {
             case VEHICLE -> Kind.GUIDED.tier();
             case FACTION_UNIT -> Kind.ROCKET.tier();
@@ -532,8 +541,8 @@ public final class PlaneWeapons {
     }
 
     /** Riding a plane or helicopter that is off the ground. */
-    static boolean airborneAircraft(LivingEntity target) {
-        return target.getRootVehicle() instanceof VehicleEntity hull && !hull.onGround()
+    static boolean airborneAircraft(@Nullable LivingEntity target) {
+        return target != null && target.getRootVehicle() instanceof VehicleEntity hull && !hull.onGround()
                 && (HullFacts.isPlaneHull(hull) || HullFacts.isHelicopterHull(hull));
     }
 
@@ -621,13 +630,14 @@ public final class PlaneWeapons {
      * @return true if a shot went out
      */
     public boolean fire(LivingEntity target, Vec3 aimPoint) {
+        if (this.selected == null || !this.selected.kind().supportsTarget(airborneAircraft(target))) return false;
         Vec3 toAim = toAim(aimPoint);
         double range = toAim.length();
         double cone = fireConeDeg(range);
         double err = PlaneNav.gunErrorDeg(gunLine(), toAim);
         double assist = assistDeg(range);
         // A missile handed the target and launched at it needs no dwell: it steers itself in.
-        boolean steerLaunch = this.selected != null && this.selected.kind().guided() && err <= assist;
+        boolean steerLaunch = this.selected.kind().guided() && err <= assist;
         if (!steerLaunch && !seekerLocked(target, toAim)) return false;
         // Hand the gate the same line the steering loop is driving, so "on target" means the same
         // thing in both places and both mean the barrel rather than the HUD pip.
@@ -722,7 +732,7 @@ public final class PlaneWeapons {
     }
 
     private String kindName() {
-        return this.selected == null ? "none" : this.selected.kind().name();
+        return this.selected == null ? "none" : this.selected.name() + " (" + this.selected.kind() + ")";
     }
 
     /**
@@ -745,8 +755,8 @@ public final class PlaneWeapons {
      * @return true when a bomb was released this tick
      */
     public boolean releaseBombIfOnTarget(LivingEntity target, Vec3 forwardFlat, double runAltitude) {
-        if (this.selected == null || this.selected.kind() != Kind.BOMB) return false;
-        if (stickComplete()) return false;
+        if (this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()
+                || !ready(this.selected)) return false;
 
         long now = this.vehicle.level().getGameTime();
         boolean stickStarted = this.bombsDropped > 0;
@@ -817,8 +827,8 @@ public final class PlaneWeapons {
 
     /** Grid-mark release: same stick / sight against a fixed aimpoint. */
     public boolean releaseBombIfOnTarget(Vec3 groundAim, Vec3 forwardFlat, double runAltitude) {
-        if (this.selected == null || this.selected.kind() != Kind.BOMB) return false;
-        if (stickComplete()) return false;
+        if (this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()
+                || !ready(this.selected)) return false;
 
         long now = this.vehicle.level().getGameTime();
         boolean stickStarted = this.bombsDropped > 0;

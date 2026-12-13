@@ -1124,7 +1124,7 @@ public class DrivePlaneGoal extends Goal {
         sit.entryAgl = ATTACK_ENTRY_AGL;
         if (target == null && mark == null) return;
         // Nothing to shoot: no run, so the plane orbits (and flies with its flight) instead.
-        if (!this.weapons.hasUsable()) return;
+        if (!this.weapons.hasUsable(target)) return;
         double tx = target != null ? target.getX() : mark.x;
         double ty = target != null ? target.getY() : mark.y;
         double tz = target != null ? target.getZ() : mark.z;
@@ -2422,7 +2422,7 @@ public class DrivePlaneGoal extends Goal {
         if (kind == null) return MAX_DIVE_PITCH_DEG;
         return switch (kind) {
             case BOMB -> BOMB_RUN_PITCH_DEG;
-            case GUIDED -> GUIDED_RUN_PITCH_DEG;
+            case GUIDED, AIR_MISSILE -> GUIDED_RUN_PITCH_DEG;
             default -> MAX_DIVE_PITCH_DEG;
         };
     }

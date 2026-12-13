@@ -799,6 +799,9 @@ final class PlaneRunwayOps {
                         .thenComparingLong(a -> a.threshold().asLong()))
                 .toList();
         for (var alternate : candidates) {
+            BlockPos touchdown = alternate.touchdown();
+            if (!RunwayTraffic.safe(hull, touchdown.getX() + 0.5, touchdown.getY(), touchdown.getZ() + 0.5,
+                    true, alternate.threshold().asLong())) continue;
             int stand = RunwayTraffic.reserveSafe(hull, alternate.slots());
             if (stand < 0) continue;
             reset(hull, true);
@@ -859,6 +862,7 @@ final class PlaneRunwayOps {
         standX = standZ = Double.NaN;
         if (rw == null || airport == null) return;
         int stand = RunwayTraffic.reserveSafe(hull, airport.slots());
+        reserved = stand;
         if (stand < 0 || stand >= rw.slots().size()) return; // full: it parks where it stopped
         double[] spot = rw.slots().get(stand);
         standX = rw.x(spot[0], spot[1]);
@@ -876,6 +880,13 @@ final class PlaneRunwayOps {
     private void taxiIn(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt,
                         @Nullable IHelicopterPilot pilot, long now) {
         updatePhase(hull, RunwayTraffic.Phase.TAXIING);
+        if (route != null && now >= retryAt) {
+            int target = reserved;
+            if (!reserve(hull, now) || reserved != target) {
+                finishGround(goal, hull, sit, rt, pilot, false);
+                return;
+            }
+        }
         WingState s = rt.state();
         if (arr == Arr.TAXI && route != null && rt.activeId() == WingProcedureId.TAXI && rt.activeComplete(now)) {
             arr = Arr.TOW;

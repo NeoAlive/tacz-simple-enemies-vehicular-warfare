@@ -103,7 +103,7 @@ public final class AirportTrafficScreen extends Screen {
 
     private int renderTraffic(GuiGraphics g, @Nullable PacketRunwayTraffic data, List<Contact> contacts, int mouseX, int mouseY) {
         int sx = left + 7, sy = top + 24;
-        double scale = RadarScope.RADIUS / (data == null ? 256.0 : Math.max(256.0, data.length()));
+        double scale = RadarScope.RADIUS / (data == null ? 64.0 : Math.max(64.0, data.length()));
         var dir = PlaneNav.directionFromBearingDeg(data == null ? 0 : data.heading());
         double centerX = data == null ? 0 : dir.x * (data.length() - 1) * 0.5;
         double centerZ = data == null ? 0 : dir.z * (data.length() - 1) * 0.5;
@@ -156,6 +156,14 @@ public final class AirportTrafficScreen extends Screen {
             if (contact.queue() > 0) phase.append(" (" + (contact.queue() + 1) + ")");
             g.drawString(font, font.plainSubstrByWidth(label.getString(), WIDTH - 32), left + 20, y + 1, 0xFFFFFFFF, false);
             g.drawString(font, font.plainSubstrByWidth(phase.getString(), WIDTH - 32), left + 20, y + 9, 0xFFE0E0E0, false);
+        }
+        if (contacts.size() > rows) {
+            int track = rows * ROW_HEIGHT - 1;
+            int thumb = Math.max(6, track * rows / contacts.size());
+            int offset = (track - thumb) * scroll / (contacts.size() - rows);
+            int x = left + WIDTH - 6, y = top + LIST_Y;
+            g.fill(x, y, x + 3, y + track, 0xFF373737);
+            g.fill(x, y + offset, x + 3, y + offset + thumb, 0xFF8B8B8);
         }
         return hovered;
     }

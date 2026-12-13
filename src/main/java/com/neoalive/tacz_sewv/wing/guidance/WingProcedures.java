@@ -235,6 +235,10 @@ public final class WingProcedures {
 
         @Override
         public WingReference refAt(double t, WingState s, WingSituation sit) {
+            if (!home && sit.moveOrder) {
+                // planMove already constrained the waypoint used for the arrival distance.
+                return toward(t, s, sit.destX, sit.destZ, WingProcedures.altitude(s, sit), af.cruiseSpeed);
+            }
             double[] f = fenced(sit, home ? sit.anchorX : sit.destX, home ? sit.anchorZ : sit.destZ,
                     home ? 0.0 : sit.orbitRadius, new double[2]);
             double x = f[0], z = f[1];
@@ -248,7 +252,7 @@ public final class WingProcedures {
         @Override
         public boolean isComplete(WingState s, WingSituation sit, double t) {
             if (home) return false; // RTB holds over the anchor until the leash releases it
-            return !sit.hasDestination || distance(s, sit.destX, sit.destZ) < WingModeSelector.ARRIVE * sit.orbitRadius;
+            return !sit.hasDestination || distance(s, sit.destX, sit.destZ) <= WingModeSelector.arrivalRadius(sit, sit.orbitRadius);
         }
     }
 
@@ -286,7 +290,7 @@ public final class WingProcedures {
             // Latched: a centre that follows a moving ally every tick never lets the circle settle,
             // and a flight's wingmen chase every change of it.
             double px = sit.hasDestination ? sit.destX : sit.holdX, pz = sit.hasDestination ? sit.destZ : sit.holdZ;
-            if (Double.isNaN(cx) || StrictMath.hypot(px - cx, pz - cz) > RELATCH * r) {
+            if (sit.moveOrder || Double.isNaN(cx) || StrictMath.hypot(px - cx, pz - cz) > RELATCH * r) {
                 cx = px;
                 cz = pz;
             }

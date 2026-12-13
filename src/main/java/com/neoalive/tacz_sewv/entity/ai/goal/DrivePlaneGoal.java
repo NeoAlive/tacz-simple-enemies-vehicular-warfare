@@ -66,6 +66,7 @@ import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketClearPlaneLandingDebug;
 import com.neoalive.tacz_sewv.network.PacketPlaneLandingDebug;
 import com.neoalive.tacz_sewv.notify.HudNotify;
+import com.neoalive.tacz_sewv.order.OrderBatch;
 import com.neoalive.tacz_sewv.order.OrderFailure;
 import com.neoalive.tacz_sewv.order.OrderReport;
 import com.neoalive.tacz_sewv.util.ChunkTicket;
@@ -477,6 +478,9 @@ public class DrivePlaneGoal extends Goal {
     }
 
     private PlaneMode mode = PlaneMode.GROUNDED;
+    @Nullable
+    private BlockPos lastMoveDestination;
+    private long lastMoveBatch;
     /** The leash verdict chooseMode reached this tick (the fixed-wing snapshot reads it). */
     private PlaneLeash.State leashState = PlaneLeash.State.FREE;
     /**
@@ -689,6 +693,7 @@ public class DrivePlaneGoal extends Goal {
         this.avoidFloorY = Double.NaN;
         this.nextEmergencyLandTry = Long.MIN_VALUE;
         this.holdCentre = null;
+        this.lastMoveDestination = null;
         this.carrierAim = null;
         this.allyScanTick = Long.MIN_VALUE;
         this.cachedAllyHull = null;
@@ -1294,6 +1299,17 @@ public class DrivePlaneGoal extends Goal {
             sit.fenceX = this.fencePlayer.x;
             sit.fenceZ = this.fencePlayer.z;
             sit.fenceR = this.fenceR;
+        }
+
+        if (dest != null && this.unit instanceof PmcUnitEntity pmc && pmc.getOrder() == OrderType.MOVE_TO_POSITION
+                && (this.pendingNext == PlaneMode.CRUISE || this.pendingNext == PlaneMode.RTB)) {
+            // A second click can repeat the point. Dragging a waypoint can keep the batch.
+            long batch = OrderBatch.of(pmc);
+            sit.planMove(x, z, batch != this.lastMoveBatch || !dest.equals(this.lastMoveDestination));
+            this.lastMoveDestination = dest;
+            this.lastMoveBatch = batch;
+        } else {
+            this.lastMoveDestination = null;
         }
 
         boolean home = sit.leash == WingSituation.Leash.RETURN && anchor != null;

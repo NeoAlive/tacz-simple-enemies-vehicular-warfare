@@ -18,6 +18,7 @@ final class WingGuidanceChecks {
 
     static void run() {
         selectorTable();
+        orderedMove();
         for (WingAirframe af : WingSim.table().classes().values()) {
             orbitHolds(af);
             transitArrives(af);
@@ -68,6 +69,34 @@ final class WingGuidanceChecks {
         s.destDistance = 100.0;
         s.active = WingProcedureId.TRANSIT;
         assert WingModeSelector.select(s).id() == WingProcedureId.ORBIT : "G1: arrived means orbit";
+    }
+
+    /** A click inside the normal orbit hysteresis must still get a direct leg, even near the fence. */
+    private static void orderedMove() {
+        CtlSim sim = new CtlSim("attack_jet");
+        sim.start(sim.af.cruiseSpeed, 0.0, 500.0, 0.0);
+        WingSituation s = sit(500.0);
+        sim.fly(s, null);
+        double radius = s.orbitRadius;
+        s.underOrders = s.hasDestination = s.hasFence = true;
+        s.fenceR = 2.0 * radius;
+        for (int tick = 0; tick < 200; tick++) {
+            s.destZ = 500.0;
+            s.planMove(sim.core.s.p.x, sim.core.s.p.z, tick == 0);
+            assert s.destZ < s.fenceR && s.destZ > radius : "MOVE lost the reachable part of the leg";
+            sim.fly(s, null);
+            if (sim.core.stack.activeId() == WingProcedureId.ORBIT) {
+                assert s.destDistance <= 0.6 * radius : "MOVE circled before visiting the waypoint";
+                s.active = WingProcedureId.ORBIT;
+                s.destZ = sim.core.s.p.z - radius;
+                s.planMove(sim.core.s.p.x, sim.core.s.p.z, false);
+                assert WingModeSelector.select(s).id() == WingProcedureId.ORBIT : "settled MOVE restarted";
+                s.planMove(sim.core.s.p.x, sim.core.s.p.z, true);
+                assert WingModeSelector.select(s).id() == WingProcedureId.TRANSIT : "fresh MOVE lost inside orbit";
+                return;
+            }
+        }
+        throw new AssertionError("MOVE never settled into orbit");
     }
 
     /** G2: started off the circle, the aircraft settles onto it and holds radius and height. */

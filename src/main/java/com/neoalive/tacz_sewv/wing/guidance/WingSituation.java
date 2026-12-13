@@ -70,6 +70,19 @@ public final class WingSituation {
 
     public boolean hasDestination;
     public double destX, destY, destZ, destDistance;
+    public boolean moveOrder;
+    public boolean newMove;
+
+    /** A MOVE can visit the edge of the usable area even when a full orbit there would not fit. */
+    public void planMove(double x, double z, boolean changed) {
+        moveOrder = true;
+        newMove = changed;
+        double[] point = WingProcedures.fenced(this, destX, destZ, 0.0, new double[2]);
+        destX = point[0];
+        destZ = point[1];
+        destDistance = StrictMath.hypot(destX - x, destZ - z);
+    }
+
     public boolean hasAnchor;
     public double anchorX, anchorY, anchorZ, anchorDistance;
     public Leash leash = Leash.FREE;

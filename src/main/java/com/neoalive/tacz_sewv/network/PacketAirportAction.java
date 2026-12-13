@@ -179,6 +179,7 @@ public class PacketAirportAction {
         float yaw = PlaneNav.yawFromBearingDeg(airport.slots().parkHeadingDeg());
         plane.moveTo(parking.center().getX() + 0.5, parking.center().getY(),
                 parking.center().getZ() + 0.5, yaw, 0.0F);
+        RunwayTraffic.assign(plane, airport.slots(), parking.index());
         plane.setOldPosAndRot();
         plane.setOnGround(true);
         plane.setYRot(yaw);

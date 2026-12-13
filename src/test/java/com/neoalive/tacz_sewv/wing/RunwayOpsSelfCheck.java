@@ -182,5 +182,11 @@ public final class RunwayOpsSelfCheck {
         assert book.available(null, 42, 0) && !book.available(null, 42, 1);
         book.release(b);
         assert book.available(null, 42, 1);
+        assert book.reserve(a, 42, 0, 102);
+        assert book.reserve(b, 43, 0, 102);
+        assert !book.reserve(a, 43, 0, 103);
+        assert book.held(a, 42) == 0;
+        assert book.reserve(a, 43, 1, 103);
+        assert book.available(null, 42, 0) && book.held(a, 43) == 1;
     }
 }

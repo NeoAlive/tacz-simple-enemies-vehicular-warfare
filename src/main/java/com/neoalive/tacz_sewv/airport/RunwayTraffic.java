@@ -32,6 +32,52 @@ public final class RunwayTraffic {
 
     private RunwayTraffic() {}
 
+    public enum Phase {
+        PARKED, QUEUED, HOLDING, APPROACHING, TAXIING, DEPARTING, BLOCKED, GO_AROUND, RECOVERING, DIVERTING;
+
+        public String translationKey() {
+            return "gui.tacz_sewv.runway.phase." + name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    public record Contact(int id, net.minecraft.network.chat.Component name, float x, float z, Phase phase, int queue) {}
+
+    private record Status(long strip, Phase phase, long until) {}
+    private static final Map<VehicleEntity, Status> STATUSES = new WeakHashMap<>();
+
+    public static void notePhase(VehicleEntity hull, long strip, Phase phase) {
+        STATUSES.put(hull, new Status(strip, phase, hull.level().getGameTime() + 40));
+    }
+
+    public static List<Contact> contacts(Level level, RunwaySlots slots, int limit) {
+        long strip = slots.threshold().asLong();
+        long now = level.getGameTime();
+        Map<VehicleEntity, Phase> traffic = new java.util.HashMap<>();
+        STATUSES.entrySet().removeIf(entry -> entry.getKey().level() == level && entry.getValue().until <= now);
+        for (var entry : STATUSES.entrySet()) {
+            VehicleEntity hull = entry.getKey();
+            Status status = entry.getValue();
+            if (hull.level() == level && hull.isAlive() && status.strip == strip) {
+                traffic.put(hull, status.phase);
+            }
+        }
+        for (VehicleEntity hull : level.getEntitiesOfClass(VehicleEntity.class, slots.area(), Entity::isAlive)) {
+            if (heldSlot(hull, slots) >= 0 && !hull.isWreck()) traffic.putIfAbsent(hull, Phase.PARKED);
+            else if (hull.onGround() || hull.isWreck()) traffic.putIfAbsent(hull, Phase.BLOCKED);
+        }
+        return traffic.entrySet().stream()
+                .map(e -> {
+                    VehicleEntity hull = e.getKey();
+                    int queue = RunwayTower.position(level, strip, hull.getId());
+                    return new Contact(hull.getId(), hull.getDisplayName(),
+                            (float) (hull.getX() - slots.threshold().getX() - 0.5),
+                            (float) (hull.getZ() - slots.threshold().getZ() - 0.5), e.getValue(), queue);
+                })
+                .sorted(Comparator.comparingInt((Contact c) -> c.queue < 0 ? Integer.MAX_VALUE : c.queue)
+                        .thenComparingInt(Contact::id))
+                .limit(limit).toList();
+    }
+
     private record Operation(long strip, long until) {}
     private static final Map<VehicleEntity, Operation> ACTIVE = new WeakHashMap<>();
     private static final Map<Level, StandReservations> BOOKINGS = new WeakHashMap<>();
@@ -92,19 +138,40 @@ public final class RunwayTraffic {
     }
 
     public static void finish(VehicleEntity v) {
-        ACTIVE.remove(v);
+        endOperation(v);
         StandReservations book = BOOKINGS.get(v.level());
         if (book != null) book.release(v.getUUID());
+    }
+
+    public static void endOperation(VehicleEntity v) {
+        ACTIVE.remove(v);
+        STATUSES.remove(v);
         v.getPersistentData().remove(TAG_BUSY);
     }
 
-    public static boolean hasSpace(Level level, RunwaySlots slots) {
+    public static int reservedStand(VehicleEntity hull, RunwaySlots slots) {
+        return bookings(hull.level()).held(hull.getUUID(), slots.threshold().asLong());
+    }
+
+    public static int reserveSafe(VehicleEntity hull, RunwaySlots slots) {
+        RunwaySlots.Slot stand = safeStand(hull, slots);
+        if (stand == null) return -1;
+        return bookings(hull.level()).reserve(hull.getUUID(), slots.threshold().asLong(), stand.index(),
+                hull.level().getGameTime()) ? stand.index() : -1;
+    }
+
+    public static int freeStands(Level level, RunwaySlots slots) {
         StandReservations book = bookings(level);
         var present = level.getEntitiesOfClass(VehicleEntity.class, slots.area(), Entity::isAlive);
+        int free = 0;
         for (var slot : slots.slots()) {
-            if (book.available(null, slots.threshold().asLong(), slot.index()) && !isTaken(slot, slots, present)) return true;
+            if (book.available(null, slots.threshold().asLong(), slot.index()) && !isTaken(slot, slots, present)) free++;
         }
-        return false;
+        return free;
+    }
+
+    public static boolean hasSpace(Level level, RunwaySlots slots) {
+        return freeStands(level, slots) > 0;
     }
 
     public static int reserve(VehicleEntity v, RunwaySlots slots) {
@@ -132,7 +199,7 @@ public final class RunwayTraffic {
         return index;
     }
 
-    private static void assign(VehicleEntity v, RunwaySlots slots, int index) {
+    public static void assign(VehicleEntity v, RunwaySlots slots, int index) {
         v.getPersistentData().putInt(TAG_SLOT, index);
         v.getPersistentData().putLong(TAG_RUNWAY, slots.threshold().asLong());
         bookings(v.level()).release(v.getUUID());
@@ -150,7 +217,6 @@ public final class RunwayTraffic {
             if (slot == null || !book.available(v.getUUID(), strip, slot.index()) || isTaken(slot, slots, present)) continue;
             BlockPos p = slot.center();
             if (!safe(v, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, true, strip)) continue;
-            assign(v, slots, slot.index());
             return slot;
         }
         return null;
@@ -162,7 +228,7 @@ public final class RunwayTraffic {
         return safe(v, x, y, z, ground, strip);
     }
 
-    private static boolean safe(VehicleEntity v, double x, double y, double z, boolean ground, long strip) {
+    public static boolean safe(VehicleEntity v, double x, double y, double z, boolean ground, long strip) {
         Level level = v.level();
         AABB box = v.getBoundingBox().move(x - v.getX(), y - v.getY(), z - v.getZ());
         if (!Double.isFinite(x + y + z) || box.maxY >= level.getMaxBuildHeight() || box.minY <= level.getMinBuildHeight()
@@ -232,6 +298,7 @@ public final class RunwayTraffic {
             plane.moveTo(slot.center().getX() + 0.5, slot.center().getY(),
                     slot.center().getZ() + 0.5, yaw, 0.0F);
             plane.setOldPosAndRot();
+            assign(plane, slots, slot.index());
             DrivePlaneGoal.parkAt(plane, plane.getX(), plane.getY(), plane.getZ(), yaw);
             parked++;
         }

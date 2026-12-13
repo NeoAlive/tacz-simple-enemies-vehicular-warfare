@@ -99,6 +99,8 @@ public class PacketHelicopterCommand {
             boolean noAirport = false;
 
             int ordered = 0;
+            int alreadyAirborne = 0;
+            var handledHulls = new java.util.HashSet<Integer>();
             for (int unitId : this.unitIds) {
                 Entity e = player.level().getEntity(unitId);
                 // Intentionally PMC-only: RU/US crews also implement IHelicopterPilot,
@@ -124,7 +126,7 @@ public class PacketHelicopterCommand {
                 }
                 // Every crew member of one aircraft is in this list, so a gunner or passenger
                 // reaching here is the normal case, not a failure worth a line of its own.
-                if (v.getFirstPassenger() != pmc) continue;
+                if (v.getFirstPassenger() != pmc || !handledHulls.add(v.getId())) continue;
                 // The same gates every other movement order has; Emergency Land is a safety order and
                 // always goes through, like the stand-downs.
                 if (this.command != IHelicopterPilot.HELI_CMD_EMERGENCY_LAND) {
@@ -202,7 +204,10 @@ public class PacketHelicopterCommand {
                 IHelicopterPilot pilot = (IHelicopterPilot) pmc;
                 // Takeoff and Retrim split the old dual use: each skips the aircraft the other is for.
                 if (this.command == IHelicopterPilot.HELI_CMD_TAKEOFF) {
-                    if (airborne(pilot, v)) continue;
+                    if (airborne(pilot, v)) {
+                        alreadyAirborne++;
+                        continue;
+                    }
                     FlightOrders.takeoff(pmc, v, this.altitude);
                     ordered++;
                     continue;
@@ -267,6 +272,9 @@ public class PacketHelicopterCommand {
                     : this.command == IHelicopterPilot.HELI_CMD_RETRIM ? "retrim" : "takeoff";
             NetworkHandler.orderFeedback(player, order, "message.tacz_sewv.heli." + order, ordered,
                     ChatFormatting.GREEN, ordered);
+            if (alreadyAirborne > 0) {
+                sp.displayClientMessage(Component.translatable("message.tacz_sewv.runway.already_airborne", alreadyAirborne), false);
+            }
         });
         ctx.get().setPacketHandled(true);
     }

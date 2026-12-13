@@ -91,7 +91,8 @@ final class PlaneRunwayOps {
     private final RunwayProgress progress = new RunwayProgress();
     private long blockedSince = -1, airborneSince = -1, localSince = -1, fullSince = -1, rollSince = -1;
     private double liftX, liftZ;
-    private boolean released, assisted;
+    private boolean released, assisted, diverted, climbRecovery;
+    private long assistedAt;
     private int reserved = -1;
     private long retryAt;
     private double finalDistance;
@@ -103,11 +104,20 @@ final class PlaneRunwayOps {
     }
 
     void reset(VehicleEntity hull) {
+        reset(hull, false);
+    }
+
+    private void reset(VehicleEntity hull, boolean keepReservation) {
         if (hull != null && (rw != null || fieldTower)) RunwayTower.release(hull.level(), key, hull.getId());
-        if (hull != null && airport != null) RunwayTraffic.finish(hull);
+        if (hull != null && airport != null) {
+            if (keepReservation) RunwayTraffic.endOperation(hull);
+            else RunwayTraffic.finish(hull);
+        }
         progress.reset();
         blockedSince = airborneSince = localSince = fullSince = rollSince = -1;
-        released = assisted = false;
+        released = assisted = diverted = climbRecovery = false;
+        assistedAt = -1;
+        lastPhase = null;
         routeIndex = 0;
         reserved = -1;
         retryAt = 0;
@@ -173,9 +183,15 @@ final class PlaneRunwayOps {
             boolean landing = next == PlaneMode.LAND_PATTERN || next == PlaneMode.LAND_FINAL || next == PlaneMode.LAND_TAXI;
             boolean departing = next == PlaneMode.TAKEOFF || next == PlaneMode.CLIMBOUT;
             boolean gone = !registered(hull);
+            if (gone && landing && !sit.wheels && divert(hull, pilot)) return;
             if (gone || (arr != Arr.NONE && !landing) || (dep != Dep.NONE && !departing)) {
                 if (dep == Dep.ROLL && !released && s.v.length() > 5 && !gone) {
                     departure(goal, hull, sit, rt, pilot, now);
+                    return;
+                }
+                if (!gone && !landing && arr == Arr.AIR && sit.wheels
+                        && rt.activeId() == WingProcedureId.ROLLOUT && s.v.length() > 5) {
+                    arrival(goal, hull, sit, rt, airport, pilot, now);
                     return;
                 }
                 if (sit.wheels || dep == Dep.WAIT || dep == Dep.PUSHBACK || arr == Arr.TAXI || arr == Arr.TOW) {
@@ -206,7 +222,7 @@ final class PlaneRunwayOps {
         switch (next) {
             case TAKEOFF, CLIMBOUT -> departure(goal, hull, sit, rt, pilot, now);
             case LAND_PATTERN, LAND_FINAL, LAND_TAXI -> {
-                AirportRegistry.Airport a = pad == null ? null : goal.airportOf(pad);
+                AirportRegistry.Airport a = arrivalAirport(goal, pad);
                 if (a != null) arrival(goal, hull, sit, rt, a, pilot, now);
                 else fieldLanding(goal, hull, sit, rt, pilot, now);
             }
@@ -229,6 +245,7 @@ final class PlaneRunwayOps {
         boolean departure = next == PlaneMode.TAKEOFF;
         if (!arrival && !departure && airport == null) return true;
         if (airport != null && !registered(hull)) {
+            if (arrival && !hull.onGround() && divert(hull, pilot)) return false;
             report(hull, "blocked");
             if (hull.onGround()) goal.settleLanded(pilot);
             else goal.clearLanding(pilot);
@@ -251,7 +268,7 @@ final class PlaneRunwayOps {
             reset(hull);
         }
         if (!arrival && !departure) return true;
-        AirportRegistry.Airport target = arrival ? (pad == null ? null : goal.airportOf(pad))
+        AirportRegistry.Airport target = arrival ? arrivalAirport(goal, pad)
                 : airport != null ? airport : stripUnder(hull);
         if (target == null) {
             if (airport != null) reset(hull);
@@ -267,12 +284,19 @@ final class PlaneRunwayOps {
             RunwayTraffic.participate(hull, key);
             arr = next == PlaneMode.LAND_TAXI ? Arr.TAXI : Arr.AIR;
             if (arr == Arr.TAXI) {
+                reserve(hull, now);
+                updatePhase(hull, RunwayTraffic.Phase.TAXIING);
                 RunwayTraffic.markBusy(hull);
                 return true;
             }
-            if (reserve(hull, now)) return true;
+            if (reserve(hull, now)) {
+                updatePhase(hull, RunwayTraffic.Phase.APPROACHING);
+                return true;
+            }
+            updatePhase(hull, RunwayTraffic.Phase.HOLDING);
             if (fullSince < 0) fullSince = now;
             if (now - fullSince >= 1200) {
+                if (divert(hull, pilot)) return false;
                 report(hull, "full");
                 goal.clearLanding(pilot);
                 reset(hull);
@@ -283,19 +307,21 @@ final class PlaneRunwayOps {
         if (dep == Dep.NONE) dep = Dep.WAIT;
         double along = rw.along(hull.getX(), hull.getZ());
         if (!released && !grant(hull, now)) {
+            updatePhase(hull, blockedSince < 0 ? RunwayTraffic.Phase.QUEUED : RunwayTraffic.Phase.BLOCKED);
             if (timedOut(now)) {
-                report(hull, "blocked");
-                legacyPark(goal, hull, pilot);
+                legacyPark(goal, hull, pilot, true);
             }
             return false;
         }
-        if (!released) RunwayTraffic.participate(hull, key);
+        if (!released) {
+            RunwayTraffic.participate(hull, key);
+            updatePhase(hull, RunwayTraffic.Phase.DEPARTING);
+        }
         if (dep == Dep.WAIT) {
             double start = rw.apron() ? LINEUP_ALONG : along;
             double x = rw.x(start, rw.laneAcross()), z = rw.z(start, rw.laneAcross());
             if (!RunwayTraffic.safe(hull, x, rw.y(), z, true)) {
-                report(hull, "blocked");
-                legacyPark(goal, hull, pilot);
+                legacyPark(goal, hull, pilot, true);
                 return false;
             }
             goal.standAt(x, rw.y(), z, -airport.headingDeg());
@@ -308,12 +334,17 @@ final class PlaneRunwayOps {
             RunwayTraffic.markBusy(hull);
             airborneSince = -1;
             if (progress.update("ROLL", now, rw.length() - along, 0.3) == RunwayProgress.Action.RECOVER) {
-                report(hull, "blocked");
-                legacyPark(goal, hull, pilot);
+                legacyPark(goal, hull, pilot, true);
                 return false;
             }
         } else {
             if (airborneSince < 0) airborneSince = now;
+            if (!released && now - airborneSince >= 400) {
+                report(hull, "climb");
+                if (pilot != null) pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_NONE);
+                reset(hull);
+                return false;
+            }
             if (!released && RunwayProgress.clear(now - airborneSince, Math.min(agl, hull.getY() - rw.y()),
                     along >= rw.length(), hull.getDeltaMovement().dot(legacyHeading()))) {
                 RunwayTower.release(hull.level(), key, hull.getId(), DEPARTURE_GAP);
@@ -333,15 +364,25 @@ final class PlaneRunwayOps {
     }
 
     void legacyPark(DrivePlaneGoal goal, VehicleEntity hull, IHelicopterPilot pilot) {
-        var stand = RunwayTraffic.safeStand(hull, airport.slots());
+        legacyPark(goal, hull, pilot, false);
+    }
+
+    private void legacyPark(DrivePlaneGoal goal, VehicleEntity hull, IHelicopterPilot pilot, boolean failed) {
+        var stand = airport == null ? null : RunwayTraffic.safeStand(hull, airport.slots());
         if (stand != null) {
             var p = stand.center();
             goal.standAt(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, -airport.headingDeg());
+            RunwayTraffic.assign(hull, airport.slots(), stand.index());
         } else {
             RunwayTraffic.release(hull);
-            report(hull, "blocked");
         }
-        goal.park(-hull.getYRot());
+        if (stand == null) report(hull, "outside_stand");
+        else if (failed) report(hull, "blocked");
+        if (stand != null || RunwayTraffic.safe(hull, hull.getX(), hull.getY(), hull.getZ(), true, key)) {
+            goal.park(-hull.getYRot());
+        } else {
+            DrivePlaneGoal.clearPark(hull);
+        }
         goal.settleLanded(pilot);
         reset(hull);
     }
@@ -370,11 +411,15 @@ final class PlaneRunwayOps {
         sit.lineupHeading = lineupH;
         sit.towerCleared = released || (rw == null && !fieldTower) || grant(hull, now);
         if (!sit.towerCleared) {
+            updatePhase(hull, blockedSince < 0 ? RunwayTraffic.Phase.QUEUED : RunwayTraffic.Phase.BLOCKED);
             if (timedOut(now)) finishGround(goal, hull, sit, rt, pilot, true);
             else park(sit, s);
             return;
         }
-        if (airport != null && !released) RunwayTraffic.participate(hull, key);
+        if (airport != null && !released) {
+            RunwayTraffic.participate(hull, key);
+            updatePhase(hull, dep == Dep.PUSHBACK ? RunwayTraffic.Phase.TAXIING : RunwayTraffic.Phase.DEPARTING);
+        }
         if (dep == Dep.PUSHBACK) {
             double tx = Double.isNaN(towX) ? lineupX : towX;
             double tz = Double.isNaN(towZ) ? lineupZ : towZ;
@@ -432,6 +477,13 @@ final class PlaneRunwayOps {
                 }
                 if (rw != null) {
                     assistClimb(goal, hull, sit, rt, now);
+                    if (!released && (now - airborneSince >= 400 || rollSince >= 0 && now - rollSince >= 600)) {
+                        report(hull, "climb");
+                        if (pilot != null) pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_NONE);
+                        reset(hull);
+                        sit.groundOp = WingSituation.GroundOp.NONE;
+                        return;
+                    }
                     double forward = s.v.x * rw.dirX() + s.v.z * rw.dirZ();
                     if (!released && RunwayProgress.clear(now - airborneSince, Math.min(sit.agl, s.p.y - rw.y()),
                             rw.along(s.p.x, s.p.z) >= rw.length(), forward)) {
@@ -497,6 +549,7 @@ final class PlaneRunwayOps {
         if (go == DepartureCheck.Verdict.SHORT || (go == DepartureCheck.Verdict.TERRAIN
                 && terrain.top(hull.level(), rw.length(), rw.length() + 200) + 12 + hull.getBbHeight() >= hull.level().getMaxBuildHeight())) {
             SewvDiag.plane("departure refused #{}: {}", hull.getId(), go);
+            report(hull, go == DepartureCheck.Verdict.SHORT ? "short" : "terrain");
             goal.abortTakeoff(pilot);
             reset(hull);
             return false;
@@ -569,7 +622,8 @@ final class PlaneRunwayOps {
                         || rw.along(other.getX(), other.getZ()) <= along + 2) continue;
                 if (RunwayTraffic.participating(other, key)) continue;
                 if (other.getFirstPassenger() instanceof IHelicopterPilot pilot
-                        && pilot.sewv$getHeliCommand() == IHelicopterPilot.HELI_CMD_TAKEOFF && narrow) {
+                        && pilot.sewv$getHeliCommand() == IHelicopterPilot.HELI_CMD_TAKEOFF && narrow
+                        && RunwayTower.position(hull.level(), key, other.getId()) >= 0) {
                     RunwayTower.release(hull.level(), key, hull.getId());
                     blockedSince = -1;
                     return false;
@@ -610,6 +664,10 @@ final class PlaneRunwayOps {
         arr = Arr.AIR;
         double distance = Math.hypot(s.p.x - rw.thrX(), s.p.z - rw.thrZ());
         boolean space = reserve(hull, now);
+        if (space && (lastPhase == null || lastPhase == RunwayTraffic.Phase.HOLDING)) {
+            updatePhase(hull, RunwayTraffic.Phase.APPROACHING);
+        }
+        if (lastPhase != null) RunwayTraffic.notePhase(hull, key, lastPhase);
         if (distance > (space ? 1000 : Math.max(256, rw.length())) && !sit.wheels && fullSince < 0 && localSince < 0) {
             sit.groundOp = WingSituation.GroundOp.NONE;
             sit.hasDestination = true;
@@ -626,11 +684,10 @@ final class PlaneRunwayOps {
                 finishGround(goal, hull, sit, rt, pilot, true);
                 return;
             }
+            updatePhase(hull, RunwayTraffic.Phase.HOLDING);
             if (fullSince < 0) fullSince = now;
             if (now - fullSince >= 1200) {
-                report(hull, "full");
-                goal.clearLanding(pilot);
-                reset(hull);
+                cancelArrival(goal, hull, sit, pilot, "full");
                 return;
             }
             hold(hull, sit, af);
@@ -661,11 +718,10 @@ final class PlaneRunwayOps {
             return;
         }
         if (aim == null || laneBlocked && !rolling) {
+            updatePhase(hull, RunwayTraffic.Phase.BLOCKED);
             if (noAimSince == Long.MIN_VALUE) noAimSince = now;
             if (now - noAimSince >= NO_AIM_TICKS) {
-                report(hull, "blocked");
-                goal.clearLanding(pilot);
-                reset(hull);
+                cancelArrival(goal, hull, sit, pilot, "blocked");
                 return;
             }
             hold(hull, sit, af);
@@ -693,20 +749,88 @@ final class PlaneRunwayOps {
                 && l.phase() == LandingProcedures.Phase.FINAL) localSince = now;
         if (localSince < 0) return;
         if (!(rt.activeProcedure() instanceof LandingProcedures.Land land)) return;
-        if (RunwayProgress.recoverLanding(now - localSince, land.goArounds(),
-                land.phase() == LandingProcedures.Phase.FLARE)) {
+        if (!assisted) {
+            updatePhase(hull, land.phase() == LandingProcedures.Phase.GO_AROUND
+                    ? RunwayTraffic.Phase.GO_AROUND : RunwayTraffic.Phase.APPROACHING);
+        }
+        boolean recover = assisted ? now - assistedAt >= 200
+                : RunwayProgress.recoverLanding(now - localSince, land.goArounds(),
+                        land.phase() == LandingProcedures.Phase.FLARE);
+        if (recover) {
             SewvDiag.plane("landing recovery #{} elapsed={} attempts={} final={}",
                     hull.getId(), now - localSince, land.goArounds(), finalDistance);
             sit.shortField = true;
             if (!assisted && finalDistance >= 40 && shortFinal(goal, hull, sit, rt)) {
                 assisted = true;
-                localSince = now - 1000;
-            } else if (!rollout(goal, hull, sit, rt)) {
-                report(hull, "blocked");
-                goal.clearLanding(pilot);
-                sit.groundOp = WingSituation.GroundOp.NONE;
-                reset(hull);
+                assistedAt = now;
+                updatePhase(hull, RunwayTraffic.Phase.RECOVERING);
+            } else if (reserved < 0 || !rollout(goal, hull, sit, rt)) {
+                cancelArrival(goal, hull, sit, pilot, "blocked");
             }
+        }
+    }
+
+    private void cancelArrival(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit,
+                               @Nullable IHelicopterPilot pilot, String reason) {
+        sit.groundOp = WingSituation.GroundOp.NONE;
+        if (divert(hull, pilot)) return;
+        report(hull, reason);
+        goal.clearLanding(pilot);
+        reset(hull);
+    }
+
+    @Nullable
+    private AirportRegistry.Airport arrivalAirport(DrivePlaneGoal goal, @Nullable BlockPos pad) {
+        if (pad == null) return null;
+        if (diverted && airport != null && airport.touchdown().equals(pad)) return airport;
+        return goal.airportOf(pad);
+    }
+
+    private boolean divert(VehicleEntity hull, @Nullable IHelicopterPilot pilot) {
+        if (diverted || airport == null || !(pilot instanceof PmcUnitEntity)
+                || !(hull.level() instanceof ServerLevel level)) return false;
+        double radius = SewvConfig.AIRPORT_LANDING_SEARCH_RADIUS.get();
+        if (radius <= 0) return false;
+        var candidates = AirportRegistry.get(level).entries().values().stream()
+                .filter(a -> a.threshold().asLong() != key)
+                .filter(a -> a.touchdown().distToCenterSqr(hull.getX(), hull.getY(), hull.getZ()) <= radius * radius)
+                .sorted(java.util.Comparator.comparingDouble((AirportRegistry.Airport a) ->
+                        a.touchdown().distToCenterSqr(hull.getX(), hull.getY(), hull.getZ()))
+                        .thenComparingLong(a -> a.threshold().asLong()))
+                .toList();
+        for (var alternate : candidates) {
+            int stand = RunwayTraffic.reserveSafe(hull, alternate.slots());
+            if (stand < 0) continue;
+            reset(hull, true);
+            airport = alternate;
+            rw = alternate.slots().toRunway();
+            key = alternate.threshold().asLong();
+            reserved = stand;
+            diverted = true;
+            arr = Arr.AIR;
+            pilot.sewv$setHeliLandPos(alternate.touchdown());
+            DrivePlaneGoal.setForcedLand(hull, alternate.touchdown(), alternate.headingDeg());
+            updatePhase(hull, RunwayTraffic.Phase.DIVERTING);
+            return true;
+        }
+        return false;
+    }
+
+    private RunwayTraffic.Phase lastPhase;
+
+    private void updatePhase(VehicleEntity hull, RunwayTraffic.Phase phase) {
+        if (airport == null) return;
+        RunwayTraffic.notePhase(hull, key, phase);
+        if (lastPhase == phase) return;
+        lastPhase = phase;
+        message(hull, phase.translationKey(), true);
+    }
+
+    private static void message(VehicleEntity hull, String translation, boolean overlay) {
+        if (hull.getFirstPassenger() instanceof PmcUnitEntity pmc && pmc.getOwnerUUID() != null) {
+            var owner = hull.level().getPlayerByUUID(pmc.getOwnerUUID());
+            if (owner != null) owner.displayClientMessage(Component.empty().append(hull.getDisplayName()).append(" | ")
+                    .append(Component.translatable(translation)), overlay);
         }
     }
 
@@ -734,7 +858,7 @@ final class PlaneRunwayOps {
         route = null;
         standX = standZ = Double.NaN;
         if (rw == null || airport == null) return;
-        int stand = RunwayTraffic.claim(hull.level(), airport.slots(), hull);
+        int stand = RunwayTraffic.reserveSafe(hull, airport.slots());
         if (stand < 0 || stand >= rw.slots().size()) return; // full: it parks where it stopped
         double[] spot = rw.slots().get(stand);
         standX = rw.x(spot[0], spot[1]);
@@ -751,6 +875,7 @@ final class PlaneRunwayOps {
 
     private void taxiIn(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt,
                         @Nullable IHelicopterPilot pilot, long now) {
+        updatePhase(hull, RunwayTraffic.Phase.TAXIING);
         WingState s = rt.state();
         if (arr == Arr.TAXI && route != null && rt.activeId() == WingProcedureId.TAXI && rt.activeComplete(now)) {
             arr = Arr.TOW;
@@ -832,7 +957,8 @@ final class PlaneRunwayOps {
         if (y <= rw.y() || y + 8 <= s.p.y) return;
         s.v.y = Math.max(s.v.y, Math.min(12, (y + 8 - s.p.y) * 0.5));
         int near = terrain.top(hull.level(), a, a + 32);
-        if (near > rw.y() && near + 4 > s.p.y && s.v.length() >= rt.airframe().vRotate * 0.8) {
+        if (!climbRecovery && near > rw.y() && near + 4 > s.p.y && s.v.length() >= rt.airframe().vRotate * 0.8) {
+            climbRecovery = true;
             assisted = move(goal, hull, sit, rt, hull.getX(), near + 10, hull.getZ(),
                     Math.max(rt.airframe().vRotate, Math.hypot(s.v.x, s.v.z)), 6);
         }
@@ -841,7 +967,7 @@ final class PlaneRunwayOps {
     private boolean move(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt,
                          double x, double y, double z, double speed, double vertical) {
         boolean ground = speed == 0;
-        if (!RunwayTraffic.safe(hull, x, y, z, ground)) return false;
+        if (!RunwayTraffic.safe(hull, x, y, z, ground, key)) return false;
         goal.standAt(x, y, z, (float) -Math.toDegrees(rw.heading()));
         hull.setOnGround(ground);
         hull.setDeltaMovement(speed * rw.dirX() / 20, vertical / 20, speed * rw.dirZ() / 20);
@@ -857,33 +983,40 @@ final class PlaneRunwayOps {
         var slot = airport == null ? null : RunwayTraffic.safeStand(hull, airport.slots());
         if (slot != null) {
             BlockPos p = slot.center();
-            move(goal, hull, sit, rt, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0, 0);
-        } else {
+            if (move(goal, hull, sit, rt, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0, 0)) {
+                RunwayTraffic.assign(hull, airport.slots(), slot.index());
+            } else {
+                slot = null;
+            }
+        }
+        if (slot == null) {
             RunwayTraffic.release(hull);
             failed = true;
-            if (rw != null && !RunwayTraffic.safe(hull, hull.getX(), hull.getY(), hull.getZ(), true)) {
-                for (double a = 6; a < rw.length(); a += 6) {
+            if (rw != null && !RunwayTraffic.safe(hull, hull.getX(), hull.getY(), hull.getZ(), true, key)) {
+                double from = rw.along(hull.getX(), hull.getZ());
+                for (int step = 0; step < 9; step++) {
+                    double a = from + (step % 2 == 0 ? 1 : -1) * ((step + 1) / 2) * 6;
+                    if (a < 0 || a >= rw.length()) continue;
                     if (move(goal, hull, sit, rt, rw.x(a, rw.laneAcross()), rw.y(), rw.z(a, rw.laneAcross()), 0, 0)) break;
                 }
             }
         }
-        if (slot == null) {
+        boolean safeStop = slot != null || RunwayTraffic.safe(hull, hull.getX(), hull.getY(), hull.getZ(), true, key);
+        if (slot == null && safeStop) {
             goal.standAt(hull.getX(), hull.getY(), hull.getZ(), hull.getYRot());
             rt.reposition(hull, true, sit);
         }
-        if (failed) report(hull, "blocked");
-        goal.park(-hull.getYRot());
+        if (failed) report(hull, slot == null ? "outside_stand" : "blocked");
+        if (safeStop) goal.park(-hull.getYRot());
+        else DrivePlaneGoal.clearPark(hull);
         goal.settleLanded(pilot);
         park(sit, rt.state());
         RunwayTraffic.finish(hull);
         reset(hull);
     }
 
-    static void report(VehicleEntity hull, String message) {
-        if (hull.getFirstPassenger() instanceof PmcUnitEntity pmc && pmc.getOwnerUUID() != null) {
-            var owner = hull.level().getPlayerByUUID(pmc.getOwnerUUID());
-            if (owner != null) owner.displayClientMessage(Component.translatable("message.tacz_sewv.runway." + message), false);
-        }
+    static void report(VehicleEntity hull, String reason) {
+        message(hull, "message.tacz_sewv.runway." + reason, false);
     }
 
     private List<double[]> laneHulls(VehicleEntity self) {

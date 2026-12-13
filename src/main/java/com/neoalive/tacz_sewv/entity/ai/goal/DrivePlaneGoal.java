@@ -3026,8 +3026,10 @@ public class DrivePlaneGoal extends Goal {
         }
         placeOnStrip(spot.x, deckY, spot.z, slots.headingDeg());
 
-        int index = RunwayTraffic.claim(this.unit.level(), slots, this.vehicle);
-        if (!PlaneRunwayOps.carrier(vehicle, pad)) RunwayTraffic.markBusy(vehicle);
+        boolean carrier = PlaneRunwayOps.carrier(vehicle, pad);
+        int index = carrier ? RunwayTraffic.claim(this.unit.level(), slots, this.vehicle)
+                : RunwayTraffic.reserveSafe(this.vehicle, slots);
+        if (!carrier) RunwayTraffic.markBusy(vehicle);
         this.vehicle.getPersistentData().putLong(TAG_TAXI_DEADLINE,
                 this.unit.level().getGameTime() + TAXI_TIMEOUT_TICKS);
         this.mode = PlaneMode.LAND_TAXI;
@@ -3056,7 +3058,13 @@ public class DrivePlaneGoal extends Goal {
             return;
         }
         RunwaySlots slots = airport.slots();
-        RunwaySlots.Slot slot = slots.slot(RunwayTraffic.heldSlot(this.vehicle, slots));
+        boolean carrier = PlaneRunwayOps.carrier(vehicle, pad);
+        RunwaySlots.Slot slot = slots.slot(carrier ? RunwayTraffic.heldSlot(this.vehicle, slots)
+                : RunwayTraffic.reservedStand(this.vehicle, slots));
+        if (slot == null && !carrier) {
+            runwayOps.legacyPark(this, vehicle, pilot);
+            return;
+        }
         if (slot == null) {
             // Runway full: stop where it stands rather than taxi into someone. The strip is
             // blocked either way, and a hull sitting on the numbers is at least visible.

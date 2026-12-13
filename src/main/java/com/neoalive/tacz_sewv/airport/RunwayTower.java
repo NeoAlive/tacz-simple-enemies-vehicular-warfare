@@ -51,7 +51,9 @@ public final class RunwayTower {
     public static int position(Level level, long runway, int hullId) {
         Map<Long, TowerQueue> byRunway = TOWERS.get(level.dimension());
         TowerQueue q = byRunway == null ? null : byRunway.get(runway);
-        return q == null ? -1 : q.position(hullId);
+        if (q == null) return -1;
+        q.expire(level.getGameTime());
+        return q.position(hullId);
     }
 
     @SubscribeEvent

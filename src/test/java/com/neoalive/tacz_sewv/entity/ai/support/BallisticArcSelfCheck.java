@@ -41,6 +41,7 @@ public final class BallisticArcSelfCheck {
         checkDeterminism();          // 9
         checkPurity();               // 10
         System.out.println("BallisticArcSelfCheck OK");
+        ArtilleryEnvelopeSelfCheck.run();
     }
 
     /** 1. Every root bit-identical to SBW's over a range × height × velocity sweep. */

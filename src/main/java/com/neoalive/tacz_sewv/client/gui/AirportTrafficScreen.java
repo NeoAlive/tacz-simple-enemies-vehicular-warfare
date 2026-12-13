@@ -59,6 +59,11 @@ public final class AirportTrafficScreen extends Screen {
     }
 
     @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
     public void onClose() {
         if (this.minecraft != null) this.minecraft.setScreen(parent);
     }

@@ -177,6 +177,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         AbstractUnit unit = (AbstractUnit) (Object) this;
         PushSupport.tryPush(unit);
         this.tacz_sewv$run.tick(unit);
+        this.tacz_sewv$run.faceCourse(unit);
         UnitStance.tick(unit);
     }
 

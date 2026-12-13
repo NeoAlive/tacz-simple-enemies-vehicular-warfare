@@ -25,6 +25,8 @@ public final class TacticalRun {
     private boolean urgent;
     private float previous;
     private float blend;
+    private boolean facing;
+    private float course;
 
     public static TacticalRun of(AbstractUnit unit) {
         return ((Holder) unit).sewv$run();
@@ -69,6 +71,29 @@ public final class TacticalRun {
         if (run == boosted) return;
         if (run) speed.addTransientModifier(BOOST);
         else speed.removeModifier(BOOST.getId());
+    }
+
+    // Runs after the whole tick on both sides: SEM's aiStep pins body and head to the target
+    // bearing, and vanilla's head turn then copies yRot into the body. A running unit faces its
+    // course instead, eased so the turn is not a snap.
+    public void faceCourse(AbstractUnit unit) {
+        if (!active(unit)) {
+            facing = false;
+            return;
+        }
+        if (!facing) {
+            course = unit.yBodyRot;
+            facing = true;
+        }
+        double dx = unit.getX() - unit.xo;
+        double dz = unit.getZ() - unit.zo;
+        if (dx * dx + dz * dz > 0.0025D) {
+            float heading = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+            course = Mth.approachDegrees(course, heading, 25.0F);
+        }
+        unit.setYRot(course);
+        unit.yBodyRot = course;
+        unit.setYHeadRot(course);
     }
 
     public static boolean active(AbstractUnit unit) {

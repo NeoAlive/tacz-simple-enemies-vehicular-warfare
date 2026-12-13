@@ -170,6 +170,7 @@ public final class FireMissionSupport {
         for (SupportCrew support : crews) {
             AbstractUnit crew = support.unit;
             triggered.add(support.kind);
+            if (support.kind == Kind.ARTILLERY) ArtilleryEnvelopeReport.reset(crew);
             // Nothing on this path names ordnance — an observer relaying a contact and a tank
             // crew asking for air are both reporting a target, not choosing how it is attacked.
             // So the aircraft is put back on AUTO rather than left on it: the radio GUI's choice
@@ -241,6 +242,7 @@ public final class FireMissionSupport {
                 if (!(support.unit instanceof IMortarCrew crew)) continue;
                 triggered.add(support.kind);
                 ordered++;
+                if (support.kind == Kind.ARTILLERY) ArtilleryEnvelopeReport.reset(support.unit);
                 // Artillery gets a deadline: a standing mark would shell the spot for the rest of the
                 // world's life. Mortars keep theirs — an expired mission makes a mortar crew leave
                 // the tube for good (ManMortarGoal), which is not what a player's call means.
@@ -261,6 +263,7 @@ public final class FireMissionSupport {
                 if (crew instanceof IMortarCrew mortar) {
                     mortar.sewv$setFireMission(null);
                 }
+                if (support.kind == Kind.ARTILLERY) ArtilleryEnvelopeReport.reset(crew);
                 triggered.add(support.kind);
                 if (crew instanceof PmcUnitEntity pmc) {
                     pmc.setAttackTargetId(entityTarget.getId());

@@ -181,7 +181,8 @@ public class NetworkHandler {
     // 133: PacketWireDebugToggle (C->S) + PacketWireDebugState (S->C) OP/creative FOB+CombatantIndex wireframes.
     // 134: PacketRadioCommand carries an optional map target, PacketTowRecovery an optional victim point.
     // 135: PacketWireDebugState carries formation slots.
-    private static final String PROTOCOL_VERSION = "135";
+    // 136: runway traffic request and snapshot.
+    private static final String PROTOCOL_VERSION = "136";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),
@@ -928,5 +929,15 @@ public class NetworkHandler {
                 PacketWireDebugState::new,
                 PacketWireDebugState::handle
         );
+        CHANNEL.messageBuilder(PacketRequestRunwayTraffic.class, nextId(), net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER)
+                .encoder(PacketRequestRunwayTraffic::encode)
+                .decoder(PacketRequestRunwayTraffic::new)
+                .consumerNetworkThread(PacketRequestRunwayTraffic::handle)
+                .add();
+        CHANNEL.messageBuilder(PacketRunwayTraffic.class, nextId(), net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(PacketRunwayTraffic::encode)
+                .decoder(PacketRunwayTraffic::new)
+                .consumerNetworkThread(PacketRunwayTraffic::handle)
+                .add();
     }
 }

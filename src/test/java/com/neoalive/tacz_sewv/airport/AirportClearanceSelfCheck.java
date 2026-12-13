@@ -2,11 +2,15 @@ package com.neoalive.tacz_sewv.airport;
 
 import java.util.List;
 
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
 import com.neoalive.tacz_sewv.entity.ai.goal.DrivePlaneGoal;
+import com.neoalive.tacz_sewv.network.PacketRunwayTraffic;
 
 /**
  * Headless geometry checks for {@link AirportClearance} and {@link RunwaySlots}. Run with
@@ -28,6 +32,7 @@ public final class AirportClearanceSelfCheck {
         assert !AirportClearance.preserve(true, true, AirportClearance.Status.OK);
         unpinnedStand();
         boardingBounce();
+        trafficSnapshot();
         aspectRejectsSquare();
         lengthRejectsShort();
         areaRejectsHuge();
@@ -39,6 +44,21 @@ public final class AirportClearanceSelfCheck {
         capacityFits();
         centrelineClamps();
         System.out.println("AirportClearanceSelfCheck OK");
+    }
+
+    private static void trafficSnapshot() {
+        var contact = new RunwayTraffic.Contact(50, Component.literal("A-10"), -4.5f, 14.5f,
+                RunwayTraffic.Phase.QUEUED, 1);
+        var original = new PacketRunwayTraffic(new BlockPos(100, -60, 318), 66, 17, 90, 2, 1,
+                List.of(contact));
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            original.encode(buffer);
+            assert original.equals(new PacketRunwayTraffic(buffer));
+            assert !buffer.isReadable();
+        } finally {
+            buffer.release();
+        }
     }
 
     private static void boardingBounce() {

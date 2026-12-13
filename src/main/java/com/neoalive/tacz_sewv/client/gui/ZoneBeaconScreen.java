@@ -6,9 +6,6 @@ import java.util.Locale;
 
 import javax.annotation.Nullable;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.math.Axis;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Button;
@@ -33,9 +30,6 @@ public class ZoneBeaconScreen extends AbstractContainerScreen<ZoneBeaconMenu> {
 
     private static final ResourceLocation TEXTURE =
             new ResourceLocation(TaczSewv.MODID, "textures/gui/fpas_inventory.png");
-    private static final ResourceLocation RADAR = new ResourceLocation("superbwarfare", "textures/gui/radar.png");
-    private static final ResourceLocation SCAN = new ResourceLocation("superbwarfare", "textures/gui/radar_scan.png");
-    private static final int ATLAS_W = 358, ATLAS_H = 328;
     /** FuMO25 button sprites: u 148, 29x15, hovered 16 below, one mode every 32. */
     private static final int BTN_U = 148, BTN_W = 29, BTN_H = 15;
     private static final int BTN_V_WIDE = 199;
@@ -43,7 +37,8 @@ public class ZoneBeaconScreen extends AbstractContainerScreen<ZoneBeaconMenu> {
     private static final int TEX_W = 173;
     private static final int TEX_H = 200;
     /** The scope half of SBW's radar atlas: 163x166, centre (81, 84), radius 74. */
-    private static final int SCOPE_W = 163, SCOPE_H = 166, SCOPE_CX = 81, SCOPE_CY = 84, SCOPE_R = 74;
+    private static final int SCOPE_W = RadarScope.WIDTH, SCOPE_H = RadarScope.HEIGHT, SCOPE_CX = RadarScope.CX, SCOPE_CY = RadarScope.CY,
+            SCOPE_R = RadarScope.RADIUS;
     private static final int STRIP_GAP = 3;
     private static final int BAR_X = 7, BAR_Y = 84, BAR_W = 136, BAR_H = 8;
     private static final int BAR_BG = 0xFF373737;
@@ -159,16 +154,7 @@ public class ZoneBeaconScreen extends AbstractContainerScreen<ZoneBeaconMenu> {
     /** SBW's FuMO25 scope: background, sweep, dots, then the grid added on top. North is up. */
     private void renderScope(GuiGraphics g, int sx, int sy) {
         g.fill(sx, sy, sx + SCOPE_W, sy + TEX_H, PANEL_BG);
-        g.blit(RADAR, sx, sy, 0, 0, SCOPE_W, SCOPE_H, ATLAS_W, ATLAS_H);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        if (this.menu.powered()) {
-            g.pose().pushPose();
-            g.pose().rotateAround(Axis.ZP.rotationDegrees(System.currentTimeMillis() % 36000000 / 30f),
-                    sx + 9 + 145 / 2f, sy + 12 + 145 / 2f, 0f);
-            g.blit(SCAN, sx + 9, sy + 12, 0, 0, 145, 145, 145, 145);
-            g.pose().popPose();
-        }
+        RadarScope.background(g, sx, sy, this.menu.powered());
         if (this.menu.beacon() != null) {
             for (RadarContact c : contacts()) {
                 int[] p = dot(c, sx, sy);
@@ -176,10 +162,7 @@ public class ZoneBeaconScreen extends AbstractContainerScreen<ZoneBeaconMenu> {
                 g.fill(p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1, 0xFF000000 | c.cls().rgb);
             }
         }
-        RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
-        g.blit(RADAR, sx + 8, sy + 11, 0, 167, 147, 147, ATLAS_W, ATLAS_H);
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
+        RadarScope.grid(g, sx, sy);
         // Legend: each class's colour under its attack button.
         for (RadarContact.Cls cls : RadarContact.Cls.values()) {
             int bx = stripX(cls);
@@ -262,8 +245,8 @@ public class ZoneBeaconScreen extends AbstractContainerScreen<ZoneBeaconMenu> {
         @Override
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             if (!this.active) g.setColor(0.45F, 0.45F, 0.45F, 1.0F);
-            g.blit(RADAR, getX(), getY(), BTN_U, this.v + (this.active && isHovered() ? 16 : 0), BTN_W, BTN_H,
-                    ATLAS_W, ATLAS_H);
+            g.blit(RadarScope.RADAR, getX(), getY(), BTN_U, this.v + (this.active && isHovered() ? 16 : 0), BTN_W, BTN_H,
+                    RadarScope.ATLAS_W, RadarScope.ATLAS_H);
             g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
 

@@ -84,6 +84,7 @@ public class AirportScreen extends Screen {
     private int left;
     private int top;
     private Button deployButton;
+    private String[] trafficDraft;
 
     public AirportScreen(BlockPos pos, int x1, int z1, int x2, int z2, boolean cleared,
                          AirportClearance.Status status, @Nullable BlockPos blocker,
@@ -155,6 +156,20 @@ public class AirportScreen extends Screen {
                         b -> send(PacketAirportAction.ACTION_DEPLOY))
                 .bounds(x0 + 126, y0 + 180, 115, 20).build());
         this.deployButton.active = this.cleared;
+        addRenderableWidget(Button.builder(Component.translatable("gui.tacz_sewv.runway.traffic"), b -> {
+            trafficDraft = java.util.Arrays.stream(this.boxes).map(EditBox::getValue).toArray(String[]::new);
+            this.minecraft.setScreen(new AirportTrafficScreen(this, this.pos));
+        }).bounds(x0 + 167, y0 + 3, 74, 15).build());
+        if (trafficDraft != null) {
+            boolean wasCleared = this.cleared;
+            var oldStatus = this.status;
+            var oldBlocker = this.blocker;
+            for (int i = 0; i < this.boxes.length; i++) this.boxes[i].setValue(trafficDraft[i]);
+            trafficDraft = null;
+            this.cleared = wasCleared;
+            this.status = oldStatus;
+            this.blocker = oldBlocker;
+        }
 
         refreshPlan();
         syncPreview();

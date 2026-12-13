@@ -8,7 +8,9 @@ import javax.annotation.Nullable;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.forgespi.language.IModInfo;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -115,5 +117,35 @@ public final class FcpCompat {
     /** FCP tunes these as artillery (chunk loading, gravity multiplier). */
     public static boolean isArtillery(@Nullable VehicleEntity hull) {
         return isFcp(hull) && FcpHulls.isArtillery(hull);
+    }
+
+    /** FCP HIMARS: self-laying coordinate launcher, not an SBW ArtilleryEntity. */
+    public static boolean isHimars(@Nullable VehicleEntity hull) {
+        return isFcp(hull) && FcpHulls.isHimars(hull);
+    }
+
+    /** Coordinate mode selected. TV mode needs a player pilot, so a mob never fires in it. */
+    public static boolean himarsCoordinateMode(@Nullable VehicleEntity hull) {
+        return isHimars(hull) && FcpHulls.himarsCoordinateMode(hull);
+    }
+
+    public static void himarsSelectCoordinateMode(@Nullable VehicleEntity hull, Entity by) {
+        if (isHimars(hull)) FcpHulls.himarsSelectCoordinateMode(hull, by);
+    }
+
+    /** The launcher lay HIMARS computes for its stored coordinate, or null when it has none. */
+    @Nullable
+    public static Vec3 himarsLay(@Nullable VehicleEntity hull) {
+        return isHimars(hull) ? FcpHulls.himarsLay(hull) : null;
+    }
+
+    /** A coordinate shot is armed and waiting for the launcher to come on. */
+    public static boolean himarsShotPending(@Nullable VehicleEntity hull) {
+        return isHimars(hull) && FcpHulls.himarsShotPending(hull);
+    }
+
+    /** Fixed launch elevation of a coordinate shot, degrees. */
+    public static float himarsElevation() {
+        return supported() ? FcpHulls.himarsElevation() : 20.0F;
     }
 }

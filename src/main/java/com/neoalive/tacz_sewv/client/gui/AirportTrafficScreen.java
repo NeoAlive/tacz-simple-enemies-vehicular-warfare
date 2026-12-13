@@ -205,6 +205,7 @@ public final class AirportTrafficScreen extends Screen {
         g.pose().scale(SCOPE_SCALE, SCOPE_SCALE, 1);
         RadarScope.insetBackground(g, 0, 0, data != null && data.length() > 0);
         RadarScope.grid(g, 0, 0);
+        RadarScope.insetShadow(g, 0, 0);
         if (data != null && data.length() > 0) {
             int halfX = Math.max(1, (int) (scale * (Math.abs(dir.x) * data.length() + Math.abs(dir.z) * data.width()) * 0.5));
             int halfZ = Math.max(1, (int) (scale * (Math.abs(dir.z) * data.length() + Math.abs(dir.x) * data.width()) * 0.5));
@@ -235,12 +236,12 @@ public final class AirportTrafficScreen extends Screen {
                     x + LIST_WIDTH / 2, y + LIST_HEIGHT / 2 - 4, VanillaGui.NEUTRAL);
             return;
         }
-        g.fill(x, y, x + LIST_WIDTH, y + LIST_HEIGHT, 0xFFADADAD);
         for (int row = 0; row < ROWS && scroll + row < contacts.size(); row++) {
             Contact contact = contacts.get(scroll + row);
             int ry = y + row * ROW_HEIGHT;
             boolean selected = contact.id() == hovered;
-            if (selected) g.fill(x, ry, x + LIST_WIDTH, ry + ROW_HEIGHT, 0x60FFFFFF);
+            g.blitNineSliced(PANEL, x, ry, LIST_WIDTH, ROW_HEIGHT, 3, 3, 16, 16, 32, 0);
+            if (selected) g.fill(x + 1, ry + 1, x + LIST_WIDTH - 1, ry + ROW_HEIGHT - 1, 0x60FFFFFF);
             g.fill(x + 8, ry + 8, x + 15, ry + 15, color(contact.phase()));
             var label = "#" + contact.id() + " " + contact.name().getString();
             g.drawString(font, VanillaGui.clip(font, label, LIST_WIDTH - 26), x + 23, ry + 3, 0x1C1C1C, false);

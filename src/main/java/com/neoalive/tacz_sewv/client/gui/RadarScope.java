@@ -25,6 +25,17 @@ final class RadarScope {
         sweep(g, x, y, sweep);
     }
 
+    static void insetShadow(GuiGraphics g, int x, int y) {
+        int left = x + 7, top = y + 10;
+        int right = left + 148, bottom = top + 148;
+        g.fillGradient(left, top, right, top + 5, 0xD0000000, 0x00000000);
+        g.fillGradient(left, bottom - 4, right, bottom, 0x00000000, 0x80000000);
+        for (int i = 0; i < 5; i++) {
+            g.fill(left + i, top, left + i + 1, bottom, (0xC0 - i * 0x24) << 24);
+            g.fill(right - i - 1, top, right - i, bottom, (0x80 - i * 0x18) << 24);
+        }
+    }
+
     private static void sweep(GuiGraphics g, int x, int y, boolean sweep) {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();

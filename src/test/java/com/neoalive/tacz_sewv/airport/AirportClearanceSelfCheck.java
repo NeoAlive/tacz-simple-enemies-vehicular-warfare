@@ -4,6 +4,9 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.phys.Vec3;
+
+import com.neoalive.tacz_sewv.entity.ai.goal.DrivePlaneGoal;
 
 /**
  * Headless geometry checks for {@link AirportClearance} and {@link RunwaySlots}. Run with
@@ -24,6 +27,7 @@ public final class AirportClearanceSelfCheck {
         assert !AirportClearance.preserve(true, false, AirportClearance.Status.OBSTRUCTED);
         assert !AirportClearance.preserve(true, true, AirportClearance.Status.OK);
         unpinnedStand();
+        boardingBounce();
         aspectRejectsSquare();
         lengthRejectsShort();
         areaRejectsHuge();
@@ -35,6 +39,21 @@ public final class AirportClearanceSelfCheck {
         capacityFits();
         centrelineClamps();
         System.out.println("AirportClearanceSelfCheck OK");
+    }
+
+    private static void boardingBounce() {
+        CompoundTag tag = new CompoundTag();
+        Vec3 stand = new Vec3(114.5, -60, 318.5);
+        assert !RunwayTraffic.atStand(tag, stand);
+        CompoundTag park = new CompoundTag();
+        park.putDouble("X", stand.x);
+        park.putDouble("Y", stand.y);
+        park.putDouble("Z", stand.z);
+        tag.put(DrivePlaneGoal.TAG_PARKED, park);
+        assert RunwayTraffic.atStand(tag, stand);
+        assert RunwayTraffic.atStand(tag, stand.add(0, 2.9, 0));
+        assert !RunwayTraffic.atStand(tag, stand.add(0, 20, 0));
+        assert !RunwayTraffic.atStand(tag, stand.add(10, 0, 0));
     }
 
     private static void unpinnedStand() {

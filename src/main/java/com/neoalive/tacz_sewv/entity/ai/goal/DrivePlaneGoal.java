@@ -612,7 +612,7 @@ public class DrivePlaneGoal extends Goal {
     @Override
     public void start() {
         // A freshly boarded plane on the ground stays parked until an explicit takeoff order.
-        if (this.vehicle != null && this.vehicle.onGround()
+        if (this.vehicle != null && (this.vehicle.onGround() || RunwayTraffic.atStand(this.vehicle))
                 && this.unit instanceof PmcUnitEntity
                 && this.unit instanceof IHelicopterPilot pilot
                 && pilot.sewv$getHeliCommand() == IHelicopterPilot.HELI_CMD_NONE) {
@@ -1356,7 +1356,7 @@ public class DrivePlaneGoal extends Goal {
         // Hostile crews take no player flight orders and never sit parked: any grounded NONE state
         // (spawn edge case, world reload) resolves to takeoff. Sticky LANDED after an emergency
         // landing stays down — that is the point of the emergency procedure.
-        if (this.vehicle.onGround()) {
+        if (this.vehicle.onGround() || RunwayTraffic.atStand(this.vehicle)) {
             if (pilot != null && !(this.unit instanceof PmcUnitEntity)) {
                 pilot.sewv$setHeliCommand(IHelicopterPilot.HELI_CMD_TAKEOFF);
                 return PlaneMode.TAKEOFF;

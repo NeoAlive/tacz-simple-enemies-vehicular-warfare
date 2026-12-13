@@ -19,6 +19,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.airport.AirportRegistry;
 import com.neoalive.tacz_sewv.airport.HelipadTraffic;
+import com.neoalive.tacz_sewv.airport.RunwayTraffic;
 import com.neoalive.tacz_sewv.airport.StaticCarrierAirports;
 import com.neoalive.tacz_sewv.bridge.IHelicopterPilot;
 import com.neoalive.tacz_sewv.config.SewvConfig;
@@ -272,7 +273,8 @@ public class PacketHelicopterCommand {
 
     /** In the air, and not parked: a landed hull keeps LANDED even if it rocks off the ground a tick. */
     private static boolean airborne(IHelicopterPilot pilot, VehicleEntity v) {
-        return !v.onGround() && pilot.sewv$getHeliCommand() != IHelicopterPilot.HELI_CMD_LANDED;
+        return !v.onGround() && pilot.sewv$getHeliCommand() != IHelicopterPilot.HELI_CMD_LANDED
+                && !RunwayTraffic.atStand(v);
     }
 
     /**

@@ -66,6 +66,17 @@ public final class RunwayTraffic {
         return Math.max(-1, tag.getInt(TAG_SLOT));
     }
 
+    /** A parked hull can bounce off its wheels while the pilot boards. Ignore stale pins far from the stand. */
+    public static boolean atStand(VehicleEntity hull) {
+        return atStand(hull.getPersistentData(), hull.position());
+    }
+
+    static boolean atStand(CompoundTag tag, Vec3 position) {
+        if (!tag.contains(DrivePlaneGoal.TAG_PARKED, CompoundTag.TAG_COMPOUND)) return false;
+        CompoundTag park = tag.getCompound(DrivePlaneGoal.TAG_PARKED);
+        return position.distanceToSqr(park.getDouble("X"), park.getDouble("Y"), park.getDouble("Z")) <= 4.0 * 4.0;
+    }
+
     public static boolean shared(VehicleEntity self, Entity other) {
         if (!(other instanceof VehicleEntity v) || self.level().isClientSide || self == v) return false;
         Operation a = ACTIVE.get(self);

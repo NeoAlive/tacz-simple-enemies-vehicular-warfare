@@ -352,7 +352,7 @@ final class PlaneRunwayOps {
                            @Nullable IHelicopterPilot pilot, long now) {
         WingState s = rt.state();
         if (dep == Dep.NONE) {
-            if (!sit.wheels && !hull.getPersistentData().contains(DrivePlaneGoal.TAG_PARKED)
+            if (!sit.wheels && !RunwayTraffic.atStand(hull)
                     && !(sit.agl < 2 && stripUnder(hull) != null)) {
                 // Already flying with a takeoff order (an air spawn, a goal rebuild): climb out from here.
                 lineupX = s.p.x;

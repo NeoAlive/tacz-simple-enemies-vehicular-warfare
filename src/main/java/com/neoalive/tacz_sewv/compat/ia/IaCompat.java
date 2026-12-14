@@ -30,11 +30,8 @@ public final class IaCompat {
 
     /** Scenes in progress, by unit id. Server thread. */
     private static final Map<Integer, Active> ACTIVE = new ConcurrentHashMap<>();
-    /** Units that fall back to the plain mount until this game tick, after a scene failed. */
-    private static final Map<Integer, Long> PLAIN_UNTIL = new ConcurrentHashMap<>();
     /** Slack past a scene's own length before its entry is treated as stale. */
     private static final int DEADLINE_SLACK = 40;
-    private static final int RETRY_PLAIN_TICKS = 200;
 
     private IaCompat() {}
 
@@ -60,15 +57,6 @@ public final class IaCompat {
     /** IA and the boarding mod's planner are both usable. */
     public static boolean boardingAvailable() {
         return present() && BoardingMotion.present();
-    }
-
-    /** False while a failed scene keeps the unit on the plain mount. */
-    public static boolean mayAnimate(AbstractUnit unit) {
-        Long until = PLAIN_UNTIL.get(unit.getId());
-        if (until == null) return true;
-        if (unit.level().getGameTime() < until) return false;
-        PLAIN_UNTIL.remove(unit.getId(), until);
-        return true;
     }
 
     /** True while {@code entity} is playing a boarding scene. */
@@ -107,14 +95,7 @@ public final class IaCompat {
             ok = false;
         }
         if (!ok) ACTIVE.remove(unit.getId());
-        // One scene per order: if this one ends without a mount, the retry is plain.
-        plainFor(unit);
         return ok;
-    }
-
-    /** The scene's mount was refused: the next attempt mounts plainly. */
-    public static void plainFor(AbstractUnit unit) {
-        PLAIN_UNTIL.put(unit.getId(), unit.level().getGameTime() + RETRY_PLAIN_TICKS);
     }
 
     static void end(Entity unit) {
@@ -123,11 +104,9 @@ public final class IaCompat {
 
     public static void clear() {
         ACTIVE.clear();
-        PLAIN_UNTIL.clear();
     }
 
     private static void prune(long now) {
         ACTIVE.values().removeIf(a -> now > a.deadline());
-        PLAIN_UNTIL.values().removeIf(until -> now >= until);
     }
 }

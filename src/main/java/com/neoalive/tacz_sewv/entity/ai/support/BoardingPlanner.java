@@ -20,13 +20,28 @@ public final class BoardingPlanner {
     /** Faster than this (blocks per tick) and the hull is not something anyone climbs onto. */
     private static final double STILL_SPEED = 0.08;
 
+    /** Why the last {@link #plan} answered null. Server thread. */
+    private static String refusal = "";
+
     private BoardingPlanner() {}
 
     @Nullable
     public static BoardingMotion.Plan plan(AbstractUnit unit, VehicleEntity hull) {
-        if (!IaCompat.boardingAvailable() || !IaCompat.mayAnimate(unit)) return null;
-        if (hull.isInWater() || hull.getDeltaMovement().horizontalDistance() > STILL_SPEED) return null;
-        if (hull.level().getNearestPlayer(hull, VIEW_RADIUS) == null) return null;
-        return BoardingMotion.plan(hull, unit);
+        if (!IaCompat.boardingAvailable()) return refuse("interactive_animation or superbwarfare_boarding missing");
+        if (hull.isInWater()) return refuse("hull in water");
+        if (hull.getDeltaMovement().horizontalDistance() > STILL_SPEED) return refuse("hull moving");
+        if (hull.level().getNearestPlayer(hull, VIEW_RADIUS) == null) return refuse("no player within 64");
+        BoardingMotion.Plan plan = BoardingMotion.plan(hull, unit);
+        return plan != null ? plan : refuse(BoardingMotion.lastRefusal());
+    }
+
+    public static String lastRefusal() {
+        return refusal;
+    }
+
+    @Nullable
+    private static BoardingMotion.Plan refuse(String why) {
+        refusal = why;
+        return null;
     }
 }

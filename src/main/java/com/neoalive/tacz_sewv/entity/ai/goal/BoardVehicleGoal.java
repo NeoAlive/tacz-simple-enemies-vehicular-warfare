@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.mojang.logging.LogUtils;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
+import org.slf4j.Logger;
 
 import com.neoalive.tacz_sewv.bridge.IVehicleBoarder;
 import com.neoalive.tacz_sewv.compat.NpcVehicleOverrides;
@@ -57,8 +59,15 @@ public class BoardVehicleGoal extends Goal {
     private static final int REPATH_INTERVAL = 10;
     /** Min game ticks between cancel feedbacks to the same owner (squad cancel spam). */
     private static final int CANCEL_FEEDBACK_COOLDOWN = 40;
+    private static final Logger LOGGER = LogUtils.getLogger();
     /** Goal ticks between replans and repaths toward the scene's start, which moves with the hull. */
     private static final int ENTRY_REPATH_INTERVAL = 20;
+    /** The climb is planned from this close to the hull; farther out the plan would only go stale. */
+    private static final double PLAN_RANGE = 10.0;
+    /** Once navigation has stopped, a scene may start this far from its planned start. */
+    private static final double START_SLACK = 2.0;
+    /** Goal ticks of walking toward the climb's start before it counts as unreachable. */
+    private static final int START_WALK_LIMIT = 60;
 
     private static final ConcurrentHashMap<UUID, Long> LAST_CANCEL_FEEDBACK = new ConcurrentHashMap<>();
 
@@ -79,6 +88,9 @@ public class BoardVehicleGoal extends Goal {
     private int boardingTicks;
     private BoardingMotion.Plan scenePlan;
     private int scenePlanAge;
+    private int sceneWalkTicks;
+    /** Hull id this order mounts plainly onto: decided once per order, logged with its reason. */
+    private int plainHullId = -1;
 
     public BoardVehicleGoal(AbstractUnit unit) {
         this.unit = unit;
@@ -213,43 +225,55 @@ public class BoardVehicleGoal extends Goal {
      */
     private boolean sceneTick() {
         VehicleEntity v = this.targetVehicle;
+        if (this.plainHullId == v.getId() || !IaCompat.boardingAvailable()) return false;
+        if (this.unit.distanceToSqr(v) > PLAN_RANGE * PLAN_RANGE) {
+            this.scenePlan = null;
+            return false;
+        }
         if (this.scenePlan == null || ++this.scenePlanAge >= ENTRY_REPATH_INTERVAL) {
             CommanderSeating.install(v);
+            boolean first = this.scenePlan == null;
             this.scenePlan = BoardingPlanner.plan(this.unit, v);
             this.scenePlanAge = 0;
-        }
-        if (this.scenePlan == null) {
-            // No climb for this unit and hull right now: the plain mount, without replanning every tick.
-            if (IaCompat.boardingAvailable()) IaCompat.plainFor(this.unit);
-            return false;
+            if (first) this.sceneWalkTicks = 0;
+            if (this.scenePlan == null) return goPlain(v, BoardingPlanner.lastRefusal());
         }
         Vec3 start = BoardingMotion.approachWorld(v, this.scenePlan);
         double dx = start.x - this.unit.getX();
         double dz = start.z - this.unit.getZ();
-        if (dx * dx + dz * dz <= BoardingMotion.START_REACH * BoardingMotion.START_REACH) {
+        double d2 = dx * dx + dz * dz;
+        boolean stopped = this.unit.getNavigation().isDone();
+        if (d2 <= BoardingMotion.START_REACH * BoardingMotion.START_REACH
+                || (stopped && d2 <= START_SLACK * START_SLACK)) {
             if (boarder().tacz_sewv$isPassengerOnly() && !boarder().tacz_sewv$isBoardCleared()) return true;
             // Replanned from where the unit actually stands, as the boarding mod does at its mount.
             CommanderSeating.install(v);
             BoardingMotion.Plan fresh = BoardingPlanner.plan(this.unit, v);
             this.scenePlan = null;
-            if (fresh != null && IaCompat.board(this.unit, v, fresh, () -> mountNextTick(v))) {
-                this.unit.getNavigation().stop();
-                return true;
-            }
-            IaCompat.plainFor(this.unit);
-            return false;
+            if (fresh == null) return goPlain(v, BoardingPlanner.lastRefusal());
+            if (!IaCompat.board(this.unit, v, fresh, () -> mountNextTick(v))) return goPlain(v, "scene refused");
+            // One scene per order: if it ends without a mount, the retry is plain.
+            this.plainHullId = v.getId();
+            this.unit.getNavigation().stop();
+            LOGGER.info("[sewv] crew boarding: unit {} climbs {} ({})", this.unit.getId(),
+                    v.getType().getDescriptionId(), fresh.clip());
+            return true;
         }
-        if (this.unit.getNavigation().isDone() && this.unit.distanceToSqr(v) <= NAV_STUCK_DISTANCE_SQ
-                && this.boardingTicks > ENTRY_REPATH_INTERVAL) {
-            // The climb's start cannot be reached from here: board the plain way.
-            IaCompat.plainFor(this.unit);
-            this.scenePlan = null;
-            return false;
+        if (++this.sceneWalkTicks > START_WALK_LIMIT && stopped) {
+            return goPlain(v, String.format("start unreachable, %.1f blocks off", Math.sqrt(d2)));
         }
-        if (this.unit.getNavigation().isDone() || this.scenePlanAge == 0) {
+        if (stopped || this.scenePlanAge == 0) {
             NavBudget.moveTo(this.unit, start.x, start.y, start.z, 1.0);
         }
         return true;
+    }
+
+    private boolean goPlain(VehicleEntity v, String why) {
+        this.plainHullId = v.getId();
+        this.scenePlan = null;
+        LOGGER.info("[sewv] crew boarding: unit {} mounts {} plainly ({})", this.unit.getId(),
+                v.getType().getDescriptionId(), why);
+        return false;
     }
 
     /** Mount on the tick after the scene's marker, so the scene is no longer placing the body. */
@@ -266,6 +290,7 @@ public class BoardVehicleGoal extends Goal {
     private boolean mountNow(VehicleEntity v) {
         CommanderSeating.install(v);
         if (!this.unit.startRiding(v)) return false;
+        this.plainHullId = -1;
         // Clear the order so it doesn't loop, or re-board after a dismount.
         boarder().tacz_sewv$setBoarding(false);
         boarder().tacz_sewv$setMountTargetId(-1);
@@ -291,6 +316,7 @@ public class BoardVehicleGoal extends Goal {
         boarder().tacz_sewv$setPassengerOnly(false);
         boarder().tacz_sewv$setBoardCleared(false);
         this.targetVehicle = null;
+        this.plainHullId = -1;
         notifyOwner(reason);
     }
 

@@ -38,6 +38,8 @@ public final class BoardingMotion {
     public static final double START_REACH = 0.9;
 
     private static volatile Api api;
+    /** Why the last {@link #plan} answered null. Server thread. */
+    private static String refusal = "";
     private static volatile boolean resolved;
 
     /** One planned boarding, in the hull's frame. {@code motion} is the boarding mod's MountMotion. */
@@ -103,12 +105,12 @@ public final class BoardingMotion {
     @Nullable
     public static Plan plan(VehicleEntity hull, Entity rider) {
         Api a = api();
-        if (a == null) return null;
+        if (a == null) return refuse("planner unavailable");
         try {
             int seat = hull.getOrderedPassengers().indexOf(null);
             List<SeatInfo> seats = hull.computed().seats();
-            if (seat < 0 || seat >= seats.size()) return null;
-            if (a.doorFor.invoke(null, hull, seat) != null) return null;
+            if (seat < 0 || seat >= seats.size()) return refuse("no free seat");
+            if (a.doorFor.invoke(null, hull, seat) != null) return refuse("cab door seat " + seat);
             SeatInfo info = seats.get(seat);
             Vec3 seatWorld = seatPosition(hull, info, rider);
             Object profile = a.profileOf.invoke(null, hull, seat, seatWorld.y - rider.getY());
@@ -117,15 +119,28 @@ public final class BoardingMotion {
             Object portal = a.portalResolve.invoke(null, hull, seat, end, start);
             AABB footprint = (AABB) a.footprint.invoke(null, hull);
             Object motion = a.plan.invoke(null, hull, profile, null, footprint, start, end, portal);
-            if (motion == null) return null;
+            if (motion == null) {
+                return refuse("no " + ((Enum<?>) profile).name() + " motion for seat " + seat
+                        + (portal == null ? ", no portal" : ""));
+            }
             Vec3 aim = portal != null ? (Vec3) a.portalAim.invoke(portal) : end;
             Vec3 approach = approach(a, portal, start, aim);
             return new Plan(motion, (String) a.profileAnimation.invoke(profile), ((Enum<?>) profile).name(),
                     (int) a.profileTicks.invoke(profile), start, aim, info.getOrientation(), approach);
         } catch (Throwable t) {
             LOGGER.debug("[sewv] boarding plan failed for {}", rider, t);
-            return null;
+            return refuse("planner error: " + t);
         }
+    }
+
+    public static String lastRefusal() {
+        return refusal;
+    }
+
+    @Nullable
+    private static Plan refuse(String why) {
+        refusal = why;
+        return null;
     }
 
     /** Where the unit should stand before the scene starts, so the scene's first leg is short. */

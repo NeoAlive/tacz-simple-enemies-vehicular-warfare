@@ -37,6 +37,8 @@ public final class UnitStancePose {
             new ResourceLocation(TaczSewv.MODID, "animations/healing.animation.json");
     private static final ResourceLocation RUN =
             new ResourceLocation(TaczSewv.MODID, "animations/run.animation.json");
+    private static final ResourceLocation IDLE =
+            new ResourceLocation(TaczSewv.MODID, "animations/idle.animation.json");
     private static final String[] BONES = {
             "fakeRoot", "unit", "head", "body", "rightArm", "leftArm", "rightLeg", "leftLeg"};
 
@@ -157,6 +159,7 @@ public final class UnitStancePose {
             result.putAll(read(manager, DRONE));
             result.putAll(read(manager, HEALING));
             result.putAll(read(manager, RUN));
+            result.putAll(read(manager, IDLE));
             return Map.copyOf(result);
         }
 

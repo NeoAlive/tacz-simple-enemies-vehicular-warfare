@@ -21,7 +21,7 @@ import com.google.gson.JsonParser;
  */
 public final class BedrockClip {
 
-    public enum Channel { ROTATION, POSITION }
+    public enum Channel { ROTATION, POSITION, SCALE }
 
     private record Key(float t, float[] v, boolean catmull) {}
 
@@ -54,6 +54,7 @@ public final class BedrockClip {
                     JsonObject bone = b.getValue().getAsJsonObject();
                     putChannel(channels, Channel.ROTATION, bone.get("rotation"));
                     putChannel(channels, Channel.POSITION, bone.get("position"));
+                    putChannel(channels, Channel.SCALE, bone.get("scale"));
                     if (!channels.isEmpty()) bones.put(b.getKey(), channels);
                 }
             }
@@ -124,6 +125,20 @@ public final class BedrockClip {
             for (int c = 0; c < 3; c++) out[c] = a.v[c] + (b.v[c] - a.v[c]) * u;
         }
         return out;
+    }
+
+    /** Value of the last key at or before {@code t}, for channels that switch rather than move. */
+    @Nullable
+    public float[] sampleStep(String bone, Channel channel, float t) {
+        Map<Channel, Key[]> channels = this.bones.get(bone);
+        Key[] keys = channels == null ? null : channels.get(channel);
+        if (keys == null) return null;
+        Key hit = keys[0];
+        for (Key k : keys) {
+            if (k.t > t + 1.0E-4F) break;
+            hit = k;
+        }
+        return hit.v.clone();
     }
 
     private static float catmull(float p0, float p1, float p2, float p3, float u) {

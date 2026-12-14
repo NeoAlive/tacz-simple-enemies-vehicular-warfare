@@ -82,6 +82,7 @@ public class TaczSewv {
         ModItems.ITEMS.register(modEventBus);
         ModCreativeTabs.CREATIVE_TABS.register(modEventBus);
         ModSounds.SOUNDS.register(modEventBus);
+        com.neoalive.tacz_sewv.init.ModParticles.PARTICLES.register(modEventBus);
         ModEntities.register(modEventBus);
         // Soft compat: MineColonies is compileOnly; only MineColoniesCompat and the two gated
         // mixins may touch com.minecolonies.*, and only after isLoaded(). It goes here rather

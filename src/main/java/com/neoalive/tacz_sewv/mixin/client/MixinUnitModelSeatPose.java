@@ -22,6 +22,7 @@ import com.neoalive.tacz_sewv.bridge.IPmcDowned;
 import com.neoalive.tacz_sewv.client.DronePose;
 import com.neoalive.tacz_sewv.client.GrenadeTossPose;
 import com.neoalive.tacz_sewv.client.HealingPose;
+import com.neoalive.tacz_sewv.client.IdlePose;
 import com.neoalive.tacz_sewv.client.PushPose;
 import com.neoalive.tacz_sewv.client.SandbagSeatPose;
 import com.neoalive.tacz_sewv.client.UnitStancePose;
@@ -66,7 +67,7 @@ public abstract class MixinUnitModelSeatPose {
         if (entity instanceof AbstractUnit unit
                 && state == unit.hurtAnimationState
                 && (UnitStance.kind(unit) != UnitStance.Kind.STAND || DronePose.active(unit)
-                    || MedicControl.playingHeal(unit))) {
+                    || MedicControl.playingHeal(unit) || IdlePose.active(unit))) {
             return false;
         }
         return state.isStarted();
@@ -110,6 +111,7 @@ public abstract class MixinUnitModelSeatPose {
             UnitStancePose.run(root, soldier, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
             DronePose.apply(root, soldier, ageInTicks);
             HealingPose.apply(root, soldier, ageInTicks, netHeadYaw);
+            IdlePose.apply(root, soldier, ageInTicks);
             PushPose.applyShove(root, soldier, ageInTicks);
             GrenadeTossPose.apply(root, soldier, ageInTicks);
         }

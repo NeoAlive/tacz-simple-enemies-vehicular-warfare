@@ -20,6 +20,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.entity.ai.support.GrenadeSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
@@ -50,6 +51,11 @@ public class SmallArmsLayer<T extends LivingEntity, M extends EntityModel<T>> ex
         if (entity.isDeadOrDying()) return;
         if (UnitHolster.hideHeldItems(entity) && !UnitHolster.isThrowingGrenade(entity)) return;
 
+        if (entity instanceof AbstractUnit unit && IdlePose.active(unit)
+                && this.getParentModel() instanceof HierarchicalModel<?> idleModel) {
+            IdleProps.render(idleModel.root(), unit, poseStack, buffer, packedLight, partialTicks);
+            return;
+        }
         if (DronePose.active(entity) && this.getParentModel() instanceof HierarchicalModel<?> model) {
             DronePose.renderItems(model.root(), entity, poseStack, buffer, packedLight, partialTicks);
             return;

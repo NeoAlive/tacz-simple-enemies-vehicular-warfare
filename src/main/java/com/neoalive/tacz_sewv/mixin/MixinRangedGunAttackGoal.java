@@ -16,6 +16,7 @@ import com.neoalive.tacz_sewv.compat.lv.LvCompat;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehiclePathObstacles;
 import com.neoalive.tacz_sewv.entity.ai.support.GrenadeSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
 import com.neoalive.tacz_sewv.entity.ai.support.SuppressOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.TacticalRun;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
@@ -44,6 +45,11 @@ public abstract class MixinRangedGunAttackGoal {
 
     @Inject(method = "canUse", at = @At("HEAD"), cancellable = true)
     private void tacz_sewv$blockGunWhenCrewingVehicle(CallbackInfoReturnable<Boolean> cir) {
+        // An idle keeps the rifle down until its exit has the gun back up.
+        if (IdleAnim.blocksFire(this.mob)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (this.mob instanceof AbstractUnit unit && TacticalRun.active(unit)) {
             cir.setReturnValue(false);
             return;
@@ -62,6 +68,11 @@ public abstract class MixinRangedGunAttackGoal {
 
     @Inject(method = "canContinueToUse", at = @At("HEAD"), cancellable = true)
     private void tacz_sewv$stopGunWhenCrewingVehicle(CallbackInfoReturnable<Boolean> cir) {
+        // An idle keeps the rifle down until its exit has the gun back up.
+        if (IdleAnim.blocksFire(this.mob)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (this.mob instanceof AbstractUnit unit && TacticalRun.active(unit)) {
             cir.setReturnValue(false);
             return;

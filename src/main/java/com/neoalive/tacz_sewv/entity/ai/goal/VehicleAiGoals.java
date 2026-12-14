@@ -85,6 +85,10 @@ public final class VehicleAiGoals {
         // simply not being applicable. The idle DRIVING half is not here — it is a destination
         // fallback in VehicleTargeting, handled by the drive goal like any other.
         unit.goalSelector.addGoal(2, new IdleCrewGoal(unit));
+        // Calm on-foot idles. Priority 6 is under every SEM combat and order goal and over its stroll,
+        // patrol and look goals; the flagless twin covers units whose MOVE a higher goal keeps.
+        unit.goalSelector.addGoal(6, new IdleAnimGoal(unit, true));
+        unit.goalSelector.addGoal(6, new IdleAnimGoal(unit, false));
         // Priority 2: while mounted this owns the TARGET flag over SEM's short
         // vanilla scans (also priority 2+, but strictly less reach), while SEM's
         // HurtByTargetGoal at priority 1 still preempts for retaliation.

@@ -21,6 +21,7 @@ import net.nekoyuni.SimpleEnemyMod.compat.geckolib.GeckoCompat;
 
 import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.client.gui.StockpileScreen;
+import com.neoalive.tacz_sewv.client.particle.IdleSmokeParticle;
 import com.neoalive.tacz_sewv.client.skin.CrewSkinRegistry;
 import com.neoalive.tacz_sewv.client.skin.HelmetLogoTextures;
 import com.neoalive.tacz_sewv.client.skin.LogoPoolRegistry;
@@ -38,6 +39,7 @@ import com.neoalive.tacz_sewv.entity.client.pmc_commander.PmcCommanderRenderer;
 import com.neoalive.tacz_sewv.init.ModBlockEntities;
 import com.neoalive.tacz_sewv.init.ModEntities;
 import com.neoalive.tacz_sewv.init.ModMenus;
+import com.neoalive.tacz_sewv.init.ModParticles;
 
 /**
  * MOD bus, client dist. Registers renderers for this mod's support-unit entities (reusing SEM's own
@@ -60,6 +62,16 @@ public class ClientModEvents {
      * Soft compat: only touch Xaero's classes when the map mod is actually present, so its element
      * framework is never classloaded on an install without it.
      */
+    @SubscribeEvent
+    public static void onRegisterParticles(net.minecraftforge.client.event.RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(ModParticles.CIG_SMOKE.get(),
+                sprites -> new IdleSmokeParticle.Provider(sprites, IdleSmokeParticle.Kind.WISP));
+        event.registerSpriteSet(ModParticles.EXHALE.get(),
+                sprites -> new IdleSmokeParticle.Provider(sprites, IdleSmokeParticle.Kind.EXHALE));
+        event.registerSpriteSet(ModParticles.SPARK.get(),
+                sprites -> new IdleSmokeParticle.Provider(sprites, IdleSmokeParticle.Kind.SPARK));
+    }
+
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         ConfigUIMenuHook.register();

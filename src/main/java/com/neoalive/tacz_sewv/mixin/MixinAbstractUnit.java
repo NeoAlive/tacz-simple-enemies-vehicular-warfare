@@ -20,6 +20,7 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneRoleFilter;
 import com.neoalive.tacz_sewv.entity.ai.sensor.ContactBoard;
 import com.neoalive.tacz_sewv.entity.ai.support.AutoFormation;
+import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
 import com.neoalive.tacz_sewv.entity.ai.support.MedicControl;
 import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.PushSupport;
@@ -159,6 +160,9 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         if (UnitStance.STATE == null || UnitStance.STARTED == null) {
             throw new ExceptionInInitializerError("UnitStance");
         }
+        if (IdleAnim.CLIP == null || IdleAnim.STARTED == null || IdleAnim.STOPPED == null || IdleAnim.EXIT == null) {
+            throw new ExceptionInInitializerError("IdleAnim");
+        }
     }
 
     // tick is vanilla's (SEM overrides it), so remapped like setTarget below.
@@ -179,6 +183,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         this.tacz_sewv$run.tick(unit);
         this.tacz_sewv$run.faceCourse(unit);
         UnitStance.tick(unit);
+        IdleAnim.tick(unit);
     }
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
@@ -194,6 +199,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         self.getEntityData().define(PushSupport.STARTED, 0);
         self.getEntityData().define(UnitStance.STATE, UnitStance.STANDING);
         self.getEntityData().define(UnitStance.STARTED, 0);
+        IdleAnim.define(self.getEntityData());
     }
 
     /** The target held before this setTarget call, for the rising edge at TAIL. */

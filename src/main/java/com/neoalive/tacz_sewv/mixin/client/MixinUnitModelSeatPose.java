@@ -114,6 +114,8 @@ public abstract class MixinUnitModelSeatPose {
             IdlePose.apply(root, soldier, ageInTicks);
             PushPose.applyShove(root, soldier, ageInTicks);
             GrenadeTossPose.apply(root, soldier, ageInTicks);
+            // Last: an IA scene actor gets a player rest pose for IA to pose from.
+            com.neoalive.tacz_sewv.compat.ia.IaClientCompat.poseBridge(soldier, root);
         }
     }
 

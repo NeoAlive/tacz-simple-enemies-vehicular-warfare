@@ -41,7 +41,8 @@ public final class IdlePose {
 
     public static boolean active(Entity entity) {
         return entity instanceof AbstractUnit unit && !unit.isPassenger() && !unit.isDeadOrDying()
-                && clips(IdleAnim.clip(unit)) != null;
+                && clips(IdleAnim.clip(unit)) != null
+                && !com.neoalive.tacz_sewv.compat.ia.IaClientCompat.drawingActor(unit);
     }
 
     public static void apply(ModelPart root, AbstractUnit unit, float ageInTicks) {

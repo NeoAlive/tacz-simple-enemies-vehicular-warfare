@@ -327,6 +327,11 @@ public class DriveVehicleGoal extends Goal {
             towRecoveryTick();
             return;
         }
+        // Someone is climbing onto the deck: hold still until they are in.
+        if (com.neoalive.tacz_sewv.compat.ia.IaCompat.boardingOnto(this.vehicle)) {
+            recallTick();
+            return;
+        }
 
         // Spots before re-score so DISTANT_CONTACT sees this tick's outer fields. noteSpot is
         // gated on getTarget()==null; observe (inside update) still owns Memory when locked.

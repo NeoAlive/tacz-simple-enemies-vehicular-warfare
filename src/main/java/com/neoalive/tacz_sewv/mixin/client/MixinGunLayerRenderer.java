@@ -25,7 +25,9 @@ public abstract class MixinGunLayerRenderer {
                                          float netHeadYaw, float headPitch,
                                          CallbackInfo ci) {
         // An idle draws the gun itself (IdleProps), off its own track.
-        if (UnitHolster.hideHeldItems(entity) || DronePose.active(entity) || IdlePose.active(entity)) {
+        // A boarding scene plays empty-handed player clips: no rifle in the climbing hand.
+        if (UnitHolster.hideHeldItems(entity) || DronePose.active(entity) || IdlePose.active(entity)
+                || com.neoalive.tacz_sewv.compat.ia.IaClientCompat.drawingActor(entity)) {
             ci.cancel();
         }
     }

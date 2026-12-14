@@ -177,6 +177,23 @@ config="tacz_sewv.gemrender.mixins.json"
     ordering="AFTER"
     side="BOTH"
 
+# Soft compat: interactive_animation - animated boarding and dismount for AI crews (compat/ia).
+[[dependencies.tacz_sewv]]
+    modId="interactive_animation"
+    mandatory=false
+    versionRange="[0.4.1,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# Soft compat: Superb Warfare: Boarding - with interactive_animation, crews board with its motion and
+# clips (compat/boarding, reflection only).
+[[dependencies.tacz_sewv]]
+    modId="superbwarfare_boarding"
+    mandatory=false
+    versionRange="[0.1.2,)"
+    ordering="AFTER"
+    side="BOTH"
+
 # Soft compat: Coltan + GemRender — SBW vehicles/armor via GemRender. Sticky faction paint and
 # crew armor skins re-bound through ColtanVehicleSkins / ColtanArmorSkins (see ColtanSkinBridge /
 # ColtanArmorBridge). SEM-held TACZ stays on stock GunLayer. Prefer one vehicle accelerator stack

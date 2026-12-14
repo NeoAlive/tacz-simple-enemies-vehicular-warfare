@@ -49,6 +49,7 @@ public class SmallArmsLayer<T extends LivingEntity, M extends EntityModel<T>> ex
                        float netHeadYaw, float headPitch) {
 
         if (entity.isDeadOrDying()) return;
+        if (com.neoalive.tacz_sewv.compat.ia.IaClientCompat.drawingActor(entity)) return;
         if (UnitHolster.hideHeldItems(entity) && !UnitHolster.isThrowingGrenade(entity)) return;
 
         if (entity instanceof AbstractUnit unit && IdlePose.active(unit)

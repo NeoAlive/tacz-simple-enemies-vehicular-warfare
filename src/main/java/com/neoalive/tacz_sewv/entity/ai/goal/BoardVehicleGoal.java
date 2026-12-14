@@ -5,18 +5,24 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.bridge.IVehicleBoarder;
 import com.neoalive.tacz_sewv.compat.NpcVehicleOverrides;
+import com.neoalive.tacz_sewv.compat.boarding.BoardingMotion;
+import com.neoalive.tacz_sewv.compat.ia.IaCompat;
 import com.neoalive.tacz_sewv.compat.lv.LvCompat;
 import com.neoalive.tacz_sewv.crew.VehicleAccessLive;
 import com.neoalive.tacz_sewv.entity.ai.navigation.NavBudget;
+import com.neoalive.tacz_sewv.entity.ai.support.BoardingPlanner;
 import com.neoalive.tacz_sewv.entity.ai.support.CommanderSeating;
 import com.neoalive.tacz_sewv.entity.ai.support.PmcDownedSupport;
 import com.neoalive.tacz_sewv.item.LockItem;
@@ -51,6 +57,8 @@ public class BoardVehicleGoal extends Goal {
     private static final int REPATH_INTERVAL = 10;
     /** Min game ticks between cancel feedbacks to the same owner (squad cancel spam). */
     private static final int CANCEL_FEEDBACK_COOLDOWN = 40;
+    /** Goal ticks between replans and repaths toward the scene's start, which moves with the hull. */
+    private static final int ENTRY_REPATH_INTERVAL = 20;
 
     private static final ConcurrentHashMap<UUID, Long> LAST_CANCEL_FEEDBACK = new ConcurrentHashMap<>();
 
@@ -69,6 +77,8 @@ public class BoardVehicleGoal extends Goal {
     private final AbstractUnit unit;
     private VehicleEntity targetVehicle;
     private int boardingTicks;
+    private BoardingMotion.Plan scenePlan;
+    private int scenePlanAge;
 
     public BoardVehicleGoal(AbstractUnit unit) {
         this.unit = unit;
@@ -88,6 +98,7 @@ public class BoardVehicleGoal extends Goal {
         if (PmcDownedSupport.isDowned(this.unit)) return false;
         if (!boarder().tacz_sewv$isBoarding()) return false;
         if (this.unit.getVehicle() != null) return false;
+        if (IaCompat.inScene(this.unit)) return false;
 
         int mountId = boarder().tacz_sewv$getMountTargetId();
         if (mountId == -1) return false;
@@ -168,6 +179,8 @@ public class BoardVehicleGoal extends Goal {
 
         this.unit.getLookControl().setLookAt(this.targetVehicle, 30F, 30F);
 
+        if (sceneTick()) return;
+
         double distSq = this.unit.distanceToSqr(this.targetVehicle);
         // Navigation can finish just short of a large vehicle's hull; treat "path done and
         // already within 6 blocks" as close enough to board rather than stalling.
@@ -184,16 +197,7 @@ public class BoardVehicleGoal extends Goal {
             }
             // A refused mount (seat raced away, another mod cancelled it) keeps the order:
             // the full-vehicle check above and the timeout still bound the retries.
-            CommanderSeating.install(this.targetVehicle);
-            if (this.unit.startRiding(this.targetVehicle)) {
-                // Clear the order so it doesn't loop, or re-board after a dismount.
-                boarder().tacz_sewv$setBoarding(false);
-                boarder().tacz_sewv$setMountTargetId(-1);
-                boarder().tacz_sewv$setPassengerOnly(false);
-                boarder().tacz_sewv$setBoardCleared(false);
-                this.unit.getNavigation().stop();
-                TankSpawner.maybeStockFactionBoardAmmo(this.targetVehicle, this.unit);
-            }
+            mountNow(this.targetVehicle);
         } else if (this.unit.getNavigation().isDone() && this.boardingTicks % REPATH_INTERVAL == 0) {
             // Throttled: an unreachable vehicle leaves navigation "done" every tick, which
             // would otherwise force a full repath every tick until the timeout.
@@ -201,8 +205,80 @@ public class BoardVehicleGoal extends Goal {
         }
     }
 
+    /**
+     * The animated path (interactive_animation and Superb Warfare: Boarding installed, a still hull, a
+     * player watching): walk to where the boarding mod's climb begins, then play it from there. The scene
+     * pauses this unit's AI, and the mount runs off its marker. Answers false to leave the tick to the
+     * plain mount.
+     */
+    private boolean sceneTick() {
+        VehicleEntity v = this.targetVehicle;
+        if (this.scenePlan == null || ++this.scenePlanAge >= ENTRY_REPATH_INTERVAL) {
+            CommanderSeating.install(v);
+            this.scenePlan = BoardingPlanner.plan(this.unit, v);
+            this.scenePlanAge = 0;
+        }
+        if (this.scenePlan == null) {
+            // No climb for this unit and hull right now: the plain mount, without replanning every tick.
+            if (IaCompat.boardingAvailable()) IaCompat.plainFor(this.unit);
+            return false;
+        }
+        Vec3 start = BoardingMotion.approachWorld(v, this.scenePlan);
+        double dx = start.x - this.unit.getX();
+        double dz = start.z - this.unit.getZ();
+        if (dx * dx + dz * dz <= BoardingMotion.START_REACH * BoardingMotion.START_REACH) {
+            if (boarder().tacz_sewv$isPassengerOnly() && !boarder().tacz_sewv$isBoardCleared()) return true;
+            // Replanned from where the unit actually stands, as the boarding mod does at its mount.
+            CommanderSeating.install(v);
+            BoardingMotion.Plan fresh = BoardingPlanner.plan(this.unit, v);
+            this.scenePlan = null;
+            if (fresh != null && IaCompat.board(this.unit, v, fresh, () -> mountNextTick(v))) {
+                this.unit.getNavigation().stop();
+                return true;
+            }
+            IaCompat.plainFor(this.unit);
+            return false;
+        }
+        if (this.unit.getNavigation().isDone() && this.unit.distanceToSqr(v) <= NAV_STUCK_DISTANCE_SQ
+                && this.boardingTicks > ENTRY_REPATH_INTERVAL) {
+            // The climb's start cannot be reached from here: board the plain way.
+            IaCompat.plainFor(this.unit);
+            this.scenePlan = null;
+            return false;
+        }
+        if (this.unit.getNavigation().isDone() || this.scenePlanAge == 0) {
+            NavBudget.moveTo(this.unit, start.x, start.y, start.z, 1.0);
+        }
+        return true;
+    }
+
+    /** Mount on the tick after the scene's marker, so the scene is no longer placing the body. */
+    private void mountNextTick(VehicleEntity v) {
+        MinecraftServer server = this.unit.getServer();
+        if (server == null) return;
+        server.tell(new TickTask(server.getTickCount() + 1, () -> {
+            if (!this.unit.isAlive() || !v.isAlive() || this.unit.getVehicle() != null) return;
+            if (!boarder().tacz_sewv$isBoarding() || boarder().tacz_sewv$getMountTargetId() != v.getId()) return;
+            mountNow(v);
+        }));
+    }
+
+    private boolean mountNow(VehicleEntity v) {
+        CommanderSeating.install(v);
+        if (!this.unit.startRiding(v)) return false;
+        // Clear the order so it doesn't loop, or re-board after a dismount.
+        boarder().tacz_sewv$setBoarding(false);
+        boarder().tacz_sewv$setMountTargetId(-1);
+        boarder().tacz_sewv$setPassengerOnly(false);
+        boarder().tacz_sewv$setBoardCleared(false);
+        this.unit.getNavigation().stop();
+        TankSpawner.maybeStockFactionBoardAmmo(v, this.unit);
+        return true;
+    }
+
     @Override
     public void stop() {
+        this.scenePlan = null;
         // The order deliberately survives: stop() fires on any interruption and the unit
         // still wants to board. It's dropped by the timeout, an unusable target, or a bail-out.
         this.unit.getNavigation().stop();

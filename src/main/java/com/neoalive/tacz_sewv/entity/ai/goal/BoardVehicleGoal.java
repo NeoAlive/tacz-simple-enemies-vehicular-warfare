@@ -246,12 +246,27 @@ public class BoardVehicleGoal extends Goal {
         if (d2 <= BoardingMotion.START_REACH * BoardingMotion.START_REACH
                 || (stopped && d2 <= START_SLACK * START_SLACK)) {
             if (boarder().tacz_sewv$isPassengerOnly() && !boarder().tacz_sewv$isBoardCleared()) return true;
+            // Someone is climbing in already: wait at the start, then plan for whatever seat is left.
+            if (IaCompat.boardingOnto(v)) return waitTurn();
             // Replanned from where the unit actually stands, as the boarding mod does at its mount.
             CommanderSeating.install(v);
             BoardingMotion.Plan fresh = BoardingPlanner.plan(this.unit, v);
             this.scenePlan = null;
             if (fresh == null) return goPlain(v, BoardingPlanner.lastRefusal());
-            if (!IaCompat.board(this.unit, v, fresh, () -> mountNextTick(v))) return goPlain(v, "scene refused");
+            Vec3 freshStart = BoardingMotion.approachWorld(v, fresh);
+            double fx = freshStart.x - this.unit.getX();
+            double fz = freshStart.z - this.unit.getZ();
+            if (fx * fx + fz * fz > START_SLACK * START_SLACK) {
+                // The seat left over gets in elsewhere: walk there first.
+                this.scenePlan = fresh;
+                this.scenePlanAge = 0;
+                this.sceneWalkTicks = 0;
+                NavBudget.moveTo(this.unit, freshStart.x, freshStart.y, freshStart.z, 1.0);
+                return true;
+            }
+            IaCompat.Result result = IaCompat.board(this.unit, v, fresh, () -> mountNextTick(v));
+            if (result == IaCompat.Result.BUSY) return waitTurn();
+            if (result != IaCompat.Result.PLAYING) return goPlain(v, "scene refused");
             // One scene per order: if it ends without a mount, the retry is plain.
             this.plainHullId = v.getId();
             this.unit.getNavigation().stop();
@@ -265,6 +280,13 @@ public class BoardVehicleGoal extends Goal {
         if (stopped || this.scenePlanAge == 0) {
             NavBudget.moveTo(this.unit, start.x, start.y, start.z, 1.0);
         }
+        return true;
+    }
+
+    /** Holds at the climb's start while the hull is in someone else's scene; the order timeout still applies. */
+    private boolean waitTurn() {
+        this.unit.getNavigation().stop();
+        this.sceneWalkTicks = 0;
         return true;
     }
 

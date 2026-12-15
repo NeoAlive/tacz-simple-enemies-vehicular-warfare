@@ -48,7 +48,8 @@ public final class BoardingMotion {
 
     private record Api(Method toLocal, Method toWorld, Method footprint, Method portalResolve, Method portalAim,
                        Method portalHint, Method portalStep, Method profileOf, Method profileTicks,
-                       Method profileAnimation, Method doorFor, Method plan, Method sample) {}
+                       Method profileAnimation, Method doorFor, Method plan, Method sample,
+                       Method slide, Method opposite) {}
 
     private BoardingMotion() {}
 
@@ -82,7 +83,9 @@ public final class BoardingMotion {
                         open(profile, "animation"),
                         open(door, "forSeat", VehicleEntity.class, int.class),
                         open(motion, "plan", VehicleEntity.class, profile, door, AABB.class, Vec3.class, Vec3.class, portal),
-                        open(motion, "sample", double.class));
+                        open(motion, "sample", double.class),
+                        open(motion, "withInteriorSlide", Vec3.class),
+                        open(portal, "oppositeSide", VehicleEntity.class));
                 LOGGER.info("[sewv] superbwarfare_boarding planner found: crews board with its motion and clips");
             } catch (Throwable t) {
                 api = null;
@@ -99,38 +102,88 @@ public final class BoardingMotion {
     }
 
     /**
-     * Plans {@code rider} onto the seat SBW will hand it next. Null when the boarding mod has no motion for
-     * it (cab doors, out of reach, a seat too high), and then the plain mount runs.
+     * Plans {@code rider} onto the seat SBW will hand it next, searching as the boarding mod does for a
+     * player: the seat's own way in, the same portal on the far side, then another seat's way in with a
+     * slide inside to the target (a Bradley's driver gets in by the rear door). Its "exterior clear" test
+     * needs a Player, so the first workable candidate is taken; among other seats, the nearest. Null when
+     * nothing works, and then the plain mount runs.
      */
     @Nullable
     public static Plan plan(VehicleEntity hull, Entity rider) {
         Api a = api();
         if (a == null) return refuse("planner unavailable");
         try {
-            int seat = hull.getOrderedPassengers().indexOf(null);
+            int target = hull.getOrderedPassengers().indexOf(null);
             List<SeatInfo> seats = hull.computed().seats();
-            if (seat < 0 || seat >= seats.size()) return refuse("no free seat");
-            if (a.doorFor.invoke(null, hull, seat) != null) return refuse("cab door seat " + seat);
-            SeatInfo info = seats.get(seat);
-            Vec3 seatWorld = seatPosition(hull, info, rider);
-            Object profile = a.profileOf.invoke(null, hull, seat, seatWorld.y - rider.getY());
+            if (target < 0 || target >= seats.size()) return refuse("no free seat");
             Vec3 start = (Vec3) a.toLocal.invoke(null, hull, rider.position());
-            Vec3 end = (Vec3) a.toLocal.invoke(null, hull, standingPoint(rider, seatWorld, rider.getY()));
-            Object portal = a.portalResolve.invoke(null, hull, seat, end, start);
             AABB footprint = (AABB) a.footprint.invoke(null, hull);
-            Object motion = a.plan.invoke(null, hull, profile, null, footprint, start, end, portal);
-            if (motion == null) {
-                return refuse("no " + ((Enum<?>) profile).name() + " motion for seat " + seat
-                        + (portal == null ? ", no portal" : ""));
+
+            Plan direct = via(a, hull, rider, seats, target, target, null, start, footprint);
+            if (direct != null) return direct;
+            String directWhy = refusal;
+            Object portal = portalFor(a, hull, rider, seats, target, start);
+            Object far = portal == null ? null : a.opposite.invoke(portal, hull);
+            if (far != null) {
+                Plan mirrored = via(a, hull, rider, seats, target, target, far, start, footprint);
+                if (mirrored != null) return mirrored;
             }
-            Vec3 aim = portal != null ? (Vec3) a.portalAim.invoke(portal) : end;
-            Vec3 approach = approach(a, portal, start, aim);
-            return new Plan(motion, (String) a.profileAnimation.invoke(profile), ((Enum<?>) profile).name(),
-                    (int) a.profileTicks.invoke(profile), start, aim, info.getOrientation(), approach);
+            Plan best = null;
+            double bestDist = Double.MAX_VALUE;
+            for (int alt = 0; alt < seats.size(); alt++) {
+                if (alt == target) continue;
+                Object altPortal = portalFor(a, hull, rider, seats, alt, start);
+                if (altPortal == null) continue;
+                Object altFar = a.opposite.invoke(altPortal, hull);
+                for (Object p : altFar == null ? List.of(altPortal) : List.of(altPortal, altFar)) {
+                    Plan cand = via(a, hull, rider, seats, target, alt, p, start, footprint);
+                    if (cand == null) continue;
+                    Vec3 from = cand.approachLocal() != null ? cand.approachLocal() : cand.startLocal();
+                    double d = from.distanceToSqr(start);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        best = cand;
+                    }
+                }
+            }
+            return best != null ? best : refuse(directWhy + ", and no other way in");
         } catch (Throwable t) {
             LOGGER.debug("[sewv] boarding plan failed for {}", rider, t);
             return refuse("planner error: " + t);
         }
+    }
+
+    @Nullable
+    private static Object portalFor(Api a, VehicleEntity hull, Entity rider, List<SeatInfo> seats, int seat, Vec3 start)
+            throws ReflectiveOperationException {
+        Vec3 local = (Vec3) a.toLocal.invoke(null, hull, seatPosition(hull, seats.get(seat), rider));
+        return a.portalResolve.invoke(null, hull, seat, local, start);
+    }
+
+    /** One candidate: enter by {@code entry}'s way in (or {@code forced}), end in {@code target}. */
+    @Nullable
+    private static Plan via(Api a, VehicleEntity hull, Entity rider, List<SeatInfo> seats, int target, int entry,
+                            @Nullable Object forced, Vec3 start, AABB footprint) throws ReflectiveOperationException {
+        if (a.doorFor.invoke(null, hull, entry) != null) return refuse("cab door seat " + entry);
+        SeatInfo entryInfo = seats.get(entry);
+        Vec3 entryWorld = seatPosition(hull, entryInfo, rider);
+        Object profile = a.profileOf.invoke(null, hull, entry, entryWorld.y - rider.getY());
+        Vec3 end = (Vec3) a.toLocal.invoke(null, hull, standingPoint(rider, entryWorld, rider.getY()));
+        Object portal = forced != null ? forced : a.portalResolve.invoke(null, hull, entry, end, start);
+        Object motion = a.plan.invoke(null, hull, profile, null, footprint, start, end, portal);
+        if (motion == null) {
+            return refuse("no " + ((Enum<?>) profile).name() + " motion for seat " + entry
+                    + (portal == null ? ", no portal" : ""));
+        }
+        if (entry != target) {
+            Vec3 targetWorld = seatPosition(hull, seats.get(target), rider);
+            Vec3 targetEnd = (Vec3) a.toLocal.invoke(null, hull, standingPoint(rider, targetWorld, rider.getY()));
+            motion = a.slide.invoke(motion, targetEnd);
+        }
+        Vec3 aim = portal != null ? (Vec3) a.portalAim.invoke(portal) : end;
+        Vec3 approach = approach(a, portal, start, aim);
+        return new Plan(motion, (String) a.profileAnimation.invoke(profile), ((Enum<?>) profile).name(),
+                (int) a.profileTicks.invoke(profile), start, aim, seats.get(target).getOrientation(), approach);
     }
 
     public static String lastRefusal() {

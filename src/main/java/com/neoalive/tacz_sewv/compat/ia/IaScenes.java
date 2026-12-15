@@ -32,7 +32,7 @@ final class IaScenes {
      * The boarding mod's clip on the unit, its body carried along the boarding mod's planned path. Our clock
      * and IA's playback run at the same rate, so the path and the clip reach the mount marker together.
      */
-    static boolean board(AbstractUnit unit, VehicleEntity hull, BoardingMotion.Plan plan, Runnable mount) {
+    static IaCompat.Result board(AbstractUnit unit, VehicleEntity hull, BoardingMotion.Plan plan, Runnable mount) {
         SceneHandle[] handle = new SceneHandle[1];
         Clock clock = new Clock(hull.level().getGameTime());
         double ticks = Math.max(1, plan.ticks());
@@ -59,10 +59,13 @@ final class IaScenes {
         try {
             handle[0] = InteractiveScenes.play(subject, new SceneId(BoardingMotion.SCENE_FILE, plan.clip()),
                     Bindings.named(Map.of(BoardingMotion.ROLE, unit)), options);
-            return handle[0] != null;
+            return handle[0] != null ? IaCompat.Result.PLAYING : IaCompat.Result.REFUSED;
+        } catch (IllegalStateException e) {
+            // IA plays one scene per bound entity, and the hull is bound: someone else is getting in.
+            return IaCompat.Result.BUSY;
         } catch (RuntimeException e) {
             LOGGER.warn("[sewv] boarding scene {} refused for unit {}", plan.clip(), unit.getId(), e);
-            return false;
+            return IaCompat.Result.REFUSED;
         }
     }
 

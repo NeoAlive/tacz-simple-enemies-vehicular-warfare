@@ -25,6 +25,9 @@ public final class IaCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static volatile Boolean present;
 
+    /** How a request to play a boarding scene went. BUSY: the hull is in another scene, try again. */
+    public enum Result { PLAYING, BUSY, REFUSED }
+
     /** A scene in progress: the hull it is on and the game tick it must be over by. */
     record Active(int hullId, long deadline) {}
 
@@ -79,23 +82,24 @@ public final class IaCompat {
      * Plays the boarding scene. {@code mount} runs on the server thread at the scene's mount marker.
      * False when IA is absent or refused, and then the caller mounts plainly.
      */
-    public static boolean board(AbstractUnit unit, VehicleEntity hull, BoardingMotion.Plan plan, Runnable mount) {
-        if (!boardingAvailable() || inScene(unit)) return false;
+    public static Result board(AbstractUnit unit, VehicleEntity hull, BoardingMotion.Plan plan, Runnable mount) {
+        if (!boardingAvailable() || inScene(unit)) return Result.REFUSED;
+        if (boardingOnto(hull)) return Result.BUSY;
         long now = unit.level().getGameTime();
         prune(now);
         ACTIVE.put(unit.getId(), new Active(hull.getId(), now + plan.ticks() + DEADLINE_SLACK));
-        boolean ok;
+        Result result;
         try {
-            ok = IaScenes.board(unit, hull, plan, () -> {
+            result = IaScenes.board(unit, hull, plan, () -> {
                 end(unit);
                 mount.run();
             });
         } catch (Throwable t) {
             LOGGER.warn("[sewv] boarding scene failed for unit {}", unit.getId(), t);
-            ok = false;
+            result = Result.REFUSED;
         }
-        if (!ok) ACTIVE.remove(unit.getId());
-        return ok;
+        if (result != Result.PLAYING) ACTIVE.remove(unit.getId());
+        return result;
     }
 
     static void end(Entity unit) {

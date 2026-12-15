@@ -182,7 +182,8 @@ public class NetworkHandler {
     // 134: PacketRadioCommand carries an optional map target, PacketTowRecovery an optional victim point.
     // 135: PacketWireDebugState carries formation slots.
     // 136: runway traffic request and snapshot.
-    private static final String PROTOCOL_VERSION = "136";
+    // 137: Neo Arms ship helipad panel, PacketOpenShipHelipadGui (S->C) and PacketShipHelipadAction (C->S).
+    private static final String PROTOCOL_VERSION = "137";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),
@@ -928,6 +929,20 @@ public class NetworkHandler {
                 PacketWireDebugState::encode,
                 PacketWireDebugState::new,
                 PacketWireDebugState::handle
+        );
+        CHANNEL.registerMessage(
+                nextId(),
+                PacketOpenShipHelipadGui.class,
+                PacketOpenShipHelipadGui::encode,
+                PacketOpenShipHelipadGui::new,
+                PacketOpenShipHelipadGui::handle
+        );
+        CHANNEL.registerMessage(
+                nextId(),
+                PacketShipHelipadAction.class,
+                PacketShipHelipadAction::encode,
+                PacketShipHelipadAction::new,
+                PacketShipHelipadAction::handle
         );
         CHANNEL.messageBuilder(PacketRequestRunwayTraffic.class, nextId(), net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER)
                 .encoder(PacketRequestRunwayTraffic::encode)

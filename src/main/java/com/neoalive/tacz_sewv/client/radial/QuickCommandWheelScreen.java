@@ -549,6 +549,16 @@ public final class QuickCommandWheelScreen extends Screen {
                 NetworkHandler.CHANNEL.sendToServer(new PacketQuickCommand(pipelineId, List.of()));
                 return true;
             }
+            // Surface: the server resolves the ship. Board takes the selection as a preference.
+            case QuickCommandRegistry.ID_SURFACE_DECK_OPS, QuickCommandRegistry.ID_SURFACE_CHARGING -> {
+                NetworkHandler.CHANNEL.sendToServer(new PacketQuickCommand(pipelineId, List.of()));
+                return true;
+            }
+            case QuickCommandRegistry.ID_SURFACE_BOARD_HELI -> {
+                NetworkHandler.CHANNEL.sendToServer(new PacketQuickCommand(pipelineId,
+                        WheelScope.units(pipelineId, null), WheelScope.explicit(), null));
+                return true;
+            }
             // Release passenger-only board waiters into the player's current hull.
             case QuickCommandRegistry.ID_BOARD_QUEUED -> {
                 NetworkHandler.CHANNEL.sendToServer(new PacketClearBoarding());

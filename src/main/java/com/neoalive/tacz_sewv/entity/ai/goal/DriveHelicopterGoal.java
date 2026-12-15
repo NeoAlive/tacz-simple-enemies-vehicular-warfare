@@ -447,6 +447,7 @@ public class DriveHelicopterGoal extends Goal {
             sit.windCeilingOk = Envelope.windOk(af, g, Airframe.RHO0, 0.0); // no wind source in-world (plan O8)
             sit.yawStandoffOk = Envelope.yawOk(af, g, Airframe.RHO0, sit, this.vehicle.getX(), this.vehicle.getZ());
         }
+        releaseDeckParkForFlight(sit);
         this.runtime.setGuidance(sit, ModeSelector.select(sit));
         if (this.runPhase != RunPhase.RAPPEL) {
             RunPhase phase = switch (this.runtime.firePhase()) {
@@ -458,6 +459,23 @@ public class DriveHelicopterGoal extends Goal {
             };
             if (phase != this.runPhase) setRunPhase(phase);
         }
+    }
+
+    /**
+     * Neo Arms DeckPark freezes travel and pose. Any order other than staying down, or landing where
+     * it already sits, releases it. The Neo Arms leave cooldown stops an instant re-catch.
+     */
+    private void releaseDeckParkForFlight(Situation sit) {
+        if (sit.order == OrderKind.LANDED) return;
+        if (!com.neoalive.tacz_sewv.compat.NeoArmsCompat.present()
+                || !com.neoalive.tacz_sewv.compat.NeoArmsCarrierAccess.isDeckParked(this.vehicle)) {
+            return;
+        }
+        if (sit.order == OrderKind.LAND
+                && Math.hypot(sit.padX - this.vehicle.getX(), sit.padZ - this.vehicle.getZ()) <= HELIPAD_SETTLE_RADIUS) {
+            return;
+        }
+        com.neoalive.tacz_sewv.compat.NeoArmsCarrierAccess.setDeckParked(this.vehicle, false);
     }
 
     /** Summary and geometry every tick needs, whatever the order: health, engage state, altitudes, patrol. */
@@ -716,7 +734,8 @@ public class DriveHelicopterGoal extends Goal {
         boolean grounded = this.vehicle.onGround() || this.vehicle.getY() <= surfaceY + 0.35;
         // A helipad is a precise target; the wide field radius let a hull graze a tree short of it.
         boolean helipad = this.unit.level() instanceof ServerLevel sl
-                && com.neoalive.tacz_sewv.airport.HelipadRegistry.get(sl).contains(pad);
+                && (com.neoalive.tacz_sewv.airport.HelipadRegistry.get(sl).contains(pad)
+                    || com.neoalive.tacz_sewv.airport.ShipHelipads.isShipPad(sl, pad));
         if (grounded && dist <= (helipad ? HELIPAD_SETTLE_RADIUS : LAND_SETTLE_RADIUS)) {
             settleLanded(pilot);
             sit.order = OrderKind.LANDED;
@@ -1127,6 +1146,11 @@ public class DriveHelicopterGoal extends Goal {
     // contiguous solid stack above the pick (bounded).
     private double touchdownY(BlockPos pad) {
         Level level = this.unit.level();
+        // A ship helipad is an entity deck, not blocks: the column walk would find water.
+        if (level instanceof ServerLevel sl) {
+            Double deck = com.neoalive.tacz_sewv.airport.ShipHelipads.touchdownY(sl, pad);
+            if (deck != null) return deck;
+        }
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(pad.getX(), pad.getY(), pad.getZ());
         for (int i = 0; i < 32; i++) {
             p.move(Direction.UP);

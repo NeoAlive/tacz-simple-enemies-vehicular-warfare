@@ -11,6 +11,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.ai.orders.OrderType;
 
 import com.neoalive.tacz_sewv.client.radial.WedgeEntry;
 import com.neoalive.tacz_sewv.command.quick.scavenge.QuickScavengePipeline;
+import com.neoalive.tacz_sewv.compat.NeoArmsCompat;
 import com.neoalive.tacz_sewv.compat.PlayerReviveCompat;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationShape;
@@ -58,6 +59,10 @@ public final class QuickCommandRegistry {
     /** Wheel-only leaf; the role picked with a scroll turns it into {@link #planeRoleId}. */
     public static final String ID_PLANE_ROLE = "quick_plane_role";
     public static final String ID_QUICK_CANCEL = "quick_cancel";
+    /** Surface leaves, Neo Arms ships only. Player level, no unit scope. */
+    public static final String ID_SURFACE_DECK_OPS = "surface_deck_ops";
+    public static final String ID_SURFACE_CHARGING = "surface_heli_charging";
+    public static final String ID_SURFACE_BOARD_HELI = "surface_board_heli";
     public static final String ID_QUICK_FOLLOW = "quick_follow";
     public static final String ID_QUICK_DISMOUNT = "quick_dismount";
     public static final String ID_QUICK_UNLOAD = "quick_unload";
@@ -184,7 +189,7 @@ public final class QuickCommandRegistry {
             general.add(leaf(ID_REVIVE_CALL, "\u271A", 0xE8B84A));
         }
 
-        ROOT = List.of(
+        List<WedgeEntry> root = new ArrayList<>(List.of(
                 category("general", "\u2605", 0xE8B84A, List.copyOf(general)),
                 category("crew", "\u2399", 0xD98A4A, List.of(
                         leaf(ID_QUICK_BOARD, "\u2399", 0xD98A4A),
@@ -231,7 +236,18 @@ public final class QuickCommandRegistry {
                         leaf(ID_PLATOON_EXIT, "\u2296", 0xE07AA6),
                         leaf(ID_PLATOON_AUTO_ORDERS, "\u21C4", 0xE07AA6))),
                 SUPPORT_CATEGORY,
-                leaf(ID_QUICK_CANCEL, "\u2715", 0xE85A4A));
+                leaf(ID_QUICK_CANCEL, "\u2715", 0xE85A4A)));
+        if (NeoArmsCompat.present()) {
+            register(ID_SURFACE_DECK_OPS, SurfacePipelines.DECK_OPS);
+            register(ID_SURFACE_CHARGING, SurfacePipelines.CHARGING);
+            register(ID_SURFACE_BOARD_HELI, SurfacePipelines.BOARD_HELI);
+            // After Air.
+            root.add(4, category("surface", "\u2693", 0x3A7BD5, List.of(
+                    leaf(ID_SURFACE_DECK_OPS, "\u2693", 0x3A7BD5),
+                    leaf(ID_SURFACE_CHARGING, "\u26A1", 0x3A7BD5),
+                    leaf(ID_SURFACE_BOARD_HELI, "\u2191", 0x3A7BD5))));
+        }
+        ROOT = List.copyOf(root);
     }
 
     /** {@code gui.tacz_sewv.wheel.<id>} — the English string is the lang file, not this class. */
@@ -284,6 +300,11 @@ public final class QuickCommandRegistry {
     public static QuickCommandPipeline get(String id) {
         QuickCommandPipeline p = BY_ID.get(id);
         return p != null ? p : QuickMinefieldPipeline.parse(id);
+    }
+
+    public static boolean isSurfaceLeaf(String pipelineId) {
+        return ID_SURFACE_DECK_OPS.equals(pipelineId) || ID_SURFACE_CHARGING.equals(pipelineId)
+                || ID_SURFACE_BOARD_HELI.equals(pipelineId);
     }
 
     public static List<WedgeEntry> rootWedges() {

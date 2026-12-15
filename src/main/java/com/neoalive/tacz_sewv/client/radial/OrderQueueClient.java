@@ -64,6 +64,8 @@ public final class OrderQueueClient {
         if (QuickCommandRegistry.isSignalLeaf(pipelineId)) return false;
         // Airplane Mode is a setting, not an order.
         if (QuickCommandRegistry.isPlaneRole(pipelineId)) return false;
+        // Ship toggles act on the ship as it is now.
+        if (QuickCommandRegistry.isSurfaceLeaf(pipelineId)) return false;
         return switch (pipelineId) {
             case QuickCommandRegistry.ID_QUICK_CANCEL,
                  QuickCommandRegistry.ID_BOARD_QUEUED,

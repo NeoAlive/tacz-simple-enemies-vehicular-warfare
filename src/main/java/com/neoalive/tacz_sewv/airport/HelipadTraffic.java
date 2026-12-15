@@ -137,6 +137,11 @@ public final class HelipadTraffic {
                 best = pad;
             }
         }
+        // Neo Arms ships holding station offer their integrated helipad too.
+        boolean[] shipInRange = {false};
+        ShipHelipads.Found ship = ShipHelipads.nearestFree(level, from, radius, claimed, shipInRange);
+        if (ship != null && (best == null || ship.distSq() < bestD)) best = ship.pad();
+        anyInRange |= shipInRange[0];
         if (best != null) return new Pick(Availability.FOUND, best);
         return new Pick(anyInRange ? Availability.ALL_OCCUPIED : Availability.NONE_IN_RANGE, null);
     }

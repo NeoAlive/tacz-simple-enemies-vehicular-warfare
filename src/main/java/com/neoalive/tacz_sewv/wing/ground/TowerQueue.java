@@ -3,10 +3,11 @@ package com.neoalive.tacz_sewv.wing.ground;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** One departure at a time. A narrow strip must empty from the front. */
+/** One departure at a time, nose end first. Requests gather briefly so tick order cannot pick the winner. */
 public final class TowerQueue {
     public static final long EXPIRY = 100;
-    private record Entry(double priority, long seen) {}
+    public static final long GATHER = 10;
+    private record Entry(double priority, long first, long seen) {}
 
     private final Map<Integer, Entry> waiting = new LinkedHashMap<>();
     private int holder = -1;
@@ -19,8 +20,10 @@ public final class TowerQueue {
             holderSeen = now;
             return true;
         }
-        waiting.put(id, new Entry(priority, now));
-        if (holder != -1 || closed(now) || position(id) != 0) return false;
+        Entry old = waiting.get(id);
+        long first = old != null ? old.first() : now;
+        waiting.put(id, new Entry(priority, first, now));
+        if (holder != -1 || closed(now) || now - first < GATHER || position(id) != 0) return false;
         waiting.remove(id);
         holder = id;
         holderSeen = now;

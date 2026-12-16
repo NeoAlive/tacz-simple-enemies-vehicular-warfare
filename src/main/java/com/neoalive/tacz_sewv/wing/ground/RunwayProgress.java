@@ -4,7 +4,7 @@ package com.neoalive.tacz_sewv.wing.ground;
 public final class RunwayProgress {
     public enum Action { MOVE, ACCELERATE, RECOVER }
 
-    private long started, advanced;
+    private long started, advanced, limit;
     private double best, expected;
     private String phase;
 
@@ -12,19 +12,20 @@ public final class RunwayProgress {
         phase = null;
     }
 
+    /** Each leg gets its own clock, sized to the leg; legs only ever advance, so this cannot be dodged. */
     public Action update(String leg, long now, double remaining, double speed) {
-        if (phase == null) started = now;
         if (!leg.equals(phase)) {
             phase = leg;
             best = remaining;
-            advanced = now;
+            started = advanced = now;
             expected = now + 40 + remaining / Math.max(0.02, speed);
+            limit = Math.max(600, (long) (2 * (expected - now)));
         }
         if (remaining < best - 0.25) {
             advanced = now;
             best = remaining;
         }
-        if (now - started >= 600 || now - advanced >= 100) return Action.RECOVER;
+        if (now - started >= limit || now - advanced >= 100) return Action.RECOVER;
         return now - advanced >= 60 || now > expected ? Action.ACCELERATE : Action.MOVE;
     }
 

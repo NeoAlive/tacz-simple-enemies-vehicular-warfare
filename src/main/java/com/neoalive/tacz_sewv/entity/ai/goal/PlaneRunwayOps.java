@@ -614,8 +614,9 @@ final class PlaneRunwayOps {
 
     private boolean grant(VehicleEntity hull, long now) {
         boolean narrow = rw != null && !rw.apron();
-        double along = narrow ? rw.along(hull.getX(), hull.getZ()) : 0;
-        if (!RunwayTower.request(hull.level(), key, hull.getId(), along)) {
+        double here = rw != null ? rw.along(hull.getX(), hull.getZ()) : 0;
+        double along = narrow ? here : 0;
+        if (!RunwayTower.request(hull.level(), key, hull.getId(), here)) {
             blockedSince = -1;
             return false;
         }

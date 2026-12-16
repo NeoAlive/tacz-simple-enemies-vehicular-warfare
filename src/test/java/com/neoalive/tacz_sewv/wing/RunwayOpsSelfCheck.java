@@ -144,16 +144,17 @@ public final class RunwayOpsSelfCheck {
 
     private static void tower() {
         TowerQueue q = new TowerQueue();
-        assert q.request(1, 0, 0);
-        assert !q.request(2, 0, 1);
-        assert !q.request(3, 0, 2);
-        assert q.position(2) == 1 && q.position(3) == 2;
-        q.release(1, 3, 40);
-        assert !q.request(2, 0, 42);
-        assert q.request(2, 0, 43);
-        assert !q.request(4, 80, 44);
-        assert q.position(4) == 1;
-        assert q.request(4, 80, 144);
+        long g = TowerQueue.GATHER;
+        // Same-tick orders: nobody wins on tick order; the nose end goes first.
+        assert !q.request(1, 10, 0) && !q.request(2, 70, 0) && !q.request(3, 40, 0) : "R6: granted before gathering";
+        assert !q.request(1, 10, g) : "R6: rear plane first";
+        assert q.request(2, 70, g) : "R6: nose end not first";
+        assert q.position(3) == 1 && q.position(1) == 2;
+        q.release(2, g + 1, 40);
+        assert !q.request(3, 40, g + 40);
+        assert !q.request(1, 10, g + 41) && q.request(3, 40, g + 41) : "R6: middle plane not second";
+        q.release(3, g + 42, 0);
+        assert q.request(1, 10, g + 43) : "R6: last plane never granted";
         assert !RunwayProgress.clear(19, 20, true, 10);
         assert !RunwayProgress.clear(20, 1, true, 10);
         assert RunwayProgress.clear(20, 12, false, 10);
@@ -168,9 +169,12 @@ public final class RunwayOpsSelfCheck {
         assert p.update("taxi", 0, 30, 0.3) == RunwayProgress.Action.MOVE;
         assert p.update("taxi", 60, 31, 0.3) == RunwayProgress.Action.ACCELERATE;
         assert p.update("taxi", 100, 30, 0.3) == RunwayProgress.Action.RECOVER;
-        assert p.update("tow", 600, 5, 0.3) == RunwayProgress.Action.RECOVER;
+        assert p.update("tow", 600, 5, 0.3) == RunwayProgress.Action.MOVE : "R6: a new leg shares the old clock";
+        assert p.update("tow", 700, 5, 0.3) == RunwayProgress.Action.RECOVER : "R6: a stalled leg never recovers";
         p.reset();
-        assert p.update("tow", 610, 3, 0.3) == RunwayProgress.Action.MOVE;
+        for (long t = 0; t <= 700; t += 20) {
+            assert p.update("long", t, 300 - 0.3 * t, 0.3) != RunwayProgress.Action.RECOVER : "R6: a long taxi recovered at " + t;
+        }
         StandReservations book = new StandReservations();
         UUID a = new UUID(0, 1), b = new UUID(0, 2);
         assert book.reserve(a, 42, 0, 0);

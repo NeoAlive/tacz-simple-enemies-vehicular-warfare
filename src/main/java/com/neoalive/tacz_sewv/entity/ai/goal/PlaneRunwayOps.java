@@ -89,6 +89,8 @@ final class PlaneRunwayOps {
     private long noAimSince = Long.MIN_VALUE;
     /** A departure off open ground, queued with others on the same patch. */
     private boolean fieldTower;
+    /** A ground reposition this close is a settle; anything further is a fallback and is logged. */
+    private static final double SETTLE = 1.0;
     private final RunwayProgress progress = new RunwayProgress();
     private long blockedSince = -1, airborneSince = -1, localSince = -1, fullSince = -1, rollSince = -1;
     private double liftX, liftZ;
@@ -436,7 +438,11 @@ final class PlaneRunwayOps {
                 DrivePlaneGoal.clearPark(hull);
                 RunwayTraffic.release(hull);
                 if (rw != null && !Double.isNaN(towX)) rt.alignDeparture(hull, lineupH, sit);
-                dep = Double.isNaN(towX) ? Dep.ROLL : Dep.PUSHBACK;
+                // A single lane stand short of roll room backs down the lane to its lineup.
+                boolean back = rw != null && Double.isNaN(towX)
+                        && Math.hypot(lineupX - hull.getX(), lineupZ - hull.getZ()) > SETTLE
+                        && RunwayTraffic.safe(hull, lineupX, rw.y(), lineupZ, true, key);
+                dep = Double.isNaN(towX) && !back ? Dep.ROLL : Dep.PUSHBACK;
                 departure(goal, hull, sit, rt, pilot, now);
             }
             case PUSHBACK -> {
@@ -1002,14 +1008,24 @@ final class PlaneRunwayOps {
     private boolean move(DrivePlaneGoal goal, VehicleEntity hull, WingSituation sit, WingRuntime rt,
                          double x, double y, double z, double speed, double vertical) {
         boolean ground = speed == 0;
-        if (!RunwayTraffic.safe(hull, x, y, z, ground, key)) return false;
+        double off = Math.hypot(x - hull.getX(), z - hull.getZ());
+        if (ground && hull.onGround() && off <= SETTLE
+                && RunwayTraffic.safe(hull, hull.getX(), hull.getY(), hull.getZ(), true, key)) {
+            // Already there: settle in place, no jump.
+            x = hull.getX();
+            y = hull.getY();
+            z = hull.getZ();
+        } else if (!RunwayTraffic.safe(hull, x, y, z, ground, key)) {
+            return false;
+        }
         goal.standAt(x, y, z, (float) -Math.toDegrees(rw.heading()));
         hull.setOnGround(ground);
         hull.setDeltaMovement(speed * rw.dirX() / 20, vertical / 20, speed * rw.dirZ() / 20);
         hull.setOldPosAndRot();
         hull.hurtMarked = true;
         rt.reposition(hull, ground, sit);
-        SewvDiag.plane("runway reposition #{} strip={} ground={}", hull.getId(), key, ground);
+        if (off > SETTLE) SewvDiag.plane("runway fallback #{} strip={} ground={} dist={}", hull.getId(), key, ground, off);
+        else if (SewvDiag.planeVerbose()) SewvDiag.plane("runway reposition #{} strip={} dist={}", hull.getId(), key, off);
         return true;
     }
 

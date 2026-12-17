@@ -106,6 +106,7 @@ public final class SupportUnitGoals {
         // On-foot frag scramble. Support units never call VehicleAiGoals, so without this
         // they stand in the blast. Seated crews are ignored by the grenade path.
         goals.addGoal(0, new BailOutVehicleGoal(unit));
+        goals.addGoal(0, new TrenchClimbGoal(unit));
         // Same reason: support units never call VehicleAiGoals.
         if (TripodCompat.present()) goals.addGoal(0, new TripodStandoffGoal(unit));
     }

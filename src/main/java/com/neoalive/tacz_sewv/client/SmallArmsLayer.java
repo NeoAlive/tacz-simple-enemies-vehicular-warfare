@@ -23,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.entity.ai.support.GrenadeSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.TrenchAnim;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 
 /**
@@ -50,6 +51,11 @@ public class SmallArmsLayer<T extends LivingEntity, M extends EntityModel<T>> ex
 
         if (entity.isDeadOrDying()) return;
         if (com.neoalive.tacz_sewv.compat.ia.IaClientCompat.drawingActor(entity)) return;
+        if (entity instanceof AbstractUnit digger && TrenchAnim.digging(digger)
+                && this.getParentModel() instanceof HierarchicalModel<?> digModel) {
+            TrenchPose.renderShovel(digModel.root(), digger, poseStack, buffer, packedLight, partialTicks);
+            return;
+        }
         if (UnitHolster.hideHeldItems(entity) && !UnitHolster.isThrowingGrenade(entity)) return;
 
         if (entity instanceof AbstractUnit unit && IdlePose.active(unit)

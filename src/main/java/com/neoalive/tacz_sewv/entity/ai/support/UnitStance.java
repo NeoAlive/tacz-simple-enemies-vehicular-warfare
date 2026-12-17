@@ -5,12 +5,14 @@ import java.util.WeakHashMap;
 
 import javax.annotation.Nullable;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
@@ -18,6 +20,9 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.RUunitEntity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.USunitEntity;
 
+import com.neoalive.tacz_sewv.block.EmplacementBlock;
+import com.neoalive.tacz_sewv.block.TrenchNetworks;
+import com.neoalive.tacz_sewv.bridge.IEntrenched;
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
 
 /** Autonomous on-foot kneeling and prone stance state. */
@@ -138,8 +143,23 @@ public final class UnitStance {
         }
         if (DroneControl.isLocked(unit)) return false;
         if (unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return false;
+        if (inTrench(unit) || TrenchAnim.busy(unit)) return false;
         if (unit instanceof PmcUnitEntity pmc) return autoEnabled(pmc);
         return unit instanceof RUunitEntity || unit instanceof USunitEntity;
+    }
+
+    /** Entrenched, or standing in a trench, foxhole, emplacement or sandbag cell. A stance there blocks the shot. */
+    static boolean inTrench(AbstractUnit unit) {
+        if (unit instanceof IEntrenched e && e.sewv$isEntrenched()) return true;
+        BlockPos feet = unit.blockPosition();
+        return trenchCell(unit.level().getBlockState(feet))
+                || trenchCell(unit.level().getBlockState(feet.below()))
+                || trenchCell(unit.level().getBlockState(feet.above()));
+    }
+
+    private static boolean trenchCell(BlockState state) {
+        return TrenchNetworks.isTrackedCell(state) || state.getBlock() instanceof EmplacementBlock
+                || SandbagSupport.isSandbag(state);
     }
 
     /**

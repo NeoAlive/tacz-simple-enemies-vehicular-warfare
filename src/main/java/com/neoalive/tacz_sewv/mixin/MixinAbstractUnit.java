@@ -27,6 +27,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.PushSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SupportRole;
 import com.neoalive.tacz_sewv.entity.ai.support.TacticalRun;
+import com.neoalive.tacz_sewv.entity.ai.support.TrenchAnim;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitLod;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
@@ -163,6 +164,9 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         if (IdleAnim.CLIP == null || IdleAnim.STARTED == null || IdleAnim.STOPPED == null || IdleAnim.EXIT == null) {
             throw new ExceptionInInitializerError("IdleAnim");
         }
+        if (TrenchAnim.DIG_STARTED == null || TrenchAnim.CLIMB_YAW == null) {
+            throw new ExceptionInInitializerError("TrenchAnim");
+        }
     }
 
     // tick is vanilla's (SEM overrides it), so remapped like setTarget below.
@@ -200,6 +204,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         self.getEntityData().define(UnitStance.STATE, UnitStance.STANDING);
         self.getEntityData().define(UnitStance.STARTED, 0);
         IdleAnim.define(self.getEntityData());
+        TrenchAnim.define(self.getEntityData());
     }
 
     /** The target held before this setTarget call, for the rising edge at TAIL. */

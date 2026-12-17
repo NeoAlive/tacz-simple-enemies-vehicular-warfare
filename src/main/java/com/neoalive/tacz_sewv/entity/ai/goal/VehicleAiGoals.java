@@ -24,6 +24,8 @@ public final class VehicleAiGoals {
         // Priority 0: bailing out of a hull that's about to die outranks everything
         // it could otherwise be doing from inside that hull.
         unit.goalSelector.addGoal(0, new BailOutVehicleGoal(unit));
+        // A unit whose route out of a two block trench ends at the wall climbs it.
+        unit.goalSelector.addGoal(0, new TrenchClimbGoal(unit));
         // One drive goal per locomotion type — ground, flight, water. All three are registered
         // on every crew; each gates on the mounted vehicle's engine type, so exactly one
         // activates for whatever hull the unit ends up in.

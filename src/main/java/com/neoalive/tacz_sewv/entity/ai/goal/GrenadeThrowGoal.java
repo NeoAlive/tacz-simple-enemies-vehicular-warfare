@@ -15,6 +15,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.GrenadeSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.MedicControl;
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
+import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 
 /**
  * On-foot grenade toss, timed to the {@code grenade_toss} clip: reach for the pouch, pin at the
@@ -44,6 +45,7 @@ public class GrenadeThrowGoal extends Goal {
 
         if (this.unit.getVehicle() instanceof VehicleEntity) return false;
         if (this.unit.isPassenger()) return false;
+        if (UnitStance.inTrench(this.unit)) return false;
         if (MedicControl.isTreating(this.unit)) return false;
         if (this.unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return false;
         LivingEntity target = this.unit.getTarget();
@@ -58,13 +60,15 @@ public class GrenadeThrowGoal extends Goal {
         String id = GrenadeSupport.pick(this.unit, target);
         if (id == null) return false;
         // Pick first so M18 vs armour uses the longer smoke band (no close-in required).
-        return GrenadeSupport.inThrowRange(this.unit, target, id);
+        if (!GrenadeSupport.inThrowRange(this.unit, target, id)) return false;
+        return GrenadeSupport.permitThrow(this.unit);
     }
 
     @Override
     public boolean canContinueToUse() {
         if (this.thrown || this.pendingId == null) return false;
         if (this.unit.getVehicle() != null) return false;
+        if (UnitStance.inTrench(this.unit)) return false;
         if (this.unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return false;
         LivingEntity target = this.unit.getTarget();
         if (target == null || !target.isAlive()) return false;

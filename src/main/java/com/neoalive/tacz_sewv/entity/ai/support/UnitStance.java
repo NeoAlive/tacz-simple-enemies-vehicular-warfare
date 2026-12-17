@@ -148,8 +148,8 @@ public final class UnitStance {
         return unit instanceof RUunitEntity || unit instanceof USunitEntity;
     }
 
-    /** Entrenched, or standing in a trench, foxhole, emplacement or sandbag cell. A stance there blocks the shot. */
-    static boolean inTrench(AbstractUnit unit) {
+    /** Entrenched, or standing in a trench, foxhole, emplacement or sandbag cell. */
+    public static boolean inTrench(AbstractUnit unit) {
         if (unit instanceof IEntrenched e && e.sewv$isEntrenched()) return true;
         BlockPos feet = unit.blockPosition();
         return trenchCell(unit.level().getBlockState(feet))

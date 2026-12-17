@@ -831,10 +831,12 @@ public final class SewvConfig {
         AI_AIM_SPREAD_DEG = builder.comment("Extra aim wobble in degrees for realistic/scaled modes.")
                 .defineInRange("aiAimSpreadDegrees", 4.0, 0.0, 30.0);
         GRENADE_THROW_CADENCE = builder.comment(
-                        "How often on-foot units throw grenades.",
+                        "How often on-foot units throw grenades. A trench, foxhole, emplacement or sandbag blocks every throw.",
                         "HE uses a closer band; M18 smoke may be thrown farther (no min range) to screen LOS.",
-                        "default: HE 8-24 / smoke 0-40, ~5s; rare: HE 0-16 / smoke 0-32, ~12s;",
-                        "aggressive: HE 0-30 / smoke 0-48, ~2.5s; none: units never throw grenades.")
+                        "default: HE 8-16 / smoke 0-24, about every 2.5 min;",
+                        "rare: HE 8-12 / smoke 0-16, about every 20 min;",
+                        "aggressive: HE 8-24 / smoke 0-40, ~5s; none: units never throw.",
+                        "Default and rare skip most windows. A skip waits out the interval.")
                 .defineInList("grenadeThrowCadence", "default",
                         Arrays.asList("default", "rare", "aggressive", "none"));
         GRENADE_MAX_HAND = builder.comment(

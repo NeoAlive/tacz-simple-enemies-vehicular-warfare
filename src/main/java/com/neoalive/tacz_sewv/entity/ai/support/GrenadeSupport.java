@@ -92,28 +92,32 @@ public final class GrenadeSupport {
     private GrenadeSupport() {}
 
     public enum Cadence {
-        // HE needs to land near the target; smoke only screens LOS, so it may be lobbed
-        // from farther with no minimum standoff.
-        DEFAULT(8.0, 24.0, 0.0, 40.0, 100),
-        RARE(0.0, 16.0, 0.0, 32.0, 240),
-        AGGRESSIVE(0.0, 30.0, 0.0, 48.0, 50),
+        // HE lands near the target. Smoke only screens LOS, so it has no minimum.
+        // Aggressive is the old default. Default and rare miss most windows, and a
+        // miss waits out the cooldown, so the first contact is not a volley.
+        DEFAULT(8.0, 16.0, 0.0, 24.0, 600, 5),
+        RARE(8.0, 12.0, 0.0, 16.0, 1200, 20),
+        AGGRESSIVE(8.0, 24.0, 0.0, 40.0, 100, 1),
         /** Units never throw; ranges are unused. */
-        NONE(0.0, 0.0, 0.0, 0.0, Integer.MAX_VALUE);
+        NONE(0.0, 0.0, 0.0, 0.0, Integer.MAX_VALUE, Integer.MAX_VALUE);
 
         public final double heMinRange;
         public final double heMaxRange;
         public final double smokeMinRange;
         public final double smokeMaxRange;
-        /** Game ticks between throws. */
+        /** Game ticks between attempts. */
         public final int cooldownTicks;
+        /** 1 throws every window. A miss waits out {@link #cooldownTicks}. */
+        public final int oneIn;
 
         Cadence(double heMinRange, double heMaxRange, double smokeMinRange, double smokeMaxRange,
-                int cooldownTicks) {
+                int cooldownTicks, int oneIn) {
             this.heMinRange = heMinRange;
             this.heMaxRange = heMaxRange;
             this.smokeMinRange = smokeMinRange;
             this.smokeMaxRange = smokeMaxRange;
             this.cooldownTicks = cooldownTicks;
+            this.oneIn = oneIn;
         }
 
         /**
@@ -165,6 +169,19 @@ public final class GrenadeSupport {
         Cadence c = Cadence.forUnit(unit);
         unit.getPersistentData().putLong(TAG_COOLDOWN_UNTIL,
                 unit.level().getGameTime() + c.cooldownTicks);
+    }
+
+    /**
+     * Whether this window may throw. A miss arms the cooldown so the goal cannot
+     * re-roll every tick. Called only once a throw would otherwise happen.
+     */
+    public static boolean permitThrow(AbstractUnit unit) {
+        Cadence c = Cadence.forUnit(unit);
+        if (c == Cadence.NONE) return false;
+        if (c.oneIn <= 1) return true;
+        if (unit.getRandom().nextInt(c.oneIn) == 0) return true;
+        armCooldown(unit);
+        return false;
     }
 
     /** True when every known type is at its lifetime NBT ceiling (or capped at 0). Cheap. */

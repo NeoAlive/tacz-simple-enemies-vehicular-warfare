@@ -80,7 +80,6 @@ public final class SupportSpawner {
      * One hook covers every spawn path (SEM events, garrisons, structures) because they all surface a
      * unit through {@code EntityJoinLevelEvent}. A persistent flag stops chunk reloads from re-rolling;
      * a proximity dedupe keeps a cluster of units from each spawning their own.
-     * <p>Combat engineers are command/egg-only for the Stage 3 MVP (no ambient companion roll).
      */
     public static void maybeSpawnCompanions(AbstractUnit unit) {
         if (companionRollSuppressed) return;
@@ -97,6 +96,7 @@ public final class SupportSpawner {
         RandomSource rnd = unit.getRandom();
         rollCompanion(level, unit, ru, rnd, SewvConfig.MEDIC_SPAWN_CHANCE.get(), SupportRole.MEDIC);
         rollCompanion(level, unit, ru, rnd, SewvConfig.ENGINEER_SPAWN_CHANCE.get(), SupportRole.ENGINEER);
+        rollCompanion(level, unit, ru, rnd, SewvConfig.COMBAT_ENGINEER_SPAWN_CHANCE.get(), SupportRole.COMBAT_ENGINEER);
     }
 
     private static void rollCompanion(ServerLevel level, AbstractUnit near, boolean ru, RandomSource rnd,

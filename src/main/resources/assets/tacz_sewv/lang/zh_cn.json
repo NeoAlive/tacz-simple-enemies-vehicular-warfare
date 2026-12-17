@@ -2086,6 +2086,8 @@
   "config.tacz_sewv.engineerSidearmPool.tooltip": "工兵可以携带的手枪（TACZ 枪械 id）。",
   "config.tacz_sewv.engineerSpawnChance": "工兵生成概率",
   "config.tacz_sewv.engineerSpawnChance.tooltip": "RU/US 小组包含一名工兵的概率。",
+  "config.tacz_sewv.combatEngineerSpawnChance": "战斗工兵生成概率",
+  "config.tacz_sewv.combatEngineerSpawnChance.tooltip": "RU/US 小组包含一名战斗工兵的概率。",
   "config.tacz_sewv.factionColorsEnabled": "启用阵营颜色",
   "config.tacz_sewv.factionColorsEnabled.tooltip": "按乘员给 Superb Warfare 的载具悬停文字着色（RU / US / PMC）。",
   "config.tacz_sewv.factionInfiniteAmmo": "阵营无限弹药",

@@ -2086,6 +2086,8 @@
   "config.tacz_sewv.engineerSidearmPool.tooltip": "Pistole che i genieri possono portare (id delle armi TACZ).",
   "config.tacz_sewv.engineerSpawnChance": "Probabilità generazione geniere",
   "config.tacz_sewv.engineerSpawnChance.tooltip": "Probabilità che un gruppo RU/US includa un geniere.",
+  "config.tacz_sewv.combatEngineerSpawnChance": "Probabilità generazione geniere da combattimento",
+  "config.tacz_sewv.combatEngineerSpawnChance.tooltip": "Probabilità che un gruppo RU/US includa un geniere da combattimento.",
   "config.tacz_sewv.factionColorsEnabled": "Colori fazione attivi",
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Tinge il testo al passaggio sui veicoli di Superb Warfare in base a chi li equipaggia (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Munizioni infinite di fazione",

@@ -613,6 +613,8 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.MEDIC_SPAWN_CHANCE, SewvConfig.MEDIC_SPAWN_CHANCE::set);
         b.doubleRange(ConfigScope.SERVER, "crew_ai", "engineerSpawnChance", 0.0, 1.0,
                 SewvConfig.ENGINEER_SPAWN_CHANCE, SewvConfig.ENGINEER_SPAWN_CHANCE::set);
+        b.doubleRange(ConfigScope.SERVER, "crew_ai", "combatEngineerSpawnChance", 0.0, 1.0,
+                SewvConfig.COMBAT_ENGINEER_SPAWN_CHANCE, SewvConfig.COMBAT_ENGINEER_SPAWN_CHANCE::set);
         b.doubleRange(ConfigScope.SERVER, "crew_ai", "supportDedupeRadius", 4.0, 128.0,
                 SewvConfig.SUPPORT_DEDUPE_RADIUS, SewvConfig.SUPPORT_DEDUPE_RADIUS::set);
         b.doubleRange(ConfigScope.SERVER, "crew_ai", "engineerSearchRadius", 4.0, 96.0,

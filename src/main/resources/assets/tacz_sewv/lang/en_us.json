@@ -2086,6 +2086,8 @@
   "config.tacz_sewv.engineerSidearmPool.tooltip": "Pistols engineers may carry (TACZ gun ids).",
   "config.tacz_sewv.engineerSpawnChance": "Engineer Spawn Chance",
   "config.tacz_sewv.engineerSpawnChance.tooltip": "Chance an RU/US group includes an engineer.",
+  "config.tacz_sewv.combatEngineerSpawnChance": "Combat Engineer Spawn Chance",
+  "config.tacz_sewv.combatEngineerSpawnChance.tooltip": "Chance an RU/US group includes a combat engineer.",
   "config.tacz_sewv.factionColorsEnabled": "Faction Colors Enabled",
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Tint Superb Warfare's vehicle hover text by who is crewing it (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Faction Infinite Ammo",

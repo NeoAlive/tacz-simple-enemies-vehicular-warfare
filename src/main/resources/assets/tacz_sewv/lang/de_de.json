@@ -2086,6 +2086,8 @@
   "config.tacz_sewv.engineerSidearmPool.tooltip": "Pistolen, die Pioniere tragen dürfen (TACZ-Waffen-IDs).",
   "config.tacz_sewv.engineerSpawnChance": "Pionier-Spawnchance",
   "config.tacz_sewv.engineerSpawnChance.tooltip": "Chance, dass eine RU/US-Gruppe einen Pionier enthält.",
+  "config.tacz_sewv.combatEngineerSpawnChance": "Kampfpionier-Spawnchance",
+  "config.tacz_sewv.combatEngineerSpawnChance.tooltip": "Chance, dass eine RU/US-Gruppe einen Kampfpionier enthält.",
   "config.tacz_sewv.factionColorsEnabled": "Fraktionsfarben aktiv",
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Färbt den Hover-Text von Superb Warfare-Fahrzeugen nach der Besatzung (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Unendliche Fraktionsmunition",

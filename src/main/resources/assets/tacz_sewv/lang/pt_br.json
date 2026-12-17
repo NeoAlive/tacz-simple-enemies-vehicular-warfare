@@ -2086,6 +2086,8 @@
   "config.tacz_sewv.engineerSidearmPool.tooltip": "Pistolas que os engenheiros podem levar (ids de armas TACZ).",
   "config.tacz_sewv.engineerSpawnChance": "Chance de Engenheiro",
   "config.tacz_sewv.engineerSpawnChance.tooltip": "Chance de um grupo RU/US incluir um engenheiro.",
+  "config.tacz_sewv.combatEngineerSpawnChance": "Chance de Engenheiro de Combate",
+  "config.tacz_sewv.combatEngineerSpawnChance.tooltip": "Chance de um grupo RU/US incluir um engenheiro de combate.",
   "config.tacz_sewv.factionColorsEnabled": "Cores de Facção Ligadas",
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Pinta o texto de passar o mouse nos veículos do Superb Warfare conforme quem os tripula (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Munição Infinita de Facção",

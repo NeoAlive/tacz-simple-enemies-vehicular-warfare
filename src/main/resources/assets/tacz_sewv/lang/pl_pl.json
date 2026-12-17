@@ -2086,6 +2086,8 @@
   "config.tacz_sewv.engineerSidearmPool.tooltip": "Pistolety dla inżynierów (id broni TACZ).",
   "config.tacz_sewv.engineerSpawnChance": "Szansa spawnu inżyniera",
   "config.tacz_sewv.engineerSpawnChance.tooltip": "Szansa, że grupa RU/US ma inżyniera.",
+  "config.tacz_sewv.combatEngineerSpawnChance": "Szansa spawnu sapera bojowego",
+  "config.tacz_sewv.combatEngineerSpawnChance.tooltip": "Szansa, że grupa RU/US ma sapera bojowego.",
   "config.tacz_sewv.factionColorsEnabled": "Kolory frakcji włączone",
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Barwi tekst najechania na pojazd Superb Warfare według załogi (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Nieskończona amunicja frakcji",

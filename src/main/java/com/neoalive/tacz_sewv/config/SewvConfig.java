@@ -180,6 +180,7 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.DoubleValue HEALTH_MOBILITY_FLOOR;
     public static final ForgeConfigSpec.DoubleValue MEDIC_SPAWN_CHANCE;
     public static final ForgeConfigSpec.DoubleValue ENGINEER_SPAWN_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue COMBAT_ENGINEER_SPAWN_CHANCE;
     public static final ForgeConfigSpec.DoubleValue SUPPORT_DEDUPE_RADIUS;
     public static final ForgeConfigSpec.DoubleValue ENGINEER_SEARCH_RADIUS;
     public static final ForgeConfigSpec.DoubleValue ENGINEER_REPAIR_PER_TREAT;
@@ -954,6 +955,8 @@ public final class SewvConfig {
                 .defineInRange("medicSpawnChance", 0.06, 0.0, 1.0);
         ENGINEER_SPAWN_CHANCE = builder.comment("Chance an RU/US group includes an engineer.")
                 .defineInRange("engineerSpawnChance", 0.05, 0.0, 1.0);
+        COMBAT_ENGINEER_SPAWN_CHANCE = builder.comment("Chance an RU/US group includes a combat engineer.")
+                .defineInRange("combatEngineerSpawnChance", 0.04, 0.0, 1.0);
         SUPPORT_DEDUPE_RADIUS = builder.comment("Do not spawn another medic/engineer if one is already this close (blocks).")
                 .defineInRange("supportDedupeRadius", 32.0, 4.0, 128.0);
         ENGINEER_SEARCH_RADIUS = builder.comment("How far (blocks) engineers look for damaged vehicles to repair.")

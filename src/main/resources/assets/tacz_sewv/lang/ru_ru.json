@@ -2086,6 +2086,8 @@
   "config.tacz_sewv.engineerSidearmPool.tooltip": "Пистолеты, которые сапёры могут носить (id оружия TACZ).",
   "config.tacz_sewv.engineerSpawnChance": "Шанс появления сапёра",
   "config.tacz_sewv.engineerSpawnChance.tooltip": "Шанс, что группа RU/US включает сапёра.",
+  "config.tacz_sewv.combatEngineerSpawnChance": "Шанс появления боевого сапёра",
+  "config.tacz_sewv.combatEngineerSpawnChance.tooltip": "Шанс, что группа RU/US включает боевого сапёра.",
   "config.tacz_sewv.factionColorsEnabled": "Цвета фракций включены",
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Красит текст наведения техники Superb Warfare по тому, кто в экипаже (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Бесконечный боекомплект фракции",

@@ -149,8 +149,8 @@ public final class VehiclePackPresetsSelfCheck {
         check(fcp.get(TankFaction.PMC).get(Category.GROUND).contains("fcp:t72av"), "PMC t72av dupe");
         Map<TankFaction, Map<Category, List<String>>> neo = VehiclePackPresets.tables(Pack.NEO_ARMS);
         check(neo.get(TankFaction.RU).get(Category.SURFACE).contains("neoarms:steregushchiy"), "neo RU surface");
-        check(neo.get(TankFaction.US).get(Category.GROUND).contains("neoarms:leopard_2a7v"), "neo US leo");
-        check(!neo.get(TankFaction.PMC).get(Category.GROUND).contains("neoarms:leopard_2a7v"),
+        check(neo.get(TankFaction.US).get(Category.GROUND).contains("neoarms:leopard_2a8"), "neo US leo");
+        check(!neo.get(TankFaction.PMC).get(Category.GROUND).contains("neoarms:leopard_2a8"),
                 "PMC skips tip-tier leo");
     }
 

@@ -280,10 +280,11 @@ public final class VehiclePackPresets {
         return new Builder()
                 .put(TankFaction.RU, Category.SURFACE, ns, "steregushchiy")
                 .put(TankFaction.US, Category.GROUND, ns,
-                        "c1_ariete", "c2_ariete", "challenger_3", "leopard_1a4", "leopard_2a7v", "leopard_2a7v_bare",
-                        "m60a3")
+                        "c1_ariete", "c2_ariete", "challenger_3", "leopard_1a1", "leopard_1a4", "leopard_1a4_netted",
+                        "leopard_1a5", "leopard_2a8", "leopard_2a8_netted", "m60a3", "m60a3_tts")
                 .put(TankFaction.US, Category.SURFACE, ns, "k_130")
-                .put(TankFaction.PMC, Category.GROUND, ns, "leopard_1a4", "m60a3")
+                .put(TankFaction.PMC, Category.GROUND, ns, "leopard_1a1", "leopard_1a4", "leopard_1a4_netted", "m60a3",
+                        "m60a3_tts")
                 .freeze();
     }
 

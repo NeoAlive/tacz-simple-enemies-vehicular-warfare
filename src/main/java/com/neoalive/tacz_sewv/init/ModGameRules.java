@@ -4,6 +4,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.GameRules;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
+import com.neoalive.tacz_sewv.config.ServerSettings;
+
 /**
  * Per-world boolean gates formerly in {@code SewvConfig} spawn_gates / tanksInEvents.
  * Toggle in-game with {@code /gamerule <name> true|false}, or via Config UI → World rules.
@@ -14,27 +16,27 @@ import net.minecraftforge.server.ServerLifecycleHooks;
 public final class ModGameRules {
 
     public static final GameRules.Key<GameRules.BooleanValue> RU_SPAWNS =
-            GameRules.register("sewvRuSpawns", GameRules.Category.SPAWNING, GameRules.BooleanValue.create(true));
+            GameRules.register("sewvRuSpawns", GameRules.Category.SPAWNING, GameRules.BooleanValue.create(true, (server, value) -> ServerSettings.gameRuleChanged(server, ModGameRules.RU_SPAWNS)));
 
     /**
      * Master switch for all automatic spawns: SEM events, village garrisons,
      * and SEWV procedural events. Does not block player spawn eggs or {@code /sewv spawn}.
      */
     public static final GameRules.Key<GameRules.BooleanValue> AMBIENT_SPAWNS =
-            GameRules.register("sewvAmbientSpawns", GameRules.Category.SPAWNING, GameRules.BooleanValue.create(true));
+            GameRules.register("sewvAmbientSpawns", GameRules.Category.SPAWNING, GameRules.BooleanValue.create(true, (server, value) -> ServerSettings.gameRuleChanged(server, ModGameRules.AMBIENT_SPAWNS)));
 
     public static final GameRules.Key<GameRules.BooleanValue> US_SPAWNS =
-            GameRules.register("sewvUsSpawns", GameRules.Category.SPAWNING, GameRules.BooleanValue.create(true));
+            GameRules.register("sewvUsSpawns", GameRules.Category.SPAWNING, GameRules.BooleanValue.create(true, (server, value) -> ServerSettings.gameRuleChanged(server, ModGameRules.US_SPAWNS)));
 
     public static final GameRules.Key<GameRules.BooleanValue> PMC_AMBIENT_SPAWNS =
-            GameRules.register("sewvPmcAmbientSpawns", GameRules.Category.SPAWNING, GameRules.BooleanValue.create(true));
+            GameRules.register("sewvPmcAmbientSpawns", GameRules.Category.SPAWNING, GameRules.BooleanValue.create(true, (server, value) -> ServerSettings.gameRuleChanged(server, ModGameRules.PMC_AMBIENT_SPAWNS)));
 
     /**
      * When on, mob melee against SuperbWarfare hulls uses SEWV's score-based damage instead of
      * datapack {@code DamageModifiers} that zero {@code minecraft:mob_attack}.
      */
     public static final GameRules.Key<GameRules.BooleanValue> CAN_MOBS_DAMAGE_VEHICLES =
-            GameRules.register("canMobsDamageVehicles", GameRules.Category.MOBS, GameRules.BooleanValue.create(true));
+            GameRules.register("canMobsDamageVehicles", GameRules.Category.MOBS, GameRules.BooleanValue.create(true, (server, value) -> ServerSettings.gameRuleChanged(server, ModGameRules.CAN_MOBS_DAMAGE_VEHICLES)));
 
     private ModGameRules() {}
 

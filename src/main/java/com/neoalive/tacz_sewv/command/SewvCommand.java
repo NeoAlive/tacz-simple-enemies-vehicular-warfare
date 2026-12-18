@@ -69,7 +69,6 @@ import com.neoalive.tacz_sewv.invasion.InvasionSpawn;
 import com.neoalive.tacz_sewv.invasion.InvasionTickets;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketHudNotification;
-import com.neoalive.tacz_sewv.network.PacketOpenConfigUI;
 import com.neoalive.tacz_sewv.network.PacketReloadVehicleSkins;
 import com.neoalive.tacz_sewv.notify.NotificationKind;
 import com.neoalive.tacz_sewv.spawn.EmplacementSpawner;
@@ -457,14 +456,7 @@ public class SewvCommand {
             source.sendFailure(Component.translatable("command.tacz_sewv.pool.player_only"));
             return 0;
         }
-        boolean canEdit = source.hasPermission(2);
-        var server = player.getServer();
-        java.util.Map<Integer, Object> snapshot = canEdit && server != null
-                ? ConfigApplier.captureServerSnapshot(server)
-                : java.util.Map.of();
-        NetworkHandler.CHANNEL.send(
-                PacketDistributor.PLAYER.with(() -> player),
-                new PacketOpenConfigUI(canEdit, snapshot));
+        ConfigApplier.open(player, false);
         return 1;
     }
 

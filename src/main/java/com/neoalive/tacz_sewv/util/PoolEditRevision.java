@@ -26,8 +26,11 @@ public final class PoolEditRevision {
     }
 
     public static synchronized void changed(ServerPlayer player, boolean global) {
-        long revision = ++sequence;
-        if (global) shared = revision;
-        else LOCAL.put(player.server, revision);
+        if (global) globalChanged();
+        else LOCAL.put(player.server, ++sequence);
+    }
+
+    static synchronized void globalChanged() {
+        shared = ++sequence;
     }
 }

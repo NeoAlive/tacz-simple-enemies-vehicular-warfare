@@ -60,16 +60,30 @@ public final class GlobalPools {
     }
 
     private static synchronized Data load() {
-        if (current != null) return current;
+        if (current == null) reload();
+        return current;
+    }
+
+    /** Rereads the file and keeps the last working configuration if it cannot be parsed. */
+    public static boolean reload() {
         Path file = file();
+        return reload(file, file.resolveSibling(FILE_NAME + ".nbt"));
+    }
+
+    static synchronized boolean reload(Path file, Path legacy) {
         try {
-            current = open(file, file.resolveSibling(FILE_NAME + ".nbt"));
+            Data next = open(file, legacy);
+            boolean changed = current == null || !GlobalPoolsJson.encode(current).equals(GlobalPoolsJson.encode(next));
+            current = next;
+            readFailed = false;
+            if (changed) PoolEditRevision.globalChanged();
+            return changed;
         } catch (IOException | RuntimeException e) {
             TaczSewv.LOGGER.error("Could not read global pools from {}", file, e);
             readFailed = true;
-            current = Data.initialDefaults();
+            if (current == null) current = Data.initialDefaults();
+            return false;
         }
-        return current;
     }
 
     public static synchronized boolean edit(ServerPlayer player, Consumer<Data> edit) {

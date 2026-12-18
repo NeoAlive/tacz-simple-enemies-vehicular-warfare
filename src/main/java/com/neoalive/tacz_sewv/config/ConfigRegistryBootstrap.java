@@ -465,8 +465,7 @@ final class ConfigRegistryBootstrap {
         b.bool(ConfigScope.SERVER, "soldiers", "webLogosEnabled",
                 SewvConfig.WEB_LOGOS_ENABLED, SewvConfig.WEB_LOGOS_ENABLED::set);
         b.multilineIds(ConfigScope.SERVER, "soldiers", "nvgEligibleItems",
-                () -> List.copyOf(SewvConfig.NVG_ELIGIBLE_ITEMS.get()),
-                v -> SewvConfig.NVG_ELIGIBLE_ITEMS.set(v));
+                SewvConfig.NVG_ELIGIBLE_ITEMS, SewvConfig.NVG_ELIGIBLE_ITEMS::set);
         b.doubleRange(ConfigScope.SERVER, "soldiers", "nvgSpawnChance", 0.0, 1.0,
                 SewvConfig.NVG_SPAWN_CHANCE, SewvConfig.NVG_SPAWN_CHANCE::set);
         b.doubleRange(ConfigScope.SERVER, "soldiers", "darkAccuracyFraction", 0.05, 1.0,
@@ -487,14 +486,11 @@ final class ConfigRegistryBootstrap {
         b.intRange(ConfigScope.SERVER, "structures", "structureVehicleRampDays", 0, 1000,
                 SewvConfig.STRUCTURE_VEHICLE_RAMP_DAYS, SewvConfig.STRUCTURE_VEHICLE_RAMP_DAYS::set);
         b.multilineIds(ConfigScope.SERVER, "structures", "ruVehicleStructures",
-                () -> List.copyOf(SewvConfig.RU_VEHICLE_STRUCTURES.get()),
-                v -> SewvConfig.RU_VEHICLE_STRUCTURES.set(v));
+                SewvConfig.RU_VEHICLE_STRUCTURES, SewvConfig.RU_VEHICLE_STRUCTURES::set);
         b.multilineIds(ConfigScope.SERVER, "structures", "usVehicleStructures",
-                () -> List.copyOf(SewvConfig.US_VEHICLE_STRUCTURES.get()),
-                v -> SewvConfig.US_VEHICLE_STRUCTURES.set(v));
+                SewvConfig.US_VEHICLE_STRUCTURES, SewvConfig.US_VEHICLE_STRUCTURES::set);
         b.multilineIds(ConfigScope.SERVER, "structures", "pmcVehicleStructures",
-                () -> List.copyOf(SewvConfig.PMC_VEHICLE_STRUCTURES.get()),
-                v -> SewvConfig.PMC_VEHICLE_STRUCTURES.set(v));
+                SewvConfig.PMC_VEHICLE_STRUCTURES, SewvConfig.PMC_VEHICLE_STRUCTURES::set);
     }
 
     private static void registerCrewAi(ConfigRegistry.Builder b) {
@@ -503,8 +499,7 @@ final class ConfigRegistryBootstrap {
         b.intRange(ConfigScope.SERVER, "crew_ai", "aiFireHesitationTicks", 0, 200,
                 SewvConfig.AI_FIRE_HESITATION_TICKS, SewvConfig.AI_FIRE_HESITATION_TICKS::set);
         b.multilineIds(ConfigScope.SERVER, "crew_ai", "heavyMobNamespaces",
-                () -> List.copyOf(SewvConfig.HEAVY_MOB_NAMESPACES.get()),
-                v -> SewvConfig.HEAVY_MOB_NAMESPACES.set(v));
+                SewvConfig.HEAVY_MOB_NAMESPACES, SewvConfig.HEAVY_MOB_NAMESPACES::set);
         b.bool(ConfigScope.SERVER, "crew_ai", "scoredWeaponSelection",
                 SewvConfig.SCORED_WEAPON_SELECTION, SewvConfig.SCORED_WEAPON_SELECTION::set);
         b.doubleRange(ConfigScope.SERVER, "crew_ai", "targetStackMaxFactor", 1.0, 16.0,
@@ -628,11 +623,9 @@ final class ConfigRegistryBootstrap {
         b.doubleRange(ConfigScope.SERVER, "crew_ai", "engineerRepairSpeedBoost", 1.0, 3.0,
                 SewvConfig.ENGINEER_REPAIR_SPEED_BOOST, SewvConfig.ENGINEER_REPAIR_SPEED_BOOST::set);
         b.multilineIds(ConfigScope.SERVER, "crew_ai", "engineerSidearmPool",
-                () -> List.copyOf(SewvConfig.ENGINEER_SIDEARM_POOL.get()),
-                v -> SewvConfig.ENGINEER_SIDEARM_POOL.set(v));
+                SewvConfig.ENGINEER_SIDEARM_POOL, SewvConfig.ENGINEER_SIDEARM_POOL::set);
         b.multilineIds(ConfigScope.SERVER, "crew_ai", "commanderSidearmPool",
-                () -> List.copyOf(SewvConfig.COMMANDER_SIDEARM_POOL.get()),
-                v -> SewvConfig.COMMANDER_SIDEARM_POOL.set(v));
+                SewvConfig.COMMANDER_SIDEARM_POOL, SewvConfig.COMMANDER_SIDEARM_POOL::set);
         b.bool(ConfigScope.SERVER, "crew_ai", "engineerDronesEnabled",
                 SewvConfig.ENGINEER_DRONES_ENABLED, SewvConfig.ENGINEER_DRONES_ENABLED::set);
         b.intRange(ConfigScope.SERVER, "crew_ai", "droneMaxPerEngineer", 0, 8,

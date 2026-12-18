@@ -64,6 +64,7 @@ public final class ConfigValidator {
     private static Double parseDouble(ConfigEntry entry, String draft) {
         try {
             double v = Double.parseDouble(draft.trim());
+            if (!Double.isFinite(v)) return null;
             if (entry.min != null && v < entry.min) return null;
             if (entry.max != null && v > entry.max) return null;
             return v;

@@ -29,6 +29,7 @@ public final class GlobalPoolsSelfCheck {
         try {
             exerciseStorage(file, legacy);
             exerciseMigration(file, legacy);
+            exerciseReload(file, legacy);
         } finally {
             Files.deleteIfExists(file);
             Files.deleteIfExists(legacy);
@@ -146,6 +147,20 @@ public final class GlobalPoolsSelfCheck {
         assert manual.vehicles().list(RU, Category.PLANE).equals(WorldVehiclePools.builtInDefaults(RU, Category.PLANE));
         assert manual.misc().listCues(CueKind.IFV).equals(WorldVehicleClasses.builtInCues(CueKind.IFV));
         assert manual.weapons().faction(folder).rows.isEmpty();
+    }
+
+    private static void exerciseReload(Path file, Path legacy) throws Exception {
+        assert GlobalPools.reload(file, legacy);
+        GlobalPools.Data previous = GlobalPools.get();
+        Files.writeString(file, "{ invalid");
+        assert !GlobalPools.reload(file, legacy);
+        assert GlobalPools.get() == previous;
+        Files.writeString(file, """
+                {"vehicles": {"ru": {"ground": ["test:shared"]}}}
+                """);
+        assert GlobalPools.reload(file, legacy);
+        assert GlobalPools.get().vehicles().list(RU, Category.GROUND).equals(List.of(SHARED));
+        assert !GlobalPools.reload(file, legacy);
     }
 
     private static LoadoutMerge.Faction loadouts(LoadoutRow... rows) {

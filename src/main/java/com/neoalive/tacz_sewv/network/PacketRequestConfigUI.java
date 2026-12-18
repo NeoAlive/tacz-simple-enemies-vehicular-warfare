@@ -1,6 +1,5 @@
 package com.neoalive.tacz_sewv.network;
 
-import java.util.Map;
 import java.util.function.Supplier;
 
 import net.minecraft.network.FriendlyByteBuf;
@@ -21,13 +20,7 @@ public class PacketRequestConfigUI {
         ctx.get().enqueueWork(() -> {
             var player = ctx.get().getSender();
             if (player == null || player.getServer() == null) return;
-            boolean canEdit = player.hasPermissions(2);
-            Map<Integer, Object> server = canEdit
-                    ? ConfigApplier.captureServerSnapshot(player.getServer())
-                    : Map.of();
-            NetworkHandler.CHANNEL.send(
-                    net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> player),
-                    new PacketOpenConfigUI(canEdit, server));
+            ConfigApplier.open(player, false);
         });
         ctx.get().setPacketHandled(true);
     }

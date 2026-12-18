@@ -6,6 +6,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.PacketDistributor;
 
+import com.neoalive.tacz_sewv.config.ConfigApplier;
 import com.neoalive.tacz_sewv.invasion.MiscEditorAccess;
 import com.neoalive.tacz_sewv.util.PoolEditorAccess;
 import com.neoalive.tacz_sewv.util.TargetPriorityAccess;
@@ -41,6 +42,8 @@ public class PacketConfigShortcut {
                 case "local_pools", "global_pools" -> NetworkHandler.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
                         new PacketOpenPoolMenu(this.action.equals("global_pools")));
                 case "clear_local_pools", "reset_global_pools" -> PoolEditorAccess.resetAll(player, this.action.equals("reset_global_pools"));
+                case "local_settings", "global_settings" -> ConfigApplier.open(player, this.action.equals("global_settings"));
+                case "publish_settings" -> ConfigApplier.publish(player);
                 case "target_priority" -> TargetPriorityAccess.open(player);
                 default -> { }
             }

@@ -34,6 +34,7 @@ public final class ConfigHomeScreen extends Screen {
     private final ConfigSession session;
     private ConfigEntryList list;
     private Button saveButton;
+    private Button publishButton;
 
     public ConfigHomeScreen(ConfigSession session) {
         super(Component.translatable("gui.tacz_sewv.config.title"));
@@ -78,6 +79,16 @@ public final class ConfigHomeScreen extends Screen {
     private List<ConfigEntryList.Row> rows() {
         List<ConfigEntryList.Row> rows = new ArrayList<>();
         rows.add(new ConfigEntryList.SectionRow(this.font, heading("gui.tacz_sewv.config.home.server")));
+        if (this.session.canEditServer) {
+            addPairs(rows, List.of(scopeButton(false), scopeButton(true)));
+            if (this.session.global) {
+                this.publishButton = Button.builder(Component.translatable("gui.tacz_sewv.config.publish"),
+                                button -> sendShortcut("publish_settings"))
+                        .tooltip(Tooltip.create(Component.translatable("gui.tacz_sewv.config.publish.tooltip")))
+                        .size(100, 20).build();
+                addPairs(rows, List.of(this.publishButton));
+            }
+        }
         if (!this.session.canEditServer) {
             rows.add(new ConfigEntryList.SectionRow(this.font, Component.translatable(
                     "gui.tacz_sewv.config.home.no_permission").withStyle(ChatFormatting.GRAY)));
@@ -108,6 +119,31 @@ public final class ConfigHomeScreen extends Screen {
             }
         }
         return rows;
+    }
+
+    private Button scopeButton(boolean global) {
+        Button button = Button.builder(Component.translatable(global
+                        ? "gui.tacz_sewv.config.scope.global" : "gui.tacz_sewv.config.scope.local"),
+                        ignored -> switchScope(global)).size(100, 20).build();
+        button.active = this.session.global != global;
+        return button;
+    }
+
+    private void switchScope(boolean global) {
+        String shortcut = global ? "global_settings" : "local_settings";
+        if (!this.session.dirty()) {
+            sendShortcut(shortcut);
+            return;
+        }
+        this.minecraft.setScreen(new ConfirmScreen(discard -> {
+            this.minecraft.setScreen(this);
+            if (discard) sendShortcut(shortcut);
+        }, Component.translatable("gui.tacz_sewv.config.discard.title"),
+                Component.translatable("gui.tacz_sewv.config.discard.message")));
+    }
+
+    private static void sendShortcut(String action) {
+        NetworkHandler.CHANNEL.sendToServer(new PacketConfigShortcut(action));
     }
 
     /** Opens Xaero's World Map in spawn zone view. Xaero types stay behind the isLoaded gate. */
@@ -159,6 +195,7 @@ public final class ConfigHomeScreen extends Screen {
 
     @Override
     public void tick() {
+        if (this.publishButton != null) this.publishButton.active = !this.session.dirty();
         if (this.saveButton != null) this.saveButton.active = this.session.dirty() && this.session.valid();
     }
 

@@ -64,17 +64,24 @@ public final class ConfigListScreen extends Screen {
 
     static ConfigListScreen category(Screen parent, ConfigSession session, ConfigScope scope, String category) {
         return new ConfigListScreen(parent, session, Mode.CATEGORY,
-                Component.translatable(ConfigEntry.categoryLabelKey(category)), scope, category, "");
+                scopedTitle(ConfigEntry.categoryLabelKey(category), session, scope == ConfigScope.SERVER), scope, category, "");
     }
 
     static ConfigListScreen essentials(Screen parent, ConfigSession session) {
         return new ConfigListScreen(parent, session, Mode.ESSENTIALS,
-                Component.translatable("gui.tacz_sewv.config.essentials"), null, null, "");
+                scopedTitle("gui.tacz_sewv.config.essentials", session, session.canEditServer), null, null, "");
     }
 
     static ConfigListScreen search(Screen parent, ConfigSession session, String query) {
         return new ConfigListScreen(parent, session, Mode.SEARCH,
-                Component.translatable("gui.tacz_sewv.config.search.title"), null, null, query);
+                scopedTitle("gui.tacz_sewv.config.search.title", session, session.canEditServer), null, null, query);
+    }
+
+    private static Component scopedTitle(String key, ConfigSession session, boolean server) {
+        var title = Component.translatable(key);
+        if (server) title.append(" / ").append(Component.translatable(session.global
+                ? "gui.tacz_sewv.config.scope.global" : "gui.tacz_sewv.config.scope.local"));
+        return title;
     }
 
     @Override

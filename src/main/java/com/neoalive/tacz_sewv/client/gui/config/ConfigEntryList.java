@@ -26,6 +26,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 import com.neoalive.tacz_sewv.config.ConfigEntry;
 import com.neoalive.tacz_sewv.config.ConfigRegistry;
+import com.neoalive.tacz_sewv.config.ConfigScope;
 import com.neoalive.tacz_sewv.config.ConfigValueType;
 
 /**
@@ -153,7 +154,8 @@ public final class ConfigEntryList extends ContainerObjectSelectionList<ConfigEn
             this.control = control;
             this.box = box;
             this.advancedTag = advancedTag;
-            this.reset = Button.builder(Component.translatable("controls.reset"), b -> onReset.run())
+            this.reset = Button.builder(Component.translatable(entry.scope == ConfigScope.SERVER
+                            && !session.global ? "gui.tacz_sewv.config.scope.inherit" : "controls.reset"), b -> onReset.run())
                     .size(RESET_W, 20).build();
             boolean editable = session.editable(entry);
             this.control.active = editable;
@@ -234,6 +236,10 @@ public final class ConfigEntryList extends ContainerObjectSelectionList<ConfigEn
             }
             out.add(Component.translatable("gui.tacz_sewv.config.tip.default", defaultLabel())
                     .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
+            if (this.session.inherited(this.entry)) {
+                out.addAll(this.font.split(Component.translatable("gui.tacz_sewv.config.scope.inherited")
+                        .withStyle(ChatFormatting.GRAY), TIP_W));
+            }
             if (!this.session.editable(this.entry)) {
                 out.add(Component.translatable("gui.tacz_sewv.config.tip.locked")
                         .withStyle(ChatFormatting.RED).getVisualOrderText());
@@ -242,7 +248,7 @@ public final class ConfigEntryList extends ContainerObjectSelectionList<ConfigEn
         }
 
         private Component defaultLabel() {
-            String d = this.entry.defaultDraftString();
+            String d = this.session.fallback(this.entry);
             return switch (this.entry.type) {
                 case BOOLEAN, GAMERULE_BOOL -> CommonComponents.optionStatus(Boolean.parseBoolean(d));
                 case ENUM -> Component.translatable(ConfigEntry.enumOptionLabelKey(this.entry.key, d));

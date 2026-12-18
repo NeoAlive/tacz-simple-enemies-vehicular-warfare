@@ -1,12 +1,15 @@
 package com.neoalive.tacz_sewv.config;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.network.FriendlyByteBuf;
 
 public final class ConfigWireCodec {
 
+    private static final int MAX_ENTRIES = 2048;
     private static final byte TAG_BOOL = 0;
     private static final byte TAG_INT = 1;
     private static final byte TAG_DOUBLE = 2;
@@ -24,7 +27,7 @@ public final class ConfigWireCodec {
     }
 
     public static Map<Integer, Object> readSnapshot(FriendlyByteBuf buf) {
-        int n = buf.readVarInt();
+        int n = readCount(buf);
         Map<Integer, Object> out = new HashMap<>(n);
         for (int i = 0; i < n; i++) {
             int index = buf.readVarInt();
@@ -42,12 +45,25 @@ public final class ConfigWireCodec {
     }
 
     public static Map<Integer, String> readDraftChanges(FriendlyByteBuf buf) {
-        int n = buf.readVarInt();
+        int n = readCount(buf);
         Map<Integer, String> out = new HashMap<>(n);
         for (int i = 0; i < n; i++) {
             out.put(buf.readVarInt(), buf.readUtf());
         }
         return out;
+    }
+
+    public static Set<Integer> readIndices(FriendlyByteBuf buf) {
+        int count = readCount(buf);
+        Set<Integer> ids = new HashSet<>();
+        for (int i = 0; i < count; i++) ids.add(buf.readVarInt());
+        return ids;
+    }
+
+    private static int readCount(FriendlyByteBuf buf) {
+        int count = buf.readVarInt();
+        if (count < 0 || count > MAX_ENTRIES) throw new IllegalArgumentException("Invalid config entry count " + count);
+        return count;
     }
 
     private static void writeValue(FriendlyByteBuf buf, Object value) {
@@ -76,7 +92,7 @@ public final class ConfigWireCodec {
             case TAG_INT -> buf.readVarInt();
             case TAG_DOUBLE -> buf.readDouble();
             case TAG_MULTILINE -> {
-                int n = buf.readVarInt();
+                int n = readCount(buf);
                 java.util.List<String> lines = new java.util.ArrayList<>(n);
                 for (int i = 0; i < n; i++) lines.add(buf.readUtf());
                 yield lines;

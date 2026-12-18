@@ -5,10 +5,12 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.event.OnDatapackSyncEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -29,13 +31,13 @@ import com.neoalive.tacz_sewv.compat.CorpseCompat;
 import com.neoalive.tacz_sewv.compat.OpenPacCompat;
 import com.neoalive.tacz_sewv.compat.PlayerReviveCompat;
 import com.neoalive.tacz_sewv.config.ClientConfig;
+import com.neoalive.tacz_sewv.config.ServerSettings;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.crew.NpcArmor;
 import com.neoalive.tacz_sewv.crew.NpcIdentity;
 import com.neoalive.tacz_sewv.crew.NpcNvg;
 import com.neoalive.tacz_sewv.crew.NpcSbwWeapon;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
-import com.neoalive.tacz_sewv.entity.ai.utility.Doctrine;
 import com.neoalive.tacz_sewv.entity.ai.utility.UtilityWeights;
 import com.neoalive.tacz_sewv.fob.FobLifecycleEvents;
 import com.neoalive.tacz_sewv.fob.FobTickHandler;
@@ -49,9 +51,11 @@ import com.neoalive.tacz_sewv.init.ModGameRules;
 import com.neoalive.tacz_sewv.init.ModItems;
 import com.neoalive.tacz_sewv.init.ModMenus;
 import com.neoalive.tacz_sewv.init.ModSounds;
+import com.neoalive.tacz_sewv.loadout.LoadoutManager;
 import com.neoalive.tacz_sewv.map.MapIdentity;
 import com.neoalive.tacz_sewv.map.OwnedVehicleTracker;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
+import com.neoalive.tacz_sewv.network.PacketMinePool;
 import com.neoalive.tacz_sewv.procedural.events.AsymmetricInvasionEvent;
 import com.neoalive.tacz_sewv.procedural.events.ConvoyEvent;
 import com.neoalive.tacz_sewv.procedural.events.DerelictVehicleEvent;
@@ -62,6 +66,7 @@ import com.neoalive.tacz_sewv.procedural.events.OverflightEvent;
 import com.neoalive.tacz_sewv.skin.CamoSupport;
 import com.neoalive.tacz_sewv.spawn.SupportSpawner;
 import com.neoalive.tacz_sewv.util.ChunkTicketSweep;
+import com.neoalive.tacz_sewv.util.GlobalPools;
 import com.neoalive.tacz_sewv.util.WorldTargetPriority;
 
 @Mod(TaczSewv.MODID)
@@ -221,7 +226,7 @@ public class TaczSewv {
         VehicleTargeting.refreshFactionFriendlyFlags();
         // Same moment, same reason: doctrine presets are read from our own config, which is
         // equally unsafe to touch from an AI tick before it has been baked.
-        Doctrine.refreshPresets();
+        ServerSettings.prepare();
         WorldTargetPriority.refreshCatalog();
         com.neoalive.tacz_sewv.entity.ai.targeting.TargetStack.invalidate();
     }
@@ -238,7 +243,23 @@ public class TaczSewv {
      */
     @SubscribeEvent
     public void onServerStarted(ServerStartedEvent event) {
-        com.neoalive.tacz_sewv.loadout.LoadoutManager.reapply(event.getServer());
+        ServerSettings.start(event.getServer());
+        GlobalPools.reload();
+        LoadoutManager.reapply(event.getServer());
+    }
+
+    @SubscribeEvent
+    public void onDatapackSync(OnDatapackSyncEvent event) {
+        if (event.getPlayer() != null) return;
+        ServerSettings.reload();
+        if (!GlobalPools.reload()) return;
+        LoadoutManager.reapply(event.getPlayerList().getServer());
+        event.getPlayerList().getPlayers().forEach(PacketMinePool::sendTo);
+    }
+
+    @SubscribeEvent
+    public void onServerStopped(ServerStoppedEvent event) {
+        ServerSettings.stop();
     }
 
     // Every unit reaches the world through here, whichever door it came in by, which is what makes

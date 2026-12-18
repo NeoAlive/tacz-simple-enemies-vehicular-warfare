@@ -2,6 +2,7 @@ package com.neoalive.tacz_sewv.config;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,8 @@ public final class ConfigRegistry {
     private static final List<ConfigEntry> ENTRIES = new ArrayList<>();
     private static final Map<String, ConfigEntry> BY_KEY = new LinkedHashMap<>();
     private static final Map<Integer, ConfigEntry> BY_INDEX = new LinkedHashMap<>();
+    private static final Map<ForgeConfigSpec.ConfigValue<?>, ConfigEntry> FORGE_VALUES = new IdentityHashMap<>();
+    private static final Map<GameRules.Key<GameRules.BooleanValue>, ConfigEntry> GAME_RULES = new LinkedHashMap<>();
     private static boolean bootstrapped;
 
     private ConfigRegistry() {}
@@ -72,13 +75,25 @@ public final class ConfigRegistry {
         return ENTRIES.size();
     }
 
+    static ConfigEntry forForgeValue(ForgeConfigSpec.ConfigValue<?> value) {
+        return FORGE_VALUES.get(value);
+    }
+
+    static boolean hasServerBinding(ConfigEntry entry) {
+        return entry.gameruleKey != null || FORGE_VALUES.containsValue(entry);
+    }
+
+    static ConfigEntry forGameRule(GameRules.Key<?> rule) {
+        return GAME_RULES.get(rule);
+    }
+
     public static final class Builder {
         private int nextIndex;
 
         public Builder bool(ConfigScope scope, String category, String key,
                           ForgeConfigSpec.BooleanValue spec, Consumer<Boolean> write) {
             return add(scope, category, key, ConfigValueType.BOOLEAN, null, null, null, null, null, null, null,
-                    () -> spec.get(), v -> write.accept((Boolean) v), () -> spec.getDefault());
+                    () -> spec.get(), v -> write.accept((Boolean) v), () -> spec.getDefault()).bind(scope, spec);
         }
 
         public Builder bool(ConfigScope scope, String category, String key,
@@ -86,7 +101,7 @@ public final class ConfigRegistry {
                           @Nullable String requiresKey, @Nullable String sectionKey) {
             return add(scope, category, key, ConfigValueType.BOOLEAN, null, null, null, null, null,
                     requiresKey, sectionKey,
-                    () -> spec.get(), v -> write.accept((Boolean) v), () -> spec.getDefault());
+                    () -> spec.get(), v -> write.accept((Boolean) v), () -> spec.getDefault()).bind(scope, spec);
         }
 
         public Builder bool(ConfigScope scope, String category, String key,
@@ -98,7 +113,7 @@ public final class ConfigRegistry {
         public Builder intRange(ConfigScope scope, String category, String key, int min, int max,
                                 ForgeConfigSpec.IntValue spec, Consumer<Integer> write) {
             return add(scope, category, key, ConfigValueType.INT, (double) min, (double) max, null, null, null, null, null,
-                    () -> spec.get(), v -> write.accept(((Number) v).intValue()), () -> spec.getDefault());
+                    () -> spec.get(), v -> write.accept(((Number) v).intValue()), () -> spec.getDefault()).bind(scope, spec);
         }
 
         public Builder intRange(ConfigScope scope, String category, String key, int min, int max,
@@ -110,7 +125,7 @@ public final class ConfigRegistry {
         public Builder doubleRange(ConfigScope scope, String category, String key, double min, double max,
                                    ForgeConfigSpec.DoubleValue spec, Consumer<Double> write) {
             return add(scope, category, key, ConfigValueType.DOUBLE, min, max, null, null, null, null, null,
-                    () -> spec.get(), v -> write.accept(((Number) v).doubleValue()), () -> spec.getDefault());
+                    () -> spec.get(), v -> write.accept(((Number) v).doubleValue()), () -> spec.getDefault()).bind(scope, spec);
         }
 
         public Builder doubleRange(ConfigScope scope, String category, String key, double min, double max,
@@ -118,7 +133,7 @@ public final class ConfigRegistry {
                                    @Nullable String requiresKey, @Nullable String sectionKey) {
             return add(scope, category, key, ConfigValueType.DOUBLE, min, max, null, null, null,
                     requiresKey, sectionKey,
-                    () -> spec.get(), v -> write.accept(((Number) v).doubleValue()), () -> spec.getDefault());
+                    () -> spec.get(), v -> write.accept(((Number) v).doubleValue()), () -> spec.getDefault()).bind(scope, spec);
         }
 
         public Builder doubleRange(ConfigScope scope, String category, String key, double min, double max,
@@ -130,7 +145,7 @@ public final class ConfigRegistry {
         public Builder string(ConfigScope scope, String category, String key,
                               ForgeConfigSpec.ConfigValue<String> spec, Consumer<String> write) {
             return add(scope, category, key, ConfigValueType.STRING, null, null, null, null, null, null, null,
-                    () -> spec.get(), v -> write.accept((String) v), () -> spec.getDefault());
+                    () -> spec.get(), v -> write.accept((String) v), () -> spec.getDefault()).bind(scope, spec);
         }
 
         public Builder string(ConfigScope scope, String category, String key,
@@ -142,7 +157,7 @@ public final class ConfigRegistry {
         public Builder resourceId(ConfigScope scope, String category, String key,
                                   ForgeConfigSpec.ConfigValue<String> spec, Consumer<String> write) {
             return add(scope, category, key, ConfigValueType.RESOURCE_ID, null, null, null, null, null, null, null,
-                    () -> spec.get(), v -> write.accept((String) v), () -> spec.getDefault());
+                    () -> spec.get(), v -> write.accept((String) v), () -> spec.getDefault()).bind(scope, spec);
         }
 
         public Builder resourceId(ConfigScope scope, String category, String key,
@@ -154,7 +169,7 @@ public final class ConfigRegistry {
         public Builder hexColor(ConfigScope scope, String category, String key,
                                 ForgeConfigSpec.ConfigValue<String> spec, Consumer<String> write) {
             return add(scope, category, key, ConfigValueType.HEX_COLOR, null, null, null, null, null, null, null,
-                    () -> spec.get(), v -> write.accept((String) v), () -> spec.getDefault());
+                    () -> spec.get(), v -> write.accept((String) v), () -> spec.getDefault()).bind(scope, spec);
         }
 
         public Builder hexColor(ConfigScope scope, String category, String key,
@@ -166,7 +181,7 @@ public final class ConfigRegistry {
         public Builder enumChoice(ConfigScope scope, String category, String key, List<String> options,
                                   ForgeConfigSpec.ConfigValue<String> spec, Consumer<String> write) {
             return add(scope, category, key, ConfigValueType.ENUM, null, null, List.copyOf(options), null, null, null, null,
-                    () -> spec.get(), v -> write.accept((String) v), () -> spec.getDefault());
+                    () -> spec.get(), v -> write.accept((String) v), () -> spec.getDefault()).bind(scope, spec);
         }
 
         public Builder enumChoice(ConfigScope scope, String category, String key, List<String> options,
@@ -179,7 +194,7 @@ public final class ConfigRegistry {
                                     ForgeConfigSpec.ConfigValue<List<? extends String>> spec,
                                     Consumer<List<String>> write) {
             return add(scope, category, key, ConfigValueType.MULTILINE_IDS, null, null, null, null, null, null, null,
-                    () -> spec.get(), v -> write.accept((List<String>) v), () -> spec.getDefault());
+                    () -> spec.get(), v -> write.accept((List<String>) v), () -> spec.getDefault()).bind(scope, spec);
         }
 
         public Builder multilineIds(ConfigScope scope, String category, String key,
@@ -204,6 +219,11 @@ public final class ConfigRegistry {
             return gamerule(scope, category, key, rule, true);
         }
 
+        private Builder bind(ConfigScope scope, ForgeConfigSpec.ConfigValue<?> spec) {
+            if (scope == ConfigScope.SERVER) FORGE_VALUES.put(spec, BY_INDEX.get(nextIndex - 1));
+            return this;
+        }
+
         private Builder add(ConfigScope scope, String category, String key, ConfigValueType type,
                             @Nullable Double min, @Nullable Double max, @Nullable List<String> enumOptions,
                             @Nullable GameRules.Key<GameRules.BooleanValue> gameruleKey,
@@ -218,6 +238,7 @@ public final class ConfigRegistry {
             ENTRIES.add(entry);
             BY_KEY.put(key, entry);
             BY_INDEX.put(index, entry);
+            if (gameruleKey != null) GAME_RULES.put(gameruleKey, entry);
             return this;
         }
     }

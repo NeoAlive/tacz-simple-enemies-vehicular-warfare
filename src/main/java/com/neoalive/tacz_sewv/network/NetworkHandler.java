@@ -183,7 +183,7 @@ public class NetworkHandler {
     // 135: PacketWireDebugState carries formation slots.
     // 136: runway traffic request and snapshot.
     // 137: Neo Arms ship helipad panel, PacketOpenShipHelipadGui (S->C) and PacketShipHelipadAction (C->S).
-    private static final String PROTOCOL_VERSION = "138";
+    private static final String PROTOCOL_VERSION = "139";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),

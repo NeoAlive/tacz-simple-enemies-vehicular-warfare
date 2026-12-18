@@ -1,5 +1,10 @@
 package com.neoalive.tacz_sewv.config;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
 /**
  * Headless registry sanity check. Run via {@code ./gradlew selfCheckConfig}.
  */
@@ -7,7 +12,7 @@ public final class ConfigRegistrySelfCheck {
 
   private static final int MIN_ENTRIES = 250;
 
-  public static void main(String[] args) {
+  public static void main(String[] args) throws Exception {
     ConfigRegistry.bootstrap();
     int count = ConfigRegistry.entryCount();
     assert count >= MIN_ENTRIES : "ConfigRegistry too small: " + count + " < " + MIN_ENTRIES;
@@ -27,6 +32,7 @@ public final class ConfigRegistrySelfCheck {
     assert !ConfigRegistry.categoriesForScope(ConfigScope.SERVER).isEmpty();
 
     keyMigration();
+    settingsProfile();
 
     System.out.println("ConfigRegistrySelfCheck OK — " + count + " entries");
   }
@@ -51,6 +57,36 @@ public final class ConfigRegistrySelfCheck {
     assert ((Number) cfg.get("events.groundSpawnChanceRu")).doubleValue() == 0.5 : "RU value carried";
     assert ((Number) cfg.get("events.groundSpawnChanceUs")).doubleValue() == 0.75 : "existing new key kept";
     assert !cfg.contains("events.tankSpawnChanceRu") && !cfg.contains("events.tankSpawnChanceUs") : "old keys removed";
+  }
+
+  private static void settingsProfile() throws Exception {
+    for (ConfigEntry entry : ConfigApplier.writableServerEntries()) {
+      assert ConfigRegistry.hasServerBinding(entry) : "Missing runtime binding for " + entry.key;
+      assert ConfigValidator.parse(entry, entry.defaultDraftString()) != null : "Invalid default for " + entry.key;
+    }
+    ConfigEntry spawn = ConfigRegistry.byKey("world_rules.ambient_spawns");
+    ConfigEntry chance = ConfigApplier.writableServerEntries().stream()
+        .filter(entry -> entry.type == ConfigValueType.DOUBLE).findFirst().orElseThrow();
+    ConfigEntry ids = ConfigApplier.writableServerEntries().stream()
+        .filter(entry -> entry.type == ConfigValueType.MULTILINE_IDS).findFirst().orElseThrow();
+    Object chanceDefault = ConfigValidator.parse(chance, chance.defaultDraftString());
+    Map<Integer, Object> defaults = Map.of(spawn.index, false, chance.index, chanceDefault, ids.index, List.of("test:item"));
+    Path dir = Files.createTempDirectory("sewv-settings-test");
+    Path file = dir.resolve("settings.json");
+    try {
+      assert ServerSettings.read(file).isEmpty();
+      ServerSettings.write(file, defaults);
+      assert ServerSettings.read(file).equals(defaults);
+      Files.writeString(file, "{\"" + ids.key + "\": []}");
+      assert ServerSettings.read(file).equals(Map.of(ids.index, List.of()));
+    } finally {
+      Files.deleteIfExists(file);
+      Files.deleteIfExists(dir);
+    }
+    assert ServerSettings.resolve(1, 2, 1, false).equals(2);
+    assert ServerSettings.resolve(1, 2, 1, true).equals(1);
+    assert ServerSettings.resolve(3, 2, 1, false).equals(3);
+    assert ServerSettings.resolve(1, null, 1, false).equals(1);
   }
 
   private ConfigRegistrySelfCheck() {}

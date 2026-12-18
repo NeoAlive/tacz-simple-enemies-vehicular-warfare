@@ -36,9 +36,12 @@ public class SmallArmsLayer<T extends LivingEntity, M extends EntityModel<T>> ex
 
     private static final String UNIT_PART_NAME = "unit";
     private static final String RIGHT_ARM_PART_NAME = "rightArm";
+    private static final String HAND_ANCHOR_PART_NAME = "rightHandAnchor";
 
     private HierarchicalModel<?> armModel;
     private ModelPart rightArm;
+    private ModelPart unitPart;
+    private ModelPart handAnchor;
 
     public SmallArmsLayer(RenderLayerParent<T, M> parent) {
         super(parent);
@@ -80,19 +83,40 @@ public class SmallArmsLayer<T extends LivingEntity, M extends EntityModel<T>> ex
         if (model != this.armModel) {
             this.armModel = model;
             try {
-                this.rightArm = model.root().getChild(UNIT_PART_NAME).getChild(RIGHT_ARM_PART_NAME);
+                this.unitPart = model.root().getChild(UNIT_PART_NAME);
+                this.rightArm = this.unitPart.getChild(RIGHT_ARM_PART_NAME);
             } catch (NoSuchElementException e) {
+                this.unitPart = null;
                 this.rightArm = null;
+            }
+            try {
+                this.handAnchor = this.rightArm == null ? null : this.rightArm.getChild(HAND_ANCHOR_PART_NAME);
+            } catch (NoSuchElementException e) {
+                this.handAnchor = null;
             }
         }
         if (this.rightArm == null) return;
 
         poseStack.pushPose();
-        this.rightArm.translateAndRotate(poseStack);
-
-        poseStack.translate(-0.06D, 0.73D, 0.3D);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-180));
-        poseStack.mulPose(Axis.XP.rotationDegrees(-90));
+        if (this.handAnchor != null) {
+            // SEM GunLayerRenderer placement: stand is the combat pose, low is the idle carry.
+            this.unitPart.translateAndRotate(poseStack);
+            this.rightArm.translateAndRotate(poseStack);
+            this.handAnchor.translateAndRotate(poseStack);
+            boolean low = entity instanceof AbstractUnit u && !u.isInCombat();
+            if (low) {
+                poseStack.translate(0.0D, 0.35D, 0.13D);
+            } else {
+                poseStack.translate(0.0D, 0.1D, 0.28D);
+            }
+            poseStack.mulPose(Axis.YP.rotationDegrees(-180));
+            poseStack.mulPose(Axis.XP.rotationDegrees(low ? -90 : -95));
+        } else {
+            this.rightArm.translateAndRotate(poseStack);
+            poseStack.translate(-0.06D, 0.73D, 0.3D);
+            poseStack.mulPose(Axis.YP.rotationDegrees(-180));
+            poseStack.mulPose(Axis.XP.rotationDegrees(-90));
+        }
         poseStack.scale(1.0F, -1.0F, -1.0F);
 
         Minecraft.getInstance().getItemRenderer().renderStatic(

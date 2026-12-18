@@ -1018,6 +1018,8 @@ mixin {
     config "tacz_sewv.gemrender.mixins.json"
     // Separate config + FcpMixinPlugin gate: Frontline Combat Pack 2.0+ is optional and compileOnly.
     config "tacz_sewv.fcp.mixins.json"
+    // Gunfire Overhaul reads a private SBW field; the plugin opens it only when that mod is loaded.
+    config "tacz_sewv.gunfire.mixins.json"
 }
 
 repositories {

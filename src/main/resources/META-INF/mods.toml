@@ -80,6 +80,11 @@ config="tacz_sewv.temp.mixins.json"
 [[mixins]]
 config="tacz_sewv.gemrender.mixins.json"
 
+# Gunfire Overhaul reads a private SBW field. Separate config ("required": false) +
+# GunfireOverhaulMixinPlugin (LoadingModList gate on mod id gunfireoverhaul).
+[[mixins]]
+config="tacz_sewv.gunfire.mixins.json"
+
 [[dependencies.tacz_sewv]] #optional
     modId="forge" #mandatory
     mandatory=true #mandatory

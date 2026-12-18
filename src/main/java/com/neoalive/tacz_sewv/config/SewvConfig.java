@@ -79,6 +79,7 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.BooleanValue CREATIVE_AMMO_FALLBACK;
     public static final ForgeConfigSpec.BooleanValue FACTION_INFINITE_ENERGY;
     public static final ForgeConfigSpec.BooleanValue FACTION_INFINITE_AMMO;
+    public static final ForgeConfigSpec.BooleanValue SPAWN_CHAMBERED;
     public static final ForgeConfigSpec.ConfigValue<String> VEHICLE_DEATH_DROPS;
     public static final ForgeConfigSpec.BooleanValue VEHICLE_AMMO_LOOT;
     public static final ForgeConfigSpec.BooleanValue UNIT_CORPSE_COMPAT;
@@ -663,6 +664,10 @@ public final class SewvConfig {
                 .define("factionInfiniteEnergy", true);
         FACTION_INFINITE_AMMO = builder.comment("Vehicles crewed by RU or US never run out of ammo.")
                 .define("factionInfiniteAmmo", true);
+        SPAWN_CHAMBERED = builder.comment(
+                        "Spawned vehicles start with a round already in the gun.",
+                        "Off, the crew chambers the first round from the bay.")
+                .define("spawnChambered", false);
         // Existing worlds keep the old value until you change or delete this key.
         VEHICLE_DEATH_DROPS = builder.comment(
                         "What drops when a vehicle is destroyed (and for special spawned crews).",

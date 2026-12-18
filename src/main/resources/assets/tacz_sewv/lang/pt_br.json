@@ -2092,6 +2092,8 @@
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Pinta o texto de passar o mouse nos veículos do Superb Warfare conforme quem os tripula (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Munição Infinita de Facção",
   "config.tacz_sewv.factionInfiniteAmmo.tooltip": "Veículos tripulados por RU ou US nunca ficam sem munição.",
+  "config.tacz_sewv.spawnChambered": "Munição na câmara ao surgir",
+  "config.tacz_sewv.spawnChambered.tooltip": "Veículos gerados começam com um tiro na câmara. Desligado: a tripulação carrega o primeiro do paiol.",
   "config.tacz_sewv.factionInfiniteEnergy": "Energia Infinita de Facção",
   "config.tacz_sewv.factionInfiniteEnergy.tooltip": "Veículos tripulados por RU ou US nunca ficam sem energia/combustível.",
   "config.tacz_sewv.factionOrganicComms": "Comunicações Orgânicas de Facção",

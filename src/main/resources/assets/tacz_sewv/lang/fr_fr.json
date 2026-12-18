@@ -2092,6 +2092,8 @@
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Teinte le texte de survol des véhicules de Superb Warfare selon l'équipage (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Munitions infinies de faction",
   "config.tacz_sewv.factionInfiniteAmmo.tooltip": "Les véhicules dont l'équipage est RU ou US ne manquent jamais de munitions.",
+  "config.tacz_sewv.spawnChambered": "Chargé à l'apparition",
+  "config.tacz_sewv.spawnChambered.tooltip": "Les véhicules apparus commencent avec une munition chambrée. Désactivé : l'équipage chambre la première depuis la soute.",
   "config.tacz_sewv.factionInfiniteEnergy": "Énergie infinie de faction",
   "config.tacz_sewv.factionInfiniteEnergy.tooltip": "Les véhicules dont l'équipage est RU ou US ne manquent jamais d'énergie.",
   "config.tacz_sewv.factionOrganicComms": "Communications organiques de faction",

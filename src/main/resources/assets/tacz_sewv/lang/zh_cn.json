@@ -2092,6 +2092,8 @@
   "config.tacz_sewv.factionColorsEnabled.tooltip": "按乘员给 Superb Warfare 的载具悬停文字着色（RU / US / PMC）。",
   "config.tacz_sewv.factionInfiniteAmmo": "阵营无限弹药",
   "config.tacz_sewv.factionInfiniteAmmo.tooltip": "RU 或 US 乘员的载具弹药不会耗尽。",
+  "config.tacz_sewv.spawnChambered": "生成时上膛",
+  "config.tacz_sewv.spawnChambered.tooltip": "生成的载具武器里已经有一发弹药。关闭时，乘员从弹药舱装填第一发。",
   "config.tacz_sewv.factionInfiniteEnergy": "阵营无限能量",
   "config.tacz_sewv.factionInfiniteEnergy.tooltip": "RU 或 US 乘员的载具能量/燃料不会耗尽。",
   "config.tacz_sewv.factionOrganicComms": "阵营建制通信",

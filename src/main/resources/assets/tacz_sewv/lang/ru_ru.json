@@ -2092,6 +2092,8 @@
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Красит текст наведения техники Superb Warfare по тому, кто в экипаже (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Бесконечный боекомплект фракции",
   "config.tacz_sewv.factionInfiniteAmmo.tooltip": "Техника с экипажем RU или US никогда не расходует боекомплект до конца.",
+  "config.tacz_sewv.spawnChambered": "Патрон в патроннике",
+  "config.tacz_sewv.spawnChambered.tooltip": "Появившаяся техника сразу с патроном в оружии. Выкл.: экипаж досылает первый из укладки.",
   "config.tacz_sewv.factionInfiniteEnergy": "Бесконечная энергия фракции",
   "config.tacz_sewv.factionInfiniteEnergy.tooltip": "Техника с экипажем RU или US никогда не тратит энергию/топливо до конца.",
   "config.tacz_sewv.factionOrganicComms": "Штатная связь фракции",

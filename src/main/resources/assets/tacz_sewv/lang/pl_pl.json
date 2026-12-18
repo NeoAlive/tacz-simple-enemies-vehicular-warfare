@@ -2092,6 +2092,8 @@
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Barwi tekst najechania na pojazd Superb Warfare według załogi (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Nieskończona amunicja frakcji",
   "config.tacz_sewv.factionInfiniteAmmo.tooltip": "Pojazdy z załogą RU albo US nigdy nie kończą amunicji.",
+  "config.tacz_sewv.spawnChambered": "Nabój w komorze przy spawnie",
+  "config.tacz_sewv.spawnChambered.tooltip": "Pojazdy po spawnie mają nabój w komorze. Wyłączone: załoga ładuje pierwszy z magazynu.",
   "config.tacz_sewv.factionInfiniteEnergy": "Nieskończona energia frakcji",
   "config.tacz_sewv.factionInfiniteEnergy.tooltip": "Pojazdy z załogą RU albo US nigdy nie kończą energii ani paliwa.",
   "config.tacz_sewv.factionOrganicComms": "Organiczna łączność frakcji",

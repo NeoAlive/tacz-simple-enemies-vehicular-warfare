@@ -20,9 +20,9 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
  * notice. Skipping the queue lets Forge report the unmet {@code superbwarfare} dependency
  * cleanly.
  *
- * <p>SEM needs it for the same reason: plain 1.20.1-0.1.6-beta lacks the hotfix's
- * {@code isFriendlyToNpcFaction} / RU-US {@code setTarget} that MixinUnitFactionTags and
- * MixinPmcUnitEntity target.
+ * <p>SEM needs it for the same reason: builds older than 1.20.1-0.1.7-beta are outside
+ * the supported floor, and plain 0.1.6-beta also lacks {@code isFriendlyToNpcFaction} /
+ * RU-US {@code setTarget} that MixinUnitFactionTags and MixinPmcUnitEntity target.
  *
  * <p>Keep {@link #SBW_RANGE} / {@link #SEM_RANGE} identical to the properties in {@code gradle.properties}.
  */
@@ -33,7 +33,7 @@ public final class SbwVersionMixinPlugin implements IMixinConfigPlugin {
     private static final String SBW_RANGE = "[0.8.9.2,)";
     private static final String SEM_ID = "simpleenemymod";
     /** Must match {@code sem_version_range} / mods.toml {@code simpleenemymod} versionRange. */
-    private static final String SEM_RANGE = "[1.20.1-0.1.6-beta-hotfix,)";
+    private static final String SEM_RANGE = "[1.20.1-0.1.7-beta,)";
 
     private Boolean compatible;
 

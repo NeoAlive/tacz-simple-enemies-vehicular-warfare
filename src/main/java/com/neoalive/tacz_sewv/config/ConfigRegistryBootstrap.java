@@ -434,6 +434,8 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.FACTION_INFINITE_ENERGY, SewvConfig.FACTION_INFINITE_ENERGY::set);
         b.bool(ConfigScope.SERVER, "resources", "factionInfiniteAmmo",
                 SewvConfig.FACTION_INFINITE_AMMO, SewvConfig.FACTION_INFINITE_AMMO::set);
+        b.bool(ConfigScope.SERVER, "resources", "spawnChambered",
+                SewvConfig.SPAWN_CHAMBERED, SewvConfig.SPAWN_CHAMBERED::set);
         b.enumChoice(ConfigScope.SERVER, "resources", "vehicleDeathDrops",
                 List.of("disable", "reduced", "everything"),
                 SewvConfig.VEHICLE_DEATH_DROPS, SewvConfig.VEHICLE_DEATH_DROPS::set);

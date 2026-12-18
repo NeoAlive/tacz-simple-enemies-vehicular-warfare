@@ -2092,6 +2092,8 @@
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Tinge il testo al passaggio sui veicoli di Superb Warfare in base a chi li equipaggia (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Munizioni infinite di fazione",
   "config.tacz_sewv.factionInfiniteAmmo.tooltip": "I veicoli con equipaggio RU o US non esauriscono mai le munizioni.",
+  "config.tacz_sewv.spawnChambered": "Colpo in canna allo spawn",
+  "config.tacz_sewv.spawnChambered.tooltip": "I veicoli generati partono con un colpo in canna. Spento: l'equipaggio camera il primo dal deposito.",
   "config.tacz_sewv.factionInfiniteEnergy": "Energia infinita di fazione",
   "config.tacz_sewv.factionInfiniteEnergy.tooltip": "I veicoli con equipaggio RU o US non esauriscono mai energia/carburante.",
   "config.tacz_sewv.factionOrganicComms": "Comunicazioni organiche di fazione",

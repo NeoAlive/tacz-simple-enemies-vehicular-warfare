@@ -906,23 +906,48 @@ public final class TankSpawner {
         boolean addonNative = McspAmmoCompat.isMcspHull(id) || AshAmmoCompat.isAshHull(id)
                 || VvpAmmoCompat.isVvpHull(id);
 
+        boolean stocked = false;
         if (!addonNative && faction != TankFaction.PMC && EasyMode.factionInfiniteAmmo()) {
             VehicleAmmoStorage.setStack(tank, 0, new ItemStack(ModItems.CREATIVE_AMMO_BOX.get()));
-            return;
-        }
-        if (fcp && !VehicleAmmoStorage.isEmpty(tank)) return;
-
-        List<Item> ammo = resolveWithFallback(tank, id);
-        if (ammo.isEmpty()) {
-            if (!addonNative && SewvConfig.CREATIVE_AMMO_FALLBACK.get()) {
-                VehicleAmmoStorage.setStack(tank, 0, new ItemStack(ModItems.CREATIVE_AMMO_BOX.get()));
+            stocked = true;
+        } else if (fcp && !VehicleAmmoStorage.isEmpty(tank)) {
+            stocked = true;
+        } else {
+            List<Item> ammo = resolveWithFallback(tank, id);
+            if (ammo.isEmpty()) {
+                if (!addonNative && SewvConfig.CREATIVE_AMMO_FALLBACK.get()) {
+                    VehicleAmmoStorage.setStack(tank, 0, new ItemStack(ModItems.CREATIVE_AMMO_BOX.get()));
+                    stocked = true;
+                }
+            } else {
+                int size = VehicleAmmoStorage.containerSlots(tank);
+                for (int slot = 0; slot < size; slot++) {
+                    Item item = ammo.get(slot % ammo.size());
+                    VehicleAmmoStorage.setStack(tank, slot, new ItemStack(item, item.getMaxStackSize()));
+                }
+                stocked = true;
             }
-            return;
         }
-        int size = VehicleAmmoStorage.containerSlots(tank);
-        for (int slot = 0; slot < size; slot++) {
-            Item item = ammo.get(slot % ammo.size());
-            VehicleAmmoStorage.setStack(tank, slot, new ItemStack(item, item.getMaxStackSize()));
+        if (stocked) chamberSpawned(tank);
+    }
+
+    /** One magazine in each gun, taken from the bay. The reload timer is not played. */
+    private static void chamberSpawned(VehicleEntity tank) {
+        if (!SewvConfig.SPAWN_CHAMBERED.get()) return;
+        Entity supplier = tank.getAmmoSupplier();
+        Entity source = supplier != null ? supplier : tank;
+        int seats = Math.max(1, tank.getMaxPassengers());
+        for (int seat = 0; seat < seats; seat++) {
+            SeatInfo info = tank.getSeat(seat);
+            int weapons = info == null ? 0 : info.weapons().size();
+            for (int w = 0; w < weapons; w++) {
+                int weapon = w;
+                try {
+                    tank.modifyGunData(seat, weapon, data -> data.reloadAmmo(source));
+                } catch (Exception ignored) {
+                    // Unreadable gun data. That seat chambers on its own later.
+                }
+            }
         }
     }
 

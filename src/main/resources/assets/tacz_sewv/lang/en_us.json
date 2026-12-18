@@ -2092,6 +2092,8 @@
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Tint Superb Warfare's vehicle hover text by who is crewing it (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Faction Infinite Ammo",
   "config.tacz_sewv.factionInfiniteAmmo.tooltip": "Vehicles crewed by RU or US never run out of ammo.",
+  "config.tacz_sewv.spawnChambered": "Spawn Chambered",
+  "config.tacz_sewv.spawnChambered.tooltip": "Spawned vehicles start with a round already in the gun. Off, the crew chambers the first round from the bay.",
   "config.tacz_sewv.factionInfiniteEnergy": "Faction Infinite Energy",
   "config.tacz_sewv.factionInfiniteEnergy.tooltip": "Vehicles crewed by RU or US never run out of energy/fuel.",
   "config.tacz_sewv.factionOrganicComms": "Faction Organic Comms",

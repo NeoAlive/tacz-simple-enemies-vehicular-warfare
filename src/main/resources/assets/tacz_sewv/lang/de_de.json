@@ -2092,6 +2092,8 @@
   "config.tacz_sewv.factionColorsEnabled.tooltip": "Färbt den Hover-Text von Superb Warfare-Fahrzeugen nach der Besatzung (RU / US / PMC).",
   "config.tacz_sewv.factionInfiniteAmmo": "Unendliche Fraktionsmunition",
   "config.tacz_sewv.factionInfiniteAmmo.tooltip": "Fahrzeuge mit RU- oder US-Besatzung gehen nie die Munition aus.",
+  "config.tacz_sewv.spawnChambered": "Beim Spawn geladen",
+  "config.tacz_sewv.spawnChambered.tooltip": "Gespawnte Fahrzeuge starten mit einer Patrone in der Waffe. Aus: die Besatzung lädt die erste aus dem Magazin.",
   "config.tacz_sewv.factionInfiniteEnergy": "Unendliche Fraktionsenergie",
   "config.tacz_sewv.factionInfiniteEnergy.tooltip": "Fahrzeuge mit RU- oder US-Besatzung gehen nie Energie/Treibstoff aus.",
   "config.tacz_sewv.factionOrganicComms": "Organischer Fraktionsfunk",

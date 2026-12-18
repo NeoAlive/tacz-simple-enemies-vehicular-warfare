@@ -62,8 +62,8 @@ final class ScavengeSources {
             Set<String> ids = new HashSet<>();
             WorldVehiclePools pools = WorldVehiclePools.get(level);
             for (TankFaction f : TankFaction.values()) {
-                ids.addAll(pools.list(f, WorldVehiclePools.Category.TOW));
-                ids.addAll(pools.list(f, WorldVehiclePools.Category.MORTAR));
+                ids.addAll(pools.effectiveList(f, WorldVehiclePools.Category.TOW));
+                ids.addAll(pools.effectiveList(f, WorldVehiclePools.Category.MORTAR));
             }
             return new Context(level, issuer, ownStockpile, Set.copyOf(ids));
         }

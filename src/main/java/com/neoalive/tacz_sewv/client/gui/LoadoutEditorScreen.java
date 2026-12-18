@@ -129,6 +129,7 @@ public class LoadoutEditorScreen extends Screen {
     private record Cell(boolean inherited, String tag, int tagColor, String file, LoadoutRow row,
                         int state, String pct) {}
 
+    private final Map<TankFaction, List<LoadoutManager.Inherited>> inheritedRows = new EnumMap<>(TankFaction.class);
     private final Screen back = PoolMenuScreen.backFrom(net.minecraft.client.Minecraft.getInstance().screen);
 
     @Override
@@ -137,10 +138,23 @@ public class LoadoutEditorScreen extends Screen {
     }
 
     public LoadoutEditorScreen(PacketOpenLoadoutEditor.Data data) {
-        super(Component.translatable("gui.tacz_sewv.loadout.title"));
+        super(PoolMenuScreen.editorTitle("gui.tacz_sewv.loadout.title", data.global()));
         this.data = data;
         this.knownGuns.addAll(WeaponCatalog.guns());
-        for (TankFaction f : TankFaction.values()) this.layers.put(f, data.layers().get(f).copy());
+        for (TankFaction f : TankFaction.values()) {
+            LoadoutMerge.Faction own = data.layers().get(f).copy();
+            LoadoutMerge.Faction locked = data.locked().get(f);
+            own.rows.removeIf(row -> LoadoutMerge.locks(locked, row.name));
+            this.layers.put(f, own);
+            List<LoadoutManager.Inherited> rows = new ArrayList<>();
+            if (locked.managed) {
+                for (LoadoutRow row : locked.rows) {
+                    rows.add(new LoadoutManager.Inherited(LoadoutMerge.GLOBAL_SOURCE, row.name, "", row));
+                }
+            }
+            rows.addAll(data.inherited().get(f));
+            this.inheritedRows.put(f, rows);
+        }
     }
 
     // ---------------------------------------------------------------- state helpers
@@ -150,7 +164,7 @@ public class LoadoutEditorScreen extends Screen {
     }
 
     private List<LoadoutManager.Inherited> inherited() {
-        return this.data.inherited().get(this.faction);
+        return this.inheritedRows.get(this.faction);
     }
 
     private List<LoadoutRow> ours() {
@@ -163,6 +177,14 @@ public class LoadoutEditorScreen extends Screen {
 
     private boolean isInheritedSel() {
         return this.selected >= 0 && this.selected < inherited().size();
+    }
+
+    private boolean isLockedSel() {
+        return isInheritedSel() && isLocked(inherited().get(this.selected));
+    }
+
+    private static boolean isLocked(LoadoutManager.Inherited entry) {
+        return LoadoutMerge.GLOBAL_SOURCE.equals(entry.fileId());
     }
 
     private boolean isOursSel() {
@@ -391,19 +413,19 @@ public class LoadoutEditorScreen extends Screen {
             gun = WeaponCatalog.guns().get(0);
         }
         if (gun == null) return;
-        LoadoutRow r = newRow(gun, ours());
+        LoadoutRow r = newRow(gun, this.faction, ours());
         layer().managed = true;
         ours().add(r);
         select(inherited().size() + ours().size() - 1);
     }
 
     /** A fresh row for {@code gun}: full magazine, the gun's first fire mode, a name unique within {@code rows}. */
-    private static LoadoutRow newRow(String gun, List<LoadoutRow> rows) {
+    private LoadoutRow newRow(String gun, TankFaction faction, List<LoadoutRow> rows) {
         LoadoutRow r = new LoadoutRow();
         r.gunId = gun;
         String wanted = gun.substring(gun.indexOf(':') + 1);
         r.name = wanted;
-        for (int n = 2; hasName(rows, r.name); n++) r.name = wanted + "_" + n;
+        for (int n = 2; hasName(rows, r.name) || LoadoutMerge.locks(this.data.locked().get(faction), r.name); n++) r.name = wanted + "_" + n;
         WeaponCatalogSource.gunMeta(gun).ifPresent(m -> {
             r.ammo = Math.max(1, m.magazine());
             if (!m.fireModes().isEmpty()) r.fireMode = m.fireModes().get(0);
@@ -485,7 +507,7 @@ public class LoadoutEditorScreen extends Screen {
                 f.replace = true;
             }
             for (String id : ids) {
-                if (f.rows.stream().noneMatch(r -> r.gunId.equals(id))) f.rows.add(newRow(id, f.rows));
+                if (f.rows.stream().noneMatch(r -> r.gunId.equals(id))) f.rows.add(newRow(id, e.getKey(), f.rows));
             }
             f.managed = true;
         }
@@ -512,7 +534,7 @@ public class LoadoutEditorScreen extends Screen {
     }
 
     private void adopt() {
-        if (!isInheritedSel()) return;
+        if (!isInheritedSel() || isLockedSel()) return;
         LoadoutManager.Inherited in = inherited().get(this.selected);
         LoadoutRow copy = in.row().copy();
         copy.name = uniqueName(in.name());
@@ -523,7 +545,7 @@ public class LoadoutEditorScreen extends Screen {
     }
 
     private void toggleHide() {
-        if (!isInheritedSel()) return;
+        if (!isInheritedSel() || isLockedSel()) return;
         LoadoutManager.Inherited in = inherited().get(this.selected);
         String key = LoadoutMerge.hideKey(in.fileId(), in.name());
         if (!layer().hidden.remove(key)) layer().hidden.add(key);
@@ -547,13 +569,22 @@ public class LoadoutEditorScreen extends Screen {
     }
 
     private void save() {
-        NetworkHandler.CHANNEL.sendToServer(new PacketUpdateLoadouts(this.layers));
+        for (TankFaction faction : TankFaction.values()) {
+            for (LoadoutRow row : this.layers.get(faction).rows) {
+                if (LoadoutMerge.locks(this.data.locked().get(faction), row.name)) {
+                    this.notice = Component.translatable("gui.tacz_sewv.pool_menu.locked_name");
+                    this.noticeUntil = System.currentTimeMillis() + 3500;
+                    return;
+                }
+            }
+        }
+        NetworkHandler.CHANNEL.sendToServer(new PacketUpdateLoadouts(this.data.global(), this.data.revision(), this.layers));
         onClose();
     }
 
     private String uniqueName(String wanted) {
         String name = wanted;
-        for (int n = 2; hasName(ours(), name); n++) name = wanted + "_" + n;
+        for (int n = 2; hasName(ours(), name) || LoadoutMerge.locks(this.data.locked().get(this.faction), name); n++) name = wanted + "_" + n;
         return name;
     }
 
@@ -662,6 +693,7 @@ public class LoadoutEditorScreen extends Screen {
     private static int tagColor(String tag) {
         return switch (tag) {
             case "SEM" -> 0xFF8FB3D9;
+            case "GLOBAL" -> 0xFFFFCC66;
             case "CFG" -> 0xFFE0A050;
             case "PACK" -> 0xFFB58AE0;
             case "NATIVE" -> 0xFF7FD67F;
@@ -673,13 +705,17 @@ public class LoadoutEditorScreen extends Screen {
     /** Spawn weight of every list entry (0 = cannot spawn), inherited first then ours. */
     private double[] weights() {
         LoadoutMerge.Faction f = layer();
-        // Mirrors LoadoutMerge: only live TACZ rows replace SEM files; SBW rows never do.
-        boolean liveOurs = f.managed && ours().stream().anyMatch(r -> r.weight > 0 && !isSbw(r.gunId));
+        LoadoutMerge.Faction effective = LoadoutMerge.combineScopes(this.data.locked().get(this.faction), f);
+        boolean liveOurs = effective.rows.stream().anyMatch(r -> r.weight > 0 && !isSbw(r.gunId));
         double[] w = new double[total()];
         for (int i = 0; i < inherited().size(); i++) {
             LoadoutManager.Inherited in = inherited().get(i);
-            boolean gone = f.managed && (f.hidden.contains(LoadoutMerge.hideKey(in.fileId(), in.name()))
-                    || (f.replace && liveOurs));
+            if (isLocked(in)) {
+                w[i] = Math.max(0, in.row().weight);
+                continue;
+            }
+            boolean gone = effective.managed && (effective.hidden.contains(LoadoutMerge.hideKey(in.fileId(), in.name()))
+                    || (effective.replace && liveOurs));
             w[i] = gone ? 0 : this.data.extended() ? Math.max(1, in.row().weight) : 1;
         }
         for (int i = 0; i < ours().size(); i++) {
@@ -696,7 +732,7 @@ public class LoadoutEditorScreen extends Screen {
         if (inh) {
             LoadoutManager.Inherited in = inherited().get(idx);
             r = in.row();
-            tag = sourceTag(in.packId());
+            tag = isLocked(in) ? "GLOBAL" : sourceTag(in.packId());
             file = in.fileId();
         } else {
             r = ours().get(idx - inherited().size());
@@ -719,7 +755,7 @@ public class LoadoutEditorScreen extends Screen {
     private String cellText(String col, Cell c) {
         return switch (col) {
             case "src" -> Component.translatable("gui.tacz_sewv.loadout.srcshort." + c.tag()).getString();
-            case "name" -> c.row().name;
+            case "name" -> c.tag().equals("GLOBAL") ? "\uD83D\uDD12 " + c.row().name : c.row().name;
             case "gun" -> gunLabel(c.row().gunId);
             case "ammo" -> Integer.toString(c.row().ammo);
             case "mode" -> c.row().fireMode;

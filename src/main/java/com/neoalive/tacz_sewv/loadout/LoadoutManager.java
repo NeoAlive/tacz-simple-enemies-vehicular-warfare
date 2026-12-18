@@ -19,6 +19,7 @@ import net.minecraftforge.server.ServerLifecycleHooks;
 
 import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
+import com.neoalive.tacz_sewv.util.GlobalPools;
 
 /**
  * Runtime half of the loadout manager. {@code MixinUnitLoadoutManager} feeds it SEM's raw files at
@@ -131,7 +132,7 @@ public final class LoadoutManager {
         Map<String, LoadoutMerge.Faction> layers = new HashMap<>();
         for (TankFaction faction : TankFaction.values()) {
             String folder = LoadoutLayer.folderOf(faction);
-            LoadoutMerge.Faction f = layer.faction(folder);
+            LoadoutMerge.Faction f = LoadoutMerge.combineScopes(GlobalPools.get().weapons().faction(folder), layer.faction(folder));
             if (!f.managed) continue;
             f.rows.removeIf(r -> {
                 boolean drop = !LoadoutValidator.gunUsable(r.gunId)

@@ -78,8 +78,8 @@ final class ScavengeWants {
         addSbwAmmo(unit.getMainHandItem());
         addSbwAmmo(unit.getOffhandItem());
         WorldVehiclePools pools = WorldVehiclePools.get(level);
-        this.towIds = pools.list(TankFaction.PMC, WorldVehiclePools.Category.TOW);
-        this.mortarIds = pools.list(TankFaction.PMC, WorldVehiclePools.Category.MORTAR);
+        this.towIds = pools.effectiveList(TankFaction.PMC, WorldVehiclePools.Category.TOW);
+        this.mortarIds = pools.effectiveList(TankFaction.PMC, WorldVehiclePools.Category.MORTAR);
     }
 
     @Nullable

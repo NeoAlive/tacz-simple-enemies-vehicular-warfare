@@ -43,7 +43,7 @@ public class PacketMinePool {
 
     public static void sendTo(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
-        List<String> ids = WorldVehiclePools.get(level).list(TankFaction.PMC, WorldVehiclePools.Category.MINE);
+        List<String> ids = WorldVehiclePools.get(level).effectiveList(TankFaction.PMC, WorldVehiclePools.Category.MINE);
         NetworkHandler.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new PacketMinePool(ids));
     }
 }

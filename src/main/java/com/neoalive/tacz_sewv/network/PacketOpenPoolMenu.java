@@ -12,14 +12,22 @@ import com.neoalive.tacz_sewv.client.gui.PoolMenuScreen;
 /** Server to client: open the /sewv pool chooser. */
 public class PacketOpenPoolMenu {
 
-    public PacketOpenPoolMenu() {}
+    private final boolean global;
 
-    public PacketOpenPoolMenu(FriendlyByteBuf buf) {}
+    public PacketOpenPoolMenu(boolean global) {
+        this.global = global;
+    }
 
-    public void encode(FriendlyByteBuf buf) {}
+    public PacketOpenPoolMenu(FriendlyByteBuf buf) {
+        this(buf.readBoolean());
+    }
+
+    public void encode(FriendlyByteBuf buf) {
+        buf.writeBoolean(this.global);
+    }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> PoolMenuScreen::open));
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> PoolMenuScreen.open(this.global)));
         ctx.get().setPacketHandled(true);
     }
 }

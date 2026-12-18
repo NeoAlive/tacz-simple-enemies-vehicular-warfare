@@ -18,9 +18,10 @@ public final class PoolEditorClient {
 
     private PoolEditorClient() {}
 
-    public static void openScreen(Map<TankFaction, Map<Category, List<String>>> pools,
+    public static void openScreen(boolean global, long revision, Map<TankFaction, Map<Category, List<String>>> locked,
+                                  Map<TankFaction, Map<Category, List<String>>> pools,
                                   Map<TankFaction, Map<Category, List<String>>> defaults,
-                                  List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles) {
-        Minecraft.getInstance().setScreen(new PoolEditorScreen(pools, defaults, catalog, tags, roles));
+                                  List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles, Map<String, int[]> lockedRoles) {
+        Minecraft.getInstance().setScreen(new PoolEditorScreen(global, revision, locked, pools, defaults, catalog, tags, roles, lockedRoles));
     }
 }

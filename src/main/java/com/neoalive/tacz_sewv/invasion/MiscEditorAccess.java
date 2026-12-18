@@ -16,6 +16,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketOpenMiscEditor;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
+import com.neoalive.tacz_sewv.util.GlobalPools;
+import com.neoalive.tacz_sewv.util.PoolEditRevision;
 import com.neoalive.tacz_sewv.util.PoolEditorAccess;
 import com.neoalive.tacz_sewv.util.WorldVehicleClasses;
 import com.neoalive.tacz_sewv.util.WorldVehicleClasses.CueKind;
@@ -26,27 +28,36 @@ public final class MiscEditorAccess {
     private MiscEditorAccess() {}
 
     public static int open(ServerPlayer player) {
+        return open(player, false);
+    }
+
+    public static int open(ServerPlayer player, boolean global) {
         if (!PoolEditorAccess.mayEdit(player)) {
             player.displayClientMessage(Component.translatable("message.tacz_sewv.pool.denied"), true);
             return 0;
         }
-        WorldVehicleClasses data = WorldVehicleClasses.get(player.serverLevel());
+        WorldVehicleClasses shared = GlobalPools.get().misc();
+        WorldVehicleClasses data = global ? shared : WorldVehicleClasses.get(player.serverLevel());
+        Map<CueKind, List<String>> lockedCues = new EnumMap<>(CueKind.class);
+        Map<TankFaction, List<String>> lockedArmor = new EnumMap<>(TankFaction.class);
         Map<CueKind, List<String>> cues = new EnumMap<>(CueKind.class);
         Map<CueKind, List<String>> cueDefaults = new EnumMap<>(CueKind.class);
         for (CueKind kind : CueKind.values()) {
             cues.put(kind, new ArrayList<>(data.listCues(kind)));
-            cueDefaults.put(kind, new ArrayList<>(WorldVehicleClasses.builtInCues(kind)));
+            lockedCues.put(kind, global ? List.of() : new ArrayList<>(shared.listCues(kind)));
+            cueDefaults.put(kind, global ? WorldVehicleClasses.builtInCues(kind) : List.of());
         }
         Map<TankFaction, List<String>> armor = new EnumMap<>(TankFaction.class);
         Map<TankFaction, List<String>> armorDefaults = new EnumMap<>(TankFaction.class);
         for (TankFaction faction : TankFaction.values()) {
             armor.put(faction, new ArrayList<>(data.listArmor(faction)));
-            armorDefaults.put(faction, new ArrayList<>(WorldVehicleClasses.builtInArmor(faction)));
+            lockedArmor.put(faction, global ? List.of() : new ArrayList<>(shared.listArmor(faction)));
+            armorDefaults.put(faction, global ? WorldVehicleClasses.builtInArmor(faction) : List.of());
         }
         // Armor add-catalog is built client-side (same ForgeRegistries scan) — do not send it.
         NetworkHandler.CHANNEL.send(
                 PacketDistributor.PLAYER.with(() -> player),
-                new PacketOpenMiscEditor(cues, cueDefaults, armor, armorDefaults));
+                new PacketOpenMiscEditor(global, PoolEditRevision.current(player, global), lockedCues, lockedArmor, cues, cueDefaults, armor, armorDefaults));
         return 1;
     }
 

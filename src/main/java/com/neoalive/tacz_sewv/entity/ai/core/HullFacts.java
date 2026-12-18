@@ -581,7 +581,7 @@ public final class HullFacts {
                                                   List<String> fallback) {
         if (level == null) return fallback;
         try {
-            return WorldVehicleClasses.get(level).listCues(kind);
+            return WorldVehicleClasses.get(level).effectiveCues(kind);
         } catch (Throwable ignored) {
             return fallback;
         }

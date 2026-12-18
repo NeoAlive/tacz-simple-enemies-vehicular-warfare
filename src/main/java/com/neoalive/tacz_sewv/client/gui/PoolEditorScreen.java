@@ -32,6 +32,7 @@ import com.neoalive.tacz_sewv.compat.lv.LvCompat;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketUpdateVehiclePools;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
+import com.neoalive.tacz_sewv.util.PoolEntries;
 import com.neoalive.tacz_sewv.util.VehicleClassify;
 import com.neoalive.tacz_sewv.util.VehiclePackIndex;
 import com.neoalive.tacz_sewv.util.VehiclePackIndex.Assessment;
@@ -80,6 +81,12 @@ public class PoolEditorScreen extends Screen {
     }
 
     private final Map<TankFaction, Map<Category, List<String>>> pools;
+    private final boolean global;
+    private final long revision;
+    private final Map<TankFaction, Map<Category, List<String>>> locked;
+    private final Map<String, int[]> lockedRoles;
+    private final java.util.Set<String> roleLocks = new java.util.HashSet<>();
+    private List<String> visiblePool = List.of();
     private final Map<TankFaction, Map<Category, List<String>>> defaults;
     private final List<String> catalog;
     private final Map<String, Integer> tags;
@@ -122,11 +129,20 @@ public class PoolEditorScreen extends Screen {
         this.minecraft.setScreen(this.back);
     }
 
-    public PoolEditorScreen(Map<TankFaction, Map<Category, List<String>>> pools,
+    public PoolEditorScreen(boolean global, long revision, Map<TankFaction, Map<Category, List<String>>> locked,
+                            Map<TankFaction, Map<Category, List<String>>> pools,
                             Map<TankFaction, Map<Category, List<String>>> defaults,
-                            List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles) {
-        super(Component.translatable("gui.tacz_sewv.pool.title"));
+                            List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles, Map<String, int[]> lockedRoles) {
+        super(PoolMenuScreen.editorTitle("gui.tacz_sewv.pool.title", global));
         this.pools = deepCopy(pools);
+        this.global = global;
+        this.revision = revision;
+        this.locked = locked;
+        this.lockedRoles = lockedRoles;
+        this.roleLocks.addAll(lockedRoles.keySet());
+        locked.values().forEach(categories -> categories.forEach((category, ids) -> {
+            if (!category.isItemPool()) this.roleLocks.addAll(ids);
+        }));
         this.defaults = deepCopy(defaults);
         this.catalog = List.copyOf(catalog);
         this.tags = Map.copyOf(tags);
@@ -176,8 +192,20 @@ public class PoolEditorScreen extends Screen {
         return out;
     }
 
-    private List<String> currentPool() {
+    private List<String> ownedPool() {
         return this.pools.get(this.faction).get(this.category);
+    }
+
+    private List<String> currentPool() {
+        return this.visiblePool;
+    }
+
+    private boolean locked(String id) {
+        return this.locked.get(this.faction).get(this.category).contains(id);
+    }
+
+    private void updateVisiblePool() {
+        this.visiblePool = PoolEntries.combine(this.locked.get(this.faction).get(this.category), ownedPool());
     }
 
     private void switched() {
@@ -387,7 +415,7 @@ public class PoolEditorScreen extends Screen {
         addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.reset"), b -> resetCurrent())
                 .bounds(this.mainLeft + 2 * (bw + 4), buttonsY, bw, 20).build(), "reset"));
         addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.save"), b -> {
-            NetworkHandler.CHANNEL.sendToServer(new PacketUpdateVehiclePools(this.pools, this.roleOverrides));
+            NetworkHandler.CHANNEL.sendToServer(new PacketUpdateVehiclePools(this.global, this.revision, this.pools, this.roleOverrides));
             onClose();
         }).bounds(this.mainLeft + 3 * (bw + 4), buttonsY, this.mainW - 3 * (bw + 4), 20).build(), "save"));
 
@@ -486,6 +514,7 @@ public class PoolEditorScreen extends Screen {
     // ---------------------------------------------------------------- add / edit
 
     private void refreshCandidates() {
+        updateVisiblePool();
         if (this.filterBox == null) return;
         List<String> pool = currentPool();
         List<String> free = new ArrayList<>();
@@ -506,9 +535,11 @@ public class PoolEditorScreen extends Screen {
     private void addFromFilter() {
         String id = resolveAddId(this.filterBox.getValue().trim());
         if (id == null) return;
-        List<String> pool = currentPool();
+        if (locked(id)) return;
+        List<String> pool = ownedPool();
         if (!pool.contains(id)) pool.add(id);
-        this.table.select(pool.indexOf(id));
+        updateVisiblePool();
+        this.table.select(currentPool().indexOf(id));
         this.filterBox.setValue("");
         refreshCandidates();
     }
@@ -529,7 +560,7 @@ public class PoolEditorScreen extends Screen {
 
     /** The indexed mask with the role override being edited applied. */
     private int effectiveMask(String id, int mask) {
-        int[] o = this.roleOverrides.get(id);
+        int[] o = this.roleLocks.contains(id) ? this.lockedRoles.get(id) : this.roleOverrides.get(id);
         return o == null ? mask : VehicleTags.withOverride(mask, o[0], o[1]);
     }
 
@@ -539,6 +570,7 @@ public class PoolEditorScreen extends Screen {
         int sel = this.table.selected();
         if (this.category.isItemPool() || sel < 0 || sel >= pool.size() || this.minecraft == null) return;
         String id = pool.get(sel);
+        if (this.roleLocks.contains(id)) return;
         int[] o = this.roleOverrides.getOrDefault(id, new int[2]);
         this.minecraft.setScreen(new PoolRoleScreen(this, id, this.tags.getOrDefault(id, 0), o, edited -> {
             if (edited[0] == 0 && edited[1] == 0) {
@@ -554,13 +586,16 @@ public class PoolEditorScreen extends Screen {
         List<String> pool = currentPool();
         int sel = this.table.selected();
         if (sel < 0 || sel >= pool.size()) return;
-        pool.remove(sel);
+        String id = pool.get(sel);
+        if (locked(id)) return;
+        ownedPool().remove(id);
+        updateVisiblePool();
         this.table.clampScroll();
         refreshCandidates();
     }
 
     private void resetCurrent() {
-        List<String> pool = currentPool();
+        List<String> pool = ownedPool();
         pool.clear();
         pool.addAll(this.defaults.get(this.faction).get(this.category));
         this.table.reset();
@@ -598,7 +633,7 @@ public class PoolEditorScreen extends Screen {
             Info i = info(id);
             return switch (COLS[col]) {
                 case "n" -> Integer.toString(row + 1);
-                case "id" -> id;
+                case "id" -> locked(id) ? "\uD83D\uDD12 " + id : id;
                 case "name" -> i.name();
                 case "class" -> i.engine();
                 case "def" -> isDefault(id) ? "*" : "";
@@ -623,6 +658,7 @@ public class PoolEditorScreen extends Screen {
             List<Component> out = new ArrayList<>();
             out.add(Component.literal(i.name()).withStyle(ChatFormatting.YELLOW));
             out.add(Component.literal(id).withStyle(ChatFormatting.GRAY));
+            if (locked(id)) out.add(Component.translatable("gui.tacz_sewv.pool_menu.locked"));
             if (i.note() != null) out.add(i.note());
             Component roles = roleLine(i.tags());
             if (roles != null) out.add(roles);

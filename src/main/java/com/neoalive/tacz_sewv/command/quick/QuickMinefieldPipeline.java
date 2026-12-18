@@ -152,7 +152,7 @@ public final class QuickMinefieldPipeline implements QuickCommandPipeline {
     /** The chosen pool item, or with AUTO the pooled kind the engineers carry most of. */
     @Nullable
     private MineKinds.Kind pickKind(ServerLevel level, List<PmcUnitEntity> engineers) {
-        List<String> pool = WorldVehiclePools.get(level).list(TankFaction.PMC, WorldVehiclePools.Category.MINE);
+        List<String> pool = WorldVehiclePools.get(level).effectiveList(TankFaction.PMC, WorldVehiclePools.Category.MINE);
         MineKinds.Kind best = null;
         int bestCount = 0;
         for (String id : pool) {

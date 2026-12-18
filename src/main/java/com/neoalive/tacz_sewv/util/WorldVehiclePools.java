@@ -20,7 +20,7 @@ import net.minecraftforge.fml.loading.FMLPaths;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
 
 /**
- * Per-world vehicle spawn pools. Seeded from COMMON config defaults on first create;
+ * Per-world vehicle spawn pool additions. New worlds start with an empty Local layer;
  * edited in-game via the pool clipboard / {@code /sewv pool}. COMMON toml is never written.
  */
 public class WorldVehiclePools extends SavedData {
@@ -93,13 +93,12 @@ public class WorldVehiclePools extends SavedData {
     private final Map<String, int[]> roleOverrides = new java.util.TreeMap<>();
     private static final String ROLE_OVERRIDES = "role_overrides";
 
-    public WorldVehiclePools() {
-        seedInitialDefaults();
+    public static WorldVehiclePools load(CompoundTag nbt) {
+        return load(nbt, true);
     }
 
-    public static WorldVehiclePools load(CompoundTag nbt) {
+    static WorldVehiclePools load(CompoundTag nbt, boolean local) {
         WorldVehiclePools data = new WorldVehiclePools();
-        data.pools.clear();
         for (TankFaction faction : TankFaction.values()) {
             Map<Category, List<String>> byCat = new EnumMap<>(Category.class);
             boolean rotorFromNbt = nbt.contains(key(faction, Category.ROTOR), Tag.TAG_LIST)
@@ -114,12 +113,10 @@ public class WorldVehiclePools extends SavedData {
                     for (int i = 0; i < tags.size(); i++) {
                         list.add(tags.getString(i));
                     }
-                } else {
-                    list.addAll(builtInDefaults(faction, cat));
                 }
                 byCat.put(cat, list);
             }
-            if (!rotorFromNbt) {
+            if (local && !rotorFromNbt) {
                 migrateHelisFromGround(byCat);
             }
             data.pools.put(faction, byCat);
@@ -211,6 +208,16 @@ public class WorldVehiclePools extends SavedData {
         setDirty();
     }
 
+    public boolean locksRoles(String id) {
+        if (this.roleOverrides.containsKey(id)) return true;
+        for (Map<Category, List<String>> byCategory : this.pools.values()) {
+            for (Map.Entry<Category, List<String>> entry : byCategory.entrySet()) {
+                if (!entry.getKey().isItemPool() && entry.getValue().contains(id)) return true;
+            }
+        }
+        return false;
+    }
+
     /** {@code mask} with this world's role override for {@code id}, if any. */
     public int applyRoleOverride(String id, int mask) {
         int[] o = this.roleOverrides.get(id);
@@ -219,7 +226,11 @@ public class WorldVehiclePools extends SavedData {
 
     public List<String> list(TankFaction faction, Category category) {
         return pools.computeIfAbsent(faction, f -> new EnumMap<>(Category.class))
-                .computeIfAbsent(category, c -> new ArrayList<>(builtInDefaults(faction, c)));
+                .computeIfAbsent(category, c -> new ArrayList<>());
+    }
+
+    public List<String> effectiveList(TankFaction faction, Category category) {
+        return PoolEntries.combine(GlobalPools.get().vehicles().list(faction, category), list(faction, category));
     }
 
     public void set(TankFaction faction, Category category, List<String> ids) {
@@ -241,6 +252,18 @@ public class WorldVehiclePools extends SavedData {
         if (!list.remove(id)) return false;
         setDirty();
         return true;
+    }
+
+    void clear() {
+        pools.clear();
+        roleOverrides.clear();
+        setDirty();
+    }
+
+    static WorldVehiclePools initialGlobalDefaults() {
+        WorldVehiclePools data = new WorldVehiclePools();
+        data.seedInitialDefaults();
+        return data;
     }
 
     public void resetToDefaults() {

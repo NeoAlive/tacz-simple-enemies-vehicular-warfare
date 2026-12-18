@@ -94,7 +94,7 @@ public final class NpcArmor {
         else if (unit instanceof PmcUnitEntity) faction = TankSpawner.TankFaction.PMC;
         if (faction == null) return List.of();
         try {
-            return WorldVehicleClasses.get(unit.level()).listArmor(faction);
+            return WorldVehicleClasses.get(unit.level()).effectiveArmor(faction);
         } catch (Throwable ignored) {
             return switch (faction) {
                 case RU -> SewvConfig.RU_ARMOR.get();

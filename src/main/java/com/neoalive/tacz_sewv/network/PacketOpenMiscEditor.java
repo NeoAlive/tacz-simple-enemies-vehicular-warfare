@@ -23,15 +23,24 @@ import com.neoalive.tacz_sewv.util.WorldVehicleClasses.CueKind;
  */
 public class PacketOpenMiscEditor {
 
+    private final boolean global;
+    private final long revision;
+    private final Map<CueKind, List<String>> lockedCues;
+    private final Map<TankFaction, List<String>> lockedArmor;
     private final Map<CueKind, List<String>> cues;
     private final Map<CueKind, List<String>> cueDefaults;
     private final Map<TankFaction, List<String>> armor;
     private final Map<TankFaction, List<String>> armorDefaults;
 
-    public PacketOpenMiscEditor(Map<CueKind, List<String>> cues,
+    public PacketOpenMiscEditor(boolean global, long revision, Map<CueKind, List<String>> lockedCues,
+                                Map<TankFaction, List<String>> lockedArmor, Map<CueKind, List<String>> cues,
                                 Map<CueKind, List<String>> cueDefaults,
                                 Map<TankFaction, List<String>> armor,
                                 Map<TankFaction, List<String>> armorDefaults) {
+        this.global = global;
+        this.revision = revision;
+        this.lockedCues = lockedCues;
+        this.lockedArmor = lockedArmor;
         this.cues = cues;
         this.cueDefaults = cueDefaults;
         this.armor = armor;
@@ -39,6 +48,10 @@ public class PacketOpenMiscEditor {
     }
 
     public PacketOpenMiscEditor(FriendlyByteBuf buf) {
+        this.global = buf.readBoolean();
+        this.revision = buf.readVarLong();
+        this.lockedCues = readCues(buf);
+        this.lockedArmor = readArmor(buf);
         this.cues = readCues(buf);
         this.cueDefaults = readCues(buf);
         this.armor = readArmor(buf);
@@ -46,6 +59,10 @@ public class PacketOpenMiscEditor {
     }
 
     public void encode(FriendlyByteBuf buf) {
+        buf.writeBoolean(this.global);
+        buf.writeVarLong(this.revision);
+        writeCues(buf, this.lockedCues);
+        writeArmor(buf, this.lockedArmor);
         writeCues(buf, this.cues);
         writeCues(buf, this.cueDefaults);
         writeArmor(buf, this.armor);
@@ -55,7 +72,7 @@ public class PacketOpenMiscEditor {
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                 () -> () -> MiscEditorClient.openScreen(
-                        this.cues, this.cueDefaults, this.armor, this.armorDefaults)));
+                        this.global, this.revision, this.lockedCues, this.lockedArmor, this.cues, this.cueDefaults, this.armor, this.armorDefaults)));
         ctx.get().setPacketHandled(true);
     }
 

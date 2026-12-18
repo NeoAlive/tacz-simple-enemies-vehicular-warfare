@@ -197,8 +197,8 @@ final class ConfigRegistryBootstrap {
     }
 
     private static void registerShortcuts(ConfigRegistry.Builder b) {
-        b.shortcut(ConfigScope.SERVER, "shortcuts", "pool", "pool");
-        b.shortcut(ConfigScope.SERVER, "shortcuts", "misc", "misc");
+        b.shortcut(ConfigScope.SERVER, "shortcuts", "local_pools", "local_pools");
+        b.shortcut(ConfigScope.SERVER, "shortcuts", "global_pools", "global_pools");
         b.shortcut(ConfigScope.SERVER, "shortcuts", "target_priority", "target_priority");
     }
 

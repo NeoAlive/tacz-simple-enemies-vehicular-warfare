@@ -75,7 +75,7 @@ public final class InvasionBlockEditor {
         for (TankFaction faction : TankFaction.values()) {
             Map<ForceKind, List<String>> byKind = new EnumMap<>(ForceKind.class);
             for (ForceKind kind : ForceKind.VEHICLES) {
-                byKind.put(kind, new ArrayList<>(pools.list(faction, kind.poolCategory())));
+                byKind.put(kind, new ArrayList<>(pools.effectiveList(faction, kind.poolCategory())));
             }
             worldPools.put(faction, byKind);
         }

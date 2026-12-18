@@ -73,20 +73,14 @@ public class WorldVehicleClasses extends SavedData {
     private final Map<CueKind, List<String>> cues = new EnumMap<>(CueKind.class);
     private final Map<TankFaction, List<String>> armor = new EnumMap<>(TankFaction.class);
 
-    public WorldVehicleClasses() {
-        seedDefaults();
-    }
-
     public static WorldVehicleClasses load(CompoundTag nbt) {
         WorldVehicleClasses data = new WorldVehicleClasses();
-        data.cues.clear();
-        data.armor.clear();
         for (CueKind kind : CueKind.values()) {
             String key = "cue_" + kind.name().toLowerCase(Locale.ROOT);
             if (nbt.contains(key, Tag.TAG_LIST)) {
                 data.cues.put(kind, readList(nbt.getList(key, Tag.TAG_STRING)));
             } else {
-                data.cues.put(kind, new ArrayList<>(builtInCues(kind)));
+                data.cues.put(kind, new ArrayList<>());
             }
         }
         for (TankFaction faction : TankFaction.values()) {
@@ -94,7 +88,7 @@ public class WorldVehicleClasses extends SavedData {
             if (nbt.contains(key, Tag.TAG_LIST)) {
                 data.armor.put(faction, readList(nbt.getList(key, Tag.TAG_STRING)));
             } else {
-                data.armor.put(faction, new ArrayList<>(builtInArmor(faction)));
+                data.armor.put(faction, new ArrayList<>());
             }
         }
         return data;
@@ -125,7 +119,7 @@ public class WorldVehicleClasses extends SavedData {
     }
 
     public List<String> listCues(CueKind kind) {
-        return cues.computeIfAbsent(kind, k -> new ArrayList<>(builtInCues(k)));
+        return cues.computeIfAbsent(kind, k -> new ArrayList<>());
     }
 
     public void setCues(CueKind kind, List<String> ids) {
@@ -134,11 +128,30 @@ public class WorldVehicleClasses extends SavedData {
     }
 
     public List<String> listArmor(TankFaction faction) {
-        return armor.computeIfAbsent(faction, f -> new ArrayList<>(builtInArmor(f)));
+        return armor.computeIfAbsent(faction, f -> new ArrayList<>());
     }
 
     public void setArmor(TankFaction faction, List<String> ids) {
         armor.put(faction, new ArrayList<>(ids));
+        setDirty();
+    }
+
+    public List<String> effectiveCues(CueKind kind) {
+        return PoolEntries.combine(GlobalPools.get().misc().listCues(kind), listCues(kind));
+    }
+
+    public List<String> effectiveArmor(TankFaction faction) {
+        return PoolEntries.combine(GlobalPools.get().misc().listArmor(faction), listArmor(faction));
+    }
+
+    void clear() {
+        cues.clear();
+        armor.clear();
+        setDirty();
+    }
+
+    void resetToDefaults() {
+        seedDefaults();
         setDirty();
     }
 

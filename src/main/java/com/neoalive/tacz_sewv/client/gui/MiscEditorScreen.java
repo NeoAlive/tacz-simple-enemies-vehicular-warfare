@@ -31,6 +31,7 @@ import com.neoalive.tacz_sewv.network.PacketUpdateVehicleClasses;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
 import com.neoalive.tacz_sewv.util.MiscPackPresets;
 import com.neoalive.tacz_sewv.util.MiscPackPresets.Assessment;
+import com.neoalive.tacz_sewv.util.PoolEntries;
 import com.neoalive.tacz_sewv.util.VehiclePackIndex;
 import com.neoalive.tacz_sewv.util.VehiclePackIndex.Entry;
 import com.neoalive.tacz_sewv.util.VehiclePackPresets.Pack;
@@ -74,6 +75,11 @@ public class MiscEditorScreen extends Screen {
     private record Match(int count, List<String> examples) {}
 
     private final Map<CueKind, List<String>> cues;
+    private final boolean global;
+    private final long revision;
+    private final Map<CueKind, List<String>> lockedCues;
+    private final Map<TankFaction, List<String>> lockedArmor;
+    private List<String> visibleList = List.of();
     private final Map<CueKind, List<String>> cueDefaults;
     private final Map<TankFaction, List<String>> armor;
     private final Map<TankFaction, List<String>> armorDefaults;
@@ -113,13 +119,18 @@ public class MiscEditorScreen extends Screen {
         this.minecraft.setScreen(this.back);
     }
 
-    public MiscEditorScreen(Map<CueKind, List<String>> cues,
+    public MiscEditorScreen(boolean global, long revision, Map<CueKind, List<String>> lockedCues,
+                            Map<TankFaction, List<String>> lockedArmor, Map<CueKind, List<String>> cues,
                             Map<CueKind, List<String>> cueDefaults,
                             Map<TankFaction, List<String>> armor,
                             Map<TankFaction, List<String>> armorDefaults,
                             List<String> armorCatalog) {
-        super(Component.translatable("gui.tacz_sewv.misc.title"));
+        super(PoolMenuScreen.editorTitle("gui.tacz_sewv.misc.title", global));
         this.cues = deepCues(cues);
+        this.global = global;
+        this.revision = revision;
+        this.lockedCues = lockedCues;
+        this.lockedArmor = lockedArmor;
         this.cueDefaults = deepCues(cueDefaults);
         this.armor = deepArmor(armor);
         this.armorDefaults = deepArmor(armorDefaults);
@@ -197,19 +208,39 @@ public class MiscEditorScreen extends Screen {
     }
 
     private List<String> currentList() {
+        return this.visibleList;
+    }
+
+    private List<String> ownedList() {
+        return entries(this.cues, this.armor);
+    }
+
+    private List<String> lockedList() {
+        return entries(this.lockedCues, this.lockedArmor);
+    }
+
+    private boolean locked(String id) {
+        return PoolEntries.contains(lockedList(), id);
+    }
+
+    private void updateVisibleList() {
+        this.visibleList = PoolEntries.combine(lockedList(), ownedList());
+    }
+
+    private List<String> entries(Map<CueKind, List<String>> cues, Map<TankFaction, List<String>> armor) {
         return switch (this.tab) {
-            case IFV -> this.cues.get(CueKind.IFV);
-            case ANTI_AIR -> this.cues.get(CueKind.ANTI_AIR);
-            case MISSILE_SYSTEM -> this.cues.get(CueKind.MISSILE_SYSTEM);
-            case ARTILLERY -> this.cues.get(CueKind.ARTILLERY);
-            case CARRIER -> this.cues.get(CueKind.CARRIER);
-            case PLANE_MISSILE -> this.cues.get(CueKind.PLANE_MISSILE);
-            case PLANE_BOMB -> this.cues.get(CueKind.PLANE_BOMB);
-            case PLANE_ROCKET -> this.cues.get(CueKind.PLANE_ROCKET);
-            case PLANE_CANNON -> this.cues.get(CueKind.PLANE_CANNON);
-            case ARMOR_RU -> this.armor.get(TankFaction.RU);
-            case ARMOR_US -> this.armor.get(TankFaction.US);
-            case ARMOR_PMC -> this.armor.get(TankFaction.PMC);
+            case IFV -> cues.get(CueKind.IFV);
+            case ANTI_AIR -> cues.get(CueKind.ANTI_AIR);
+            case MISSILE_SYSTEM -> cues.get(CueKind.MISSILE_SYSTEM);
+            case ARTILLERY -> cues.get(CueKind.ARTILLERY);
+            case CARRIER -> cues.get(CueKind.CARRIER);
+            case PLANE_MISSILE -> cues.get(CueKind.PLANE_MISSILE);
+            case PLANE_BOMB -> cues.get(CueKind.PLANE_BOMB);
+            case PLANE_ROCKET -> cues.get(CueKind.PLANE_ROCKET);
+            case PLANE_CANNON -> cues.get(CueKind.PLANE_CANNON);
+            case ARMOR_RU -> armor.get(TankFaction.RU);
+            case ARMOR_US -> armor.get(TankFaction.US);
+            case ARMOR_PMC -> armor.get(TankFaction.PMC);
         };
     }
 
@@ -276,7 +307,7 @@ public class MiscEditorScreen extends Screen {
         addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.reset"), b -> resetCurrent())
                 .bounds(this.mainLeft + bw + 4, buttonsY, bw, 20).build(), "reset"));
         addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.save"), b -> {
-            NetworkHandler.CHANNEL.sendToServer(new PacketUpdateVehicleClasses(this.cues, this.armor));
+            NetworkHandler.CHANNEL.sendToServer(new PacketUpdateVehicleClasses(this.global, this.revision, this.cues, this.armor));
             onClose();
         }).bounds(this.mainLeft + 2 * (bw + 4), buttonsY, this.mainW - 2 * (bw + 4), 20).build(), "save"));
         refreshCandidates();
@@ -427,6 +458,7 @@ public class MiscEditorScreen extends Screen {
 
     /** Clue tabs preview what the typed clue would match; armor tabs autofill from the armor catalog. */
     private void refreshCandidates() {
+        updateVisibleList();
         if (this.filterBox == null) return;
         String typed = this.filterBox.getValue();
         if (isArmorTab()) {
@@ -460,8 +492,8 @@ public class MiscEditorScreen extends Screen {
         } else {
             entry = typed.isEmpty() ? null : typed;
         }
-        if (entry == null) return;
-        List<String> pool = currentList();
+        if (entry == null || locked(entry)) return;
+        List<String> pool = ownedList();
         int existing = -1;
         for (int i = 0; i < pool.size(); i++) {
             if (pool.get(i).equalsIgnoreCase(entry)) existing = i;
@@ -470,7 +502,8 @@ public class MiscEditorScreen extends Screen {
             pool.add(entry);
             existing = pool.size() - 1;
         }
-        table().select(existing);
+        updateVisibleList();
+        table().select(currentList().indexOf(pool.get(existing)));
         this.filterBox.setValue("");
         refreshCandidates();
     }
@@ -490,7 +523,10 @@ public class MiscEditorScreen extends Screen {
         List<String> pool = currentList();
         int sel = table().selected();
         if (sel < 0 || sel >= pool.size()) return;
-        pool.remove(sel);
+        String entry = pool.get(sel);
+        if (locked(entry)) return;
+        ownedList().remove(entry);
+        updateVisibleList();
         table().clampScroll();
         refreshCandidates();
     }
@@ -558,7 +594,7 @@ public class MiscEditorScreen extends Screen {
             Match m = matchOf(clue, this.vehicles);
             return switch (col) {
                 case 0 -> Integer.toString(row + 1);
-                case 1 -> clue;
+                case 1 -> locked(clue) ? "\uD83D\uDD12 " + clue : clue;
                 case 2 -> Integer.toString(m.count());
                 case 3 -> m.examples().stream().limit(EXAMPLES).map(MiscEditorScreen::shortId)
                         .reduce((a, b) -> a + ", " + b).orElse("");
@@ -587,6 +623,7 @@ public class MiscEditorScreen extends Screen {
             }
             if (this.vehicles && m.count() == 0) out.add(Component.translatable("gui.tacz_sewv.misc.tip.row.none"));
             if (!this.vehicles) out.add(Component.translatable("gui.tacz_sewv.misc.tip.row.slotnames"));
+            if (locked(clue)) out.add(Component.translatable("gui.tacz_sewv.pool_menu.locked"));
             out.add(Component.translatable(isDefault(clue)
                     ? "gui.tacz_sewv.pool.tip.row.default" : "gui.tacz_sewv.pool.tip.row.custom"));
             return out;
@@ -635,7 +672,7 @@ public class MiscEditorScreen extends Screen {
             EquipmentSlot slot = slotOf(id);
             return switch (col) {
                 case 0 -> Integer.toString(row + 1);
-                case 1 -> id;
+                case 1 -> locked(id) ? "\uD83D\uDD12 " + id : id;
                 case 2 -> armorName(id);
                 case 3 -> slotLabel(slot);
                 case 4 -> slot == EquipmentSlot.HEAD ? "yes" : "-";
@@ -663,6 +700,7 @@ public class MiscEditorScreen extends Screen {
                 if (inSlot(slot) > 1) out.add(Component.translatable("gui.tacz_sewv.misc.tip.row.alternatives"));
                 if (slot == EquipmentSlot.HEAD) out.add(Component.translatable("gui.tacz_sewv.misc.tip.row.helmet"));
             }
+            if (locked(id)) out.add(Component.translatable("gui.tacz_sewv.pool_menu.locked"));
             out.add(Component.translatable(isDefault(id)
                     ? "gui.tacz_sewv.pool.tip.row.default" : "gui.tacz_sewv.pool.tip.row.custom"));
             return out;

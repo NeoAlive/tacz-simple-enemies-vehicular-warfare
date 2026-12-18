@@ -1,0 +1,122 @@
+package com.neoalive.tacz_sewv.util;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.function.Consumer;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParser;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.fml.loading.FMLPaths;
+
+import com.neoalive.tacz_sewv.TaczSewv;
+import com.neoalive.tacz_sewv.loadout.LoadoutLayer;
+
+/** Installation-wide server pools. A successful file replacement publishes the new snapshot. */
+public final class GlobalPools {
+
+    public record Data(WorldVehiclePools vehicles, WorldVehicleClasses misc, LoadoutLayer weapons) {
+        static Data initialDefaults() {
+            WorldVehicleClasses misc = new WorldVehicleClasses();
+            misc.resetToDefaults();
+            return new Data(WorldVehiclePools.initialGlobalDefaults(), misc, new LoadoutLayer());
+        }
+
+        void resetToDefaults() {
+            vehicles.clear();
+            vehicles.resetToDefaults();
+            misc.resetToDefaults();
+            weapons.clear();
+        }
+
+        static Data fromLegacyNbt(CompoundTag tag) {
+            return new Data(WorldVehiclePools.load(tag.getCompound("vehicles"), false),
+                    WorldVehicleClasses.load(tag.getCompound("misc")),
+                    LoadoutLayer.load(tag.getCompound("weapons")));
+        }
+    }
+
+    private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final String FILE_NAME = "tacz_sewv-global-pools";
+    private static volatile Data current;
+    private static boolean readFailed;
+
+    private GlobalPools() {}
+
+    public static Data get() {
+        Data data = current;
+        return data == null ? load() : data;
+    }
+
+    private static Path file() {
+        return FMLPaths.CONFIGDIR.get().resolve(FILE_NAME + ".json");
+    }
+
+    private static synchronized Data load() {
+        if (current != null) return current;
+        Path file = file();
+        try {
+            current = open(file, file.resolveSibling(FILE_NAME + ".nbt"));
+        } catch (IOException | RuntimeException e) {
+            TaczSewv.LOGGER.error("Could not read global pools from {}", file, e);
+            readFailed = true;
+            current = Data.initialDefaults();
+        }
+        return current;
+    }
+
+    public static synchronized boolean edit(ServerPlayer player, Consumer<Data> edit) {
+        Data previous = get();
+        if (!readFailed) {
+            Data next = GlobalPoolsJson.decode(GlobalPoolsJson.encode(previous));
+            edit.accept(next);
+            try {
+                write(file(), next);
+                current = next;
+                return true;
+            } catch (IOException e) {
+                TaczSewv.LOGGER.error("Could not save global pools to {}", file(), e);
+            }
+        }
+        player.displayClientMessage(Component.translatable("message.tacz_sewv.pool.global_save_failed"), true);
+        return false;
+    }
+
+    static Data open(Path file, Path legacy) throws IOException {
+        if (!Files.notExists(file)) return read(file);
+        Data data = Files.notExists(legacy) ? Data.initialDefaults() : Data.fromLegacyNbt(NbtIo.readCompressed(legacy.toFile()));
+        try {
+            write(file, data);
+        } catch (IOException e) {
+            TaczSewv.LOGGER.warn("Could not create global pools file {}", file, e);
+        }
+        return data;
+    }
+
+    static Data read(Path file) throws IOException {
+        try (Reader reader = Files.newBufferedReader(file)) {
+            return GlobalPoolsJson.decode(JsonParser.parseReader(reader).getAsJsonObject());
+        }
+    }
+
+    static void write(Path file, Data data) throws IOException {
+        Path temp = Files.createTempFile(file.getParent(), "sewv-global-pools-", ".tmp");
+        try {
+            Files.writeString(temp, JSON.toJson(GlobalPoolsJson.encode(data)) + System.lineSeparator());
+            Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException e) {
+                TaczSewv.LOGGER.warn("Could not delete {}", temp, e);
+            }
+        }
+    }
+}

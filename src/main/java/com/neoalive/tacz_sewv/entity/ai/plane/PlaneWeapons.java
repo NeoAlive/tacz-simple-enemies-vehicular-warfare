@@ -1353,7 +1353,7 @@ public final class PlaneWeapons {
 
     private static List<? extends String> cues(Level level, CueKind kind) {
         try {
-            return WorldVehicleClasses.get(level).listCues(kind);
+            return WorldVehicleClasses.get(level).effectiveCues(kind);
         } catch (Throwable ignored) {
             return WorldVehicleClasses.builtInCues(kind);
         }

@@ -49,7 +49,7 @@ public class LoadoutLayer extends SavedData {
             String folder = folderOf(faction);
             if (!nbt.contains(folder, Tag.TAG_STRING)) continue;
             try {
-                data.factions.put(folder, decode(JsonParser.parseString(nbt.getString(folder)).getAsJsonObject()));
+                data.factions.put(folder, decodeFaction(JsonParser.parseString(nbt.getString(folder)).getAsJsonObject()));
             } catch (RuntimeException ignored) {
                 // A corrupt entry must not take the world down — that faction just reverts to unmanaged.
             }
@@ -59,7 +59,7 @@ public class LoadoutLayer extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag nbt) {
-        this.factions.forEach((folder, f) -> nbt.putString(folder, GSON.toJson(encode(f))));
+        this.factions.forEach((folder, f) -> nbt.putString(folder, GSON.toJson(encodeFaction(f))));
         return nbt;
     }
 
@@ -74,18 +74,23 @@ public class LoadoutLayer extends SavedData {
         setDirty();
     }
 
+    public void clear() {
+        this.factions.clear();
+        setDirty();
+    }
+
     public Map<String, LoadoutMerge.Faction> snapshot() {
         Map<String, LoadoutMerge.Faction> out = new HashMap<>();
         this.factions.forEach((k, v) -> out.put(k, v.copy()));
         return out;
     }
 
-    private static JsonObject encode(LoadoutMerge.Faction f) {
+    public static JsonObject encodeFaction(LoadoutMerge.Faction f) {
         JsonObject o = new JsonObject();
         o.addProperty("managed", f.managed);
         o.addProperty("replace", f.replace);
         JsonArray hidden = new JsonArray();
-        f.hidden.forEach(hidden::add);
+        f.hidden.stream().sorted().forEach(hidden::add);
         o.add("hidden", hidden);
         JsonArray rows = new JsonArray();
         for (LoadoutRow r : f.rows) {
@@ -98,7 +103,7 @@ public class LoadoutLayer extends SavedData {
         return o;
     }
 
-    private static LoadoutMerge.Faction decode(JsonObject o) {
+    public static LoadoutMerge.Faction decodeFaction(JsonObject o) {
         LoadoutMerge.Faction f = new LoadoutMerge.Faction();
         f.managed = o.has("managed") && o.get("managed").getAsBoolean();
         f.replace = o.has("replace") && o.get("replace").getAsBoolean();

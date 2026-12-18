@@ -15,11 +15,12 @@ public final class MiscEditorClient {
 
     private MiscEditorClient() {}
 
-    public static void openScreen(Map<CueKind, List<String>> cues,
+    public static void openScreen(boolean global, long revision, Map<CueKind, List<String>> lockedCues,
+                                  Map<TankFaction, List<String>> lockedArmor, Map<CueKind, List<String>> cues,
                                   Map<CueKind, List<String>> cueDefaults,
                                   Map<TankFaction, List<String>> armor,
                                   Map<TankFaction, List<String>> armorDefaults) {
         Minecraft.getInstance().setScreen(new MiscEditorScreen(
-                cues, cueDefaults, armor, armorDefaults, MiscEditorAccess.armorCatalog()));
+                global, revision, lockedCues, lockedArmor, cues, cueDefaults, armor, armorDefaults, MiscEditorAccess.armorCatalog()));
     }
 }

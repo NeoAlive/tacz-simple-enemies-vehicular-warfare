@@ -21,6 +21,9 @@ import com.neoalive.tacz_sewv.util.WorldVehiclePools.Category;
 /** Server → client: open the pool editor with the current world snapshot + vehicle catalog. */
 public class PacketOpenPoolEditor {
 
+    private final boolean global;
+    private final long revision;
+    private final Map<TankFaction, Map<Category, List<String>>> locked;
     private final Map<TankFaction, Map<Category, List<String>>> pools;
     private final Map<TankFaction, Map<Category, List<String>>> defaults;
     private final List<String> catalog;
@@ -28,36 +31,50 @@ public class PacketOpenPoolEditor {
     private final Map<String, Integer> tags;
     /** The world's role overrides, id to {add, remove}. */
     private final Map<String, int[]> roles;
+    private final Map<String, int[]> lockedRoles;
 
-    public PacketOpenPoolEditor(Map<TankFaction, Map<Category, List<String>>> pools,
+    public PacketOpenPoolEditor(boolean global, long revision, Map<TankFaction, Map<Category, List<String>>> locked,
+                                Map<TankFaction, Map<Category, List<String>>> pools,
                                 Map<TankFaction, Map<Category, List<String>>> defaults,
-                                List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles) {
+                                List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles, Map<String, int[]> lockedRoles) {
+        this.global = global;
+        this.revision = revision;
+        this.locked = locked;
         this.pools = pools;
         this.defaults = defaults;
         this.catalog = catalog;
         this.tags = tags;
         this.roles = roles;
+        this.lockedRoles = lockedRoles;
     }
 
     public PacketOpenPoolEditor(FriendlyByteBuf buf) {
+        this.global = buf.readBoolean();
+        this.revision = buf.readVarLong();
+        this.locked = readPools(buf);
         this.pools = readPools(buf);
         this.defaults = readPools(buf);
         this.catalog = readCatalogList(buf);
         this.tags = readTags(buf);
         this.roles = readRoles(buf);
+        this.lockedRoles = readRoles(buf);
     }
 
     public void encode(FriendlyByteBuf buf) {
+        buf.writeBoolean(this.global);
+        buf.writeVarLong(this.revision);
+        writePools(buf, this.locked);
         writePools(buf, this.pools);
         writePools(buf, this.defaults);
         writeCatalogList(buf, this.catalog);
         writeTags(buf, this.tags);
         writeRoles(buf, this.roles);
+        writeRoles(buf, this.lockedRoles);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> () -> PoolEditorClient.openScreen(this.pools, this.defaults, this.catalog, this.tags, this.roles)));
+                () -> () -> PoolEditorClient.openScreen(this.global, this.revision, this.locked, this.pools, this.defaults, this.catalog, this.tags, this.roles, this.lockedRoles)));
         ctx.get().setPacketHandled(true);
     }
 

@@ -123,6 +123,9 @@ public class SewvCommand {
                         .then(Commands.literal("dump").executes(ctx -> territory(ctx.getSource(), 2))))
                 .then(Commands.literal("configui")
                         .executes(ctx -> openConfigUI(ctx.getSource())))
+                .then(Commands.literal("pools")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(ctx -> openPoolMenu(ctx.getSource())))
                 .then(Commands.literal("pool")
                         .requires(source -> source.hasPermission(2))
                         .executes(ctx -> openPoolMenu(ctx.getSource()))
@@ -480,7 +483,7 @@ public class SewvCommand {
         }
         com.neoalive.tacz_sewv.network.NetworkHandler.CHANNEL.send(
                 net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> player),
-                new com.neoalive.tacz_sewv.network.PacketOpenPoolMenu());
+                new com.neoalive.tacz_sewv.network.PacketOpenPoolMenu(false));
         return 1;
     }
 

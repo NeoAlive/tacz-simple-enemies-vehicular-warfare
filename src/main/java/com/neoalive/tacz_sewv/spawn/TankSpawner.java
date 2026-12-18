@@ -69,37 +69,37 @@ public final class TankSpawner {
 
         /** Fixed AT / grenade emplacements (SBW TOW, VVP Kornet / AGS-30, …). */
         public List<? extends String> towPool(ServerLevel level) {
-            return WorldVehiclePools.get(level).list(this, WorldVehiclePools.Category.TOW);
+            return WorldVehiclePools.get(level).effectiveList(this, WorldVehiclePools.Category.TOW);
         }
 
         /** Indirect-fire emplacements (tube mortar, Type-63 MLRS, …). */
         public List<? extends String> mortarPool(ServerLevel level) {
-            return WorldVehiclePools.get(level).list(this, WorldVehiclePools.Category.MORTAR);
+            return WorldVehiclePools.get(level).effectiveList(this, WorldVehiclePools.Category.MORTAR);
         }
 
         /** Ground armour / IFV pool for this world (COMMON config is the seed only). */
         public List<? extends String> groundPool(ServerLevel level) {
-            return WorldVehiclePools.get(level).list(this, WorldVehiclePools.Category.GROUND);
+            return WorldVehiclePools.get(level).effectiveList(this, WorldVehiclePools.Category.GROUND);
         }
 
         /** The faction's surface (boat) pool — a dedicated list, not appended to {@link #groundPool},
          * since a boat needs a water spawn position a ground pool pick never does. */
         public List<? extends String> surfacePool(ServerLevel level) {
-            return WorldVehiclePools.get(level).list(this, WorldVehiclePools.Category.SURFACE);
+            return WorldVehiclePools.get(level).effectiveList(this, WorldVehiclePools.Category.SURFACE);
         }
 
         /** The faction's plane pool — dedicated like ships; RU/US spawn airborne, PMC on the ground. */
         public List<? extends String> planePool(ServerLevel level) {
-            return WorldVehiclePools.get(level).list(this, WorldVehiclePools.Category.PLANE);
+            return WorldVehiclePools.get(level).effectiveList(this, WorldVehiclePools.Category.PLANE);
         }
 
         /** Rotary-wing pool — land spawn + takeoff, separate from {@link #groundPool}. */
         public List<? extends String> rotorPool(ServerLevel level) {
-            return WorldVehiclePools.get(level).list(this, WorldVehiclePools.Category.ROTOR);
+            return WorldVehiclePools.get(level).effectiveList(this, WorldVehiclePools.Category.ROTOR);
         }
 
         public List<? extends String> pool(ServerLevel level, WorldVehiclePools.Category category) {
-            return WorldVehiclePools.get(level).list(this, category);
+            return WorldVehiclePools.get(level).effectiveList(this, category);
         }
     }
 

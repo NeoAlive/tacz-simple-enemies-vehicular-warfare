@@ -21,8 +21,9 @@ import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
 public class PacketOpenLoadoutEditor {
 
     /** Everything the screen needs; built server-side, decoded client-side. */
-    public record Data(boolean hookActive, boolean extended, boolean configMod,
+    public record Data(boolean global, long revision, boolean hookActive, boolean extended, boolean configMod,
                        Map<TankFaction, LoadoutMerge.Faction> layers,
+                       Map<TankFaction, LoadoutMerge.Faction> locked,
                        Map<TankFaction, List<LoadoutManager.Inherited>> inherited,
                        List<String> guns, List<String> attachments, List<String> armor) {}
 
@@ -33,13 +34,17 @@ public class PacketOpenLoadoutEditor {
     }
 
     public PacketOpenLoadoutEditor(FriendlyByteBuf buf) {
+        boolean global = buf.readBoolean();
+        long revision = buf.readVarLong();
         boolean hook = buf.readBoolean();
         boolean extended = buf.readBoolean();
         boolean config = buf.readBoolean();
         Map<TankFaction, LoadoutMerge.Faction> layers = new EnumMap<>(TankFaction.class);
+        Map<TankFaction, LoadoutMerge.Faction> locked = new EnumMap<>(TankFaction.class);
         Map<TankFaction, List<LoadoutManager.Inherited>> inherited = new EnumMap<>(TankFaction.class);
         for (TankFaction faction : TankFaction.values()) {
             layers.put(faction, LoadoutWire.readFaction(buf));
+            locked.put(faction, LoadoutWire.readFaction(buf));
             int n = LoadoutWire.checked(buf.readVarInt(), LoadoutWire.MAX_HIDDEN);
             List<LoadoutManager.Inherited> list = new ArrayList<>(n);
             for (int i = 0; i < n; i++) {
@@ -51,16 +56,19 @@ public class PacketOpenLoadoutEditor {
             }
             inherited.put(faction, list);
         }
-        this.data = new Data(hook, extended, config, layers, inherited,
+        this.data = new Data(global, revision, hook, extended, config, layers, locked, inherited,
                 LoadoutWire.readIds(buf), LoadoutWire.readIds(buf), LoadoutWire.readIds(buf));
     }
 
     public void encode(FriendlyByteBuf buf) {
+        buf.writeBoolean(this.data.global());
+        buf.writeVarLong(this.data.revision());
         buf.writeBoolean(this.data.hookActive());
         buf.writeBoolean(this.data.extended());
         buf.writeBoolean(this.data.configMod());
         for (TankFaction faction : TankFaction.values()) {
             LoadoutWire.writeFaction(buf, this.data.layers().get(faction));
+            LoadoutWire.writeFaction(buf, this.data.locked().get(faction));
             List<LoadoutManager.Inherited> list = this.data.inherited().get(faction);
             int n = Math.min(list.size(), LoadoutWire.MAX_HIDDEN);
             buf.writeVarInt(n);

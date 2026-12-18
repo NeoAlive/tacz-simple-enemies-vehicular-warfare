@@ -298,7 +298,7 @@ public final class GrenadeSupport {
 
     /** Pool ∩ spendable, only known throwable mappings. */
     public static Set<String> availableIds(AbstractUnit unit, TankFaction faction) {
-        List<String> pool = WorldVehiclePools.get(unit.level()).list(faction, Category.GRENADE);
+        List<String> pool = WorldVehiclePools.get(unit.level()).effectiveList(faction, Category.GRENADE);
         Set<String> out = new HashSet<>();
         boolean pmc = unit instanceof PmcUnitEntity;
         int invMask = pmc ? pmcInventoryMask(unit) : -1;

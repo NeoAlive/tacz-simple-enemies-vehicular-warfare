@@ -4,12 +4,13 @@ import java.util.function.Supplier;
 
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.PacketDistributor;
 
 import com.neoalive.tacz_sewv.invasion.MiscEditorAccess;
 import com.neoalive.tacz_sewv.util.PoolEditorAccess;
 import com.neoalive.tacz_sewv.util.TargetPriorityAccess;
 
-/** Client → server: open a specialised editor from ConfigUI shortcuts. */
+/** Client → server: config and pool editor shortcuts. */
 public class PacketConfigShortcut {
 
     private final String action;
@@ -34,6 +35,12 @@ public class PacketConfigShortcut {
                 case "pool" -> PoolEditorAccess.open(player);
                 case "misc" -> MiscEditorAccess.open(player);
                 case "weapons" -> com.neoalive.tacz_sewv.loadout.LoadoutEditorAccess.open(player);
+                case "global_pool" -> PoolEditorAccess.open(player, true);
+                case "global_misc" -> MiscEditorAccess.open(player, true);
+                case "global_weapons" -> com.neoalive.tacz_sewv.loadout.LoadoutEditorAccess.open(player, true);
+                case "local_pools", "global_pools" -> NetworkHandler.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                        new PacketOpenPoolMenu(this.action.equals("global_pools")));
+                case "clear_local_pools", "reset_global_pools" -> PoolEditorAccess.resetAll(player, this.action.equals("reset_global_pools"));
                 case "target_priority" -> TargetPriorityAccess.open(player);
                 default -> { }
             }

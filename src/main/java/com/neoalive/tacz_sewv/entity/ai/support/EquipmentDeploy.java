@@ -54,8 +54,8 @@ public final class EquipmentDeploy {
     @Nullable
     public static Kit find(ServerLevel level, IItemHandlerModifiable inv) {
         WorldVehiclePools pools = WorldVehiclePools.get(level);
-        List<String> tow = pools.list(TankFaction.PMC, WorldVehiclePools.Category.TOW);
-        List<String> mortar = pools.list(TankFaction.PMC, WorldVehiclePools.Category.MORTAR);
+        List<String> tow = pools.effectiveList(TankFaction.PMC, WorldVehiclePools.Category.TOW);
+        List<String> mortar = pools.effectiveList(TankFaction.PMC, WorldVehiclePools.Category.MORTAR);
         for (int slot = RoleKit.FIRST_POCKET; slot < inv.getSlots(); slot++) {
             Kit kit = resolve(inv.getStackInSlot(slot), slot, tow, mortar);
             if (kit != null) return kit;

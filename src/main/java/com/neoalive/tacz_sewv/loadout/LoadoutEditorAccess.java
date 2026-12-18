@@ -22,6 +22,8 @@ import com.neoalive.tacz_sewv.invasion.MiscEditorAccess;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketOpenLoadoutEditor;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
+import com.neoalive.tacz_sewv.util.GlobalPools;
+import com.neoalive.tacz_sewv.util.PoolEditRevision;
 
 /** Op-only open path for {@code /sewv pool weapons}; mirrors {@code PoolEditorAccess}. */
 public final class LoadoutEditorAccess {
@@ -58,23 +60,30 @@ public final class LoadoutEditorAccess {
     }
 
     public static int open(ServerPlayer player) {
+        return open(player, false);
+    }
+
+    public static int open(ServerPlayer player, boolean global) {
         if (!mayEdit(player)) {
             player.displayClientMessage(Component.translatable("message.tacz_sewv.pool.denied"), true);
             return 0;
         }
-        LoadoutLayer layer = LoadoutLayer.get(player.server);
+        LoadoutLayer shared = GlobalPools.get().weapons();
+        LoadoutLayer layer = global ? shared : LoadoutLayer.get(player.server);
         if (layer == null) return 0;
         Map<TankFaction, LoadoutMerge.Faction> layers = new EnumMap<>(TankFaction.class);
+        Map<TankFaction, LoadoutMerge.Faction> locked = new EnumMap<>(TankFaction.class);
         Map<TankFaction, List<LoadoutManager.Inherited>> inherited = new EnumMap<>(TankFaction.class);
         for (TankFaction faction : TankFaction.values()) {
             String folder = LoadoutLayer.folderOf(faction);
             layers.put(faction, layer.faction(folder));
+            locked.put(faction, global ? new LoadoutMerge.Faction() : shared.faction(folder));
             inherited.put(faction, new ArrayList<>(LoadoutManager.inherited(folder)));
         }
         NetworkHandler.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
                 new PacketOpenLoadoutEditor(new PacketOpenLoadoutEditor.Data(
-                        LoadoutManager.hookActive(), LoadoutManager.extendedPresent(),
-                        LoadoutManager.configModPresent(), layers, inherited,
+                        global, PoolEditRevision.current(player, global), LoadoutManager.hookActive(), LoadoutManager.extendedPresent(),
+                        LoadoutManager.configModPresent(), layers, locked, inherited,
                         WeaponCatalogSource.gunIds(), WeaponCatalogSource.attachmentIds(),
                         MiscEditorAccess.armorCatalog())));
         return 1;

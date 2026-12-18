@@ -48,6 +48,30 @@ public final class LoadoutMerge {
         }
     }
 
+    public static final String GLOBAL_SOURCE = "tacz_sewv:global_pools";
+
+    public static boolean locks(Faction global, String name) {
+        return global.managed && global.rows.stream().anyMatch(row -> row.name.equals(name));
+    }
+
+    public static Faction combineScopes(Faction global, Faction local) {
+        Faction combined = new Faction();
+        if (global.managed) {
+            combined.managed = true;
+            combined.replace = global.replace;
+            combined.hidden.addAll(global.hidden);
+            global.rows.forEach(row -> combined.rows.add(row.copy()));
+        }
+        if (local.managed) {
+            combined.managed = true;
+            combined.replace |= local.replace;
+            combined.hidden.addAll(local.hidden);
+            local.rows.stream().filter(row -> !locks(global, row.name))
+                    .forEach(row -> combined.rows.add(row.copy()));
+        }
+        return combined;
+    }
+
     /** {@code "ns:ru_units/loadouts"} → {@code "ru_units"} (SEM's own faction rule: first path segment). */
     public static String folderOf(String fileId) {
         int colon = fileId.indexOf(':');

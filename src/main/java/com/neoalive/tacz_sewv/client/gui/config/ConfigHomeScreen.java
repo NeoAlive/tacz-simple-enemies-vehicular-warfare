@@ -55,13 +55,21 @@ public final class ConfigHomeScreen extends Screen {
         });
         addRenderableWidget(search);
 
+        int essentialsY = 52;
+        if (this.session.canEditServer) {
+            int tabWidth = (w - 4) / 2;
+            addRenderableWidget(scopeButton(false, cx - w / 2, essentialsY, tabWidth));
+            addRenderableWidget(scopeButton(true, cx - w / 2 + tabWidth + 4, essentialsY, w - tabWidth - 4));
+            essentialsY += 24;
+        }
+
         addRenderableWidget(Button.builder(Component.translatable("gui.tacz_sewv.config.essentials"),
                         b -> open(ConfigListScreen.essentials(this, this.session)))
-                .bounds(cx - w / 2, 52, w, 20)
+                .bounds(cx - w / 2, essentialsY, w, 20)
                 .tooltip(Tooltip.create(Component.translatable("gui.tacz_sewv.config.essentials.tooltip")))
                 .build());
 
-        this.list = new ConfigEntryList(this.minecraft, this.width, this.height, 80, this.height - 32, w);
+        this.list = new ConfigEntryList(this.minecraft, this.width, this.height, essentialsY + 28, this.height - 32, w);
         this.list.setRows(rows());
         addWidget(this.list);
 
@@ -79,15 +87,12 @@ public final class ConfigHomeScreen extends Screen {
     private List<ConfigEntryList.Row> rows() {
         List<ConfigEntryList.Row> rows = new ArrayList<>();
         rows.add(new ConfigEntryList.SectionRow(this.font, heading("gui.tacz_sewv.config.home.server")));
-        if (this.session.canEditServer) {
-            addPairs(rows, List.of(scopeButton(false), scopeButton(true)));
-            if (this.session.global) {
-                this.publishButton = Button.builder(Component.translatable("gui.tacz_sewv.config.publish"),
-                                button -> sendShortcut("publish_settings"))
-                        .tooltip(Tooltip.create(Component.translatable("gui.tacz_sewv.config.publish.tooltip")))
-                        .size(100, 20).build();
-                addPairs(rows, List.of(this.publishButton));
-            }
+        if (this.session.canEditServer && this.session.global) {
+            this.publishButton = Button.builder(Component.translatable("gui.tacz_sewv.config.publish"),
+                            button -> sendShortcut("publish_settings"))
+                    .tooltip(Tooltip.create(Component.translatable("gui.tacz_sewv.config.publish.tooltip")))
+                    .size(100, 20).build();
+            addPairs(rows, List.of(this.publishButton));
         }
         if (!this.session.canEditServer) {
             rows.add(new ConfigEntryList.SectionRow(this.font, Component.translatable(
@@ -121,10 +126,10 @@ public final class ConfigHomeScreen extends Screen {
         return rows;
     }
 
-    private Button scopeButton(boolean global) {
+    private Button scopeButton(boolean global, int x, int y, int width) {
         Button button = Button.builder(Component.translatable(global
                         ? "gui.tacz_sewv.config.scope.global" : "gui.tacz_sewv.config.scope.local"),
-                        ignored -> switchScope(global)).size(100, 20).build();
+                        ignored -> switchScope(global)).bounds(x, y, width, 20).build();
         button.active = this.session.global != global;
         return button;
     }

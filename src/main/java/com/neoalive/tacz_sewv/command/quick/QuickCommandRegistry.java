@@ -57,6 +57,7 @@ public final class QuickCommandRegistry {
     public static final String ID_QUICK_DEPLOY_EQUIPMENT = "quick_deploy_equipment";
     /** Wheel-only leaf; the mine and shape picked on the wheel ride the id ({@code QuickMinefieldPipeline#id}). */
     public static final String ID_QUICK_MINEFIELD = "quick_minefield";
+    public static final String ID_QUICK_DEPLOY_SANDBAG = "quick_deploy_sandbag";
     /** Wheel-only leaf; the role picked with a scroll turns it into {@link #planeRoleId}. */
     public static final String ID_PLANE_ROLE = "quick_plane_role";
     public static final String ID_QUICK_CANCEL = "quick_cancel";
@@ -167,6 +168,7 @@ public final class QuickCommandRegistry {
         register(ID_QUICK_SUPPRESS, new QuickSuppressPipeline());
         register(deployEquipmentId(true), new QuickDeployEquipmentPipeline(true));
         register(deployEquipmentId(false), new QuickDeployEquipmentPipeline(false));
+        register(ID_QUICK_DEPLOY_SANDBAG, new QuickDeploySandbagPipeline());
         for (RadarContact.Cls cls : RadarContact.Cls.values()) register(signalId(cls), new QuickSignalPipeline(cls));
         for (int s = 0; s <= CoverHoldOrders.MAX_HOLD_SECONDS; s += CoverHoldOrders.HOLD_STEP_SECONDS) {
             register(coverHoldId(s), new QuickCoverHoldPipeline(s));
@@ -210,6 +212,7 @@ public final class QuickCommandRegistry {
                         leaf(ID_QUICK_SEARCH_GEAR, "\u2315", 0x6BA84A),
                         leaf(ID_QUICK_SWAP_ROLE, "\u21C6", 0x6BA84A),
                         leaf(ID_QUICK_DEPLOY_EQUIPMENT, "\u2692", 0x6BA84A),
+                        leaf(ID_QUICK_DEPLOY_SANDBAG, "\u25A4", 0x6BA84A),
                         leaf(ID_QUICK_MINEFIELD, "\u2622", 0x6BA84A))),
                 category("air", "\u2708", 0x4AB8E8, List.of(
                         leaf(ID_QUICK_TAKEOFF, "\u2191", 0x4AB8E8),
@@ -416,6 +419,7 @@ public final class QuickCommandRegistry {
         return isSearchGear(pipelineId)
                 || isSwapRole(pipelineId)
                 || isDeployEquipment(pipelineId)
+                || ID_QUICK_DEPLOY_SANDBAG.equals(pipelineId)
                 || isMinefield(pipelineId)
                 || ID_QUICK_BOARD.equals(pipelineId)
                 || ID_QUICK_ENTRENCH.equals(pipelineId)

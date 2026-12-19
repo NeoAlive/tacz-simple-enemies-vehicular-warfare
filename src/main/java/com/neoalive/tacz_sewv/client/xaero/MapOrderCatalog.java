@@ -132,6 +132,7 @@ public final class MapOrderCatalog {
                 chosen(QuickCommandRegistry.ID_QUICK_DEPLOY_EQUIPMENT, selectedCount,
                         stepper(QuickCommandRegistry.ID_QUICK_DEPLOY_EQUIPMENT,
                                 () -> I18n.get(FieldChoice.manValueKey())), false),
+                quick(QuickCommandRegistry.ID_QUICK_DEPLOY_SANDBAG, selectedCount, false),
                 chosen(QuickCommandRegistry.ID_QUICK_MINEFIELD, selectedCount, new Stepper() {
                     @Override
                     public void step(int dir, boolean alt) {

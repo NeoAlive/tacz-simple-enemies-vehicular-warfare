@@ -21,7 +21,8 @@ import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
  * <p>A <b>medic</b> gets no targetSelector at all: it is neutral, so it must never pick a fight and
  * never retaliates. An <b>engineer</b> (mechanic) repairs by default, fights when engaged, and may
  * operate one kamikaze drone while locked to a Monitor. A <b>combat engineer</b> digs one foxhole,
- * holsters a sidearm like the mechanic, and respects the same faction-friendly targeting flags.
+ * puts down up to three sandbags, holsters a sidearm like the mechanic, and respects the same
+ * faction-friendly targeting flags.
  */
 public final class SupportUnitGoals {
 
@@ -39,6 +40,7 @@ public final class SupportUnitGoals {
         reset(unit, goals, targets);
         goals.addGoal(0, new FloatGoal(unit));
         goals.addGoal(1, new DigFoxholeGoal(unit));
+        goals.addGoal(1, new DeploySandbagGoal(unit));
         // Same MAIN↔OFF tool/sidearm swap as the mechanic engineer.
         goals.addGoal(1, new UnitHolster.HolsterGoal(unit));
         // SEM infantry + rifle (fires the holstered TACZ sidearm when it is in MAIN).

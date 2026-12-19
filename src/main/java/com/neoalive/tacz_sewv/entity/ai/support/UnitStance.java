@@ -5,6 +5,7 @@ import java.util.WeakHashMap;
 
 import javax.annotation.Nullable;
 
+import com.atsuishio.superbwarfare.item.curio.ParachuteItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -78,6 +79,11 @@ public final class UnitStance {
     public static void tick(AbstractUnit unit) {
         if (unit.level().isClientSide()) return;
         long now = unit.level().getGameTime();
+        if (!footed(unit)) {
+            COMMITS.remove(unit);
+            if (state(unit) != STANDING) begin(unit, STANDING, now);
+            return;
+        }
         if (TacticalRun.of(unit).urgent() || TacticalRun.active(unit)) {
             COMMITS.remove(unit);
             if (state(unit) != STANDING) begin(unit, STANDING, now);
@@ -141,11 +147,21 @@ public final class UnitStance {
         if (!unit.isAlive() || unit.getVehicle() != null || unit.getEntityData().get(PushSupport.CLIP) != PushSupport.NONE) {
             return false;
         }
+        if (!footed(unit)) return false;
         if (DroneControl.isLocked(unit)) return false;
         if (unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return false;
         if (inTrench(unit) || TrenchAnim.busy(unit)) return false;
         if (unit instanceof PmcUnitEntity pmc) return autoEnabled(pmc);
         return unit instanceof RUunitEntity || unit instanceof USunitEntity;
+    }
+
+    /** Standing on dry ground. Air, a rope, an open canopy, and water all refuse a pose. */
+    public static boolean footed(LivingEntity unit) {
+        if (!unit.onGround() || unit.isInWaterOrBubble() || unit.isSwimming() || unit.isFallFlying()) {
+            return false;
+        }
+        if (RappelSupport.sliding(unit)) return false;
+        return !ParachuteItem.isParachuteOpen(unit);
     }
 
     /** Entrenched, or standing in a trench, foxhole, emplacement or sandbag cell. */
@@ -230,7 +246,7 @@ public final class UnitStance {
     /** Null keeps the type box. A seat stays standing even if the pose byte has not caught up. */
     @Nullable
     public static EntityDimensions dimensions(AbstractUnit unit, EntityDimensions standing) {
-        if (unit.getVehicle() != null) return null;
+        if (unit.getVehicle() != null || !footed(unit)) return null;
         float scale = switch (kind(unit)) {
             case KNEEL -> 0.65F;
             case PRONE -> 0.30F;
@@ -259,7 +275,7 @@ public final class UnitStance {
     }
 
     private static double lead(AbstractUnit unit) {
-        if (unit.getVehicle() != null) return 0.0;
+        if (unit.getVehicle() != null || !footed(unit)) return 0.0;
         return switch (kind(unit)) {
             case KNEEL -> 0.15;
             case PRONE -> 0.35;
@@ -268,7 +284,7 @@ public final class UnitStance {
     }
 
     private static int bodyKey(AbstractUnit unit) {
-        if (unit.getVehicle() != null) return 0;
+        if (unit.getVehicle() != null || !footed(unit)) return 0;
         return switch (kind(unit)) {
             case KNEEL -> 2;
             case PRONE -> 3;

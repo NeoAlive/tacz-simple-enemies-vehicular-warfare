@@ -104,7 +104,7 @@ public abstract class MixinUnitModelSeatPose {
             if (!(soldier instanceof IPmcDowned downed && downed.sewv$isDownedSynced())) {
                 byte state = UnitStance.state(soldier);
                 String clip = UnitStance.clip(state);
-                if (clip != null) {
+                if (clip != null && UnitStance.footed(soldier)) {
                     float partial = ageInTicks - (float) Math.floor(ageInTicks);
                     float seconds = UnitStance.poseSeconds(soldier, partial);
                     UnitStancePose.apply(root, clip, seconds, UnitStancePose.armLock(state, clip, seconds));

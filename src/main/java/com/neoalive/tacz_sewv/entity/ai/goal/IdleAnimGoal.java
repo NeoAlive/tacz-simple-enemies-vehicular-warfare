@@ -10,6 +10,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
+import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 
 /**
  * Starts and ends a calm idle. Two instances sit at priority 6, under SEM's combat and order goals:
@@ -68,6 +69,10 @@ public class IdleAnimGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         if (!IdleAnim.playing(this.unit)) return false;
+        if (!UnitStance.footed(this.unit)) {
+            IdleAnim.abort(this.unit);
+            return false;
+        }
         if (interrupted()) {
             IdleAnim.stop(this.unit, true);
         } else if (!IdleAnim.exiting(this.unit) && this.unit.level().getGameTime() >= this.holdUntil) {

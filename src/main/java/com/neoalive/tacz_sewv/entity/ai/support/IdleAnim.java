@@ -95,6 +95,16 @@ public final class IdleAnim {
         return unit.getEntityData().get(STOPPED) >= 0;
     }
 
+    /** Drops the idle at once. Used when the unit is no longer on dry ground. */
+    public static void abort(AbstractUnit unit) {
+        SynchedEntityData d = unit.getEntityData();
+        if (d.get(CLIP) == NONE) return;
+        d.set(CLIP, NONE);
+        d.set(STARTED, -1L);
+        d.set(STOPPED, -1L);
+        d.set(EXIT, EXIT_NONE);
+    }
+
     /** Ticks the exit takes, start to end, at its own speed. */
     public static int exitTicks(AbstractUnit unit) {
         SynchedEntityData d = unit.getEntityData();
@@ -110,7 +120,7 @@ public final class IdleAnim {
 
     /** On foot, standing, nothing else posing the body, and a TaCZ gun SEM draws normally. */
     public static boolean eligible(AbstractUnit unit) {
-        if (!unit.isAlive() || unit.isPassenger() || !unit.onGround() || unit.isInWater() || unit.isSprinting()) {
+        if (!unit.isAlive() || unit.isPassenger() || !UnitStance.footed(unit) || unit.isSprinting()) {
             return false;
         }
         if (unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return false;
@@ -185,6 +195,10 @@ public final class IdleAnim {
         SynchedEntityData d = unit.getEntityData();
         byte clip = d.get(CLIP);
         if (clip == NONE) return;
+        if (!UnitStance.footed(unit)) {
+            abort(unit);
+            return;
+        }
         long now = unit.level().getGameTime();
         long stopped = d.get(STOPPED);
         if (stopped < 0) {

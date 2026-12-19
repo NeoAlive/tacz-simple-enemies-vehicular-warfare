@@ -13,6 +13,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.client.fpas.BedrockClip;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
+import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 
 /**
  * Replays the server's idle timeline. Every in clip starts on SEM's calm low stance, so it fades in
@@ -41,6 +42,7 @@ public final class IdlePose {
 
     public static boolean active(Entity entity) {
         return entity instanceof AbstractUnit unit && !unit.isPassenger() && !unit.isDeadOrDying()
+                && UnitStance.footed(unit)
                 && clips(IdleAnim.clip(unit)) != null
                 && !com.neoalive.tacz_sewv.compat.ia.IaClientCompat.drawingActor(unit);
     }

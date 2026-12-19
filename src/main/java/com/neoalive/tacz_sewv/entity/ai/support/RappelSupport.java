@@ -132,6 +132,13 @@ public final class RappelSupport {
         return m != null && m[0] == hull.getId() && rider.level().getGameTime() <= m[1];
     }
 
+    /** True while this rider is sliding any rope. Server side, like {@link #onRopeOf}. */
+    public static boolean sliding(Entity rider) {
+        if (rider.level().isClientSide || ON_ROPE.isEmpty()) return false;
+        long[] m = ON_ROPE.get(rider);
+        return m != null && rider.level().getGameTime() <= m[1];
+    }
+
     /**
      * One tick of a committed rope slide: pin XZ, drop Y by {@link #DESCENT_STEP}, snap to ground.
      *
@@ -166,6 +173,7 @@ public final class RappelSupport {
             return false;
         }
         entity.setPos(anchorX, nextY, anchorZ);
+        entity.setOnGround(false);
         return true;
     }
 

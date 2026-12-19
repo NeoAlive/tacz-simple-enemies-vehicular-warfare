@@ -1436,7 +1436,8 @@ public final class VehicleDriver {
 
     private boolean tryTracked(BlockPos near, Vec3 bearing, String why) {
         if (!trackedAllowed()) return false;
-        BlockPos goal = hybridGoal(near);
+        BlockPos candidate = hybridGoal(near);
+        BlockPos goal = horizontalDistSq(candidate) <= 2.25 ? this.navDest : candidate;
         long now = this.unit.level().getGameTime();
         if (now < this.hybridRetryAt && this.hybridLastGoal != null
                 && this.hybridLastGoal.distSqr(goal) <= 16) return false;
@@ -1536,6 +1537,7 @@ public final class VehicleDriver {
                 run.best = Double.POSITIVE_INFINITY;
                 run.stalled = 0;
                 if (++run.leg < run.legs.size()) return true;
+                if (run.release) this.hybridRetryAt = this.unit.level().getGameTime() + 10;
                 logTrackedEnd(run, "DONE", "completed", null);
                 return false;
             }

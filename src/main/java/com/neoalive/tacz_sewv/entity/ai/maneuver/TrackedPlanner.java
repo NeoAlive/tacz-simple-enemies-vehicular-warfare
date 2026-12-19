@@ -63,7 +63,9 @@ public final class TrackedPlanner {
         int checks = 0;
         Node escape = null;
         int escapeProbes = 0;
+        boolean localOnly = StrictMath.hypot(gx - start.x, gz - start.z) > 40;
         boolean confined = !turnRoom(start, radius, clearance);
+        if (localOnly && !confined) return List.of();
         while (!open.isEmpty() && checks < MAX_CHECKS) {
             Node n = open.remove();
             Pose p = n.pose;
@@ -78,7 +80,10 @@ public final class TrackedPlanner {
             if (confined && escape == null && escapeProbes < 12 && Math.abs(n.motion) == 1
                     && p.distance(start) >= 2 && p.distance(start) <= 12) {
                 escapeProbes++;
-                if (turnRoom(p, radius, clearance)) escape = n;
+                if (turnRoom(p, radius, clearance)) {
+                    if (localOnly) return legs(n);
+                    escape = n;
+                }
             }
             for (int motion = -2; motion <= 2 && nodes < MAX_NODES; motion++) {
                 if (motion == 0 || motion == -n.motion) continue;
@@ -86,7 +91,7 @@ public final class TrackedPlanner {
                 int heading = n.heading + (spin ? motion / 2 : 0);
                 Pose q = spin ? new Pose(p.x, p.z, start.yaw + heading * TURN)
                         : new Pose(p.x + motion * StrictMath.cos(p.yaw), p.z + motion * StrictMath.sin(p.yaw), p.yaw);
-                if (q.distance(start) > 48) continue;
+                if (q.distance(start) > (localOnly ? 12 : 48)) continue;
                 double cost = n.cost + (spin ? pivot : motion > 0 ? 5 : 6);
                 double dx = gx - q.x;
                 double dz = gz - q.z;

@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -60,8 +61,41 @@ public final class ManeuverSelfCheck {
         assert TrackedPlanner.plan(start, 4, 0, 1, Double.NaN, radius, narrow).isEmpty();
     }
 
+    private static void trackedClearance() {
+        var leopard = new TrackedPlanner.Pose(299.3967076, -210.2794706, -0.120513);
+        var hull = TrackedClearance.Footprint.at(leopard, 3.49775, 4.25263, 1.85037, 0);
+        assert hull.penetration(303, -210, 304, -209) > 0;
+        assert hull.penetration(303.25, -209.75, 303.75, -209.25) == 0;
+        assert hull.penetration(303.3125, -209.25, 303.6875, -209) == 0;
+        var start = new TrackedPlanner.Pose(0, 0, 0);
+        var actual = TrackedClearance.Footprint.at(start, 3, 4, 1, 0);
+        var padded = TrackedClearance.Footprint.at(start, 3, 4, 1, TrackedClearance.MARGIN);
+        assert actual.penetration(-5, -1, -4.05, 1) == 0;
+        assert padded.penetration(-5, -1, -4.05, 1) > 0;
+        Map<Object, Double> initial = Map.of("wall", 0.3);
+        assert !TrackedClearance.improving(initial, Map.of("wall", 0.4));
+        assert !TrackedClearance.improving(initial, Map.of("other", 0.1));
+        assert !TrackedClearance.improving(initial, initial);
+        var release = TrackedClearance.release(start, 4, initial, (pose, contacts) -> {
+            double overlap = 0.3 + pose.x();
+            if (overlap > 0) contacts.put("wall", overlap);
+            return true;
+        });
+        assert release.size() == 1 && release.get(0).direction() == -1;
+        assert release.get(0).to().x() <= -0.6;
+        assert TrackedClearance.release(start, 4, initial, (pose, contacts) -> false).isEmpty();
+        TrackedPlanner.Clearance alley = p -> p.x() >= -9 && p.x() <= 0
+                && (p.x() <= -4 || Math.abs(p.yaw()) < 0.01);
+        for (double goal : new double[]{10, 250}) {
+            var local = TrackedPlanner.plan(start, goal, 0, 1, S, 4, alley);
+            assert !local.isEmpty() && local.get(0).direction() == -1;
+            assert local.get(local.size() - 1).to().x() <= -4;
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         trackedPockets();
+        trackedClearance();
         boolean assertionsOn = false;
         assert assertionsOn = true;
         if (!assertionsOn) throw new IllegalStateException("run with -ea, or this checks nothing");

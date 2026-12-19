@@ -58,6 +58,7 @@ public final class TrackedClearance {
         for (int motion : new int[]{1, -1, 2, -2}) {
             boolean pivot = Math.abs(motion) == 2;
             Map<Object, Double> previous = initial;
+            int clearSamples = 0;
             for (int i = 1; i <= 20; i++) {
                 double distance = Math.copySign(i * 0.1, motion);
                 Pose next = pivot ? new Pose(start.x(), start.z(), start.yaw() + distance / radius)
@@ -65,7 +66,9 @@ public final class TrackedClearance {
                                 start.z() + distance * StrictMath.sin(start.yaw()), start.yaw());
                 Map<Object, Double> contacts = new HashMap<>();
                 if (!probe.sample(next, contacts) || !improving(previous, contacts)) break;
-                if (contacts.isEmpty() && i >= 5) return List.of(new Leg(start, next, pivot ? 0 : motion));
+                if (contacts.isEmpty() && ++clearSamples >= 4 && i >= 5) {
+                    return List.of(new Leg(start, next, pivot ? 0 : motion));
+                }
                 previous = contacts;
             }
         }

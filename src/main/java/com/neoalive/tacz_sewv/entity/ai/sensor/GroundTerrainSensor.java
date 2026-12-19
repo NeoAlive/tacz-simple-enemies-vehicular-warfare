@@ -851,6 +851,8 @@ public final class GroundTerrainSensor extends TerrainSensor {
 
     private boolean trackedStepClear(Walk walk, Level level, int x, int z) {
         Column column = cachedColumn(level, walk.pos, x, z);
+        double wall = walk.floor + GroundMobility.stepWall(this.maxUpStep);
+        if (wall < this.vehicle.getBlockY()) return false;
         if (column.shapes == null) {
             column.shapes = new ArrayList<>();
             for (int y = this.vehicle.getBlockY() + this.hullTop; y >= this.vehicle.getBlockY() - 1; y--) {
@@ -859,7 +861,6 @@ public final class GroundTerrainSensor extends TerrainSensor {
                 for (AABB box : shape.toAabbs()) column.shapes.add(box.move(x, y, z));
             }
         }
-        double wall = walk.floor + GroundMobility.stepWall(this.maxUpStep);
         for (AABB box : column.shapes) {
             if (box.maxY < wall) continue;
             double depth = walk.footprint.penetration(box.minX, box.minZ, box.maxX, box.maxZ);

@@ -33,6 +33,10 @@ public record HullDims(double halfWidth, double bow, double stern, double top) {
 
     private static final Map<Entity, HullDims> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
 
+    public double pivotRadius() {
+        return Math.hypot(this.halfWidth, halfLength());
+    }
+
     public double width() {
         return this.halfWidth * 2.0;
     }

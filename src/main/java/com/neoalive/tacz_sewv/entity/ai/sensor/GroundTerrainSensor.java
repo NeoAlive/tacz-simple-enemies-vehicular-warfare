@@ -1,7 +1,10 @@
 package com.neoalive.tacz_sewv.entity.ai.sensor;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
@@ -24,6 +27,8 @@ import com.neoalive.tacz_sewv.debug.PathingPerf;
 import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.formation.DrivableGround;
+import com.neoalive.tacz_sewv.entity.ai.maneuver.TrackedClearance.Footprint;
+import com.neoalive.tacz_sewv.entity.ai.maneuver.TrackedPlanner.Pose;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundMobility;
 import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehicleOrca;
@@ -626,6 +631,8 @@ public final class GroundTerrainSensor extends TerrainSensor {
         final List<AABB> allies;
         double floor;
         boolean crossedDrop;
+        Footprint footprint;
+        Map<Object, Double> contacts;
 
         Walk(double startFloor, List<AABB> allies) {
             this.floor = startFloor;
@@ -741,6 +748,10 @@ public final class GroundTerrainSensor extends TerrainSensor {
                 }
             }
         }
+        if (w.footprint != null) {
+            w.floor = col.floorY;
+            return false;
+        }
         if (col.floorY != GroundMobility.NO_FLOOR
                 && out.hard < GroundMobility.GRADE_FAN_MAX) {
             float gradeD = GroundMobility.gradeDanger(cachedLocalGrade(level, colX, colZ));
@@ -753,6 +764,110 @@ public final class GroundTerrainSensor extends TerrainSensor {
         }
         w.floor = col.floorY;
         return false;
+    }
+
+    /** Walk from the centre to each end and out to both tracks at every station. */
+    public boolean trackedPoseClear(Pose pose) {
+        return trackedPoseClear(pose, 0, null, null);
+    }
+
+    public boolean trackedPoseClear(Pose pose, double margin, Map<Object, Double> contacts,
+                                    Consumer<String> rejection) {
+        ensureCenter();
+        Level level = this.unit.level();
+        double x = pose.x();
+        double z = pose.z();
+        Footprint footprint = Footprint.at(pose, this.dims.bow(), this.dims.stern(), this.dims.halfWidth(), margin);
+        double fx = footprint.fx();
+        double fz = footprint.fz();
+        double radius = this.dims.pivotRadius() + 2 * margin;
+        int pad = Mth.ceil(radius) + this.gradeHalfSpan + 1;
+        BlockPos center = BlockPos.containing(x, this.vehicle.getY(), z);
+        if (!level.hasChunksAt(center.offset(-pad, 0, -pad), center.offset(pad, 0, pad))) {
+            if (rejection != null) rejection.accept("unloaded_chunks center=" + center + " pad=" + pad);
+            return false;
+        }
+        obstacles(radius + Math.hypot(x - this.vehicle.getX(), z - this.vehicle.getZ()));
+        if (!this.peers.isEmpty()) {
+            double offset = (this.dims.bow() - this.dims.stern()) * 0.5;
+            VehicleOrca.Footprint foot = new VehicleOrca.Footprint(footprint.width(),
+                    footprint.length(), fx, fz, false);
+            for (VehicleOrca.Peer peer : this.peers) {
+                double dx = peer.x() - x - offset * fx;
+                double dz = peer.z() - z - offset * fz;
+                if (Math.hypot(dx, dz) < VehicleOrca.sweepRadius(foot, peer.foot(), dx, dz)) {
+                    if (rejection != null) rejection.accept("peer id=" + peer.id() + " pose=" + pose);
+                    return false;
+                }
+                dx += peer.vx() * SWEEP_PEER_LOOKAHEAD_TICKS;
+                dz += peer.vz() * SWEEP_PEER_LOOKAHEAD_TICKS;
+                if (Math.hypot(dx, dz) < VehicleOrca.sweepRadius(foot, peer.foot(), dx, dz)) {
+                    if (rejection != null) rejection.accept("predicted_peer id=" + peer.id() + " pose=" + pose);
+                    return false;
+                }
+            }
+        }
+        List<AABB> allies = alliesIn(x - radius, z - radius, x + radius, z + radius);
+        double floor = trackFloor(level, x, z);
+        Walk w = new Walk(floor, allies);
+        w.footprint = footprint;
+        w.contacts = contacts;
+        int across = Math.max(1, Mth.ceil(footprint.width() / BEAM_SPACING));
+        for (int end = -1; end <= 1; end += 2) {
+            double reach = end < 0 ? -this.dims.stern() - margin : this.dims.bow() + margin;
+            int rows = Math.max(1, Mth.ceil(Math.abs(reach) / BEAM_SPACING));
+            w.floor = floor;
+            for (int i = end < 0 ? 0 : 1; i <= rows; i++) {
+                double cx = x + fx * reach * i / rows;
+                double cz = z + fz * reach * i / rows;
+                if (!trackedSampleClear(w, level, cx, cz, pose, rejection)) return false;
+                double spine = w.floor;
+                for (int side = -1; side <= 1; side += 2) {
+                    w.floor = spine;
+                    for (int j = 1; j <= across; j++) {
+                        double lat = side * footprint.width() * j / across;
+                        if (!trackedSampleClear(w, level, cx - fz * lat, cz + fx * lat, pose, rejection)) return false;
+                    }
+                }
+                w.floor = spine;
+            }
+        }
+        return true;
+    }
+
+    private boolean trackedSampleClear(Walk walk, Level level, double x, double z, Pose pose,
+                                       Consumer<String> rejection) {
+        if (!sampleStep(walk, level, x, z) && !walk.crossedDrop) return true;
+        if (!walk.crossedDrop && "step".equals(walk.out.reason)
+                && trackedStepClear(walk, level, Mth.floor(x), Mth.floor(z))) return true;
+        if (rejection != null) {
+            String reason = walk.crossedDrop ? "no_floor" : walk.out.reason;
+            rejection.accept(reason + " sample=(" + x + ", " + z + ") pose=" + pose
+                    + " previousFloor=" + walk.floor + " stepDelta=" + walk.out.stepDelta
+                    + " waterDepth=" + walk.out.waterDepth);
+        }
+        return false;
+    }
+
+    private boolean trackedStepClear(Walk walk, Level level, int x, int z) {
+        Column column = cachedColumn(level, walk.pos, x, z);
+        if (column.shapes == null) {
+            column.shapes = new ArrayList<>();
+            for (int y = this.vehicle.getBlockY() + this.hullTop; y >= this.vehicle.getBlockY() - 1; y--) {
+                walk.pos.set(x, y, z);
+                var shape = level.getBlockState(walk.pos).getCollisionShape(level, walk.pos);
+                for (AABB box : shape.toAabbs()) column.shapes.add(box.move(x, y, z));
+            }
+        }
+        double wall = walk.floor + GroundMobility.stepWall(this.maxUpStep);
+        for (AABB box : column.shapes) {
+            if (box.maxY < wall) continue;
+            double depth = walk.footprint.penetration(box.minX, box.minZ, box.maxX, box.maxZ);
+            if (depth <= 1e-7) continue;
+            if (walk.contacts == null) return false;
+            walk.contacts.put(box, depth);
+        }
+        return true;
     }
 
     /**
@@ -1169,6 +1284,7 @@ public final class GroundTerrainSensor extends TerrainSensor {
     }
 
     private static final class Column {
+        List<AABB> shapes;
         double floorY = GroundMobility.NO_FLOOR;
         int waterDepth;
         boolean lava;

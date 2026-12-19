@@ -1,7 +1,9 @@
 package com.neoalive.tacz_sewv.entity.ai.core;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
@@ -31,6 +33,9 @@ import com.neoalive.tacz_sewv.entity.ai.maneuver.Maneuver;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.ManeuverPlanner;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.PursuitPoint;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.SweepCheck;
+import com.neoalive.tacz_sewv.entity.ai.maneuver.TrackedClearance;
+import com.neoalive.tacz_sewv.entity.ai.maneuver.TrackedPlanner;
+import com.neoalive.tacz_sewv.entity.ai.maneuver.TrackedPlanner.Pose;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.WheelTurnModel;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.WheeledHelm;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundMobility;
@@ -377,7 +382,12 @@ public final class VehicleDriver {
     }
 
     public void attach(VehicleEntity v) {
-        if (this.sbw != v) forgetPath(); // a route kept over a goal stop belongs to the hull it was planned for
+        if (this.sbw != v) {
+            forgetPath();
+            cancelTracked("hull_changed");
+            this.hybridLastGoal = null;
+            this.hybridWaitingSince = Long.MIN_VALUE;
+        }
         if (this.vehicle != v) this.dimsMemo = null;
         if (this.sbw != v || this.input == null) {
             this.input = new ShiftGuard(new SbwHullInput(v), () -> this.hull.isWheeled() && v.onGround());
@@ -446,7 +456,7 @@ public final class VehicleDriver {
         // Route age counts driving ticks only: a hull parked for a while still holds a good route for a short
         // correction, and ageing it while parked forced a full search on every re-drive.
         this.pathAge++;
-        if (repairLocked()) { stop(); return; }
+        if (repairLocked()) { cancelTracked("repair_lock"); stop(); return; }
         // An emplacement cannot move: no path, no steering, no stuck recovery.
         if (this.sbw != null && HullFacts.engineType(this.sbw) == com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType.FIXED) {
             stop();
@@ -461,6 +471,13 @@ public final class VehicleDriver {
         }
         if (tickArrivalHysteresis(dest)) {
             endWedgeEscape();
+            return;
+        }
+        if (this.trackedRun != null) {
+            if (runTracked(this.trackedRun, dest)) return;
+            this.trackedRun = null;
+            forgetPath();
+            stop();
             return;
         }
         // A Hybrid A* route in progress owns the hull until it ends; then the normal stack routes from where it is.
@@ -590,6 +607,7 @@ public final class VehicleDriver {
                 return;
             }
             if (settleFromPerch()) return;
+            if (tryTracked(this.lastPathNode == null ? dest : this.lastPathNode, null, "stuck")) return;
             if (this.sbw != null) TowRecoverySupport.onStuckThresholdReached(this.sbw);
             if (!helmGrant(WheeledHelm.Kind.UNSTICK)) {
                 this.stuckTicks = 0;
@@ -613,12 +631,17 @@ public final class VehicleDriver {
         BlockPos steer = getSteerTarget(dest);
         if (this.noRouteNear) {
             this.noRouteNear = false;
+            if (tryTracked(dest, null, "no_route")) {
+                this.noRouteNear = this.trackedRun == null;
+                return;
+            }
             if (tryHybrid(dest, "no_route")) {
                 stop();
                 return;
             }
         }
         if (this.atReachableLimit && horizontalDistSq(steer) <= NODE_REACHED_SQ * 4.0) {
+            if (tryTracked(dest, null, "partial")) return;
             // At the end of what is reachable: a real stop, and no stuck count for standing still on purpose.
             this.stuckTicks = 0;
             this.lastStuckPos = null;
@@ -762,6 +785,9 @@ public final class VehicleDriver {
      * the standoff band, parked) so a fresh drive starts clean.
      */
     public void clearRecovery() {
+        cancelTracked("recovery_cleared");
+        this.pivotTicks = 0;
+        this.nextPivotProbe = 0;
         this.stuckTicks = 0;
         this.unstickTicksLeft = 0;
         this.unstickCooldown = 0;
@@ -1103,7 +1129,8 @@ public final class VehicleDriver {
             }
             if (path != null && !path.canReach()) PathingPerf.pathPartial++;
             // The grid search found no way to a destination close enough for a hybrid search to reach.
-            this.noRouteNear = (path == null || !path.canReach()) && this.hull.isWheeled()
+            this.noRouteNear = ((path == null && this.hull.isTracked())
+                    || ((path == null || !path.canReach()) && this.hull.isWheeled()))
                     && horizontalDistSq(target) <= HYBRID_TRIGGER_RANGE * HYBRID_TRIGGER_RANGE;
             if (path != null) path = straightened(path);
             this.currentPath = path;
@@ -1246,8 +1273,7 @@ public final class VehicleDriver {
                 if (armFanReverse(desired, "boxedIn")) {
                     return; // reverse armed — inputs already set
                 }
-                // Wheeled last resort: three-point when the stern is clear. Tracked hold — they
-                // can pivot next tick; forcing reverse here packed allies into mutual reverse.
+                if (tryTracked(targetPos, desired, "boxed")) return;
                 if (this.hull.isWheeled()) {
                     Vector3f fwd = this.input.forwardDirection().normalize();
                     // Boxed in: a planned turn sweeps its own arcs against the real hull, so it needs no clear
@@ -1307,6 +1333,13 @@ public final class VehicleDriver {
         // point at the hazard.
         boolean facingClear = !avoidance
                 || this.sensor.headingClear(horizontalFacing(forward), this.sensor.lookahead());
+
+        if (this.hull.isTracked() && Math.abs(angle) >= FACING_DEADBAND_RAD
+                && (!facingClear || Math.abs(angle) >= angleThreshold)) {
+            if ((!facingClear || ++this.pivotTicks >= 12) && tryTracked(targetPos, steer, "turn")) return;
+        } else {
+            this.pivotTicks = 0;
+        }
 
         if (facingClear && this.hull.isWheeled() && this.sbw != null && this.hull.steeringSpeed() > 0.0) {
             // The smoothed point only while the fan kept our bearing; a detour steers on the bearing it chose.
@@ -1370,6 +1403,213 @@ public final class VehicleDriver {
     private static final double HYBRID_MAX_DEVIATION = 2.5;
     private static final int HYBRID_STALL_TICKS = 40;
     private static final double HYBRID_STALL_MOVE = 0.3;
+
+    private TrackedRun trackedRun;
+    private long nextPivotProbe;
+    private int pivotTicks;
+
+    private static final class TrackedRun {
+        final List<TrackedPlanner.Leg> legs;
+        final BlockPos destination;
+        final boolean release;
+        int leg;
+        int ticks;
+        int stalled;
+        double best = Double.POSITIVE_INFINITY;
+
+        TrackedRun(List<TrackedPlanner.Leg> legs, BlockPos destination, boolean release) {
+            this.release = release;
+            this.legs = legs;
+            this.destination = destination;
+        }
+    }
+
+    private Pose trackedPose() {
+        Vector3f f = this.input.forwardDirection();
+        return new Pose(this.vehicle.getX(), this.vehicle.getZ(), Math.atan2(f.z, f.x));
+    }
+
+    private boolean trackedAllowed() {
+        return this.sbw != null && this.hull.isTracked() && !this.farIdle && this.sensor.enabled()
+                && this.hull.turnSteeringSpeed() > 0 && !this.vehicle.isInWater() && !this.gearbox.holdingRangeOnly();
+    }
+
+    private boolean tryTracked(BlockPos near, Vec3 bearing, String why) {
+        if (!trackedAllowed()) return false;
+        BlockPos goal = hybridGoal(near);
+        long now = this.unit.level().getGameTime();
+        if (now < this.hybridRetryAt && this.hybridLastGoal != null
+                && this.hybridLastGoal.distSqr(goal) <= 16) return false;
+        Pose start = trackedPose();
+        double radius = dims().pivotRadius();
+        if (bearing != null) {
+            if (now < this.nextPivotProbe) return false;
+            this.nextPivotProbe = now + 10;
+            Pose turned = new Pose(start.x(), start.z(), Math.atan2(bearing.z, bearing.x));
+            if (TrackedPlanner.sweep(start, turned, radius, this.sensor::trackedPoseClear)) return false;
+        }
+        if (!PathBudget.tryAcquire(this.unit.level(), this.hybridWaitingSince, false)) {
+            if (this.hybridWaitingSince == Long.MIN_VALUE) this.hybridWaitingSince = now;
+            this.nextPivotProbe = now;
+            stop();
+            return true;
+        }
+        this.hybridWaitingSince = Long.MIN_VALUE;
+        this.hybridLastGoal = goal;
+        this.hybridRetryAt = now + HYBRID_RETRY_TICKS;
+        double arrive = goal.equals(this.navDest) ? VehicleTargeting.arrivalDistance(this.unit, hullWidth()) : 1.5;
+        long before = System.nanoTime();
+        boolean debug = SewvDiag.groundPathingVerbose();
+        Map<Object, Double> contacts = new HashMap<>();
+        boolean safe = this.sensor.trackedPoseClear(start, 0, contacts, debug ? reason -> SewvDiag.pathingEvent(
+                "tracked hybrid START_REJECTED vehicle={} trigger={} goal={} reason={}",
+                this.vehicle.getId(), why, goal, reason) : null);
+        List<TrackedPlanner.Leg> legs = List.of();
+        String objective = "route";
+        if (safe && !contacts.isEmpty()) {
+            objective = "release";
+            legs = TrackedClearance.release(start, radius, contacts,
+                    (pose, overlaps) -> this.sensor.trackedPoseClear(pose, 0, overlaps, null));
+            if (debug && legs.isEmpty()) SewvDiag.pathingEvent(
+                    "tracked hybrid START_REJECTED vehicle={} reason=no_release pose={} contacts={}",
+                    this.vehicle.getId(), start, contacts);
+        } else if (safe) {
+            double gx = goal.getX() + 0.5;
+            double gz = goal.getZ() + 0.5;
+            double margin = this.sensor.trackedPoseClear(start, TrackedClearance.MARGIN, null, null)
+                    ? TrackedClearance.MARGIN : 0;
+            legs = TrackedPlanner.plan(start, gx, gz, arrive, this.hull.turnSteeringSpeed(), radius + 2 * margin,
+                    pose -> this.sensor.trackedPoseClear(pose, margin, null, null));
+            if (!legs.isEmpty()) {
+                Pose end = legs.get(legs.size() - 1).to();
+                if (Math.hypot(end.x() - gx, end.z() - gz) > arrive) objective = "turn_room";
+            }
+        }
+        PathingPerf.hybridNanos += System.nanoTime() - before;
+        PathingPerf.hybridCalls++;
+        SewvDiag.pathingEvent("tracked hybrid why={} vehicle={} goal={} legs={} objective={}",
+                why, this.vehicle.getId(), goal, legs.size(), objective);
+        if (legs.isEmpty()) return false;
+        PathingPerf.hybridFound++;
+        clearRecovery();
+        forgetPath();
+        this.trackedRun = new TrackedRun(legs, this.navDest, !contacts.isEmpty());
+        stop();
+        return true;
+    }
+
+    private boolean runTracked(TrackedRun run, BlockPos dest) {
+        if (!trackedAllowed()) {
+            String reason = this.farIdle ? "far_idle" : this.vehicle.isInWater() ? "in_water"
+                    : this.gearbox.holdingRangeOnly() ? "range_hold" : "tracked_unavailable";
+            return abortTracked(run, reason);
+        }
+        double distance = Math.sqrt(Math.min(horizontalDistSq(run.destination), horizontalDistSq(dest)));
+        double tolerance = driftTolerance(4, distance);
+        if (run.destination.distSqr(dest) > tolerance * tolerance) return abortTracked(run, "destination_changed", dest);
+        if (++run.ticks > HYBRID_MAX_TICKS) return abortTracked(run, "timeout");
+        if (this.sensor.maneuverMustYield(RUN_YIELD_TICKS)) return abortTracked(run, "yield");
+        TrackedPlanner.Leg leg = run.legs.get(run.leg);
+        Pose p = trackedPose();
+        Pose goal = leg.to();
+        boolean pivot = leg.direction() == 0;
+        double angle = p.turnTo(goal);
+        double dx = goal.x() - p.x();
+        double dz = goal.z() - p.z();
+        double fx = Math.cos(goal.yaw());
+        double fz = Math.sin(goal.yaw());
+        double remaining = pivot ? Math.abs(angle) * dims().pivotRadius() : (dx * fx + dz * fz) * leg.direction();
+        double deviation = pivot ? p.distance(goal) : Math.abs(dx * fz - dz * fx);
+        if (deviation > 0.8) return abortTracked(run, "deviation", deviation);
+        if (remaining < -0.8) return abortTracked(run, "overshoot", remaining);
+        if (remaining < run.best - 0.1) {
+            run.best = remaining;
+            run.stalled = 0;
+        } else if (++run.stalled > HYBRID_STALL_TICKS) return abortTracked(run, "stalled", remaining);
+        double speed = this.vehicle.getDeltaMovement().horizontalDistance();
+        if (pivot ? Math.abs(angle) < Math.toRadians(2) : remaining < 0.25) {
+            if (run.release && !this.sensor.trackedPoseClear(p)) {
+                if (remaining <= 0.03) return abortTracked(run, "contact_persisted");
+            } else {
+                this.input.brake(false, false);
+                if (speed > 0.04) return true;
+                run.best = Double.POSITIVE_INFINITY;
+                run.stalled = 0;
+                if (++run.leg < run.legs.size()) return true;
+                logTrackedEnd(run, "DONE", "completed", null);
+                return false;
+            }
+        }
+        if (!pivot) {
+            double lateral = (dz * fx - dx * fz) * leg.direction();
+            angle += Math.atan2(lateral, Math.max(3, remaining));
+        }
+        if (pivot || Math.abs(angle) > Math.toRadians(2)) {
+            double step = Math.copySign(Math.min(Math.abs(angle), Math.toRadians(10)), angle);
+            Pose next = new Pose(p.x(), p.z(), p.yaw() + step);
+            if (!trackedExecutionSweep(run, p, next, "pivot_blocked")) return false;
+            if (speed > 0.04) this.input.brake(false, false);
+            else this.input.setInputs(false, false, angle < 0, angle > 0);
+        } else {
+            double travel = Math.min(remaining, 0.8) * leg.direction();
+            Pose next = new Pose(p.x() + travel * Math.cos(p.yaw()), p.z() + travel * Math.sin(p.yaw()), p.yaw());
+            if (!trackedExecutionSweep(run, p, next, "drive_blocked")) return false;
+            double cap = Math.min(0.18, remaining * 0.2);
+            if (speed > cap || !underSpeedCap()) this.input.brake(false, false);
+            else this.input.setInputs(leg.direction() > 0, leg.direction() < 0, false, false);
+        }
+        return true;
+    }
+
+    private boolean trackedExecutionSweep(TrackedRun run, Pose from, Pose to, String reason) {
+        if (run.release) {
+            Map<Object, Double> contacts = new HashMap<>();
+            if (!this.sensor.trackedPoseClear(from, 0, contacts, null)) return abortTracked(run, "release_hazard");
+            if (!contacts.isEmpty()) {
+                boolean clear = TrackedPlanner.sweep(from, to, dims().pivotRadius(), 0.1, pose -> {
+                    Map<Object, Double> next = new HashMap<>();
+                    if (!this.sensor.trackedPoseClear(pose, 0, next, null)
+                            || !TrackedClearance.improving(contacts, next)) return false;
+                    contacts.clear();
+                    contacts.putAll(next);
+                    return true;
+                });
+                return clear || abortTracked(run, "release_blocked");
+            }
+        }
+        if (!SewvDiag.groundPathingVerbose()) {
+            if (TrackedPlanner.sweep(from, to, dims().pivotRadius(), this.sensor::trackedPoseClear)) return true;
+        } else if (TrackedPlanner.sweep(from, to, dims().pivotRadius(), pose ->
+                this.sensor.trackedPoseClear(pose, 0, null, detail -> SewvDiag.pathingEvent(
+                        "tracked hybrid BLOCKED vehicle={} phase={} leg={} detail={}",
+                        this.vehicle.getId(), reason, run.leg + 1, detail)))) {
+            return true;
+        }
+        return abortTracked(run, reason);
+    }
+
+    private void cancelTracked(String reason) {
+        if (this.trackedRun == null) return;
+        abortTracked(this.trackedRun, reason);
+        this.trackedRun = null;
+    }
+
+    private boolean abortTracked(TrackedRun run, String reason) {
+        return abortTracked(run, reason, null);
+    }
+
+    private boolean abortTracked(TrackedRun run, String reason, Object detail) {
+        PathingPerf.hybridAborted++;
+        logTrackedEnd(run, "ABORT", reason, detail);
+        return false;
+    }
+
+    private void logTrackedEnd(TrackedRun run, String status, String reason, Object detail) {
+        if (!SewvDiag.groundPathingVerbose()) return;
+        SewvDiag.pathingEvent("tracked hybrid {} vehicle={} reason={} leg={}/{} ticks={} dest={} pose={} detail={}",
+                status, this.vehicle.getId(), reason, Math.min(run.leg + 1, run.legs.size()),
+                run.legs.size(), run.ticks, run.destination, trackedPose(), detail);
+    }
 
     private HybridRun hybridRun;
     private BlockPos navDest;
@@ -2035,6 +2275,7 @@ public final class VehicleDriver {
      */
     public void holdStation(Vec3 facing) {
         this.hybridRun = null;
+        cancelTracked("arrival_hold");
         if (repairLocked()) { stop(); return; }
         if (this.arrivalRun != null) {
             tickArrivalRun();

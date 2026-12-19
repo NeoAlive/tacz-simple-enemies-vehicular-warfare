@@ -16,7 +16,7 @@ import com.neoalive.tacz_sewv.network.PacketOrderQueue;
 public final class OrderQueueClient {
 
     private static boolean mode;
-    private static long toggledAtMs = Long.MIN_VALUE;
+    private static long toggledAtMs;
     private static boolean pickPending;
     private static List<String> labels = List.of();
 

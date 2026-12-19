@@ -36,7 +36,32 @@ public final class ManeuverSelfCheck {
     private static final Pattern NON_STRICT_TRIG = Pattern.compile(
             "(?<!Strict)\\bMath\\.(sin|cos|tan|asin|acos|atan2?|exp|log|log10|pow|cbrt|hypot|expm1|log1p|sqrt|toRadians|toDegrees)\\(");
 
+    private static void trackedPockets() {
+        TrackedPlanner.Pose start = new TrackedPlanner.Pose(0, 0, 0);
+        double radius = StrictMath.hypot(3, 1);
+        TrackedPlanner.Clearance narrow = p -> Math.abs(p.z()) + Math.abs(StrictMath.cos(p.yaw()))
+                + 3 * Math.abs(StrictMath.sin(p.yaw())) <= 1.1;
+        var straight = TrackedPlanner.plan(start, 12, 0, 0.5, S, radius, narrow);
+        assert straight.size() == 1 && straight.get(0).direction() == 1;
+        assert !TrackedPlanner.sweep(start, new TrackedPlanner.Pose(0, 0, StrictMath.PI), radius, narrow);
+        TrackedPlanner.Clearance pocket = p -> p.x() < -5 || (p.x() <= 0 && narrow.clear(p));
+        var escape = TrackedPlanner.plan(start, -7, 7, 0.5, S, radius, pocket);
+        assert !escape.isEmpty() && escape.get(0).direction() == -1 : escape;
+        assert escape.stream().anyMatch(leg -> leg.direction() == 0 && leg.from().x() < -5);
+        var previous = start;
+        for (var leg : escape) {
+            assert leg.from().equals(previous);
+            assert TrackedPlanner.sweep(previous, leg.to(), radius, pocket);
+            previous = leg.to();
+        }
+        assert previous.distance(new TrackedPlanner.Pose(-7, 7, 0)) <= 0.5;
+        assert TrackedPlanner.plan(start, 4, 0, 1, S, radius, p -> false).isEmpty();
+        assert TrackedPlanner.plan(start, 0, 7, 1, S, radius, narrow).isEmpty();
+        assert TrackedPlanner.plan(start, 4, 0, 1, Double.NaN, radius, narrow).isEmpty();
+    }
+
     public static void main(String[] args) throws IOException {
+        trackedPockets();
         boolean assertionsOn = false;
         assert assertionsOn = true;
         if (!assertionsOn) throw new IllegalStateException("run with -ea, or this checks nothing");

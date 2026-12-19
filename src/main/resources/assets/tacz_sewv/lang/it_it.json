@@ -3091,5 +3091,13 @@
   "gui.tacz_sewv.pool.tag.tank": "Carro",
   "gui.tacz_sewv.pool.tag.technical": "Technical",
   "gui.tacz_sewv.pool.tag.mortar": "Mortaio",
-  "gui.tacz_sewv.pool.tag.special": "Speciale"
+  "gui.tacz_sewv.pool.tag.special": "Speciale",
+  "notification.tacz_sewv.event.name.column_ambush": "Imboscata alla colonna",
+  "gui.tacz_sewv.config.section.events.column_ambush": "Imboscata alla colonna",
+  "config.tacz_sewv.columnAmbushEventsEnabled": "Eventi imboscata alla colonna attivi",
+  "config.tacz_sewv.columnAmbushEventsEnabled.tooltip": "Consente le imboscate: mezzi disarmati con technical alle estremità, carri nemici su uno schermo parallelo.",
+  "config.tacz_sewv.columnAmbushBaseChance": "Probabilità base imboscata alla colonna",
+  "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Probabilità iniziale ogni volta che Simple Enemy Mod controlla un'imboscata alla colonna.",
+  "config.tacz_sewv.columnAmbushFailureMultiplier": "Moltiplicatore fallimento imboscata alla colonna",
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Quanto cresce la probabilità dell'imboscata dopo ogni mancato innesco."
 }

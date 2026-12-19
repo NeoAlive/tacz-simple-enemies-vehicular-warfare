@@ -3091,5 +3091,13 @@
   "gui.tacz_sewv.pool.tag.tank": "Char",
   "gui.tacz_sewv.pool.tag.technical": "Technical",
   "gui.tacz_sewv.pool.tag.mortar": "Mortier",
-  "gui.tacz_sewv.pool.tag.special": "Special"
+  "gui.tacz_sewv.pool.tag.special": "Special",
+  "notification.tacz_sewv.event.name.column_ambush": "Embuscade de colonne",
+  "gui.tacz_sewv.config.section.events.column_ambush": "Embuscade de colonne",
+  "config.tacz_sewv.columnAmbushEventsEnabled": "Événements d'embuscade de colonne activés",
+  "config.tacz_sewv.columnAmbushEventsEnabled.tooltip": "Autorise les embuscades : véhicules non armés avec un technical à chaque bout, chars ennemis sur un écran parallèle.",
+  "config.tacz_sewv.columnAmbushBaseChance": "Chance de base d'embuscade de colonne",
+  "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Chance de départ chaque fois que Simple Enemy Mod vérifie une embuscade de colonne.",
+  "config.tacz_sewv.columnAmbushFailureMultiplier": "Multiplicateur d'échec d'embuscade de colonne",
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "De combien la chance d'embuscade augmente après chaque échec."
 }

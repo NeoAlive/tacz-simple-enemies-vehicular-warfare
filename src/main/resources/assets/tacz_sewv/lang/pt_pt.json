@@ -3091,5 +3091,13 @@
   "gui.tacz_sewv.pool.tag.tank": "Tanque",
   "gui.tacz_sewv.pool.tag.technical": "Technical",
   "gui.tacz_sewv.pool.tag.mortar": "Morteiro",
-  "gui.tacz_sewv.pool.tag.special": "Especial"
+  "gui.tacz_sewv.pool.tag.special": "Especial",
+  "notification.tacz_sewv.event.name.column_ambush": "Emboscada à coluna",
+  "gui.tacz_sewv.config.section.events.column_ambush": "Emboscada à coluna",
+  "config.tacz_sewv.columnAmbushEventsEnabled": "Eventos de emboscada à coluna ativos",
+  "config.tacz_sewv.columnAmbushEventsEnabled.tooltip": "Permite emboscadas: veículos desarmados com technicals em cada ponta e tanques inimigos numa linha paralela.",
+  "config.tacz_sewv.columnAmbushBaseChance": "Probabilidade base de emboscada à coluna",
+  "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Probabilidade inicial de cada vez que o Simple Enemy Mod verifica uma emboscada à coluna.",
+  "config.tacz_sewv.columnAmbushFailureMultiplier": "Multiplicador de falha de emboscada à coluna",
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Quanto a probabilidade de emboscada cresce após cada falha."
 }

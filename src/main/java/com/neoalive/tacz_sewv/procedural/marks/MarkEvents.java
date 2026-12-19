@@ -34,12 +34,13 @@ public final class MarkEvents {
      * the approach lane for asymmetric_invasion, a full column for convoy.
      */
     private static final Map<String, Integer> REACH = Map.of(
-            "large_combat", 88, "asymmetric_invasion", 70, "convoy", 54);
+            "large_combat", 88, "asymmetric_invasion", 70, "convoy", 54, "column_ambush", 48);
 
     private static final Map<String, MarkRules.Profile> PROFILES = Map.of(
             "far_combat", MarkRules.Profile.VEHICLE,
             "large_combat", MarkRules.Profile.VEHICLE,
             "convoy", MarkRules.Profile.VEHICLE,
+            "column_ambush", MarkRules.Profile.VEHICLE,
             "asymmetric_invasion", MarkRules.Profile.VEHICLE,
             "derelict_vehicle", MarkRules.Profile.VEHICLE,
             "military_patrol", MarkRules.Profile.INFANTRY,

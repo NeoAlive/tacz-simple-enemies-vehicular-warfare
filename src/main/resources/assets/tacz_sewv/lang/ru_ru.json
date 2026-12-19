@@ -3091,5 +3091,13 @@
   "gui.tacz_sewv.pool.tag.tank": "Танк",
   "gui.tacz_sewv.pool.tag.technical": "Техничка",
   "gui.tacz_sewv.pool.tag.mortar": "Миномет",
-  "gui.tacz_sewv.pool.tag.special": "Особый"
+  "gui.tacz_sewv.pool.tag.special": "Особый",
+  "notification.tacz_sewv.event.name.column_ambush": "Засада на колонну",
+  "gui.tacz_sewv.config.section.events.column_ambush": "Засада на колонну",
+  "config.tacz_sewv.columnAmbushEventsEnabled": "События засады на колонну включены",
+  "config.tacz_sewv.columnAmbushEventsEnabled.tooltip": "Разрешает засады: безоружные машины с technical на обоих концах и вражеские танки на параллельной линии.",
+  "config.tacz_sewv.columnAmbushBaseChance": "Базовый шанс засады на колонну",
+  "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Начальный шанс каждый раз, когда Simple Enemy Mod проверяет засаду на колонну.",
+  "config.tacz_sewv.columnAmbushFailureMultiplier": "Множитель промаха засады на колонну",
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Насколько растёт шанс засады после каждого промаха."
 }

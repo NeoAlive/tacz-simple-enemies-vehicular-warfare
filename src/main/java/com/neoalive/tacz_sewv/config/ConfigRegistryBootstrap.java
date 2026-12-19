@@ -341,6 +341,12 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.CONVOY_BASE_CHANCE, SewvConfig.CONVOY_BASE_CHANCE::set);
         b.doubleRange(ConfigScope.SERVER, "events", "convoyFailureMultiplier", 0.0, 1.0,
                 SewvConfig.CONVOY_FAILURE_MULTIPLIER, SewvConfig.CONVOY_FAILURE_MULTIPLIER::set);
+        b.bool(ConfigScope.SERVER, "events", "columnAmbushEventsEnabled",
+                SewvConfig.COLUMN_AMBUSH_EVENTS_ENABLED, SewvConfig.COLUMN_AMBUSH_EVENTS_ENABLED::set);
+        b.doubleRange(ConfigScope.SERVER, "events", "columnAmbushBaseChance", 0.0, 1.0,
+                SewvConfig.COLUMN_AMBUSH_BASE_CHANCE, SewvConfig.COLUMN_AMBUSH_BASE_CHANCE::set);
+        b.doubleRange(ConfigScope.SERVER, "events", "columnAmbushFailureMultiplier", 0.0, 1.0,
+                SewvConfig.COLUMN_AMBUSH_FAILURE_MULTIPLIER, SewvConfig.COLUMN_AMBUSH_FAILURE_MULTIPLIER::set);
         b.bool(ConfigScope.SERVER, "events", "largeCombatEventsEnabled",
                 SewvConfig.LARGE_COMBAT_EVENTS_ENABLED, SewvConfig.LARGE_COMBAT_EVENTS_ENABLED::set);
         b.doubleRange(ConfigScope.SERVER, "events", "largeCombatBaseChance", 0.0, 1.0,

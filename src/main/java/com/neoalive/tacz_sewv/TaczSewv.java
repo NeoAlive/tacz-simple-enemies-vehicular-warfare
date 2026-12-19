@@ -58,6 +58,7 @@ import com.neoalive.tacz_sewv.map.OwnedVehicleTracker;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketMinePool;
 import com.neoalive.tacz_sewv.procedural.events.AsymmetricInvasionEvent;
+import com.neoalive.tacz_sewv.procedural.events.ColumnAmbushEvent;
 import com.neoalive.tacz_sewv.procedural.events.ConvoyEvent;
 import com.neoalive.tacz_sewv.procedural.events.DerelictVehicleEvent;
 import com.neoalive.tacz_sewv.procedural.events.LargeCombatEvent;
@@ -137,6 +138,7 @@ public class TaczSewv {
         // SEM is loaded before this bridge (see mods.toml), so these become normal
         // SEM dynamic events: they are listed, can be toggled, and can be forced by SEM.
         DynamicEventManager.registerEvent(new ConvoyEvent());
+        DynamicEventManager.registerEvent(new ColumnAmbushEvent());
         DynamicEventManager.registerEvent(new MortarShellingEvent());
         DynamicEventManager.registerEvent(new DerelictVehicleEvent());
         DynamicEventManager.registerEvent(new LargeCombatEvent());

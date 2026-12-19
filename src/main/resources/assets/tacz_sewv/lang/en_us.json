@@ -3091,5 +3091,13 @@
   "gui.tacz_sewv.pool.tag.tank": "Tank",
   "gui.tacz_sewv.pool.tag.technical": "Technical",
   "gui.tacz_sewv.pool.tag.mortar": "Mortar",
-  "gui.tacz_sewv.pool.tag.special": "Special"
+  "gui.tacz_sewv.pool.tag.special": "Special",
+  "notification.tacz_sewv.event.name.column_ambush": "Column ambush",
+  "gui.tacz_sewv.config.section.events.column_ambush": "Column Ambush",
+  "config.tacz_sewv.columnAmbushEventsEnabled": "Column Ambush Events Enabled",
+  "config.tacz_sewv.columnAmbushEventsEnabled.tooltip": "Allow column ambush events: unarmed hulls with technicals at each end, enemy tanks on a parallel screen.",
+  "config.tacz_sewv.columnAmbushBaseChance": "Column Ambush Base Chance",
+  "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Starting chance each time Simple Enemy Mod checks for a column ambush.",
+  "config.tacz_sewv.columnAmbushFailureMultiplier": "Column Ambush Failure Multiplier",
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "How much the column-ambush chance grows after each miss."
 }

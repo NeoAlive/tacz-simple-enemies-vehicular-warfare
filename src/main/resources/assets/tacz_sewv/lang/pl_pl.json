@@ -3091,5 +3091,13 @@
   "gui.tacz_sewv.pool.tag.tank": "Czołg",
   "gui.tacz_sewv.pool.tag.technical": "Technical",
   "gui.tacz_sewv.pool.tag.mortar": "Moździerz",
-  "gui.tacz_sewv.pool.tag.special": "Specjalny"
+  "gui.tacz_sewv.pool.tag.special": "Specjalny",
+  "notification.tacz_sewv.event.name.column_ambush": "Zasadzka na kolumnę",
+  "gui.tacz_sewv.config.section.events.column_ambush": "Zasadzka na kolumnę",
+  "config.tacz_sewv.columnAmbushEventsEnabled": "Zdarzenia zasadzki na kolumnę włączone",
+  "config.tacz_sewv.columnAmbushEventsEnabled.tooltip": "Pozwala na zasadzki: nieuzbrojone pojazdy z technicalami na obu końcach i wrogie czołgi na równoległej linii.",
+  "config.tacz_sewv.columnAmbushBaseChance": "Bazowa szansa zasadzki na kolumnę",
+  "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Szansa startowa przy każdym sprawdzeniu zasadzki na kolumnę przez Simple Enemy Mod.",
+  "config.tacz_sewv.columnAmbushFailureMultiplier": "Mnożnik porażki zasadzki na kolumnę",
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "O ile rośnie szansa zasadzki po każdym chybieniu."
 }

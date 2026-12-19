@@ -3091,5 +3091,13 @@
   "gui.tacz_sewv.pool.tag.tank": "Panzer",
   "gui.tacz_sewv.pool.tag.technical": "Technical",
   "gui.tacz_sewv.pool.tag.mortar": "Mörser",
-  "gui.tacz_sewv.pool.tag.special": "Spezial"
+  "gui.tacz_sewv.pool.tag.special": "Spezial",
+  "notification.tacz_sewv.event.name.column_ambush": "Kolonnenhinterhalt",
+  "gui.tacz_sewv.config.section.events.column_ambush": "Kolonnenhinterhalt",
+  "config.tacz_sewv.columnAmbushEventsEnabled": "Kolonnenhinterhalt-Ereignisse an",
+  "config.tacz_sewv.columnAmbushEventsEnabled.tooltip": "Erlaubt Kolonnenhinterhalte: unbewaffnete Fahrzeuge mit Technicals an beiden Enden, feindliche Panzer auf einer parallelen Linie.",
+  "config.tacz_sewv.columnAmbushBaseChance": "Kolonnenhinterhalt-Grundchance",
+  "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Startchance bei jeder Prüfung von Simple Enemy Mod auf einen Kolonnenhinterhalt.",
+  "config.tacz_sewv.columnAmbushFailureMultiplier": "Kolonnenhinterhalt-Fehlschlagmultiplikator",
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Wie stark die Hinterhalt-Chance nach jedem Fehlschlag wächst."
 }

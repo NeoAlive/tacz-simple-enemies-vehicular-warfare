@@ -3091,5 +3091,13 @@
   "gui.tacz_sewv.pool.tag.tank": "坦克",
   "gui.tacz_sewv.pool.tag.technical": "武装皮卡",
   "gui.tacz_sewv.pool.tag.mortar": "迫击炮",
-  "gui.tacz_sewv.pool.tag.special": "特殊"
+  "gui.tacz_sewv.pool.tag.special": "特殊",
+  "notification.tacz_sewv.event.name.column_ambush": "车队伏击",
+  "gui.tacz_sewv.config.section.events.column_ambush": "车队伏击",
+  "config.tacz_sewv.columnAmbushEventsEnabled": "车队伏击事件开启",
+  "config.tacz_sewv.columnAmbushEventsEnabled.tooltip": "允许车队伏击：无武装载具两端各一辆武装皮卡，敌军坦克在平行侧翼。",
+  "config.tacz_sewv.columnAmbushBaseChance": "车队伏击基础概率",
+  "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Simple Enemy Mod 每次检查车队伏击时的起始概率。",
+  "config.tacz_sewv.columnAmbushFailureMultiplier": "车队伏击失败倍率",
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "每次未触发后车队伏击概率增长多少。"
 }

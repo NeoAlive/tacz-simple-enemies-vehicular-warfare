@@ -162,6 +162,18 @@ public final class TankSpawner {
         return hasSpawnable(level, pool) || hasSpawnableLv(pool, category);
     }
 
+    /**
+     * As {@link #hasSpawnable}, restricted to pool entries that carry {@code role}. Events whose
+     * picture depends on the role use this and then spawn with the same role, so a missing tag
+     * declines the roll instead of falling back to the whole pool.
+     */
+    public static boolean hasSpawnableRole(ServerLevel level, TankFaction faction,
+                                           WorldVehiclePools.Category category, VehicleTags.Tag role) {
+        if (!spawnsEnabled(level, faction)) return false;
+        List<String> pool = withRole(level, faction.pool(level, category), role);
+        return hasSpawnable(level, pool) || hasSpawnableLv(pool, category);
+    }
+
     /** A Limitless Vehicles entry of the right class — only GROUND / SURFACE / ROTOR may hold them. */
     private static boolean hasSpawnableLv(List<? extends String> pool, WorldVehiclePools.Category category) {
         if (!LvCompat.aiEnabled()) return false;
@@ -301,6 +313,25 @@ public final class TankSpawner {
         }
         Entity spawned = spawnPicked(level, requestedPos, faction, category, ownerId, id);
         if (spawned == null && vehicleId == null) SpawnBags.of(faction, category, dealt).putBack(id);
+        return spawned;
+    }
+
+    /**
+     * As {@link #spawnFromPool} with a role, but a pool with none of that role returns null
+     * instead of falling back. For events whose picture is the role.
+     */
+    @Nullable
+    public static Entity spawnFromPoolRole(ServerLevel level, BlockPos requestedPos, TankFaction faction,
+                                           WorldVehiclePools.Category category, VehicleTags.Tag role) {
+        if (!acceptsFaction(level, faction)) return null;
+        List<? extends String> pool = faction.pool(level, category);
+        String id = pickSpawnable(level, withRole(level, pool, role), faction, category, role);
+        if (id == null) {
+            SpawnDeny.set(SpawnDeny.Why.POOL);
+            return null;
+        }
+        Entity spawned = spawnPicked(level, requestedPos, faction, category, null, id);
+        if (spawned == null) SpawnBags.of(faction, category, role).putBack(id);
         return spawned;
     }
 

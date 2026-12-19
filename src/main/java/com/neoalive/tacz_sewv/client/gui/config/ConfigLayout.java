@@ -82,6 +82,7 @@ public final class ConfigLayout {
         rule("events", "marks", "legacyEvent", "eventMark");
         rule("events", "structures", "structures", "nativeStructures");
         rule("events", "convoy", "convoy");
+        rule("events", "column_ambush", "columnAmbush");
         rule("events", "large_combat", "largeCombat");
         rule("events", "naval", "naval");
         rule("events", "invasion", "invasion");

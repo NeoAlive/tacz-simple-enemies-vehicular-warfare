@@ -33,6 +33,9 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.BooleanValue CONVOY_EVENTS_ENABLED;
     public static final ForgeConfigSpec.DoubleValue CONVOY_BASE_CHANCE;
     public static final ForgeConfigSpec.DoubleValue CONVOY_FAILURE_MULTIPLIER;
+    public static final ForgeConfigSpec.BooleanValue COLUMN_AMBUSH_EVENTS_ENABLED;
+    public static final ForgeConfigSpec.DoubleValue COLUMN_AMBUSH_BASE_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue COLUMN_AMBUSH_FAILURE_MULTIPLIER;
     public static final ForgeConfigSpec.BooleanValue LARGE_COMBAT_EVENTS_ENABLED;
     public static final ForgeConfigSpec.DoubleValue LARGE_COMBAT_BASE_CHANCE;
     public static final ForgeConfigSpec.DoubleValue LARGE_COMBAT_FAILURE_MULTIPLIER;
@@ -575,6 +578,13 @@ public final class SewvConfig {
                 .defineInRange("convoyBaseChance", 0.06, 0.0, 1.0);
         CONVOY_FAILURE_MULTIPLIER = builder.comment("How much the convoy chance grows after each miss (until it fires).")
                 .defineInRange("convoyFailureMultiplier", 0.06, 0.0, 1.0);
+        COLUMN_AMBUSH_EVENTS_ENABLED = builder.comment(
+                        "Allow column ambush events: unarmed hulls with technicals at each end, enemy tanks on a parallel screen.")
+                .define("columnAmbushEventsEnabled", true);
+        COLUMN_AMBUSH_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for a column ambush.")
+                .defineInRange("columnAmbushBaseChance", 0.04, 0.0, 1.0);
+        COLUMN_AMBUSH_FAILURE_MULTIPLIER = builder.comment("How much the column-ambush chance grows after each miss.")
+                .defineInRange("columnAmbushFailureMultiplier", 0.04, 0.0, 1.0);
         LARGE_COMBAT_EVENTS_ENABLED = builder.comment("Allow large multi-vehicle battles.").define("largeCombatEventsEnabled", true);
         LARGE_COMBAT_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for a large battle.")
                 .defineInRange("largeCombatBaseChance", 0.02, 0.0, 1.0);

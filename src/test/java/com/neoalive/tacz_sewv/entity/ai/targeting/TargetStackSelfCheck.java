@@ -22,6 +22,7 @@ public final class TargetStackSelfCheck {
         cleaning();
         exclusionLift();
         migration();
+        inheritance();
         weight();
         ordering();
         focus();
@@ -84,6 +85,28 @@ public final class TargetStackSelfCheck {
         check(d.indexOf("@xx_tripod_invasion") < d.indexOf("cat:organoid")
                 && d.indexOf("cat:organoid") < d.indexOf("cat:infected")
                 && d.indexOf("cat:infected") < d.indexOf("cat:monster"), "old soft-enemy tier order kept");
+    }
+
+    private static void inheritance() {
+        var faction = com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction.RU;
+        var global = com.google.gson.JsonParser.parseString(
+                "{\"ru\":{\"priority\":[\"cat:monster\"],\"excluded\":[\"cat:ambient\"]}}").getAsJsonObject();
+        var stacks = com.neoalive.tacz_sewv.util.GlobalTargeting.parse(global);
+        com.neoalive.tacz_sewv.util.GlobalTargeting.install(global, stacks);
+        try {
+            var local = new WorldTargetStack();
+            check(local.of(faction).equals(stacks.get(faction)), "fresh world follows Global");
+            local.set(faction, List.of("group:troops"), List.of(), id -> false);
+            var reopened = WorldTargetStack.load(local.save(new net.minecraft.nbt.CompoundTag()));
+            check(reopened.hasLocal(faction) && reopened.of(faction).priority().equals(List.of("group:troops")),
+                    "edited stack persists");
+            reopened.inherit(faction);
+            var inherited = WorldTargetStack.load(reopened.save(new net.minecraft.nbt.CompoundTag()));
+            check(!inherited.hasLocal(faction) && inherited.of(faction).equals(stacks.get(faction)),
+                    "inheritance persists");
+        } finally {
+            com.neoalive.tacz_sewv.util.GlobalTargeting.clear();
+        }
     }
 
     private static void weight() {

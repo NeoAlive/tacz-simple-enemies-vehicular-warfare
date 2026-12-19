@@ -29,11 +29,15 @@ public final class PoolPresetApply {
      * does not define are left untouched on Replace; Add only unions non-empty curated lists.
      */
     public static void apply(Mode mode, Pack pack, Map<TankFaction, Map<Category, List<String>>> pools) {
-        if (mode == Mode.NONE || pools == null) return;
-        Map<TankFaction, Map<Category, List<String>>> tables = VehiclePackPresets.tables(pack);
+        apply(mode, VehiclePackPresets.tables(pack), pools);
+    }
+
+    public static void apply(Mode mode, Map<TankFaction, Map<Category, List<String>>> tables,
+                             Map<TankFaction, Map<Category, List<String>>> pools) {
+        if (mode == Mode.NONE || pools == null || tables == null) return;
         for (TankFaction faction : TankFaction.values()) {
             for (Category category : Category.values()) {
-                List<String> curated = tables.get(faction).get(category);
+                List<String> curated = tables.getOrDefault(faction, Map.of()).getOrDefault(category, List.of());
                 if (curated.isEmpty()) continue;
                 List<String> dest = pools.get(faction).get(category);
                 if (mode == Mode.REPLACE) {

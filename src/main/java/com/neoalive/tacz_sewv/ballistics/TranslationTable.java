@@ -12,13 +12,13 @@ import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.slf4j.Logger;
 
 import com.neoalive.tacz_sewv.ballistics.BallisticClassifier.Category;
+import com.neoalive.tacz_sewv.util.PackDataReload;
 
 /**
  * Per-category factor that rescales a classified TaCZ bullet hit onto SBW's own damage scale.
@@ -109,27 +109,31 @@ public final class TranslationTable {
 
     public static TranslationTable parse(Map<ResourceLocation, JsonElement> files) {
         Map<Category, CategoryFactors> categories = new EnumMap<>(Category.class);
+        Map<String, ResourceLocation> owners = new TreeMap<>();
         int applied = 0;
 
-        for (Map.Entry<ResourceLocation, JsonElement> file : new TreeMap<>(files).entrySet()) {
+        for (Map.Entry<ResourceLocation, JsonElement> file : PackDataReload.ordered(files)) {
             JsonObject root;
             try {
                 root = GsonHelper.convertToJsonObject(file.getValue(), "translation");
             } catch (RuntimeException e) {
-                LOGGER.error("[sewv] Ballistic translation {} is not a JSON object - skipped: {}",
-                        file.getKey(), e.getMessage());
+                PackDataReload.warn("sewv/ballistics", file.getKey(), "Expected an object: " + e.getMessage());
                 continue;
             }
+            if (!PackDataReload.validMode("sewv/ballistics", file.getKey(), root)) continue;
+            boolean additive = PackDataReload.additive(root);
             for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+                if ("merge".equals(entry.getKey())) continue;
                 Category category = byKey(entry.getKey());
                 if (category == null) {
-                    LOGGER.warn("[sewv] Ballistic translation {}: no such category '{}' - ignored",
-                            file.getKey(), entry.getKey());
+                    PackDataReload.warn("sewv/ballistics", file.getKey(), "Unknown category " + entry.getKey());
                     continue;
                 }
+                if (!PackDataReload.mayApply("sewv/ballistics", category.name(), file.getKey(), additive, owners)) continue;
                 CategoryFactors row = readCategory(file.getKey(), entry.getKey(), entry.getValue());
                 if (row == null) continue;
                 categories.put(category, row);
+                owners.put(category.name(), file.getKey());
                 applied++;
             }
         }
@@ -153,7 +157,7 @@ public final class TranslationTable {
         try {
             obj = GsonHelper.convertToJsonObject(element, key);
         } catch (RuntimeException e) {
-            LOGGER.error("[sewv] Ballistic translation {}: '{}' is not an object - skipped", source, key);
+            PackDataReload.warn("sewv/ballistics", source, key + ": expected an object");
             return null;
         }
 
@@ -241,7 +245,7 @@ public final class TranslationTable {
      * {@code AddReloadListenerEvent} in {@link com.neoalive.tacz_sewv.TaczSewv}, so the table follows
      * the server's datapacks and {@code /reload} re-reads it without a restart.
      */
-    public static final class Loader extends SimpleJsonResourceReloadListener {
+    public static final class Loader extends PackDataReload {
 
         private static final Gson GSON = new GsonBuilder().setLenient().create();
 

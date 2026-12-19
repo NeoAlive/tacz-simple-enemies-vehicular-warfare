@@ -13,12 +13,12 @@ import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.slf4j.Logger;
 
+import com.neoalive.tacz_sewv.util.PackDataReload;
 import com.neoalive.tacz_sewv.util.RandomUtil;
 
 /**
@@ -129,22 +129,25 @@ public final class NamePools {
         Map<String, NamePool> categories = new TreeMap<>();
         int applied = 0;
 
-        for (Map.Entry<ResourceLocation, JsonElement> file : new TreeMap<>(files).entrySet()) {
+        for (Map.Entry<ResourceLocation, JsonElement> file : PackDataReload.ordered(files)) {
             JsonObject root;
             try {
                 root = GsonHelper.convertToJsonObject(file.getValue(), "name pool");
             } catch (RuntimeException e) {
-                LOGGER.error("[sewv] Name pool {} is not a JSON object - skipped: {}",
-                        file.getKey(), e.getMessage());
+                PackDataReload.warn("sewv/names", file.getKey(), "Expected an object: " + e.getMessage());
                 continue;
             }
+            if (!PackDataReload.validMode("sewv/names", file.getKey(), root)) continue;
+            boolean additive = PackDataReload.additive(root);
             for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+                if ("merge".equals(entry.getKey())) continue;
                 String key = entry.getKey().toUpperCase(Locale.ROOT);
                 if (RANDOM.equals(key)) {
-                    LOGGER.warn("[sewv] Name pool {}: category 'RANDOM' is reserved - ignored", file.getKey());
+                    PackDataReload.warn("sewv/names", file.getKey(), "Reserved category RANDOM");
                     continue;
                 }
-                NamePool pool = readCategory(file.getKey(), entry.getKey(), entry.getValue());
+                NamePool pool = readCategory(file.getKey(), entry.getKey(), entry.getValue(),
+                        additive ? categories.get(key) : null);
                 if (pool == null) continue;
                 categories.put(key, pool);
                 applied++;
@@ -159,21 +162,31 @@ public final class NamePools {
         return new NamePools(categories);
     }
 
-    private static NamePool readCategory(ResourceLocation source, String key, JsonElement element) {
+    private static NamePool readCategory(ResourceLocation source, String key, JsonElement element, NamePool previous) {
         JsonObject obj;
         try {
             obj = GsonHelper.convertToJsonObject(element, key);
         } catch (RuntimeException e) {
-            LOGGER.error("[sewv] Name pool {}: '{}' is not an object - skipped", source, key);
+            PackDataReload.warn("sewv/names", source, key + ": expected an object");
             return null;
         }
         List<String> names = readStringArray(source, key, obj, "NAME");
         List<String> surnames = readStringArray(source, key, obj, "SURNAME");
+        if (previous != null) {
+            names = appendUnique(previous.names.pool, names);
+            surnames = appendUnique(previous.surnames.pool, surnames);
+        }
         if (names.isEmpty() || surnames.isEmpty()) {
-            LOGGER.warn("[sewv] Name pool {}: '{}' has an empty NAME or SURNAME list - skipped", source, key);
+            PackDataReload.warn("sewv/names", source, key + ": empty NAME or SURNAME list");
             return null;
         }
         return new NamePool(new ShuffleBag(names), new ShuffleBag(surnames));
+    }
+
+    private static List<String> appendUnique(List<String> first, List<String> second) {
+        var merged = new java.util.LinkedHashSet<>(first);
+        merged.addAll(second);
+        return new ArrayList<>(merged);
     }
 
     private static List<String> readStringArray(ResourceLocation source, String category, JsonObject obj, String field) {
@@ -184,7 +197,7 @@ public final class NamePools {
                 out.add(e.getAsString());
             }
         } catch (RuntimeException e) {
-            LOGGER.warn("[sewv] Name pool {}: '{}.{}' is not a string array - ignored", source, category, field);
+            PackDataReload.warn("sewv/names", source, category + "." + field + ": expected a string array");
         }
         return out;
     }
@@ -194,7 +207,7 @@ public final class NamePools {
      * {@code AddReloadListenerEvent} in {@link com.neoalive.tacz_sewv.TaczSewv}, so the pools
      * follow the server's datapacks and {@code /reload} re-reads them without a restart.
      */
-    public static final class Loader extends SimpleJsonResourceReloadListener {
+    public static final class Loader extends PackDataReload {
 
         private static final Gson GSON = new GsonBuilder().setLenient().create();
 

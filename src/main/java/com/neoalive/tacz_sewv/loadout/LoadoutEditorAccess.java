@@ -46,10 +46,7 @@ public final class LoadoutEditorAccess {
         String folder = LoadoutLayer.folderOf(faction);
         LoadoutMerge.Faction f = layer.faction(folder);
         if (f.rows.isEmpty()) return null;
-        JsonObject loadouts = new JsonObject();
-        f.rows.forEach(r -> loadouts.add(r.name, r.toJson()));
-        JsonObject root = new JsonObject();
-        root.add("loadouts", loadouts);
+        JsonObject root = semFile(f, row -> true);
         Path out = FMLPaths.CONFIGDIR.get().resolve("tacz_sewv_loadouts_" + folder + ".json");
         try {
             Files.writeString(out, new GsonBuilder().setPrettyPrinting().create().toJson(root));
@@ -57,6 +54,14 @@ public final class LoadoutEditorAccess {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    public static JsonObject semFile(LoadoutMerge.Faction faction, java.util.function.Predicate<LoadoutRow> include) {
+        JsonObject loadouts = new JsonObject();
+        faction.rows.stream().filter(include).forEach(row -> loadouts.add(row.name, row.toJson()));
+        JsonObject root = new JsonObject();
+        root.add("loadouts", loadouts);
+        return root;
     }
 
     public static int open(ServerPlayer player) {

@@ -156,11 +156,20 @@ public final class GlobalPoolsSelfCheck {
         assert !GlobalPools.reload(file, legacy);
         assert GlobalPools.get() == previous;
         Files.writeString(file, """
-                {"vehicles": {"ru": {"ground": ["test:shared"]}}}
+                {"vehicles": {"ru": {"ground": ["test:shared"], "rotor": []}}}
                 """);
         assert GlobalPools.reload(file, legacy);
         assert GlobalPools.get().vehicles().list(RU, Category.GROUND).equals(List.of(SHARED));
         assert !GlobalPools.reload(file, legacy);
+        Path export = file.resolveSibling("export.json");
+        try {
+            GlobalPools.exportGlobal(export);
+            assert Files.readString(export).contains("\"rotor\": []");
+            assert !Files.readString(export).contains("\"plane\"");
+            assert GlobalPools.read(export).vehicles().list(RU, Category.ROTOR).isEmpty();
+        } finally {
+            Files.deleteIfExists(export);
+        }
     }
 
     private static LoadoutMerge.Faction loadouts(LoadoutRow... rows) {

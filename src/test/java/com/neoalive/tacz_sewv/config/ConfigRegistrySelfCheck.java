@@ -33,6 +33,7 @@ public final class ConfigRegistrySelfCheck {
 
     keyMigration();
     settingsProfile();
+    packFileTransaction();
 
     System.out.println("ConfigRegistrySelfCheck OK — " + count + " entries");
   }
@@ -87,6 +88,41 @@ public final class ConfigRegistrySelfCheck {
     assert ServerSettings.resolve(1, 2, 1, true).equals(1);
     assert ServerSettings.resolve(3, 2, 1, false).equals(3);
     assert ServerSettings.resolve(1, null, 1, false).equals(1);
+  }
+
+  private static void packFileTransaction() throws Exception {
+    Path config = Files.createTempDirectory("sewv-pack-transaction");
+    Path candidate = Files.createDirectory(config.resolve("candidate"));
+    Path settings = config.resolve(ServerSettings.GLOBAL_FILE);
+    Path manifest = config.resolve(PackFiles.MANIFEST);
+    try {
+      Files.writeString(settings, "old settings");
+      Files.writeString(candidate.resolve(ServerSettings.GLOBAL_FILE), "new settings");
+      Files.writeString(candidate.resolve(PackFiles.MANIFEST), "new manifest");
+      try {
+        PackFiles.activate(config, candidate, PackFiles.REQUIRED);
+        throw new AssertionError("import with a missing component should fail");
+      } catch (java.io.IOException expected) {
+        assert Files.readString(settings).equals("old settings");
+        assert Files.notExists(manifest);
+      }
+      Path pools = candidate.resolve(com.neoalive.tacz_sewv.util.GlobalPools.JSON_FILE);
+      Files.writeString(pools, "new pools");
+      PackFiles.activate(config, candidate, PackFiles.REQUIRED);
+      assert Files.readString(settings).equals("new settings");
+      assert Files.readString(manifest).equals("new manifest");
+      Path journal = Files.createDirectory(config.resolve(".sewv-import-transaction"));
+      Files.writeString(journal.resolve(ServerSettings.GLOBAL_FILE), "before interruption");
+      PackFiles.restore(config);
+      assert Files.readString(settings).equals("before interruption");
+      assert Files.notExists(manifest);
+      assert Files.notExists(config.resolve(com.neoalive.tacz_sewv.util.GlobalPools.JSON_FILE));
+      assert Files.notExists(journal);
+    } finally {
+      try (var tree = Files.walk(config)) {
+        for (Path path : tree.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
+      }
+    }
   }
 
   private ConfigRegistrySelfCheck() {}

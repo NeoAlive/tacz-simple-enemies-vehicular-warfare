@@ -15,9 +15,10 @@ import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.slf4j.Logger;
+
+import com.neoalive.tacz_sewv.util.PackDataReload;
 
 /**
  * How each mine item in the MINE pool is laid: which entity it becomes, whether it sits on the
@@ -85,33 +86,42 @@ public final class MineKinds {
 
     static Map<ResourceLocation, Kind> parse(Map<ResourceLocation, JsonElement> files) {
         Map<ResourceLocation, Kind> out = new HashMap<>(fallback());
-        for (Map.Entry<ResourceLocation, JsonElement> file : files.entrySet()) {
+        Map<String, ResourceLocation> owners = new HashMap<>();
+        ResourceLocation builtIn = new ResourceLocation("tacz_sewv", "built_in");
+        out.keySet().forEach(id -> owners.put(id.toString(), builtIn));
+        for (Map.Entry<ResourceLocation, JsonElement> file : PackDataReload.ordered(files)) {
+            ResourceLocation source = file.getKey();
             if (!file.getValue().isJsonObject()) {
-                LOGGER.error("[sewv] Mine kinds {} is not a JSON object - skipped", file.getKey());
+                PackDataReload.warn("sewv/mines", source, "Expected an object");
                 continue;
             }
-            for (Map.Entry<String, JsonElement> e : file.getValue().getAsJsonObject().entrySet()) {
-                ResourceLocation item = ResourceLocation.tryParse(e.getKey());
-                if (item == null || !e.getValue().isJsonObject()) {
-                    LOGGER.error("[sewv] Mine kinds {}: bad entry '{}' - skipped", file.getKey(), e.getKey());
-                    continue;
+            JsonObject root = file.getValue().getAsJsonObject();
+            if (!PackDataReload.validMode("sewv/mines", source, root)) continue;
+            boolean additive = PackDataReload.additive(root);
+            for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+                if ("merge".equals(entry.getKey())) continue;
+                try {
+                    ResourceLocation item = ResourceLocation.tryParse(entry.getKey());
+                    if (item == null) throw new IllegalArgumentException("Invalid item ID");
+                    if (!PackDataReload.mayApply("sewv/mines", item.toString(), source, additive, owners)) continue;
+                    JsonObject row = entry.getValue().getAsJsonObject();
+                    ResourceLocation entity = row.has("entity") ? ResourceLocation.tryParse(row.get("entity").getAsString()) : null;
+                    Placement placement = row.has("placement") ? Placement.parse(row.get("placement").getAsString()) : null;
+                    double spacing = row.has("spacing") ? row.get("spacing").getAsDouble() : 3.0;
+                    if (entity == null || placement == null || !Double.isFinite(spacing)) {
+                        throw new IllegalArgumentException("Expected entity, placement and finite spacing");
+                    }
+                    out.put(item, new Kind(item, entity, placement, Math.max(1.5, spacing)));
+                    owners.put(item.toString(), source);
+                } catch (RuntimeException e) {
+                    PackDataReload.warn("sewv/mines", source, entry.getKey() + ": " + e.getMessage());
                 }
-                JsonObject o = e.getValue().getAsJsonObject();
-                ResourceLocation entity = o.has("entity") ? ResourceLocation.tryParse(o.get("entity").getAsString()) : null;
-                Placement p = o.has("placement") ? Placement.parse(o.get("placement").getAsString()) : null;
-                double spacing = o.has("spacing") ? o.get("spacing").getAsDouble() : 3.0;
-                if (entity == null || p == null) {
-                    LOGGER.error("[sewv] Mine kinds {}: '{}' needs entity and placement - skipped",
-                            file.getKey(), e.getKey());
-                    continue;
-                }
-                out.put(item, new Kind(item, entity, p, Math.max(1.5, spacing)));
             }
         }
         return Map.copyOf(out);
     }
 
-    public static final class Loader extends SimpleJsonResourceReloadListener {
+    public static final class Loader extends PackDataReload {
 
         private static final Gson GSON = new GsonBuilder().setLenient().create();
 

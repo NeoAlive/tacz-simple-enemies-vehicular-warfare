@@ -94,10 +94,13 @@ public final class SewvDebugDump {
 
     private static void appendConfigResolution(StringBuilder sb, MinecraftServer server) {
         sb.append("--- Config resolution ---\n");
+        sb.append("pack=").append(com.neoalive.tacz_sewv.config.PackFiles.summary()).append('\n');
+        sb.append("global_files=tacz_sewv-global-settings.json, tacz_sewv-global-pools.json, tacz_sewv-global-targeting.json\n");
+        sb.append("local_overrides=").append(com.neoalive.tacz_sewv.config.PackDiagnostics.localSummary(server)).append('\n');
         sb.append("spec_type=SERVER\n");
         sb.append("spec_loaded=").append(SewvConfig.SPEC.isLoaded()).append('\n');
         sb.append("global_config_dir=").append(FMLPaths.CONFIGDIR.get().toAbsolutePath().normalize()).append('\n');
-        sb.append("note=Users often edit global config/; SewvConfig SERVER loads from per-world serverconfig/ only.\n");
+        sb.append("note=Global JSON supplies installation defaults and serverconfig stores Local Forge values.\n");
 
         Path convention = server.getWorldPath(new LevelResource("serverconfig"))
                 .resolve(TaczSewv.MODID + "-server.toml")

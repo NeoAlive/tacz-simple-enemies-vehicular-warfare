@@ -29,6 +29,7 @@ public final class UtilityWeightsSelfCheck {
         doctrineAxesAreNormalised();
         unknownKeysAreIgnoredNotFatal();
         laterFilesReplaceAnActionWholesale();
+        additiveRowsKeepExistingWeights();
         shippedWeightsLoad();
         pairedActionsAreSymmetric();
         healthDecidesWhetherToFight();
@@ -44,6 +45,17 @@ public final class UtilityWeightsSelfCheck {
         groupDoctrineSteersPlays();
 
         System.out.println("utility scorer self-check: OK");
+    }
+
+    private static void additiveRowsKeepExistingWeights() {
+        var base = JsonParser.parseString("{\"attack\": {\"base\": 2}}");
+        var addon = JsonParser.parseString("{\"merge\": \"add\", \"attack\": {\"base\": 7}, \"advance\": {\"base\": 3}}");
+        var weights = UtilityWeights.parse(Map.of(new ResourceLocation("a", "base"), base,
+                new ResourceLocation("z", "addon"), addon));
+        double[] signals = zeroSignals();
+        signals[Signal.BASE.ordinal()] = 1.0;
+        assertClose(2.0, weights.score(Action.ATTACK, signals, Doctrine.NEUTRAL), "add cannot replace attack");
+        assertClose(3.0, weights.score(Action.ADVANCE, signals, Doctrine.NEUTRAL), "add admits new action");
     }
 
     /** The commander's doctrine reaches the play scorer: aggression favours pursuit, preservation the withdrawal. */

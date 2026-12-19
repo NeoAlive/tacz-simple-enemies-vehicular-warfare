@@ -33,7 +33,7 @@ import com.neoalive.tacz_sewv.entity.ai.utility.Doctrine;
 /** Server config pack defaults and explicit world overrides. */
 public final class ServerSettings {
 
-    private static final String GLOBAL_FILE = "tacz_sewv-global-settings.json";
+    static final String GLOBAL_FILE = "tacz_sewv-global-settings.json";
     public static final String EXPORT_FILE = "sewv-export/" + GLOBAL_FILE;
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final ThreadLocal<Boolean> RAW = new ThreadLocal<>();
@@ -42,6 +42,10 @@ public final class ServerSettings {
     private static Map<Integer, Object> defaults = Map.of();
     private static long revision;
     private static boolean readFailed;
+
+    public static boolean loadFailed() {
+        return readFailed;
+    }
 
     private ServerSettings() {}
 
@@ -71,14 +75,19 @@ public final class ServerSettings {
     public static void reload() {
         Path path = FMLPaths.CONFIGDIR.get().resolve(GLOBAL_FILE);
         try {
-            Map<Integer, Object> next = read(path);
-            if (!global.equals(next)) changed();
-            global = next;
-            readFailed = false;
+            install(read(path));
+            return;
         } catch (IOException | RuntimeException e) {
             readFailed = true;
             TaczSewv.LOGGER.error("Could not read global server settings from {}", path, e);
         }
+        Doctrine.refreshPresets();
+    }
+
+    static void install(Map<Integer, Object> values) {
+        if (!global.equals(values)) changed();
+        global = values;
+        readFailed = false;
         Doctrine.refreshPresets();
     }
 
@@ -182,6 +191,11 @@ public final class ServerSettings {
         }
     }
 
+    static void exportGlobal(Path destination) throws IOException {
+        if (readFailed) throw new IOException("Global server settings failed to load");
+        write(destination, global);
+    }
+
     public static Object forgeValue(ForgeConfigSpec.ConfigValue<?> value, Object local) {
         if (global.isEmpty() || RAW.get() != null) return local;
         return effective(ConfigRegistry.forForgeValue(value), local);
@@ -214,6 +228,10 @@ public final class ServerSettings {
         } finally {
             RAW.remove();
         }
+    }
+
+    static boolean isPinned(ConfigEntry entry) {
+        return pinned.contains(entry.key);
     }
 
     static boolean isLocal(ConfigEntry entry, Object local) {

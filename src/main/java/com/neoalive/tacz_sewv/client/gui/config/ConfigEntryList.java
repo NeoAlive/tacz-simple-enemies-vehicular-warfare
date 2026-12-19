@@ -236,9 +236,9 @@ public final class ConfigEntryList extends ContainerObjectSelectionList<ConfigEn
             }
             out.add(Component.translatable("gui.tacz_sewv.config.tip.default", defaultLabel())
                     .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
-            if (this.session.inherited(this.entry)) {
-                out.addAll(this.font.split(Component.translatable("gui.tacz_sewv.config.scope.inherited")
-                        .withStyle(ChatFormatting.GRAY), TIP_W));
+            String source = this.session.sourceKey(this.entry);
+            if (!source.isEmpty()) {
+                out.addAll(this.font.split(Component.translatable(source).withStyle(ChatFormatting.GRAY), TIP_W));
             }
             if (!this.session.editable(this.entry)) {
                 out.add(Component.translatable("gui.tacz_sewv.config.tip.locked")

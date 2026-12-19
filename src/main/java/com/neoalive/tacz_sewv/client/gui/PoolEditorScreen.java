@@ -103,6 +103,9 @@ public class PoolEditorScreen extends Screen {
     private final HoverTips hoverTips = new HoverTips();
     private final Map<String, Info> infos = new HashMap<>();
     private final Map<String, String> names = new HashMap<>();
+    private final Map<String, Map<TankFaction, Map<Category, List<String>>>> presets;
+    private Button applyDatapackPreset;
+    private String selectedPreset;
     private final List<Button> packButtons = new ArrayList<>();
 
     private PoolVehicleIdEditBox filterBox;
@@ -132,9 +135,12 @@ public class PoolEditorScreen extends Screen {
     public PoolEditorScreen(boolean global, long revision, Map<TankFaction, Map<Category, List<String>>> locked,
                             Map<TankFaction, Map<Category, List<String>>> pools,
                             Map<TankFaction, Map<Category, List<String>>> defaults,
-                            List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles, Map<String, int[]> lockedRoles) {
+                            List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles, Map<String, int[]> lockedRoles,
+                                  Map<String, Map<TankFaction, Map<Category, List<String>>>> presets) {
         super(PoolMenuScreen.editorTitle("gui.tacz_sewv.pool.title", global));
         this.pools = deepCopy(pools);
+        this.presets = presets;
+        this.selectedPreset = presets.keySet().stream().findFirst().orElse("");
         this.global = global;
         this.revision = revision;
         this.locked = locked;
@@ -431,6 +437,22 @@ public class PoolEditorScreen extends Screen {
         addRenderableWidget(this.modeButton);
 
         int y = 46;
+        if (!this.presets.isEmpty()) {
+            addRenderableWidget(net.minecraft.client.gui.components.CycleButton
+                    .builder((String id) -> Component.literal(this.font.plainSubstrByWidth(id, RAIL_W - 12)))
+                    .withValues(this.presets.keySet()).withInitialValue(this.selectedPreset).displayOnlyValue()
+                    .withTooltip(id -> Tooltip.create(Component.literal(id)))
+                    .create(this.left, y, RAIL_W, 20, Component.translatable("gui.tacz_sewv.pack.datapack_preset"),
+                            (button, id) -> this.selectedPreset = id));
+            this.applyDatapackPreset = addRenderableWidget(Button.builder(
+                    Component.translatable("gui.tacz_sewv.pack.apply_preset"), b -> {
+                        PoolPresetApply.apply(this.presetMode, this.presets.get(this.selectedPreset), this.pools);
+                        this.table.reset();
+                        refreshCandidates();
+                    }).bounds(this.left, y + 22, RAIL_W, 20).build());
+            this.applyDatapackPreset.active = this.presetMode != Mode.NONE;
+            y += 44;
+        }
         for (Entry entry : VehiclePackIndex.present()) {
             Pack pack = entry.pack();
             if (VehiclePackPresets.allIds(pack).isEmpty()) continue;
@@ -457,6 +479,7 @@ public class PoolEditorScreen extends Screen {
         this.modeButton.setTooltip(Tooltip.create(Component.translatable(
                 "gui.tacz_sewv.pool.tip.preset.mode." + this.presetMode.name().toLowerCase(Locale.ROOT))));
         boolean active = this.presetMode != Mode.NONE;
+        if (this.applyDatapackPreset != null) this.applyDatapackPreset.active = active;
         for (Button b : this.packButtons) {
             b.active = active;
         }

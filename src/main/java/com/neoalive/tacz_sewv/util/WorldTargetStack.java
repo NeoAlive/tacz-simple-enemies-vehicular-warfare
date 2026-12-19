@@ -55,10 +55,6 @@ public class WorldTargetStack extends SavedData {
 
     private final Map<TankFaction, Stack> stacks = new EnumMap<>(TankFaction.class);
 
-    public WorldTargetStack() {
-        for (TankFaction f : TankFaction.values()) stacks.put(f, builtInDefault());
-    }
-
     /** Default stack: the shipped order, and every category the old deny list excluded by default. */
     public static Stack builtInDefault() {
         List<String> excluded = new ArrayList<>();
@@ -92,7 +88,8 @@ public class WorldTargetStack extends SavedData {
     public CompoundTag save(CompoundTag nbt) {
         for (TankFaction f : TankFaction.values()) {
             CompoundTag tag = new CompoundTag();
-            Stack s = of(f);
+            Stack s = stacks.get(f);
+            if (s == null) continue;
             tag.put("priority", write(s.priority()));
             tag.put("excluded", write(s.excluded()));
             nbt.put(f.name().toLowerCase(Locale.ROOT), tag);
@@ -101,29 +98,54 @@ public class WorldTargetStack extends SavedData {
     }
 
     public static WorldTargetStack get(Level level) {
-        if (level instanceof ServerLevel serverLevel) {
-            ServerLevel overworld = serverLevel.getServer().getLevel(Level.OVERWORLD);
-            if (overworld != null) {
-                var storage = overworld.getDataStorage();
-                return storage.computeIfAbsent(WorldTargetStack::load, () -> migrate(storage), DATA_NAME);
-            }
-        }
-        return new WorldTargetStack();
+        var storage = storage(level);
+        return storage == null ? new WorldTargetStack()
+                : storage.computeIfAbsent(WorldTargetStack::load, () -> migrate(storage), DATA_NAME);
     }
 
-    /** First load on a world that has the old deny list: its exclusions move into Excluded. */
-    private static WorldTargetStack migrate(net.minecraft.world.level.storage.DimensionDataStorage storage) {
+    /** Reads existing world data without scheduling a legacy migration write. */
+    public static WorldTargetStack inspect(Level level) {
+        var storage = storage(level);
+        if (storage == null) return new WorldTargetStack();
+        WorldTargetStack data = storage.get(WorldTargetStack::load, DATA_NAME);
+        return data != null ? data : legacyView(storage);
+    }
+
+    @Nullable
+    private static net.minecraft.world.level.storage.DimensionDataStorage storage(Level level) {
+        if (!(level instanceof ServerLevel serverLevel)) return null;
+        ServerLevel overworld = serverLevel.getServer().getLevel(Level.OVERWORLD);
+        return overworld == null ? null : overworld.getDataStorage();
+    }
+
+    private static WorldTargetStack legacyView(net.minecraft.world.level.storage.DimensionDataStorage storage) {
         WorldTargetStack data = new WorldTargetStack();
         WorldTargetPriority legacy = storage.get(WorldTargetPriority::load, LEGACY_NAME);
         if (legacy != null) {
             for (TankFaction f : TankFaction.values()) data.stacks.put(f, fromLegacy(legacy.excludedOf(f)));
-            data.setDirty();
         }
         return data;
     }
 
+    private static WorldTargetStack migrate(net.minecraft.world.level.storage.DimensionDataStorage storage) {
+        WorldTargetStack data = legacyView(storage);
+        if (!data.stacks.isEmpty()) data.setDirty();
+        return data;
+    }
+
     public Stack of(TankFaction faction) {
-        return stacks.computeIfAbsent(faction, f -> builtInDefault());
+        Stack local = stacks.get(faction);
+        return local == null ? GlobalTargeting.forFaction(faction) : local;
+    }
+
+    public boolean hasLocal(TankFaction faction) {
+        return stacks.containsKey(faction);
+    }
+
+    public void inherit(TankFaction faction) {
+        if (stacks.remove(faction) == null) return;
+        setDirty();
+        TargetStack.invalidate();
     }
 
     /** Stores cleaned rows and drops the resolver's cache. */

@@ -95,11 +95,17 @@ public final class PoolEditorAccess {
         for (VehiclePackPresets.Pack pack : VehiclePackPresets.packs()) {
             indexed.addAll(VehiclePackPresets.allIds(pack));
         }
+        var presets = DatapackVehiclePresets.active();
+        for (var preset : presets.values()) {
+            preset.values().forEach(categories -> categories.forEach((category, ids) -> {
+                if (!category.isItemPool()) indexed.addAll(ids);
+            }));
+        }
         NetworkHandler.CHANNEL.send(
                 PacketDistributor.PLAYER.with(() -> player),
                 new PacketOpenPoolEditor(global, PoolEditRevision.current(player, global), locked, snapshot, defaults, catalog,
                         VehicleIndex.tags(player.serverLevel(), indexed), data.roleOverrides(),
-                        global ? Map.of() : shared.roleOverrides()));
+                        global ? Map.of() : shared.roleOverrides(), presets));
         return 1;
     }
 

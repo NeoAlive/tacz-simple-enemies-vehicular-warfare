@@ -24,6 +24,7 @@ public final class ConfigApplier {
         boolean canEdit = player.hasPermissions(2);
         Map<Integer, Object> values = new HashMap<>();
         Set<Integer> overrides = new HashSet<>();
+        Set<Integer> pinned = new HashSet<>();
         Map<Integer, Object> pack = ServerSettings.globalValues();
         if (canEdit) {
             for (ConfigEntry entry : writableServerEntries()) {
@@ -35,12 +36,13 @@ public final class ConfigApplier {
                     Object local = ServerSettings.rawValue(player.server, entry);
                     boolean isLocal = ServerSettings.isLocal(entry, local);
                     if (isLocal) overrides.add(entry.index);
+                    if (ServerSettings.isPinned(entry)) pinned.add(entry.index);
                     values.put(entry.index, isLocal ? local : fallback);
                 }
             }
         }
         NetworkHandler.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
-                new PacketOpenConfigUI(canEdit, global, ServerSettings.revision(), values, canEdit ? pack : Map.of(), overrides));
+                new PacketOpenConfigUI(canEdit, global, ServerSettings.revision(), values, canEdit ? pack : Map.of(), overrides, pinned));
     }
 
     public static Map<Integer, Object> captureClientSnapshot() {

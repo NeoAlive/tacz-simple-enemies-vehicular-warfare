@@ -53,7 +53,12 @@ public class TargetStackScreen extends Screen {
 
     private final Map<TankFaction, List<String>> priority = new EnumMap<>(TankFaction.class);
     private final Map<TankFaction, List<String>> excluded = new EnumMap<>(TankFaction.class);
-    private final WorldTargetStack.Stack defaults;
+    private final Map<TankFaction, WorldTargetStack.Stack> defaults;
+    private final Map<TankFaction, WorldTargetStack.Stack> initial;
+    private final int localMask;
+    private final int globalMask;
+    private final long revision;
+    private int resetMask;
 
     private TankFaction faction = TankFaction.RU;
     private boolean showExcluded;
@@ -75,7 +80,8 @@ public class TargetStackScreen extends Screen {
     private int labelY;
     private int candTop;
 
-    public TargetStackScreen(Map<TankFaction, WorldTargetStack.Stack> stacks, WorldTargetStack.Stack defaults) {
+    public TargetStackScreen(Map<TankFaction, WorldTargetStack.Stack> stacks, Map<TankFaction, WorldTargetStack.Stack> defaults,
+                             int localMask, int globalMask, long revision) {
         super(Component.translatable("gui.tacz_sewv.target_stack.title"));
         for (TankFaction f : TankFaction.values()) {
             WorldTargetStack.Stack s = stacks.get(f);
@@ -83,6 +89,10 @@ public class TargetStackScreen extends Screen {
             this.excluded.put(f, new ArrayList<>(s == null ? List.of() : s.excluded()));
         }
         this.defaults = defaults;
+        this.initial = stacks;
+        this.localMask = localMask;
+        this.globalMask = globalMask;
+        this.revision = revision;
         this.factionStrip = new TabStrip(50, i -> {
             this.faction = TankFaction.values()[i];
             switched();
@@ -176,7 +186,7 @@ public class TargetStackScreen extends Screen {
         int bw = (this.panelW - 2 * 4) / 3;
         addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.remove"), b -> removeSelected())
                 .bounds(this.left, buttonsY, bw, 20).build(), "remove"));
-        addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.reset"), b -> resetCurrent())
+        addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.config.scope.inherit"), b -> resetCurrent())
                 .bounds(this.left + bw + 4, buttonsY, bw, 20).build(), "reset"));
         addRenderableWidget(tip(Button.builder(Component.translatable("gui.tacz_sewv.pool.save"), b -> save())
                 .bounds(this.left + 2 * (bw + 4), buttonsY, this.panelW - 2 * (bw + 4), 20).build(), "save"));
@@ -311,8 +321,9 @@ public class TargetStackScreen extends Screen {
     }
 
     private void resetCurrent() {
-        this.priority.put(this.faction, new ArrayList<>(this.defaults.priority()));
-        this.excluded.put(this.faction, new ArrayList<>(this.defaults.excluded()));
+        this.resetMask |= 1 << this.faction.ordinal();
+        this.priority.put(this.faction, new ArrayList<>(this.defaults.get(this.faction).priority()));
+        this.excluded.put(this.faction, new ArrayList<>(this.defaults.get(this.faction).excluded()));
         this.table.reset();
         this.note = null;
         refreshCandidates();
@@ -320,11 +331,21 @@ public class TargetStackScreen extends Screen {
 
     private void save() {
         Map<TankFaction, WorldTargetStack.Stack> out = new EnumMap<>(TankFaction.class);
+        int edited = 0;
+        int inherit = 0;
         for (TankFaction f : TankFaction.values()) {
-            out.put(f, new WorldTargetStack.Stack(this.priority.get(f), this.excluded.get(f)));
+            WorldTargetStack.Stack stack = current(f);
+            out.put(f, stack);
+            int bit = 1 << f.ordinal();
+            if ((this.resetMask & bit) != 0 && stack.equals(this.defaults.get(f))) inherit |= bit;
+            else if (!stack.equals(this.initial.get(f))) edited |= bit;
         }
-        NetworkHandler.CHANNEL.sendToServer(new PacketUpdateTargetStack(out));
+        NetworkHandler.CHANNEL.sendToServer(new PacketUpdateTargetStack(out, edited, inherit, this.revision));
         onClose();
+    }
+
+    private WorldTargetStack.Stack current(TankFaction faction) {
+        return new WorldTargetStack.Stack(this.priority.get(faction), this.excluded.get(faction));
     }
 
     // ---------------------------------------------------------------- rows
@@ -465,8 +486,14 @@ public class TargetStackScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         g.drawCenteredString(this.font, this.title, this.width / 2, 8, 0xFFFFFF);
 
+        int bit = 1 << this.faction.ordinal();
+        var current = current(this.faction);
+        boolean inherit = (this.resetMask & bit) != 0 && current.equals(this.defaults.get(this.faction));
+        boolean local = !inherit && ((this.localMask & bit) != 0 || !current.equals(this.initial.get(this.faction)));
+        String source = local ? "local" : (this.globalMask & bit) != 0 ? "global" : "builtin";
         Component summary = Component.translatable("gui.tacz_sewv.target_stack.summary", this.faction.name(),
-                this.priority.get(this.faction).size(), this.excluded.get(this.faction).size());
+                current.priority().size(), current.excluded().size()).append(" | ")
+                .append(Component.translatable("gui.tacz_sewv.pack.source." + source));
         g.drawString(this.font, summary, this.left, this.summaryY, 0xFFA0A0A0, false);
         if (this.note != null) {
             int w = this.font.width(this.note);

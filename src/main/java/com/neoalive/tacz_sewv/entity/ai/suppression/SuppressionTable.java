@@ -11,11 +11,12 @@ import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.slf4j.Logger;
+
+import com.neoalive.tacz_sewv.util.PackDataReload;
 
 /**
  * How hard each kind of incoming fire suppresses SEM infantry, and over what radius. A datapack file
@@ -77,27 +78,31 @@ public final class SuppressionTable {
 
     public static SuppressionTable parse(Map<ResourceLocation, JsonElement> files) {
         Map<Kind, Row> rows = new EnumMap<>(Kind.class);
+        Map<String, ResourceLocation> owners = new TreeMap<>();
         int applied = 0;
 
-        for (Map.Entry<ResourceLocation, JsonElement> file : new TreeMap<>(files).entrySet()) {
+        for (Map.Entry<ResourceLocation, JsonElement> file : PackDataReload.ordered(files)) {
             JsonObject root;
             try {
                 root = GsonHelper.convertToJsonObject(file.getValue(), "suppression");
             } catch (RuntimeException e) {
-                LOGGER.error("[sewv] Suppression table {} is not a JSON object - skipped: {}",
-                        file.getKey(), e.getMessage());
+                PackDataReload.warn("sewv/suppression", file.getKey(), "Expected an object: " + e.getMessage());
                 continue;
             }
+            if (!PackDataReload.validMode("sewv/suppression", file.getKey(), root)) continue;
+            boolean additive = PackDataReload.additive(root);
             for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+                if ("merge".equals(entry.getKey())) continue;
                 Kind kind = byKey(entry.getKey());
                 if (kind == null) {
-                    LOGGER.warn("[sewv] Suppression table {}: no such kind '{}' - ignored",
-                            file.getKey(), entry.getKey());
+                    PackDataReload.warn("sewv/suppression", file.getKey(), "Unknown kind " + entry.getKey());
                     continue;
                 }
+                if (!PackDataReload.mayApply("sewv/suppression", kind.name(), file.getKey(), additive, owners)) continue;
                 Row row = readRow(file.getKey(), kind, entry.getValue());
                 if (row == null) continue;
                 rows.put(kind, row);
+                owners.put(kind.name(), file.getKey());
                 applied++;
             }
         }
@@ -117,7 +122,7 @@ public final class SuppressionTable {
         try {
             obj = GsonHelper.convertToJsonObject(element, kind.name());
         } catch (RuntimeException e) {
-            LOGGER.error("[sewv] Suppression table {}: '{}' is not an object - skipped", source, kind);
+            PackDataReload.warn("sewv/suppression", source, kind + ": expected an object");
             return null;
         }
         float amount = (float) Mth.clamp(readDouble(obj, "amount", 0.0), 0.0, MAX_AMOUNT);
@@ -146,7 +151,7 @@ public final class SuppressionTable {
      * Loads {@code data/<namespace>/sewv/suppression/*.json}. Registered on
      * {@code AddReloadListenerEvent} in {@link com.neoalive.tacz_sewv.TaczSewv}.
      */
-    public static final class Loader extends SimpleJsonResourceReloadListener {
+    public static final class Loader extends PackDataReload {
 
         private static final Gson GSON = new GsonBuilder().setLenient().create();
 

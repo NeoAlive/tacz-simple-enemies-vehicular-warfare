@@ -13,7 +13,8 @@ public final class TargetStackClient {
 
     private TargetStackClient() {}
 
-    public static void openScreen(Map<TankFaction, WorldTargetStack.Stack> stacks, WorldTargetStack.Stack defaults) {
-        Minecraft.getInstance().setScreen(new TargetStackScreen(stacks, defaults));
+    public static void openScreen(Map<TankFaction, WorldTargetStack.Stack> stacks, Map<TankFaction, WorldTargetStack.Stack> defaults,
+                                  int localMask, int globalMask, long revision) {
+        Minecraft.getInstance().setScreen(new TargetStackScreen(stacks, defaults, localMask, globalMask, revision));
     }
 }

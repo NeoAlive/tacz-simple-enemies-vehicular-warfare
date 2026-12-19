@@ -10,13 +10,13 @@ import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.slf4j.Logger;
 
 import com.neoalive.tacz_sewv.entity.ai.command.PlayId;
+import com.neoalive.tacz_sewv.util.PackDataReload;
 
 /**
  * How much each thing the crew can see is worth to each thing it could do.
@@ -292,53 +292,60 @@ public final class UtilityWeights {
         double[][] mods = emptyMods(Action.VALUES.length);
         double[] confMods = new double[Signal.VALUES.length * AXES];
         double[][] playMods = emptyMods(PlayId.VALUES.length);
+        Map<String, ResourceLocation> owners = new TreeMap<>();
         int applied = 0;
         boolean commanderApplied = false;
         boolean holdPlayApplied = false;
 
-        for (Map.Entry<ResourceLocation, JsonElement> file : new TreeMap<>(files).entrySet()) {
+        for (Map.Entry<ResourceLocation, JsonElement> file : PackDataReload.ordered(files)) {
             JsonObject root;
             try {
                 root = GsonHelper.convertToJsonObject(file.getValue(), "weights");
             } catch (RuntimeException e) {
-                LOGGER.error("[sewv] AI weights {} is not a JSON object: skipped: {}",
-                        file.getKey(), e.getMessage());
+                PackDataReload.warn("sewv/ai", file.getKey(), "Expected an object: " + e.getMessage());
                 continue;
             }
 
+            if (!PackDataReload.validMode("sewv/ai", file.getKey(), root)) continue;
+            boolean additive = PackDataReload.additive(root);
             for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+                if ("merge".equals(entry.getKey())) continue;
+                if (!PackDataReload.mayApply("sewv/ai", entry.getKey(), file.getKey(), additive, owners)) continue;
                 if (CONFIDENCE_KEY.equals(entry.getKey())) {
-                    applied += readRow(file.getKey(), CONFIDENCE_KEY, entry.getValue(),
-                            confSignals, confAxes, confMods);
+                    int n = readRow(file.getKey(), CONFIDENCE_KEY, entry.getValue(), confSignals, confAxes, confMods);
+                    if (n > 0) owners.put(entry.getKey(), file.getKey());
+                    applied += n;
                     continue;
                 }
                 if (COMMANDER_KEY.equals(entry.getKey())) {
                     int n = readCommanderRow(file.getKey(), entry.getValue(), commander);
                     applied += n;
+                    if (n > 0) owners.put(entry.getKey(), file.getKey());
                     if (n > 0) commanderApplied = true;
                     continue;
                 }
                 if (entry.getKey().startsWith(PlayId.KEY_PREFIX)) {
                     PlayId play = PlayId.byFullKey(entry.getKey());
                     if (play == null) {
-                        LOGGER.warn("[sewv] AI weights {}: no such play '{}': ignored",
-                                file.getKey(), entry.getKey());
+                        PackDataReload.warn("sewv/ai", file.getKey(), "Unknown play " + entry.getKey());
                         continue;
                     }
                     int n = readRow(file.getKey(), entry.getKey(), entry.getValue(),
                             playSignals[play.ordinal()], playAxes[play.ordinal()], playMods[play.ordinal()]);
                     applied += n;
+                    if (n > 0) owners.put(entry.getKey(), file.getKey());
                     if (play == PlayId.HOLD_DEFEND && n > 0) holdPlayApplied = true;
                     continue;
                 }
                 Action action = Action.byKey(entry.getKey());
                 if (action == null) {
-                    LOGGER.warn("[sewv] AI weights {}: no such action '{}': ignored",
-                            file.getKey(), entry.getKey());
+                    PackDataReload.warn("sewv/ai", file.getKey(), "Unknown action " + entry.getKey());
                     continue;
                 }
-                applied += readRow(file.getKey(), action.key, entry.getValue(),
+                int n = readRow(file.getKey(), action.key, entry.getValue(),
                         signals[action.ordinal()], axes[action.ordinal()], mods[action.ordinal()]);
+                if (n > 0) owners.put(entry.getKey(), file.getKey());
+                applied += n;
             }
         }
 
@@ -408,7 +415,7 @@ public final class UtilityWeights {
         try {
             modifiers = GsonHelper.convertToJsonObject(element, rowKey);
         } catch (RuntimeException e) {
-            LOGGER.error("[sewv] AI weights {}: '{}' is not an object: skipped", source, rowKey);
+            PackDataReload.warn("sewv/ai", source, rowKey + ": expected an object");
             return 0;
         }
 
@@ -449,8 +456,7 @@ public final class UtilityWeights {
                 count++;
                 continue;
             }
-            LOGGER.warn("[sewv] AI weights {}: '{}.{}' is neither a signal nor a doctrine axis "
-                    + "ignored", source, rowKey, key);
+            PackDataReload.warn("sewv/ai", source, rowKey + "." + key + ": unknown signal or doctrine axis");
         }
         return count;
     }
@@ -505,7 +511,7 @@ public final class UtilityWeights {
      * and {@code /reload} re-reads them without a restart — which is the whole reason these numbers
      * are a datapack file and not config entries.
      */
-    public static final class Loader extends SimpleJsonResourceReloadListener {
+    public static final class Loader extends PackDataReload {
 
         private static final Gson GSON = new GsonBuilder().setLenient().create();
 

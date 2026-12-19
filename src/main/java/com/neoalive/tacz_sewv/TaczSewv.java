@@ -31,6 +31,7 @@ import com.neoalive.tacz_sewv.compat.CorpseCompat;
 import com.neoalive.tacz_sewv.compat.OpenPacCompat;
 import com.neoalive.tacz_sewv.compat.PlayerReviveCompat;
 import com.neoalive.tacz_sewv.config.ClientConfig;
+import com.neoalive.tacz_sewv.config.PackFiles;
 import com.neoalive.tacz_sewv.config.ServerSettings;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.crew.NpcArmor;
@@ -67,6 +68,7 @@ import com.neoalive.tacz_sewv.skin.CamoSupport;
 import com.neoalive.tacz_sewv.spawn.SupportSpawner;
 import com.neoalive.tacz_sewv.util.ChunkTicketSweep;
 import com.neoalive.tacz_sewv.util.GlobalPools;
+import com.neoalive.tacz_sewv.util.GlobalTargeting;
 import com.neoalive.tacz_sewv.util.WorldTargetPriority;
 
 @Mod(TaczSewv.MODID)
@@ -131,7 +133,7 @@ public class TaczSewv {
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.territory.LegacySweepCleanup.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.order.OrderReport.class);
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SewvConfig.SPEC);
-        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC, MODID + "-client.toml");
         // SEM is loaded before this bridge (see mods.toml), so these become normal
         // SEM dynamic events: they are listed, can be toggled, and can be forced by SEM.
         DynamicEventManager.registerEvent(new ConvoyEvent());
@@ -192,6 +194,8 @@ public class TaczSewv {
     @SubscribeEvent
     public void onAddReloadListener(AddReloadListenerEvent event) {
         event.addListener(new UtilityWeights.Loader());
+        event.addListener(new com.neoalive.tacz_sewv.skin.CamoData(event));
+        event.addListener(new com.neoalive.tacz_sewv.util.DatapackVehiclePresets());
         // Helicopter airframe rows (physics rework); see com.neoalive.tacz_sewv.heli.data.HeliAirframes.
         event.addListener(new com.neoalive.tacz_sewv.heli.data.HeliAirframes.Loader());
         // Fixed-wing airframe rows; see com.neoalive.tacz_sewv.wing.data.WingAirframes.
@@ -226,6 +230,7 @@ public class TaczSewv {
         VehicleTargeting.refreshFactionFriendlyFlags();
         // Same moment, same reason: doctrine presets are read from our own config, which is
         // equally unsafe to touch from an AI tick before it has been baked.
+        PackFiles.recoverInterruptedImport();
         ServerSettings.prepare();
         WorldTargetPriority.refreshCatalog();
         com.neoalive.tacz_sewv.entity.ai.targeting.TargetStack.invalidate();
@@ -245,6 +250,8 @@ public class TaczSewv {
     public void onServerStarted(ServerStartedEvent event) {
         ServerSettings.start(event.getServer());
         GlobalPools.reload();
+        GlobalTargeting.reload();
+        PackFiles.refreshIdentity();
         LoadoutManager.reapply(event.getServer());
     }
 
@@ -252,7 +259,10 @@ public class TaczSewv {
     public void onDatapackSync(OnDatapackSyncEvent event) {
         if (event.getPlayer() != null) return;
         ServerSettings.reload();
-        if (!GlobalPools.reload()) return;
+        GlobalTargeting.reload();
+        boolean changed = GlobalPools.reload();
+        PackFiles.refreshIdentity();
+        if (!changed) return;
         LoadoutManager.reapply(event.getPlayerList().getServer());
         event.getPlayerList().getPlayers().forEach(PacketMinePool::sendTo);
     }
@@ -260,6 +270,8 @@ public class TaczSewv {
     @SubscribeEvent
     public void onServerStopped(ServerStoppedEvent event) {
         ServerSettings.stop();
+        GlobalTargeting.clear();
+        PackFiles.stop();
     }
 
     // Every unit reaches the world through here, whichever door it came in by, which is what makes

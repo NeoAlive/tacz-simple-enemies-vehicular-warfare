@@ -29,6 +29,7 @@ public final class ConfigSession {
     public final boolean global;
     private final long revision;
     private final Set<Integer> overrides;
+    private final Set<Integer> savedPins;
     private final Set<Integer> resets = new HashSet<>();
     private final Set<Integer> pins = new HashSet<>();
     private final Map<Integer, String> pack;
@@ -43,6 +44,7 @@ public final class ConfigSession {
         this.global = packet.global();
         this.revision = packet.revision();
         this.overrides = Set.copyOf(packet.overrides());
+        this.savedPins = Set.copyOf(packet.pinned());
         this.pack = Map.copyOf(pack);
         this.clientDraft = new HashMap<>(clientDraft);
         this.serverDraft = new HashMap<>(serverDraft);
@@ -89,8 +91,16 @@ public final class ConfigSession {
                 ? this.pack.get(e.index) : e.defaultDraftString();
     }
 
-    public boolean inherited(ConfigEntry e) {
-        return e.scope == ConfigScope.SERVER && !this.global && isDefault(e);
+    public String sourceKey(ConfigEntry e) {
+        if (e.scope != ConfigScope.SERVER || !this.canEditServer) return "";
+        String source;
+        if (!isDefault(e)) {
+            source = this.global ? "global"
+                    : this.savedPins.contains(e.index) || unsaved(e) ? "pinned" : "legacy";
+        } else {
+            source = !this.global && this.pack.containsKey(e.index) ? "global" : "builtin";
+        }
+        return "gui.tacz_sewv.pack.source." + source;
     }
 
     public boolean valid(ConfigEntry e) {

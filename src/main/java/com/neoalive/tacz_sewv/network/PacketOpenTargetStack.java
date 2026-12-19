@@ -18,26 +18,36 @@ import com.neoalive.tacz_sewv.util.WorldTargetStack;
 public class PacketOpenTargetStack {
 
     private final Map<TankFaction, WorldTargetStack.Stack> stacks;
-    private final WorldTargetStack.Stack defaults;
+    private final Map<TankFaction, WorldTargetStack.Stack> defaults;
+    private final int localMask;
+    private final int globalMask;
+    private final long revision;
 
-    public PacketOpenTargetStack(Map<TankFaction, WorldTargetStack.Stack> stacks, WorldTargetStack.Stack defaults) {
+    public PacketOpenTargetStack(Map<TankFaction, WorldTargetStack.Stack> stacks,
+                                 Map<TankFaction, WorldTargetStack.Stack> defaults,
+                                 int localMask, int globalMask, long revision) {
         this.stacks = stacks;
         this.defaults = defaults;
+        this.localMask = localMask;
+        this.globalMask = globalMask;
+        this.revision = revision;
     }
 
     public PacketOpenTargetStack(FriendlyByteBuf buf) {
-        this.stacks = readStacks(buf);
-        this.defaults = readStack(buf);
+        this(readStacks(buf), readStacks(buf), buf.readVarInt(), buf.readVarInt(), buf.readVarLong());
     }
 
     public void encode(FriendlyByteBuf buf) {
         writeStacks(buf, this.stacks);
-        writeStack(buf, this.defaults);
+        writeStacks(buf, this.defaults);
+        buf.writeVarInt(this.localMask);
+        buf.writeVarInt(this.globalMask);
+        buf.writeVarLong(this.revision);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> () -> TargetStackClient.openScreen(this.stacks, this.defaults)));
+                () -> () -> TargetStackClient.openScreen(this.stacks, this.defaults, this.localMask, this.globalMask, this.revision)));
         ctx.get().setPacketHandled(true);
     }
 

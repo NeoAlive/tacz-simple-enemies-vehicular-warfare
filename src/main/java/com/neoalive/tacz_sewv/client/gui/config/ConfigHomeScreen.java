@@ -35,6 +35,7 @@ public final class ConfigHomeScreen extends Screen {
     private ConfigEntryList list;
     private Button saveButton;
     private Button publishButton;
+    private Button publishPackButton;
 
     public ConfigHomeScreen(ConfigSession session) {
         super(Component.translatable("gui.tacz_sewv.config.title"));
@@ -92,7 +93,11 @@ public final class ConfigHomeScreen extends Screen {
                             button -> sendShortcut("publish_settings"))
                     .tooltip(Tooltip.create(Component.translatable("gui.tacz_sewv.config.publish.tooltip")))
                     .size(100, 20).build();
-            addPairs(rows, List.of(this.publishButton));
+            this.publishPackButton = Button.builder(Component.translatable("gui.tacz_sewv.config.publish_pack"),
+                            button -> sendShortcut("publish_pack"))
+                    .tooltip(Tooltip.create(Component.translatable("gui.tacz_sewv.config.publish_pack.tooltip")))
+                    .size(100, 20).build();
+            addPairs(rows, List.of(this.publishButton, this.publishPackButton));
         }
         if (!this.session.canEditServer) {
             rows.add(new ConfigEntryList.SectionRow(this.font, Component.translatable(
@@ -201,6 +206,7 @@ public final class ConfigHomeScreen extends Screen {
     @Override
     public void tick() {
         if (this.publishButton != null) this.publishButton.active = !this.session.dirty();
+        if (this.publishPackButton != null) this.publishPackButton.active = !this.session.dirty();
         if (this.saveButton != null) this.saveButton.active = this.session.dirty() && this.session.valid();
     }
 

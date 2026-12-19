@@ -32,11 +32,13 @@ public class PacketOpenPoolEditor {
     /** The world's role overrides, id to {add, remove}. */
     private final Map<String, int[]> roles;
     private final Map<String, int[]> lockedRoles;
+    private final Map<String, Map<TankFaction, Map<Category, List<String>>>> presets;
 
     public PacketOpenPoolEditor(boolean global, long revision, Map<TankFaction, Map<Category, List<String>>> locked,
                                 Map<TankFaction, Map<Category, List<String>>> pools,
                                 Map<TankFaction, Map<Category, List<String>>> defaults,
-                                List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles, Map<String, int[]> lockedRoles) {
+                                List<String> catalog, Map<String, Integer> tags, Map<String, int[]> roles, Map<String, int[]> lockedRoles,
+                                Map<String, Map<TankFaction, Map<Category, List<String>>>> presets) {
         this.global = global;
         this.revision = revision;
         this.locked = locked;
@@ -46,6 +48,7 @@ public class PacketOpenPoolEditor {
         this.tags = tags;
         this.roles = roles;
         this.lockedRoles = lockedRoles;
+        this.presets = presets;
     }
 
     public PacketOpenPoolEditor(FriendlyByteBuf buf) {
@@ -58,6 +61,10 @@ public class PacketOpenPoolEditor {
         this.tags = readTags(buf);
         this.roles = readRoles(buf);
         this.lockedRoles = readRoles(buf);
+        int count = buf.readVarInt();
+        if (count < 0 || count > 32) throw new IllegalArgumentException("Invalid preset count");
+        this.presets = new java.util.TreeMap<>();
+        for (int i = 0; i < count; i++) this.presets.put(buf.readUtf(MAX_STRING_LEN), readPools(buf));
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -70,11 +77,16 @@ public class PacketOpenPoolEditor {
         writeTags(buf, this.tags);
         writeRoles(buf, this.roles);
         writeRoles(buf, this.lockedRoles);
+        buf.writeVarInt(this.presets.size());
+        this.presets.forEach((key, preset) -> {
+            buf.writeUtf(key, MAX_STRING_LEN);
+            writePools(buf, preset);
+        });
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> () -> PoolEditorClient.openScreen(this.global, this.revision, this.locked, this.pools, this.defaults, this.catalog, this.tags, this.roles, this.lockedRoles)));
+                () -> () -> PoolEditorClient.openScreen(this.global, this.revision, this.locked, this.pools, this.defaults, this.catalog, this.tags, this.roles, this.lockedRoles, this.presets)));
         ctx.get().setPacketHandled(true);
     }
 
@@ -134,7 +146,7 @@ public class PacketOpenPoolEditor {
     private static void writePools(FriendlyByteBuf buf, Map<TankFaction, Map<Category, List<String>>> map) {
         for (TankFaction faction : TankFaction.values()) {
             for (Category cat : Category.values()) {
-                writeStringList(buf, map.get(faction).get(cat));
+                writeStringList(buf, map.getOrDefault(faction, Map.of()).get(cat));
             }
         }
     }

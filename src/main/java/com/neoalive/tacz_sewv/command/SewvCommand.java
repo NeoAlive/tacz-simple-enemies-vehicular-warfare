@@ -1416,14 +1416,14 @@ public class SewvCommand {
             String literal, TankFaction faction,
             BiFunction<TankFaction, ServerLevel, List<? extends String>> pool,
             WorldVehiclePools.Category spawner, boolean snapToGround, boolean reportActualPos) {
-        var root = vehicleSpawnArgs(Commands.literal(literal), faction, pool, spawner, snapToGround,
-                reportActualPos, null);
+        // Role literals before the vehicle argument, so tab completion lists every category first.
+        var root = Commands.literal(literal);
         for (com.neoalive.tacz_sewv.util.VehicleTags.Tag role : com.neoalive.tacz_sewv.util.VehicleTags.Tag.values()) {
             if (role.hullClass()) continue;
             root.then(vehicleSpawnArgs(Commands.literal(role.name().toLowerCase(java.util.Locale.ROOT)), faction,
                     pool, spawner, snapToGround, reportActualPos, role));
         }
-        return root;
+        return vehicleSpawnArgs(root, faction, pool, spawner, snapToGround, reportActualPos, null);
     }
 
     /** {@code [pos] [vehicle]} under {@code node}, picking with {@code role} when it is not null. */

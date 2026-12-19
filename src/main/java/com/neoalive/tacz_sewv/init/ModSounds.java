@@ -742,6 +742,8 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> INTERACT_BEEP_BACK = register("interact_beep_back");
     /** Quick-wheel formation WIDTH/LENGTH scroll tick. */
     public static final RegistryObject<SoundEvent> SCALE = register("scale");
+    /** Quick-wheel hover as the pointer lands on a wedge. */
+    public static final RegistryObject<SoundEvent> WHEEL_HOVER = register("wheel_hover");
 
     /** Vehicle lock / unlock. */
     public static final RegistryObject<SoundEvent> LOCK = register("lock");

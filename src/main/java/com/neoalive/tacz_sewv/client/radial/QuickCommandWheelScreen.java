@@ -124,6 +124,10 @@ public final class QuickCommandWheelScreen extends Screen {
     private float detailProgress;
     private long lastFrameNanos = System.nanoTime();
 
+    /** Last wedge that played the hover clip: depth, then index. */
+    private int lastHoverDepth = -1;
+    private int lastHoverIndex = -1;
+
     /** 0..1 highlight strength per wedge — lerps toward the current hot index. */
     private float[] wedgeHot = new float[0];
     /** Whole-ring opacity for open / submenu transitions. */
@@ -360,6 +364,18 @@ public final class QuickCommandWheelScreen extends Screen {
     /** Called from {@link com.neoalive.tacz_sewv.mixin.client.MixinMouseHandler}. */
     public void feedRawDelta(double dx, double dy) {
         this.input.feedMouseDelta(dx, dy);
+        noteHover();
+    }
+
+    /** One clip each time the pointer lands on a new wedge, including after a submenu change. */
+    private void noteHover() {
+        int depth = this.input.depth();
+        int hot = this.input.hotIndex();
+        if (hot >= 0 && (hot != this.lastHoverIndex || depth != this.lastHoverDepth)) {
+            playUi(ModSounds.WHEEL_HOVER.get());
+        }
+        this.lastHoverDepth = depth;
+        this.lastHoverIndex = hot;
     }
 
     @Override
@@ -508,6 +524,7 @@ public final class QuickCommandWheelScreen extends Screen {
             // Soft fade-out then back in on the new layer.
             this.menuAlpha = 0.25f;
             Arrays.fill(this.wedgeHot, 0.0f);
+            this.lastHoverIndex = -1;
         }
     }
 
@@ -517,6 +534,7 @@ public final class QuickCommandWheelScreen extends Screen {
         } else {
             this.menuAlpha = 0.25f;
             Arrays.fill(this.wedgeHot, 0.0f);
+            this.lastHoverIndex = -1;
         }
     }
 

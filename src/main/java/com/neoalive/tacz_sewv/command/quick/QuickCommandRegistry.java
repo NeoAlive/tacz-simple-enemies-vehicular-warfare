@@ -43,6 +43,7 @@ public final class QuickCommandRegistry {
     public static final String ID_BOARD_QUEUED = "board_queued";
     public static final String ID_QUICK_ENTRENCH = "quick_entrench";
     public static final String ID_QUICK_STANCE = "quick_stance";
+    public static final String ID_QUICK_AUTO_DISMOUNT = "quick_auto_dismount";
     public static final String ID_QUICK_SCAVENGE = "quick_scavenge";
     /** Old id of the order Scavenge replaced; kept so a queued entry still resolves. */
     public static final String ID_QUICK_REFILL = "quick_refill";
@@ -143,6 +144,7 @@ public final class QuickCommandRegistry {
         register(ID_QUICK_BOARD, new QuickBoardPipeline());
         register(ID_QUICK_ENTRENCH, new QuickEntrenchPipeline());
         register(ID_QUICK_STANCE, new QuickStancePipeline());
+        register(ID_QUICK_AUTO_DISMOUNT, new QuickAutoDismountPipeline());
         QuickScavengePipeline scavenge = new QuickScavengePipeline();
         register(ID_QUICK_SCAVENGE, scavenge);
         register(ID_QUICK_REFILL, scavenge);
@@ -196,6 +198,7 @@ public final class QuickCommandRegistry {
                         leaf(ID_BOARD_PASSENGER, "\u25AD", 0xD98A4A),
                         leaf(ID_BOARD_QUEUED, "\u21A7", 0xD98A4A),
                         leaf(ID_QUICK_DISMOUNT, "\u2193", 0xD98A4A),
+                        leaf(ID_QUICK_AUTO_DISMOUNT, "\u21D3", 0xD98A4A),
                         leaf(ID_BAIL_OUT, "\u2602", 0xD98A4A),
                         leaf(ID_TOW, "\u26D3", 0xD98A4A))),
                 category("land", "\u26F0", 0x6BA84A, List.of(

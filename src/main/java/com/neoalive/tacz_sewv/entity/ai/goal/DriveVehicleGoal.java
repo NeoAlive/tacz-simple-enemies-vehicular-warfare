@@ -41,6 +41,7 @@ import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
 import com.neoalive.tacz_sewv.entity.ai.sensor.AwarenessCues;
 import com.neoalive.tacz_sewv.entity.ai.support.AirLod;
 import com.neoalive.tacz_sewv.entity.ai.support.ArtillerySupport;
+import com.neoalive.tacz_sewv.entity.ai.support.AutoDismount;
 import com.neoalive.tacz_sewv.entity.ai.support.BailOutSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.CarrierRecall;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
@@ -213,6 +214,7 @@ public class DriveVehicleGoal extends Goal {
         if (CoverHoldOrders.has(this.unit)) return true;
         if (this.recall.pending(this.unit, v)) return true;
         if (UnloadOrders.pending(v)) return true;
+        if (carrierWantsDismount()) return true;
         return getTargetPos() != null; // only drive if there's somewhere to go
     }
 
@@ -234,6 +236,7 @@ public class DriveVehicleGoal extends Goal {
                         || SuppressOrders.active(this.unit, this.unit.level().getGameTime()) != null
                         || CoverHoldOrders.has(this.unit)
                         || UnloadOrders.pending(this.vehicle)
+                        || carrierWantsDismount()
                         || getTargetPos() != null);
     }
 
@@ -368,6 +371,18 @@ public class DriveVehicleGoal extends Goal {
         if (orderedSuppressTick()) return;
         // Cover and Hold: drive to the ordered cover and stay on it (see CoverHoldOrders).
         if (coverHoldTick(target)) return;
+
+        // HOLD has no destination, so the goal is awake only to unload. Parking keeps that
+        // wake from dropping a holding hull into fightTick.
+        if (holdingGround() && getTargetPos() == null) {
+            if (target != null) {
+                selectWeaponForTarget(this.vehicle.getSeatIndex(this.unit), target);
+                fireAssistIfSpecial(target);
+            }
+            this.driver.stop();
+            this.driver.clearRecovery();
+            return;
+        }
 
         // Posture hard steers on the main tick so area-hold / lost-target still honour them.
         if (trySteerSeekCover()) return;
@@ -1134,6 +1149,7 @@ public class DriveVehicleGoal extends Goal {
     private boolean maybeBeginDismount(LivingEntity target) {
         boolean carrier = this.hull.carrierKind() == HullFacts.CarrierKind.GROUND;
         if (!this.hull.isIfv() && !carrier) return false;
+        if (carrier && !AutoDismount.allows(this.unit)) return false;
         if (this.vehicle.getPassengers().size() <= this.hull.crewSeats().size()) return false;
         if (target == null || !target.isAlive()) return false;
         boolean armour = VehicleWeapons.classifyTarget(target) == TargetCategory.VEHICLE;
@@ -1145,10 +1161,29 @@ public class DriveVehicleGoal extends Goal {
     }
 
     /**
+     * A holding PMC carrier has no destination, so the goal would stay stopped and never see
+     * the contact. Wake it while Auto Dismount is on and cargo is still aboard.
+     */
+    private boolean carrierWantsDismount() {
+        if (this.vehicle == null || this.hull.carrierKind() != HullFacts.CarrierKind.GROUND) return false;
+        if (!AutoDismount.allows(this.unit)) return false;
+        LivingEntity target = this.unit.getTarget();
+        if (target == null || !target.isAlive()) return false;
+        return this.vehicle.getPassengers().size() > this.hull.crewSeats().size();
+    }
+
+    private boolean holdingGround() {
+        if (!(this.unit instanceof PmcUnitEntity pmc)) return false;
+        OrderType order = pmc.getOrder();
+        return order == OrderType.HOLD_POSITION || order == OrderType.CEASE_FIRE;
+    }
+
+    /**
      * A player's Quick Unload ({@link UnloadOrders}): the same halt and rear-corner exit as the IFV dismount, but
      * only cargo seats (weaponless, the Paratroop rule), no launchers and no recall. Afloat it waits, like the
      * IFV dismount, until the request runs out.
      */
+
     private boolean maybeBeginUnload() {
         if (this.vehicle.isInWater() || !UnloadOrders.take(this.vehicle)) return false;
         if (!this.dismount.begin(this.unit, this.vehicle, this.hull.crewSeats(), null, false,

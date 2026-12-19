@@ -108,6 +108,7 @@ public final class MapOrderCatalog {
                                     new PacketBoardVehicle(units, m.vehicleId(), true)));
                 }),
                 quick(QuickCommandRegistry.ID_QUICK_DISMOUNT, selectedCount, false),
+                quick(QuickCommandRegistry.ID_QUICK_AUTO_DISMOUNT, selectedCount, false),
                 action(QuickCommandRegistry.ID_BAIL_OUT, UnitOrderOption.Action.BAIL_OUT, selectedCount, attackTargetId),
                 leaf(QuickCommandRegistry.ID_TOW, true, null, c -> MarkerPick.arm("message.tacz_sewv.tow.pick_victim",
                         m -> m.allegiance() == VehicleMarker.Allegiance.OWN && !m.kind().isInfantry(), true,

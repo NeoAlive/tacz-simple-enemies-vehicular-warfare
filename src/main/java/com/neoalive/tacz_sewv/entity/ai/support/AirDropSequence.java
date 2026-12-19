@@ -73,6 +73,7 @@ public final class AirDropSequence {
             if (kind != HullFacts.CarrierKind.ROTOR && kind != HullFacts.CarrierKind.PLANE) return;
             LivingEntity target = pilot.getTarget();
             if (target == null || !target.isAlive()) return;
+            if (!AutoDismount.allows(pilot)) return;
             if (!gateOpen(hull, target)) return;
             if (!begin(hull, target, now)) return;
         }

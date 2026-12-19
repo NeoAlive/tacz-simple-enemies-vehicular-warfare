@@ -3099,5 +3099,13 @@
   "config.tacz_sewv.columnAmbushBaseChance": "Chance de base d'embuscade de colonne",
   "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Chance de départ chaque fois que Simple Enemy Mod vérifie une embuscade de colonne.",
   "config.tacz_sewv.columnAmbushFailureMultiplier": "Multiplicateur d'échec d'embuscade de colonne",
-  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "De combien la chance d'embuscade augmente après chaque échec."
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "De combien la chance d'embuscade augmente après chaque échec.",
+  "notification.tacz_sewv.event.name.air_assault": "Assaut aérien",
+  "gui.tacz_sewv.config.section.events.air_assault": "Assaut aérien",
+  "config.tacz_sewv.airAssaultEventsEnabled": "Événements d'assaut aérien activés",
+  "config.tacz_sewv.airAssaultEventsEnabled.tooltip": "Autorise les assauts aériens : hélicoptères décollant vers une position qui a déjà de la défense antiaérienne.",
+  "config.tacz_sewv.airAssaultBaseChance": "Chance de base d'assaut aérien",
+  "config.tacz_sewv.airAssaultBaseChance.tooltip": "Chance de départ chaque fois que Simple Enemy Mod vérifie un assaut aérien.",
+  "config.tacz_sewv.airAssaultFailureMultiplier": "Multiplicateur d'échec d'assaut aérien",
+  "config.tacz_sewv.airAssaultFailureMultiplier.tooltip": "De combien la chance d'assaut aérien augmente après chaque échec."
 }

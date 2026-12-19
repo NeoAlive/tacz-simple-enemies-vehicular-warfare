@@ -35,7 +35,8 @@ public enum NotificationKind {
     FPAS(0xFFB45309, "\u25C9");
 
     private static final Set<String> EVE_EVENTS = Set.of(
-            "convoy", "column_ambush", "large_combat", "naval_battle", "far_combat", "military_patrol", "overflight");
+            "convoy", "column_ambush", "large_combat", "naval_battle", "far_combat", "military_patrol",
+            "overflight", "air_assault");
     private static final Set<String> PVE_EVENTS = Set.of(
             "mortar_shelling", "asymmetric_invasion", "derelict_vehicle", "cave_extraction");
 

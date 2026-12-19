@@ -3099,5 +3099,13 @@
   "config.tacz_sewv.columnAmbushBaseChance": "Kolonnenhinterhalt-Grundchance",
   "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Startchance bei jeder Prüfung von Simple Enemy Mod auf einen Kolonnenhinterhalt.",
   "config.tacz_sewv.columnAmbushFailureMultiplier": "Kolonnenhinterhalt-Fehlschlagmultiplikator",
-  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Wie stark die Hinterhalt-Chance nach jedem Fehlschlag wächst."
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Wie stark die Hinterhalt-Chance nach jedem Fehlschlag wächst.",
+  "notification.tacz_sewv.event.name.air_assault": "Luftlandeangriff",
+  "gui.tacz_sewv.config.section.events.air_assault": "Luftlandeangriff",
+  "config.tacz_sewv.airAssaultEventsEnabled": "Luftlandeangriff-Ereignisse an",
+  "config.tacz_sewv.airAssaultEventsEnabled.tooltip": "Erlaubt Luftlandeangriffe: Hubschrauber starten gegen eine Stellung, die bereits Flugabwehr hat.",
+  "config.tacz_sewv.airAssaultBaseChance": "Luftlandeangriff-Grundchance",
+  "config.tacz_sewv.airAssaultBaseChance.tooltip": "Startchance bei jeder Prüfung von Simple Enemy Mod auf einen Luftlandeangriff.",
+  "config.tacz_sewv.airAssaultFailureMultiplier": "Luftlandeangriff-Fehlschlagmultiplikator",
+  "config.tacz_sewv.airAssaultFailureMultiplier.tooltip": "Wie stark die Luftlandeangriff-Chance nach jedem Fehlschlag wächst."
 }

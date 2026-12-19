@@ -3099,5 +3099,13 @@
   "config.tacz_sewv.columnAmbushBaseChance": "Column Ambush Base Chance",
   "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Starting chance each time Simple Enemy Mod checks for a column ambush.",
   "config.tacz_sewv.columnAmbushFailureMultiplier": "Column Ambush Failure Multiplier",
-  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "How much the column-ambush chance grows after each miss."
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "How much the column-ambush chance grows after each miss.",
+  "notification.tacz_sewv.event.name.air_assault": "Air assault",
+  "gui.tacz_sewv.config.section.events.air_assault": "Air Assault",
+  "config.tacz_sewv.airAssaultEventsEnabled": "Air Assault Events Enabled",
+  "config.tacz_sewv.airAssaultEventsEnabled.tooltip": "Allow air assault events: helicopters lifting onto a position that already has anti-air.",
+  "config.tacz_sewv.airAssaultBaseChance": "Air Assault Base Chance",
+  "config.tacz_sewv.airAssaultBaseChance.tooltip": "Starting chance each time Simple Enemy Mod checks for an air assault.",
+  "config.tacz_sewv.airAssaultFailureMultiplier": "Air Assault Failure Multiplier",
+  "config.tacz_sewv.airAssaultFailureMultiplier.tooltip": "How much the air-assault chance grows after each miss."
 }

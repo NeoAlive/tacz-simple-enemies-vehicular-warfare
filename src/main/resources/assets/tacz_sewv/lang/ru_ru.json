@@ -3099,5 +3099,13 @@
   "config.tacz_sewv.columnAmbushBaseChance": "Базовый шанс засады на колонну",
   "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Начальный шанс каждый раз, когда Simple Enemy Mod проверяет засаду на колонну.",
   "config.tacz_sewv.columnAmbushFailureMultiplier": "Множитель промаха засады на колонну",
-  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Насколько растёт шанс засады после каждого промаха."
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Насколько растёт шанс засады после каждого промаха.",
+  "notification.tacz_sewv.event.name.air_assault": "Воздушный десант",
+  "gui.tacz_sewv.config.section.events.air_assault": "Воздушный десант",
+  "config.tacz_sewv.airAssaultEventsEnabled": "События воздушного десанта включены",
+  "config.tacz_sewv.airAssaultEventsEnabled.tooltip": "Разрешает воздушные десанты: вертолёты взлетают к позиции, где уже есть ПВО.",
+  "config.tacz_sewv.airAssaultBaseChance": "Базовый шанс воздушного десанта",
+  "config.tacz_sewv.airAssaultBaseChance.tooltip": "Начальный шанс каждый раз, когда Simple Enemy Mod проверяет воздушный десант.",
+  "config.tacz_sewv.airAssaultFailureMultiplier": "Множитель промаха воздушного десанта",
+  "config.tacz_sewv.airAssaultFailureMultiplier.tooltip": "Насколько растёт шанс десанта после каждого промаха."
 }

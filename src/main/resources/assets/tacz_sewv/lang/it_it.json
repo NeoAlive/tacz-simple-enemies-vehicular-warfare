@@ -3099,5 +3099,13 @@
   "config.tacz_sewv.columnAmbushBaseChance": "Probabilità base imboscata alla colonna",
   "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Probabilità iniziale ogni volta che Simple Enemy Mod controlla un'imboscata alla colonna.",
   "config.tacz_sewv.columnAmbushFailureMultiplier": "Moltiplicatore fallimento imboscata alla colonna",
-  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Quanto cresce la probabilità dell'imboscata dopo ogni mancato innesco."
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Quanto cresce la probabilità dell'imboscata dopo ogni mancato innesco.",
+  "notification.tacz_sewv.event.name.air_assault": "Assalto aereo",
+  "gui.tacz_sewv.config.section.events.air_assault": "Assalto aereo",
+  "config.tacz_sewv.airAssaultEventsEnabled": "Eventi assalto aereo attivi",
+  "config.tacz_sewv.airAssaultEventsEnabled.tooltip": "Consente gli assalti aerei: elicotteri in decollo su una posizione che ha già contraerea.",
+  "config.tacz_sewv.airAssaultBaseChance": "Probabilità base assalto aereo",
+  "config.tacz_sewv.airAssaultBaseChance.tooltip": "Probabilità iniziale ogni volta che Simple Enemy Mod controlla un assalto aereo.",
+  "config.tacz_sewv.airAssaultFailureMultiplier": "Moltiplicatore fallimento assalto aereo",
+  "config.tacz_sewv.airAssaultFailureMultiplier.tooltip": "Quanto cresce la probabilità dell'assalto aereo dopo ogni mancato innesco."
 }

@@ -76,6 +76,9 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.DoubleValue OVERFLIGHT_BASE_CHANCE;
     public static final ForgeConfigSpec.DoubleValue OVERFLIGHT_FAILURE_MULTIPLIER;
     public static final ForgeConfigSpec.IntValue OVERFLIGHT_PLANES;
+    public static final ForgeConfigSpec.BooleanValue AIR_ASSAULT_EVENTS_ENABLED;
+    public static final ForgeConfigSpec.DoubleValue AIR_ASSAULT_BASE_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue AIR_ASSAULT_FAILURE_MULTIPLIER;
     public static final ForgeConfigSpec.BooleanValue GARRISON_VEHICLES_ENABLED;
     public static final ForgeConfigSpec.DoubleValue GARRISON_VEHICLE_CHANCE;
 
@@ -661,6 +664,13 @@ public final class SewvConfig {
                 .defineInRange("overflightFailureMultiplier", 0.04, 0.0, 1.0);
         OVERFLIGHT_PLANES = builder.comment("Max planes in one overflight.")
                 .defineInRange("overflightPlanes", 1, 1, 3);
+        AIR_ASSAULT_EVENTS_ENABLED = builder.comment(
+                        "Allow air assault events: helicopters lifting onto a position that already has anti-air.")
+                .define("airAssaultEventsEnabled", true);
+        AIR_ASSAULT_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for an air assault.")
+                .defineInRange("airAssaultBaseChance", 0.04, 0.0, 1.0);
+        AIR_ASSAULT_FAILURE_MULTIPLIER = builder.comment("How much the air-assault chance grows after each miss.")
+                .defineInRange("airAssaultFailureMultiplier", 0.04, 0.0, 1.0);
         GARRISON_VEHICLES_ENABLED = builder.comment("Let village garrisons sometimes get one crewed tank.")
                 .define("garrisonVehiclesEnabled", true);
         GARRISON_VEHICLE_CHANCE = builder.comment("Chance a village garrison gets that tank.")

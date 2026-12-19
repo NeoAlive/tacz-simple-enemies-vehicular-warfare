@@ -3099,5 +3099,13 @@
   "config.tacz_sewv.columnAmbushBaseChance": "车队伏击基础概率",
   "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Simple Enemy Mod 每次检查车队伏击时的起始概率。",
   "config.tacz_sewv.columnAmbushFailureMultiplier": "车队伏击失败倍率",
-  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "每次未触发后车队伏击概率增长多少。"
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "每次未触发后车队伏击概率增长多少。",
+  "notification.tacz_sewv.event.name.air_assault": "空中突击",
+  "gui.tacz_sewv.config.section.events.air_assault": "空中突击",
+  "config.tacz_sewv.airAssaultEventsEnabled": "空中突击事件开启",
+  "config.tacz_sewv.airAssaultEventsEnabled.tooltip": "允许空中突击：直升机起飞扑向已有防空的阵地。",
+  "config.tacz_sewv.airAssaultBaseChance": "空中突击基础概率",
+  "config.tacz_sewv.airAssaultBaseChance.tooltip": "Simple Enemy Mod 每次检查空中突击时的起始概率。",
+  "config.tacz_sewv.airAssaultFailureMultiplier": "空中突击失败倍率",
+  "config.tacz_sewv.airAssaultFailureMultiplier.tooltip": "每次未触发后空中突击概率增长多少。"
 }

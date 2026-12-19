@@ -3099,5 +3099,13 @@
   "config.tacz_sewv.columnAmbushBaseChance": "Bazowa szansa zasadzki na kolumnę",
   "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Szansa startowa przy każdym sprawdzeniu zasadzki na kolumnę przez Simple Enemy Mod.",
   "config.tacz_sewv.columnAmbushFailureMultiplier": "Mnożnik porażki zasadzki na kolumnę",
-  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "O ile rośnie szansa zasadzki po każdym chybieniu."
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "O ile rośnie szansa zasadzki po każdym chybieniu.",
+  "notification.tacz_sewv.event.name.air_assault": "Desant powietrzny",
+  "gui.tacz_sewv.config.section.events.air_assault": "Desant powietrzny",
+  "config.tacz_sewv.airAssaultEventsEnabled": "Zdarzenia desantu powietrznego włączone",
+  "config.tacz_sewv.airAssaultEventsEnabled.tooltip": "Pozwala na desanty: śmigłowce startujące na pozycję, która już ma obronę przeciwlotniczą.",
+  "config.tacz_sewv.airAssaultBaseChance": "Bazowa szansa desantu powietrznego",
+  "config.tacz_sewv.airAssaultBaseChance.tooltip": "Szansa startowa przy każdym sprawdzeniu desantu powietrznego przez Simple Enemy Mod.",
+  "config.tacz_sewv.airAssaultFailureMultiplier": "Mnożnik porażki desantu powietrznego",
+  "config.tacz_sewv.airAssaultFailureMultiplier.tooltip": "O ile rośnie szansa desantu po każdym chybieniu."
 }

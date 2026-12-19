@@ -57,6 +57,7 @@ import com.neoalive.tacz_sewv.map.MapIdentity;
 import com.neoalive.tacz_sewv.map.OwnedVehicleTracker;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketMinePool;
+import com.neoalive.tacz_sewv.procedural.events.AirAssaultEvent;
 import com.neoalive.tacz_sewv.procedural.events.AsymmetricInvasionEvent;
 import com.neoalive.tacz_sewv.procedural.events.ColumnAmbushEvent;
 import com.neoalive.tacz_sewv.procedural.events.ConvoyEvent;
@@ -145,6 +146,7 @@ public class TaczSewv {
         DynamicEventManager.registerEvent(new NavalBattleEvent());
         DynamicEventManager.registerEvent(new AsymmetricInvasionEvent());
         DynamicEventManager.registerEvent(new OverflightEvent());
+        DynamicEventManager.registerEvent(new AirAssaultEvent());
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {

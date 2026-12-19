@@ -427,6 +427,12 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.OVERFLIGHT_FAILURE_MULTIPLIER, SewvConfig.OVERFLIGHT_FAILURE_MULTIPLIER::set);
         b.intRange(ConfigScope.SERVER, "events", "overflightPlanes", 1, 3,
                 SewvConfig.OVERFLIGHT_PLANES, SewvConfig.OVERFLIGHT_PLANES::set);
+        b.bool(ConfigScope.SERVER, "events", "airAssaultEventsEnabled",
+                SewvConfig.AIR_ASSAULT_EVENTS_ENABLED, SewvConfig.AIR_ASSAULT_EVENTS_ENABLED::set);
+        b.doubleRange(ConfigScope.SERVER, "events", "airAssaultBaseChance", 0.0, 1.0,
+                SewvConfig.AIR_ASSAULT_BASE_CHANCE, SewvConfig.AIR_ASSAULT_BASE_CHANCE::set);
+        b.doubleRange(ConfigScope.SERVER, "events", "airAssaultFailureMultiplier", 0.0, 1.0,
+                SewvConfig.AIR_ASSAULT_FAILURE_MULTIPLIER, SewvConfig.AIR_ASSAULT_FAILURE_MULTIPLIER::set);
         b.bool(ConfigScope.SERVER, "events", "garrisonVehiclesEnabled",
                 SewvConfig.GARRISON_VEHICLES_ENABLED, SewvConfig.GARRISON_VEHICLES_ENABLED::set);
         b.doubleRange(ConfigScope.SERVER, "events", "garrisonVehicleChance", 0.0, 1.0,

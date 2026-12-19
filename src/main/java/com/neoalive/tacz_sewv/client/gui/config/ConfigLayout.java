@@ -89,6 +89,7 @@ public final class ConfigLayout {
         rule("events", "shelling", "shelling", "highChanceMortar", "lowChanceMortar");
         rule("events", "derelict", "derelict");
         rule("events", "overflight", "overflight");
+        rule("events", "air_assault", "airAssault");
 
         rule("flight", "helicopters", "heli", "playerCrewRappel", "playerSelfRappel");
         rule("flight", "planes", "plane");

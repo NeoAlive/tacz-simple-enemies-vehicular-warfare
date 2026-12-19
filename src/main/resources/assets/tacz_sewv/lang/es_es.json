@@ -3099,5 +3099,13 @@
   "config.tacz_sewv.columnAmbushBaseChance": "Probabilidad base de emboscada a la columna",
   "config.tacz_sewv.columnAmbushBaseChance.tooltip": "Probabilidad inicial cada vez que Simple Enemy Mod comprueba una emboscada a la columna.",
   "config.tacz_sewv.columnAmbushFailureMultiplier": "Multiplicador de fallo de emboscada a la columna",
-  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Cuánto crece la probabilidad de emboscada tras cada fallo."
+  "config.tacz_sewv.columnAmbushFailureMultiplier.tooltip": "Cuánto crece la probabilidad de emboscada tras cada fallo.",
+  "notification.tacz_sewv.event.name.air_assault": "Asalto aéreo",
+  "gui.tacz_sewv.config.section.events.air_assault": "Asalto aéreo",
+  "config.tacz_sewv.airAssaultEventsEnabled": "Eventos de asalto aéreo activos",
+  "config.tacz_sewv.airAssaultEventsEnabled.tooltip": "Permite asaltos aéreos: helicópteros despegando hacia una posición que ya tiene antiaéreos.",
+  "config.tacz_sewv.airAssaultBaseChance": "Probabilidad base de asalto aéreo",
+  "config.tacz_sewv.airAssaultBaseChance.tooltip": "Probabilidad inicial cada vez que Simple Enemy Mod comprueba un asalto aéreo.",
+  "config.tacz_sewv.airAssaultFailureMultiplier": "Multiplicador de fallo de asalto aéreo",
+  "config.tacz_sewv.airAssaultFailureMultiplier.tooltip": "Cuánto crece la probabilidad de asalto aéreo tras cada fallo."
 }

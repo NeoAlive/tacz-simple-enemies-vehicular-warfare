@@ -20,7 +20,8 @@ public final class VehicleTags {
     /** Bit order is the wire order of the editor packet: append, never reorder. */
     public enum Tag {
         GROUND, SURFACE, ROTOR, PLANE, EMPLACEMENT, TUBE, NO_POOL,
-        AMPHIBIOUS, IFV, CARRIER, ANTI_AIR, ARTILLERY, MISSILE_SYSTEM, UNARMED;
+        AMPHIBIOUS, IFV, CARRIER, ANTI_AIR, ARTILLERY, MISSILE_SYSTEM, UNARMED,
+        TANK, TECHNICAL, MORTAR, SPECIAL;
 
         public int bit() {
             return 1 << ordinal();
@@ -41,11 +42,11 @@ public final class VehicleTags {
         return (mask & t.bit()) != 0;
     }
 
-    /** Every role bit: the tags a pool entry's override may set or clear. Hull class is the data's and never overridden. */
+    /** Every role bit: the tags a pool entry's override may set or clear. Hull class is the data's and never overridden. SPECIAL is code-owned. */
     public static int roleBits() {
         int m = 0;
         for (Tag t : Tag.values()) {
-            if (!t.hullClass()) m |= t.bit();
+            if (!t.hullClass() && t != Tag.SPECIAL) m |= t.bit();
         }
         return m;
     }

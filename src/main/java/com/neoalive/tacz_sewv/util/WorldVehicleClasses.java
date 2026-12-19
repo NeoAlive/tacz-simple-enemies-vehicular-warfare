@@ -44,7 +44,10 @@ public class WorldVehicleClasses extends SavedData {
         PLANE_BOMB,
         PLANE_ROCKET,
         PLANE_CANNON,
-        CARRIER
+        CARRIER,
+        TANK,
+        TECHNICAL,
+        MORTAR
     }
 
     private static final List<String> DEFAULT_IFV = List.of(
@@ -69,6 +72,12 @@ public class WorldVehicleClasses extends SavedData {
             "truck", "sodayo_pick_up", "kamaz", "ural", "gaz66", "gaz_66", "zil", "zis5", "fmtv",
             "m939", "man_hx", "kerax", "m113", "mtlb", "mt_lb", "hmmwv_cargo", "uaz_452", "uaz_3303",
             "toyota_hilux");
+    private static final List<String> DEFAULT_TANK = List.of(
+            "t_90", "t90", "m_1a", "m1a", "leopard", "ztz", "leclerc", "challenger", "abrams");
+    private static final List<String> DEFAULT_TECHNICAL = List.of(
+            "hilux", "hmmwv", "humvee", "uaz_", "dpv", "matv", "technical");
+    private static final List<String> DEFAULT_MORTAR = List.of(
+            "hilux_mortar", "stryker_mortar", "mepac");
 
     private final Map<CueKind, List<String>> cues = new EnumMap<>(CueKind.class);
     private final Map<TankFaction, List<String>> armor = new EnumMap<>(TankFaction.class);
@@ -79,6 +88,8 @@ public class WorldVehicleClasses extends SavedData {
             String key = "cue_" + kind.name().toLowerCase(Locale.ROOT);
             if (nbt.contains(key, Tag.TAG_LIST)) {
                 data.cues.put(kind, readList(nbt.getList(key, Tag.TAG_STRING)));
+            } else if (kind == CueKind.TANK || kind == CueKind.TECHNICAL || kind == CueKind.MORTAR) {
+                data.cues.put(kind, new ArrayList<>(builtInCues(kind)));
             } else {
                 data.cues.put(kind, new ArrayList<>());
             }
@@ -183,6 +194,9 @@ public class WorldVehicleClasses extends SavedData {
             case PLANE_ROCKET -> DEFAULT_PLANE_ROCKET;
             case PLANE_CANNON -> DEFAULT_PLANE_CANNON;
             case CARRIER -> DEFAULT_CARRIER;
+            case TANK -> DEFAULT_TANK;
+            case TECHNICAL -> DEFAULT_TECHNICAL;
+            case MORTAR -> DEFAULT_MORTAR;
         };
     }
 

@@ -13,16 +13,25 @@ import javax.annotation.Nullable;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo;
+import com.atsuishio.superbwarfare.entity.vehicle.base.ArtilleryEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import com.neoalive.tacz_sewv.compat.AshAmmoCompat;
 import com.neoalive.tacz_sewv.compat.NpcVehicleOverrides;
+import com.neoalive.tacz_sewv.compat.fcp.FcpMortarCompat;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.WheelTurnModel;
 import com.neoalive.tacz_sewv.entity.ai.support.CarrierRules;
+import com.neoalive.tacz_sewv.util.GlobalPools;
+import com.neoalive.tacz_sewv.util.VehicleRoleCatalog;
+import com.neoalive.tacz_sewv.util.VehicleRoleResolver;
+import com.neoalive.tacz_sewv.util.VehicleTags;
 import com.neoalive.tacz_sewv.util.WorldVehicleClasses;
+import com.neoalive.tacz_sewv.util.WorldVehiclePools;
 
 /**
  * Drivetrain facts about the hull a crew is riding, cached for its lifetime.
@@ -65,6 +74,12 @@ public final class HullFacts {
     private boolean missileSystem;
     private boolean antiAir;
     private boolean artillery;
+    private boolean tank;
+    private boolean technical;
+    private boolean mortar;
+    private boolean special;
+    private VehicleRoleCatalog.Role role = VehicleRoleCatalog.Role.CARRIER;
+    private VehicleRoleCatalog.Handler handler = VehicleRoleCatalog.Handler.NONE;
     private CarrierKind carrier = CarrierKind.NONE;
     /** SBW {@code SteeringSpeed} for a wheeled hull; NaN = unreadable (the maneuver planner refuses). */
     private double steeringSpeed = Double.NaN;
@@ -100,11 +115,7 @@ public final class HullFacts {
         this.pace = ground ? HullPace.of(v.getType()) : null;
         this.ship = computeShip(v);
         this.groundMobile = computeGroundMobile(v);
-        this.ifv = computeIfv(v);
-        this.missileSystem = computeMissileSystem(v);
-        this.antiAir = computeAntiAir(v);
-        this.artillery = computeArtillery(v);
-        this.carrier = computeCarrier(v, ground);
+        applyResolved(v, ground);
         this.crewSeats = this.ifv || this.carrier == CarrierKind.GROUND ? computeCrewSeats(v) : Set.of(0);
         this.climbSeats = SewvConfig.TANK_RIDER_DISMOUNT_ENABLED.get() ? computeClimbSeats(v) : Set.of();
     }
@@ -133,6 +144,12 @@ public final class HullFacts {
         this.missileSystem = false;
         this.antiAir = false;
         this.artillery = false;
+        this.tank = false;
+        this.technical = false;
+        this.mortar = false;
+        this.special = false;
+        this.role = VehicleRoleCatalog.Role.CARRIER;
+        this.handler = VehicleRoleCatalog.Handler.NONE;
         this.carrier = CarrierKind.NONE;
         this.crewSeats = Set.of(0);
         this.climbSeats = Set.of();
@@ -229,6 +246,30 @@ public final class HullFacts {
         return this.ifv;
     }
 
+    public boolean isTank() {
+        return this.tank;
+    }
+
+    public boolean isTechnical() {
+        return this.technical;
+    }
+
+    public boolean isMortar() {
+        return this.mortar;
+    }
+
+    public boolean isSpecial() {
+        return this.special;
+    }
+
+    public VehicleRoleCatalog.Role role() {
+        return this.role;
+    }
+
+    public VehicleRoleCatalog.Handler handler() {
+        return this.handler;
+    }
+
     /**
      * Coordinate ballistic launcher (ASH Sapsan): no SBW gun loop — stop, arm pod, fire at a mark.
      * See {@link ManMissileSystemGoal}.
@@ -275,7 +316,8 @@ public final class HullFacts {
     }
 
     public static boolean isArtilleryHull(VehicleEntity v) {
-        return computeArtillery(v);
+        VehicleRoleCatalog.Role role = resolve(v).role();
+        return role == VehicleRoleCatalog.Role.ARTILLERY || role == VehicleRoleCatalog.Role.MORTAR;
     }
 
     /**
@@ -438,15 +480,19 @@ public final class HullFacts {
      * no vehicle-data compute.
      */
     public static boolean isIfvHull(VehicleEntity v) {
-        return computeIfv(v);
+        return resolve(v).role() == VehicleRoleCatalog.Role.IFV;
     }
 
     public static boolean isMissileSystemHull(VehicleEntity v) {
-        return computeMissileSystem(v);
+        return resolve(v).role() == VehicleRoleCatalog.Role.MISSILE_SYSTEM;
     }
 
     public static boolean isAntiAirHull(VehicleEntity v) {
-        return computeAntiAir(v);
+        return resolve(v).role() == VehicleRoleCatalog.Role.ANTI_AIR;
+    }
+
+    public static boolean isTankHull(VehicleEntity v) {
+        return resolve(v).role() == VehicleRoleCatalog.Role.TANK;
     }
 
     /**
@@ -459,103 +505,215 @@ public final class HullFacts {
         return Math.max(1, facts.crewSeats().size());
     }
 
-    private static boolean computeIfv(VehicleEntity v) {
-        return ifvId(idOf(v), v.level());
+    private void applyResolved(VehicleEntity v, boolean ground) {
+        VehicleRoleCatalog.Entry entry = resolve(v);
+        this.role = entry.role();
+        this.handler = entry.handler();
+        this.special = entry.special();
+        this.tank = this.role == VehicleRoleCatalog.Role.TANK;
+        this.technical = this.role == VehicleRoleCatalog.Role.TECHNICAL;
+        this.mortar = this.role == VehicleRoleCatalog.Role.MORTAR;
+        this.missileSystem = this.role == VehicleRoleCatalog.Role.MISSILE_SYSTEM;
+        this.antiAir = this.role == VehicleRoleCatalog.Role.ANTI_AIR;
+        this.artillery = this.role == VehicleRoleCatalog.Role.ARTILLERY;
+        this.ifv = this.role == VehicleRoleCatalog.Role.IFV && SewvConfig.IFV_DISMOUNTS_ENABLED.get();
+        this.carrier = carrierKindFor(v, ground, this.role);
     }
 
-    private static boolean computeMissileSystem(VehicleEntity v) {
-        return missileSystemId(idOf(v), v.level());
-    }
-
-    private static boolean computeAntiAir(VehicleEntity v) {
-        return antiAirId(idOf(v), v.level());
-    }
-
-    private static boolean computeArtillery(VehicleEntity v) {
-        return artilleryId(idOf(v), v.level());
-    }
-
-    private static boolean ifvId(String id, @Nullable Level level) {
-        if (!SewvConfig.IFV_DISMOUNTS_ENABLED.get()) return false;
-        return idMatchesClues(id, cuesFor(level, WorldVehicleClasses.CueKind.IFV, IFV_NAME_CLUES));
-    }
-
-    private static boolean missileSystemId(String id, @Nullable Level level) {
-        return idMatchesClues(id, cuesFor(level, WorldVehicleClasses.CueKind.MISSILE_SYSTEM, MISSILE_SYSTEM_NAME_CLUES));
-    }
-
-    private static boolean antiAirId(String id, @Nullable Level level) {
-        return idMatchesClues(id, cuesFor(level, WorldVehicleClasses.CueKind.ANTI_AIR, ANTI_AIR_NAME_CLUES));
-    }
-
-    private static boolean artilleryId(String id, @Nullable Level level) {
-        // FCP rocket artillery has a procedure of its own, so it is artillery whatever a world's cue list says.
-        if (com.neoalive.tacz_sewv.entity.ai.support.ArtilleryProcedure.ofId(id)
-                != com.neoalive.tacz_sewv.entity.ai.support.ArtilleryProcedure.TUBE) return true;
-        return idMatchesClues(id, cuesFor(level, WorldVehicleClasses.CueKind.ARTILLERY, ARTILLERY_NAME_CLUES));
-    }
-
-    private CarrierKind computeCarrier(VehicleEntity v, boolean ground) {
+    private CarrierKind carrierKindFor(VehicleEntity v, boolean ground, VehicleRoleCatalog.Role role) {
         try {
-            boolean roleTaken = this.ifv || this.antiAir || this.artillery || this.missileSystem;
-            return carrierOf(idOf(v), this.helicopter, this.plane, ground, roleTaken, seatsOf(v), v.level());
+            if (this.helicopter || this.plane) {
+                if (!SewvConfig.AIR_CARRIER_DROP_ENABLED.get()) return CarrierKind.NONE;
+                List<SeatInfo> seats = seatsOf(v);
+                int[] counts = new int[seats.size()];
+                for (int seat = 0; seat < seats.size(); seat++) {
+                    SeatInfo info = seats.get(seat);
+                    if (info == null) return CarrierKind.NONE;
+                    List<String> weapons = info.weapons();
+                    counts[seat] = weapons == null ? 0 : weapons.size();
+                }
+                if (!CarrierRules.airCarrier(true, counts)) return CarrierKind.NONE;
+                return this.helicopter ? CarrierKind.ROTOR : CarrierKind.PLANE;
+            }
+            if (!ground || role != VehicleRoleCatalog.Role.CARRIER) return CarrierKind.NONE;
+            if (!SewvConfig.GROUND_CARRIER_DISMOUNT_ENABLED.get()) return CarrierKind.NONE;
+            return CarrierKind.GROUND;
         } catch (Exception ignored) {
             return CarrierKind.NONE;
         }
     }
 
-    private static CarrierKind carrierOf(String id, boolean helicopter, boolean plane, boolean ground,
-                                         boolean roleTaken, List<SeatInfo> seats, @Nullable Level level) {
-        if (helicopter || plane) {
-            if (!SewvConfig.AIR_CARRIER_DROP_ENABLED.get()) return CarrierKind.NONE;
-            int[] counts = new int[seats.size()];
-            for (int seat = 0; seat < seats.size(); seat++) {
-                SeatInfo info = seats.get(seat);
-                if (info == null) return CarrierKind.NONE;
-                List<String> weapons = info.weapons();
-                counts[seat] = weapons == null ? 0 : weapons.size();
-            }
-            if (!CarrierRules.airCarrier(true, counts)) return CarrierKind.NONE;
-            return helicopter ? CarrierKind.ROTOR : CarrierKind.PLANE;
-        }
-        if (!ground || roleTaken) return CarrierKind.NONE;
-        if (!SewvConfig.GROUND_CARRIER_DISMOUNT_ENABLED.get()) return CarrierKind.NONE;
-        if (!carrierIdMatches(id, level)) return CarrierKind.NONE;
-        Set<Integer> crew = crewSeatsOf(seats);
-        boolean[] isCrew = new boolean[seats.size()];
-        boolean[] isClimb = new boolean[seats.size()];
-        for (int seat = 0; seat < seats.size(); seat++) {
-            isCrew[seat] = crew.contains(seat);
-            SeatInfo info = seats.get(seat);
-            isClimb[seat] = info != null && "Climb".equals(info.pose);
-        }
-        return CarrierRules.hasCargoSeat(isCrew, isClimb) ? CarrierKind.GROUND : CarrierKind.NONE;
-    }
-
     /** Role tags read off static vehicle data, by the same rules {@link #attach} applies to a live hull. */
-    public record Roles(boolean ifv, boolean missileSystem, boolean antiAir, boolean artillery, CarrierKind carrier) {}
+    public record Roles(
+            boolean ifv,
+            boolean missileSystem,
+            boolean antiAir,
+            boolean artillery,
+            CarrierKind carrier,
+            boolean tank,
+            boolean technical,
+            boolean mortar,
+            boolean special,
+            VehicleRoleCatalog.Role role,
+            VehicleRoleCatalog.Handler handler) {}
 
     /**
      * {@link Roles} for a vehicle type with no hull to attach to (the pool editor's index). {@code seats}
      * is the type's default seat data; {@code level} supplies the world's cue lists, null for the built-ins.
      */
     public static Roles rolesOf(String id, @Nullable EngineType engine, List<SeatInfo> seats, @Nullable Level level) {
+        VehicleRoleCatalog.Entry entry = resolve(id, engine, seats, level, false, FcpMortarCompat.isMortarHull(id),
+                AshAmmoCompat.isMissileSystemHull(id));
         EngineType t = NpcVehicleOverrides.applyEngineHint(id, engine);
         boolean heli = t == EngineType.HELICOPTER;
         boolean plane = t == EngineType.AIRCRAFT;
-        boolean ground = t == EngineType.WHEEL || t == EngineType.TRACK;
-        boolean ifv = ifvId(id, level);
-        boolean missile = missileSystemId(id, level);
-        boolean aa = antiAirId(id, level);
-        boolean art = artilleryId(id, level);
-        CarrierKind carrier;
+        CarrierKind carrier = CarrierKind.NONE;
         try {
             List<SeatInfo> padded = seats.isEmpty() ? java.util.Collections.singletonList(null) : seats;
-            carrier = carrierOf(id, heli, plane, ground, ifv || aa || art || missile, padded, level);
+            if (heli || plane) {
+                int[] counts = new int[padded.size()];
+                for (int seat = 0; seat < padded.size(); seat++) {
+                    SeatInfo info = padded.get(seat);
+                    List<String> weapons = info == null ? null : info.weapons();
+                    counts[seat] = weapons == null ? 0 : weapons.size();
+                }
+                if (CarrierRules.airCarrier(true, counts)) {
+                    carrier = heli ? CarrierKind.ROTOR : CarrierKind.PLANE;
+                }
+            } else if (entry.role() == VehicleRoleCatalog.Role.CARRIER) {
+                carrier = CarrierKind.GROUND;
+            }
         } catch (Exception ignored) {
             carrier = CarrierKind.NONE;
         }
-        return new Roles(ifv, missile, aa, art, carrier);
+        VehicleRoleCatalog.Role role = entry.role();
+        return new Roles(
+                role == VehicleRoleCatalog.Role.IFV,
+                role == VehicleRoleCatalog.Role.MISSILE_SYSTEM,
+                role == VehicleRoleCatalog.Role.ANTI_AIR,
+                role == VehicleRoleCatalog.Role.ARTILLERY || role == VehicleRoleCatalog.Role.MORTAR,
+                carrier,
+                role == VehicleRoleCatalog.Role.TANK,
+                role == VehicleRoleCatalog.Role.TECHNICAL,
+                role == VehicleRoleCatalog.Role.MORTAR,
+                entry.special(),
+                role,
+                entry.handler());
+    }
+
+    public static VehicleRoleCatalog.Entry resolve(VehicleEntity v) {
+        String id = idOf(v);
+        EngineType engine = null;
+        try {
+            engine = v.computed().getEngineType();
+        } catch (Throwable ignored) {
+        }
+        List<SeatInfo> seats;
+        try {
+            seats = seatsOf(v);
+        } catch (Exception ignored) {
+            seats = List.of();
+        }
+        VehicleRoleCatalog.Entry entry = resolve(id, engine, seats, v.level(), v instanceof ArtilleryEntity,
+                FcpMortarCompat.isMortarHull(v), AshAmmoCompat.isMissileSystemHull(id));
+        if (v.level() instanceof ServerLevel server) {
+            WorldVehiclePools global = GlobalPools.get().vehicles();
+            WorldVehiclePools roles = global.locksRoles(id) ? global : WorldVehiclePools.get(server);
+            entry = entryFromMask(roles.applyRoleOverride(id, maskOf(entry)), entry);
+        }
+        return entry;
+    }
+
+    private static VehicleRoleCatalog.Entry resolve(
+            String id,
+            @Nullable EngineType engine,
+            List<SeatInfo> seats,
+            @Nullable Level level,
+            boolean artilleryEntity,
+            boolean vehicleMortar,
+            boolean missileSystem) {
+        EngineType t = NpcVehicleOverrides.applyEngineHint(id, engine);
+        VehicleTags.Drive drive = driveOf(t);
+        int cargo = cargoSeats(seats);
+        boolean armed = false;
+        for (SeatInfo s : seats) {
+            List<String> w = s == null ? null : s.weapons();
+            if (w != null && !w.isEmpty()) {
+                armed = true;
+                break;
+            }
+        }
+        VehicleRoleResolver.Facts facts = new VehicleRoleResolver.Facts(
+                id, drive, seats.size(), cargo, armed, artilleryEntity, vehicleMortar, missileSystem);
+        return VehicleRoleResolver.resolve(facts, cuesOf(level));
+    }
+
+    private static VehicleRoleResolver.Cues cuesOf(@Nullable Level level) {
+        return new VehicleRoleResolver.Cues(
+                cuesFor(level, WorldVehicleClasses.CueKind.TANK, WorldVehicleClasses.builtInCues(WorldVehicleClasses.CueKind.TANK)),
+                cuesFor(level, WorldVehicleClasses.CueKind.IFV, IFV_NAME_CLUES),
+                cuesFor(level, WorldVehicleClasses.CueKind.CARRIER, WorldVehicleClasses.DEFAULT_CARRIER),
+                cuesFor(level, WorldVehicleClasses.CueKind.TECHNICAL, WorldVehicleClasses.builtInCues(WorldVehicleClasses.CueKind.TECHNICAL)),
+                cuesFor(level, WorldVehicleClasses.CueKind.ANTI_AIR, ANTI_AIR_NAME_CLUES),
+                cuesFor(level, WorldVehicleClasses.CueKind.ARTILLERY, ARTILLERY_NAME_CLUES),
+                cuesFor(level, WorldVehicleClasses.CueKind.MORTAR, WorldVehicleClasses.builtInCues(WorldVehicleClasses.CueKind.MORTAR)),
+                cuesFor(level, WorldVehicleClasses.CueKind.MISSILE_SYSTEM, MISSILE_SYSTEM_NAME_CLUES));
+    }
+
+    @Nullable
+    private static VehicleTags.Drive driveOf(@Nullable EngineType e) {
+        if (e == null || e == EngineType.EMPTY) return null;
+        return switch (e) {
+            case WHEEL -> VehicleTags.Drive.WHEEL;
+            case TRACK -> VehicleTags.Drive.TRACK;
+            case SHIP -> VehicleTags.Drive.SHIP;
+            case HELICOPTER -> VehicleTags.Drive.ROTOR;
+            case AIRCRAFT -> VehicleTags.Drive.PLANE;
+            case FIXED -> VehicleTags.Drive.FIXED;
+            default -> VehicleTags.Drive.OTHER;
+        };
+    }
+
+    private static int cargoSeats(List<SeatInfo> seats) {
+        if (seats == null || seats.isEmpty()) return 0;
+        Set<Integer> crew = crewSeatsOf(seats);
+        int cargo = 0;
+        for (int i = 0; i < seats.size(); i++) {
+            SeatInfo info = seats.get(i);
+            if (crew.contains(i)) continue;
+            if (info != null && "Climb".equals(info.pose)) continue;
+            cargo++;
+        }
+        return cargo;
+    }
+
+    private static int maskOf(VehicleRoleCatalog.Entry entry) {
+        int mask = 0;
+        mask |= switch (entry.role()) {
+            case TANK -> VehicleTags.Tag.TANK.bit();
+            case IFV -> VehicleTags.Tag.IFV.bit();
+            case CARRIER -> VehicleTags.Tag.CARRIER.bit();
+            case TECHNICAL -> VehicleTags.Tag.TECHNICAL.bit();
+            case ANTI_AIR -> VehicleTags.Tag.ANTI_AIR.bit();
+            case ARTILLERY -> VehicleTags.Tag.ARTILLERY.bit();
+            case MORTAR -> VehicleTags.Tag.MORTAR.bit();
+            case MISSILE_SYSTEM -> VehicleTags.Tag.MISSILE_SYSTEM.bit();
+        };
+        if (entry.special()) mask |= VehicleTags.Tag.SPECIAL.bit();
+        return mask;
+    }
+
+    private static VehicleRoleCatalog.Entry entryFromMask(int mask, VehicleRoleCatalog.Entry fallback) {
+        VehicleRoleCatalog.Role role = fallback.role();
+        if (VehicleTags.has(mask, VehicleTags.Tag.MISSILE_SYSTEM)) role = VehicleRoleCatalog.Role.MISSILE_SYSTEM;
+        else if (VehicleTags.has(mask, VehicleTags.Tag.MORTAR)) role = VehicleRoleCatalog.Role.MORTAR;
+        else if (VehicleTags.has(mask, VehicleTags.Tag.ARTILLERY)) role = VehicleRoleCatalog.Role.ARTILLERY;
+        else if (VehicleTags.has(mask, VehicleTags.Tag.ANTI_AIR)) role = VehicleRoleCatalog.Role.ANTI_AIR;
+        else if (VehicleTags.has(mask, VehicleTags.Tag.IFV)) role = VehicleRoleCatalog.Role.IFV;
+        else if (VehicleTags.has(mask, VehicleTags.Tag.TECHNICAL)) role = VehicleRoleCatalog.Role.TECHNICAL;
+        else if (VehicleTags.has(mask, VehicleTags.Tag.CARRIER)) role = VehicleRoleCatalog.Role.CARRIER;
+        else if (VehicleTags.has(mask, VehicleTags.Tag.TANK)) role = VehicleRoleCatalog.Role.TANK;
+        return new VehicleRoleCatalog.Entry(role, fallback.handler());
     }
 
     private static boolean carrierIdMatches(String rawId, @Nullable Level level) {

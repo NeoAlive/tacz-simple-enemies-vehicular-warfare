@@ -63,6 +63,8 @@ public final class VehicleTagsSelfCheck {
         }
         // Wire order: appended tags must not shift existing bits.
         assert Tag.GROUND.bit() == 1 && Tag.NO_POOL.bit() == 1 << 6 && Tag.UNARMED.bit() == 1 << 13;
+        assert Tag.TANK.bit() == 1 << 14 && Tag.SPECIAL.bit() == 1 << 17;
+        assert (VehicleTags.roleBits() & Tag.SPECIAL.bit()) == 0;
 
         // Role overrides: add forces a role on, remove forces it off, hull class is never touched.
         int truck = VehicleTags.Tag.GROUND.bit() | VehicleTags.Tag.UNARMED.bit();

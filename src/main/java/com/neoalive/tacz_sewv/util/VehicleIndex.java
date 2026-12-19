@@ -75,13 +75,28 @@ public final class VehicleIndex {
     private static int lvTags(String id) {
         Category c = LvCompat.categoryOf(id);
         if (c == null) return Tag.NO_POOL.bit();
-        return switch (c) {
+        int mask = switch (c) {
             case GROUND -> Tag.GROUND.bit();
             case SURFACE -> Tag.SURFACE.bit();
             case ROTOR -> Tag.ROTOR.bit();
             case PLANE -> Tag.PLANE.bit();
             default -> Tag.NO_POOL.bit();
         };
+        var entry = com.neoalive.tacz_sewv.util.VehicleRoleCatalog.of(id);
+        if (entry != null) {
+            mask |= switch (entry.role()) {
+                case TANK -> Tag.TANK.bit();
+                case IFV -> Tag.IFV.bit();
+                case CARRIER -> Tag.CARRIER.bit();
+                case TECHNICAL -> Tag.TECHNICAL.bit();
+                case ANTI_AIR -> Tag.ANTI_AIR.bit();
+                case ARTILLERY -> Tag.ARTILLERY.bit();
+                case MORTAR -> Tag.MORTAR.bit();
+                case MISSILE_SYSTEM -> Tag.MISSILE_SYSTEM.bit();
+            };
+            if (entry.special()) mask |= Tag.SPECIAL.bit();
+        }
+        return mask;
     }
 
     private static int sbwTags(ServerLevel level, String id, EntityType<?> type) {
@@ -105,8 +120,12 @@ public final class VehicleIndex {
         if (roles.ifv()) mask |= Tag.IFV.bit();
         if (roles.carrier() != HullFacts.CarrierKind.NONE) mask |= Tag.CARRIER.bit();
         if (roles.antiAir()) mask |= Tag.ANTI_AIR.bit();
-        if (roles.artillery()) mask |= Tag.ARTILLERY.bit();
+        if (roles.artillery() && !roles.mortar()) mask |= Tag.ARTILLERY.bit();
         if (roles.missileSystem()) mask |= Tag.MISSILE_SYSTEM.bit();
+        if (roles.tank()) mask |= Tag.TANK.bit();
+        if (roles.technical()) mask |= Tag.TECHNICAL.bit();
+        if (roles.mortar()) mask |= Tag.MORTAR.bit();
+        if (roles.special()) mask |= Tag.SPECIAL.bit();
         return mask;
     }
 

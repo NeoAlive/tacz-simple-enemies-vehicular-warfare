@@ -1416,7 +1416,6 @@ public class SewvCommand {
             String literal, TankFaction faction,
             BiFunction<TankFaction, ServerLevel, List<? extends String>> pool,
             WorldVehiclePools.Category spawner, boolean snapToGround, boolean reportActualPos) {
-        // Role literals before the vehicle argument, so tab completion lists every category first.
         var root = Commands.literal(literal);
         for (com.neoalive.tacz_sewv.util.VehicleTags.Tag role : com.neoalive.tacz_sewv.util.VehicleTags.Tag.values()) {
             if (role.hullClass()) continue;

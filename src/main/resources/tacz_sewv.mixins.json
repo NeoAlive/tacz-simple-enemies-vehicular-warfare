@@ -119,7 +119,8 @@
     "client.MixinParachuteRenderer",
     "client.MixinTextureBrightnessHandler",
     "client.MixinSmartTextureBrightener",
-    "client.MixinMouseHandler"
+    "client.MixinMouseHandler",
+    "client.MixinCommandSuggestions"
   ],
   "server": [],
   "injectors": {

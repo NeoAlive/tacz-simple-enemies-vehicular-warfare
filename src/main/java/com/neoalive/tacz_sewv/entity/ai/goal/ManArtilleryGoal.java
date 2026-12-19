@@ -109,6 +109,8 @@ public class ManArtilleryGoal extends Goal {
             tickGuided(hull, aim, verdict);
         } else if (hull instanceof ArtilleryEntity art) {
             tickBallistic(art, aim, verdict);
+        } else if (ArtillerySupport.m270Hull(hull)) {
+            tickM270(hull, aim, verdict);
         }
     }
 
@@ -155,6 +157,25 @@ public class ManArtilleryGoal extends Goal {
         } catch (Throwable ignored) {
             // Gun/ammo path unavailable — wait and retry.
             ArtillerySupport.debugLine(hull, this.unit, aim, launch, "N:error");
+        }
+    }
+
+    private void tickM270(VehicleEntity hull, Vec3 aim, ArtilleryEnvelope.Verdict verdict) {
+        Vec3 launch = ArtillerySupport.solveVehicle(hull, this.unit, aim);
+        if (launch == null) return;
+        hull.turretAutoAimFromVector(launch);
+        if (verdict != null && verdict.kind() == ArtilleryEnvelope.Kind.TRAVERSE) return;
+        double tolerance = SewvConfig.ARTILLERY_AIM_TOLERANCE_DEG.get();
+        if (ArtillerySupport.angleDeg(hull.getBarrelVector(1.0F), launch) > tolerance) return;
+        long now = this.unit.level().getGameTime();
+        if (now < this.nextShotTime) return;
+        try {
+            if (!hull.canShoot(this.unit)) return;
+            String weapon = ArtillerySupport.weaponOf(hull, this.unit);
+            hull.vehicleShoot(this.unit, weapon, aim);
+            holdImpactChunk(aim, now, IMPACT_HOLD_TICKS);
+            afterShot(hull, weapon, aim, now);
+        } catch (Throwable ignored) {
         }
     }
 

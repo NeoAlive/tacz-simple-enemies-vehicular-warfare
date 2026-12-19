@@ -53,10 +53,13 @@ public final class ArtillerySupport {
 
     /** How this hull is laid and fired. FCP procedures only resolve with FCP 2.0+ installed. */
     public static ArtilleryProcedure procedureOf(VehicleEntity hull) {
+        ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(hull.getType());
+        String id = key == null ? null : key.toString();
+        if (ArtilleryProcedure.m270(id)) return ArtilleryProcedure.ROCKET_SALVO;
         if (!FcpCompat.supported()) return ArtilleryProcedure.TUBE;
         return PROCEDURES.computeIfAbsent(hull.getType(), t -> {
-            ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(t);
-            return ArtilleryProcedure.ofId(key == null ? null : key.toString());
+            ResourceLocation k = ForgeRegistries.ENTITY_TYPES.getKey(t);
+            return ArtilleryProcedure.ofId(k == null ? null : k.toString());
         });
     }
 
@@ -70,7 +73,9 @@ public final class ArtillerySupport {
     /** Artillery class, and a hull one of the procedures can work: an SBW gun or the HIMARS. */
     public static boolean isArtilleryHull(VehicleEntity hull) {
         if (!HullFacts.isArtilleryHull(hull)) return false;
-        return hull instanceof ArtilleryEntity || procedureOf(hull) == ArtilleryProcedure.GUIDED_COORD;
+        if (hull instanceof ArtilleryEntity || procedureOf(hull) == ArtilleryProcedure.GUIDED_COORD) return true;
+        ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(hull.getType());
+        return ArtilleryProcedure.m270(key == null ? null : key.toString());
     }
 
     /** True when the crew has a designation worth firing on and is not displacing. */
@@ -286,17 +291,42 @@ public final class ArtillerySupport {
                 return ArtilleryEnvelope.guided(aim.x - hull.getX(), aim.z - hull.getZ(),
                         SewvConfig.HIMARS_MIN_RANGE.get(), SewvConfig.HIMARS_MAX_RANGE.get());
             }
-            if (!(hull instanceof ArtilleryEntity art)) return null;
-            String weapon = weaponOf(art, gunner);
-            Vec3 from = muzzle(art, weapon);
+            if (!(hull instanceof ArtilleryEntity) && !m270Hull(hull)) return null;
+            String weapon = weaponOf(hull, gunner);
+            Vec3 from = hull.getShootPos(weapon, 1.0F);
+            if (from == null) from = hull.getEyePosition();
             Vec3 to = dropAim(from, aim);
             double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
             double bearing = Math.toDegrees(Math.atan2(-dx, dz));
             double rel = ArtilleryEnvelope.wrap(bearing - hull.getYRot());
             return ArtilleryEnvelope.ballistic(dx, dy, dz,
-                    art.getProjectileVelocity(weapon), art.getProjectileGravity(weapon),
-                    art.getTurretMinPitch(), art.getTurretMaxPitch(),
-                    rel, art.getTurretMinYaw(), art.getTurretMaxYaw());
+                    hull.getProjectileVelocity(weapon), hull.getProjectileGravity(weapon),
+                    hull.getTurretMinPitch(), hull.getTurretMaxPitch(),
+                    rel, hull.getTurretMinYaw(), hull.getTurretMaxYaw());
+        } catch (Throwable t) {
+            noteError(t);
+            return null;
+        }
+    }
+
+    public static boolean m270Hull(VehicleEntity hull) {
+        ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(hull.getType());
+        return ArtilleryProcedure.m270(key == null ? null : key.toString());
+    }
+
+    /** Ballistic launch for a non-ArtilleryEntity rocket hull (M270). */
+    @Nullable
+    public static Vec3 solveVehicle(VehicleEntity hull, LivingEntity gunner, Vec3 aim) {
+        try {
+            String weapon = weaponOf(hull, gunner);
+            Vec3 from = hull.getShootPos(weapon, 1.0F);
+            if (from == null) from = hull.getEyePosition();
+            Vec3 to = dropAim(from, aim);
+            BallisticArc.Aim a = BallisticArc.solve(
+                    to.x - from.x, to.y - from.y, to.z - from.z,
+                    hull.getProjectileVelocity(weapon), hull.getProjectileGravity(weapon),
+                    hull.getTurretMinPitch(), hull.getTurretMaxPitch());
+            return a == null ? null : new Vec3(a.x(), a.y(), a.z());
         } catch (Throwable t) {
             noteError(t);
             return null;

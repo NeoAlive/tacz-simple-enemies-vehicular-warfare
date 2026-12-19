@@ -3081,5 +3081,15 @@
   "config.tacz_sewv.wheeledHybridPlanner": "Ausweichroute (Räder)",
   "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Steckt ein Radfahrzeug fest, wo normale Routen und Wendemanöver scheitern, sucht es eine vollständig fahrbare Route, Rückwärtsfahrt inklusive. Teuer, daher nur als Ausweichlösung.",
   "config.tacz_sewv.wheeledHybridLodGate": "Ausweichroute nur nahe Spielern",
-  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Leistungssparer: überspringt die Ausweichroute, solange das Fahrzeug fern aller Spieler untätig ist (Boden-LoD). Benötigt eine gesetzte Boden-LoD-Distanz."
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Leistungssparer: überspringt die Ausweichroute, solange das Fahrzeug fern aller Spieler untätig ist (Boden-LoD). Benötigt eine gesetzte Boden-LoD-Distanz.",
+  "gui.tacz_sewv.misc.tab.tank": "Panzer",
+  "gui.tacz_sewv.misc.tab.technical": "Technical",
+  "gui.tacz_sewv.misc.tab.mortar": "Mörser",
+  "gui.tacz_sewv.misc.tip.tab.tank": "Ersatzhinweise fuer Panzer, wenn die Pack-ID nicht im Katalog steht.",
+  "gui.tacz_sewv.misc.tip.tab.technical": "Ersatzhinweise fuer bewaffnete leichte Fahrzeuge, die keine IFV sind.",
+  "gui.tacz_sewv.misc.tip.tab.mortar": "Ersatzhinweise fuer fahrzeuggebundene Moerser.",
+  "gui.tacz_sewv.pool.tag.tank": "Panzer",
+  "gui.tacz_sewv.pool.tag.technical": "Technical",
+  "gui.tacz_sewv.pool.tag.mortar": "Mörser",
+  "gui.tacz_sewv.pool.tag.special": "Spezial"
 }

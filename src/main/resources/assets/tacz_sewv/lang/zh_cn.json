@@ -3081,5 +3081,15 @@
   "config.tacz_sewv.wheeledHybridPlanner": "轮式备用路线",
   "config.tacz_sewv.wheeledHybridPlanner.tooltip": "当轮式载具在常规路线和掉头都失败的地方卡住时，它会搜索一条完全可行驶的路线，包括倒车。开销较大，因此仅作为备用。",
   "config.tacz_sewv.wheeledHybridLodGate": "仅在玩家附近使用备用路线",
-  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "性能节省：当载具在远离所有玩家处闲置时（地面 LoD）跳过轮式备用路线。需要设置地面 LoD 距离。"
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "性能节省：当载具在远离所有玩家处闲置时（地面 LoD）跳过轮式备用路线。需要设置地面 LoD 距离。",
+  "gui.tacz_sewv.misc.tab.tank": "坦克",
+  "gui.tacz_sewv.misc.tab.technical": "武装皮卡",
+  "gui.tacz_sewv.misc.tab.mortar": "迫击炮",
+  "gui.tacz_sewv.misc.tip.tab.tank": "当包内编号不在目录中时，用于识别坦克的后备线索。",
+  "gui.tacz_sewv.misc.tip.tab.technical": "用于识别非 IFV 武装轻型车辆的后备线索。",
+  "gui.tacz_sewv.misc.tip.tab.mortar": "用于识别车载迫击炮的后备线索。",
+  "gui.tacz_sewv.pool.tag.tank": "坦克",
+  "gui.tacz_sewv.pool.tag.technical": "武装皮卡",
+  "gui.tacz_sewv.pool.tag.mortar": "迫击炮",
+  "gui.tacz_sewv.pool.tag.special": "特殊"
 }

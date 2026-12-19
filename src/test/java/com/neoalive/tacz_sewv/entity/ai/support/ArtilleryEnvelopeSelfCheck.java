@@ -40,6 +40,7 @@ final class ArtilleryEnvelopeSelfCheck {
         check(ArtilleryProcedure.ofId("fcp:toyota_hilux_rocket_pod") == ArtilleryProcedure.ROCKET_SALVO, "hilux pod is a rocket salvo");
         check(ArtilleryProcedure.ofId("fcp:himars") == ArtilleryProcedure.GUIDED_COORD, "himars is guided");
         check(ArtilleryProcedure.ofId("superbwarfare:plz_05") == ArtilleryProcedure.TUBE, "plz is a tube");
+        check(ArtilleryProcedure.ofId("dragonrise_reforge:m270") == ArtilleryProcedure.ROCKET_SALVO, "m270 is a rocket salvo");
         check(ArtilleryProcedure.ofId(null) == ArtilleryProcedure.TUBE, "null is a tube");
         check(!ArtilleryProcedure.TUBE.salvo() && ArtilleryProcedure.ROCKET_SALVO.salvo()
                 && ArtilleryProcedure.GUIDED_COORD.salvo(), "only launchers salvo and scoot");

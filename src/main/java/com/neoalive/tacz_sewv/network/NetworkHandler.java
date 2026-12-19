@@ -183,7 +183,8 @@ public class NetworkHandler {
     // 135: PacketWireDebugState carries formation slots.
     // 136: runway traffic request and snapshot.
     // 137: Neo Arms ship helipad panel, PacketOpenShipHelipadGui (S->C) and PacketShipHelipadAction (C->S).
-    private static final String PROTOCOL_VERSION = "140";
+    // 141: vehicle role tags TANK/TECHNICAL/MORTAR/SPECIAL, map kinds CARRIER/TECHNICAL, CueKind TANK/TECHNICAL/MORTAR.
+    private static final String PROTOCOL_VERSION = "141";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),

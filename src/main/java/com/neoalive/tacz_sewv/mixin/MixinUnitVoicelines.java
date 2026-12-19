@@ -64,7 +64,7 @@ public abstract class MixinUnitVoicelines {
             if (HullFacts.isHelicopterHull(v)) return CrewRadio.Line.TARGET_HELICOPTER;
             if (HullFacts.isPlaneHull(v)) return CrewRadio.Line.TARGET_PLANE;
             if (HullFacts.isShipHull(v)) return CrewRadio.Line.TARGET_SHIP;
-            if (HullFacts.isGroundMobileHull(v) && !HullFacts.isIfvHull(v)) {
+            if (HullFacts.isTankHull(v)) {
                 return CrewRadio.Line.TARGET_TANK;
             }
         }

@@ -3081,5 +3081,15 @@
   "config.tacz_sewv.wheeledHybridPlanner": "Percorso di riserva (ruote)",
   "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Quando un veicolo a ruote è bloccato dove i percorsi e le manovre normali falliscono, cerca un percorso guidabile completo, retromarcia compresa. Costoso, quindi solo come riserva.",
   "config.tacz_sewv.wheeledHybridLodGate": "Riserva solo vicino ai giocatori",
-  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Risparmio prestazioni: salta il percorso di riserva mentre il veicolo è inattivo lontano da ogni giocatore (LoD terrestre). Richiede la distanza LoD terrestre impostata."
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Risparmio prestazioni: salta il percorso di riserva mentre il veicolo è inattivo lontano da ogni giocatore (LoD terrestre). Richiede la distanza LoD terrestre impostata.",
+  "gui.tacz_sewv.misc.tab.tank": "Carro",
+  "gui.tacz_sewv.misc.tab.technical": "Technical",
+  "gui.tacz_sewv.misc.tab.mortar": "Mortaio",
+  "gui.tacz_sewv.misc.tip.tab.tank": "Indizi di riserva per i carri quando l'id del pack non e nel catalogo.",
+  "gui.tacz_sewv.misc.tip.tab.technical": "Indizi di riserva per veicoli leggeri armati che non sono IFV.",
+  "gui.tacz_sewv.misc.tip.tab.mortar": "Indizi di riserva per mortai montati su veicolo.",
+  "gui.tacz_sewv.pool.tag.tank": "Carro",
+  "gui.tacz_sewv.pool.tag.technical": "Technical",
+  "gui.tacz_sewv.pool.tag.mortar": "Mortaio",
+  "gui.tacz_sewv.pool.tag.special": "Speciale"
 }

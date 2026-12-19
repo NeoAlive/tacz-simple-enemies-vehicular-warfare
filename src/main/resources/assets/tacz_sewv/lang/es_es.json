@@ -3081,5 +3081,15 @@
   "config.tacz_sewv.wheeledHybridPlanner": "Ruta de reserva (ruedas)",
   "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Cuando un vehículo con ruedas se atasca donde fallan las rutas y giros normales, busca una ruta transitable completa, marcha atrás incluida. Costoso, así que solo como reserva.",
   "config.tacz_sewv.wheeledHybridLodGate": "Reserva solo cerca de jugadores",
-  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Ahorro de rendimiento: omite la ruta de reserva mientras el vehículo está inactivo lejos de todo jugador (LoD terrestre). Requiere fijar la distancia LoD terrestre."
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Ahorro de rendimiento: omite la ruta de reserva mientras el vehículo está inactivo lejos de todo jugador (LoD terrestre). Requiere fijar la distancia LoD terrestre.",
+  "gui.tacz_sewv.misc.tab.tank": "Tanque",
+  "gui.tacz_sewv.misc.tab.technical": "Technical",
+  "gui.tacz_sewv.misc.tab.mortar": "Mortero",
+  "gui.tacz_sewv.misc.tip.tab.tank": "Pistas de reserva para tanques cuando el id del pack no esta en el catalogo.",
+  "gui.tacz_sewv.misc.tip.tab.technical": "Pistas de reserva para vehiculos ligeros armados que no son IFV.",
+  "gui.tacz_sewv.misc.tip.tab.mortar": "Pistas de reserva para morteros montados en vehiculo.",
+  "gui.tacz_sewv.pool.tag.tank": "Tanque",
+  "gui.tacz_sewv.pool.tag.technical": "Technical",
+  "gui.tacz_sewv.pool.tag.mortar": "Mortero",
+  "gui.tacz_sewv.pool.tag.special": "Especial"
 }

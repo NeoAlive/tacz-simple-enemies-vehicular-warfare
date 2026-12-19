@@ -3081,5 +3081,15 @@
   "config.tacz_sewv.wheeledHybridPlanner": "Trasa awaryjna (koła)",
   "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Gdy pojazd kołowy utknie tam, gdzie zwykłe trasy i zawracanie zawodzą, szuka pełnej przejezdnej trasy, także z cofaniem. Kosztowne, więc tylko awaryjnie.",
   "config.tacz_sewv.wheeledHybridLodGate": "Trasa awaryjna tylko przy graczach",
-  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Oszczędność wydajności: pomija trasę awaryjną, gdy pojazd stoi bezczynnie daleko od wszystkich graczy (LoD naziemny). Wymaga ustawionego dystansu LoD naziemnego."
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Oszczędność wydajności: pomija trasę awaryjną, gdy pojazd stoi bezczynnie daleko od wszystkich graczy (LoD naziemny). Wymaga ustawionego dystansu LoD naziemnego.",
+  "gui.tacz_sewv.misc.tab.tank": "Czołg",
+  "gui.tacz_sewv.misc.tab.technical": "Technical",
+  "gui.tacz_sewv.misc.tab.mortar": "Moździerz",
+  "gui.tacz_sewv.misc.tip.tab.tank": "Zapasowe wskazowki dla czolgow, gdy id paczki nie ma w katalogu.",
+  "gui.tacz_sewv.misc.tip.tab.technical": "Zapasowe wskazowki dla uzbrojonych lekkich pojazdow, ktore nie sa IFV.",
+  "gui.tacz_sewv.misc.tip.tab.mortar": "Zapasowe wskazowki dla mozdzierzy na pojezdzie.",
+  "gui.tacz_sewv.pool.tag.tank": "Czołg",
+  "gui.tacz_sewv.pool.tag.technical": "Technical",
+  "gui.tacz_sewv.pool.tag.mortar": "Moździerz",
+  "gui.tacz_sewv.pool.tag.special": "Specjalny"
 }

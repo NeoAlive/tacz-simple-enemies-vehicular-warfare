@@ -606,6 +606,8 @@ public final class TowRecoverySupport {
     public static boolean isTowVictimCandidate(VehicleEntity hull) {
         if (!hull.isAlive() || hull.isWreck()) return false;
         if (!isTowCapableHull(hull)) return false;
+        if (HullFacts.resolve(hull).role() == com.neoalive.tacz_sewv.util.VehicleRoleCatalog.Role.CARRIER
+                && !hull.hasWeapon()) return false;
         if (NpcVehicleOverrides.refusesNpcRiders(hull)) return false;
         if (!hull.getTowedByUUID().isBlank()) return false;
         return true;

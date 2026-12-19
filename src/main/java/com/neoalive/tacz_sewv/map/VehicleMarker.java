@@ -121,7 +121,11 @@ public record VehicleMarker(int driverId, int vehicleId, double x, double y, dou
          * Fog-of-war placeholder: presence without identity. Wire ordinal only — never resolved
          * from a hull; the tracker substitutes this when the viewing player has not ID'd the contact.
          */
-        UNKNOWN("unknown");
+        UNKNOWN("unknown"),
+        /** Unarmed or MG-only troop/cargo hull. Appended: wire ordinal. */
+        CARRIER("armor"),
+        /** Armed light vehicle that is not an IFV. Appended: wire ordinal. */
+        TECHNICAL("armor");
 
         private static final Kind[] VALUES = values();
         private final String texture;

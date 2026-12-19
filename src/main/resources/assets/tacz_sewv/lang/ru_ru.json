@@ -3081,5 +3081,15 @@
   "config.tacz_sewv.wheeledHybridPlanner": "Резервный маршрут (колёса)",
   "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Когда колёсная машина застревает там, где обычные маршруты и развороты не помогают, она ищет полностью проходимый маршрут, включая задний ход. Затратно, поэтому только как резерв.",
   "config.tacz_sewv.wheeledHybridLodGate": "Резерв только рядом с игроками",
-  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Экономия производительности: пропускает резервный маршрут, пока машина простаивает вдали от всех игроков (наземный LoD). Требует заданной дистанции наземного LoD."
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Экономия производительности: пропускает резервный маршрут, пока машина простаивает вдали от всех игроков (наземный LoD). Требует заданной дистанции наземного LoD.",
+  "gui.tacz_sewv.misc.tab.tank": "Танк",
+  "gui.tacz_sewv.misc.tab.technical": "Техничка",
+  "gui.tacz_sewv.misc.tab.mortar": "Миномет",
+  "gui.tacz_sewv.misc.tip.tab.tank": "Запасные подсказки для танков, если id пака нет в каталоге.",
+  "gui.tacz_sewv.misc.tip.tab.technical": "Запасные подсказки для вооруженных легких машин, которые не IFV.",
+  "gui.tacz_sewv.misc.tip.tab.mortar": "Запасные подсказки для минометов на машине.",
+  "gui.tacz_sewv.pool.tag.tank": "Танк",
+  "gui.tacz_sewv.pool.tag.technical": "Техничка",
+  "gui.tacz_sewv.pool.tag.mortar": "Миномет",
+  "gui.tacz_sewv.pool.tag.special": "Особый"
 }

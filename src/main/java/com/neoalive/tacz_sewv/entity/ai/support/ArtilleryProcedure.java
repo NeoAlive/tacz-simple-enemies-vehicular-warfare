@@ -23,15 +23,20 @@ public enum ArtilleryProcedure {
     public static final String FCP_GRAD = "fcp:ural_grad";
     public static final String FCP_HILUX_POD = "fcp:toyota_hilux_rocket_pod";
     public static final String FCP_HIMARS = "fcp:himars";
+    public static final String DR_M270 = "dragonrise_reforge:m270";
 
     /** Registry id to procedure. Unknown or null ids are {@link #TUBE}. */
     public static ArtilleryProcedure ofId(@Nullable String id) {
         if (id == null) return TUBE;
         return switch (id) {
-            case FCP_GRAD, FCP_HILUX_POD -> ROCKET_SALVO;
+            case FCP_GRAD, FCP_HILUX_POD, DR_M270 -> ROCKET_SALVO;
             case FCP_HIMARS -> GUIDED_COORD;
             default -> TUBE;
         };
+    }
+
+    public static boolean m270(@Nullable String id) {
+        return DR_M270.equals(id);
     }
 
     /** Fires a magazine as one salvo and then displaces. */

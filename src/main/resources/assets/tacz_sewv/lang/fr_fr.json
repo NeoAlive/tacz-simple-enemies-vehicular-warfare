@@ -3081,5 +3081,15 @@
   "config.tacz_sewv.wheeledHybridPlanner": "Itinéraire de secours (roues)",
   "config.tacz_sewv.wheeledHybridPlanner.tooltip": "Quand un véhicule à roues est bloqué là où les itinéraires et demi-tours normaux échouent, il cherche un itinéraire entièrement praticable, marche arrière comprise. Coûteux, donc seulement en secours.",
   "config.tacz_sewv.wheeledHybridLodGate": "Secours seulement près des joueurs",
-  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Économie de performances : ignore l'itinéraire de secours tant que le véhicule est inactif loin de tout joueur (LoD terrestre). Nécessite une distance LoD terrestre définie."
+  "config.tacz_sewv.wheeledHybridLodGate.tooltip": "Économie de performances : ignore l'itinéraire de secours tant que le véhicule est inactif loin de tout joueur (LoD terrestre). Nécessite une distance LoD terrestre définie.",
+  "gui.tacz_sewv.misc.tab.tank": "Char",
+  "gui.tacz_sewv.misc.tab.technical": "Technical",
+  "gui.tacz_sewv.misc.tab.mortar": "Mortier",
+  "gui.tacz_sewv.misc.tip.tab.tank": "Indices de repli pour les chars dont l'id n'est pas dans le catalogue.",
+  "gui.tacz_sewv.misc.tip.tab.technical": "Indices de repli pour les vehicules legers armes qui ne sont pas des IFV.",
+  "gui.tacz_sewv.misc.tip.tab.mortar": "Indices de repli pour les mortiers montes sur vehicule.",
+  "gui.tacz_sewv.pool.tag.tank": "Char",
+  "gui.tacz_sewv.pool.tag.technical": "Technical",
+  "gui.tacz_sewv.pool.tag.mortar": "Mortier",
+  "gui.tacz_sewv.pool.tag.special": "Special"
 }

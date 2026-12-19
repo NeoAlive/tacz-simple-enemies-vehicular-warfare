@@ -98,7 +98,7 @@ public final class OwnedVehicleTracker {
     private static final int MAX_MARKERS = 128;
 
     /** Cached symbol class, +1 so an absent tag reads as 0. The hull's class never changes. */
-    private static final String KIND_KEY = "sewv:map_kind";
+    private static final String KIND_KEY = "sewv:map_kind2";
 
     /**
      * Deadline on the server's own tick counter, not on world game time: game time rewinds when a
@@ -765,9 +765,12 @@ public final class OwnedVehicleTracker {
         if (engine == EngineType.FIXED) return VehicleMarker.Kind.EMPLACEMENT;
         if (HullFacts.isMissileSystemHull(hull)) return VehicleMarker.Kind.MISSILE_SYSTEM;
         if (HullFacts.isAntiAirHull(hull)) return VehicleMarker.Kind.ANTI_AIR;
-        // Everything that drives is armour, and an IFV is mechanized infantry — the one distinction
-        // the vehicle data cannot make, so it comes off the id clue list HullFacts already owns.
-        return HullFacts.isIfvHull(hull) ? VehicleMarker.Kind.MECHANIZED : VehicleMarker.Kind.ARMOR;
+        return switch (HullFacts.resolve(hull).role()) {
+            case IFV -> VehicleMarker.Kind.MECHANIZED;
+            case CARRIER -> VehicleMarker.Kind.CARRIER;
+            case TECHNICAL -> VehicleMarker.Kind.TECHNICAL;
+            default -> VehicleMarker.Kind.ARMOR;
+        };
     }
 
     @Nullable

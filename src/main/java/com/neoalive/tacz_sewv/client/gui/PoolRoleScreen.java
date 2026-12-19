@@ -39,7 +39,7 @@ public final class PoolRoleScreen extends Screen {
         int x = (this.width - ROW_W) / 2;
         int y = 40;
         for (VehicleTags.Tag t : VehicleTags.Tag.values()) {
-            if (t.hullClass()) continue;
+            if (t.hullClass() || t == VehicleTags.Tag.SPECIAL) continue;
             addRenderableWidget(Button.builder(label(t), b -> {
                 cycle(t);
                 b.setMessage(label(t));

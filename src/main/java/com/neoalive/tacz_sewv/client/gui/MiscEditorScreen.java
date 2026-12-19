@@ -65,7 +65,7 @@ public class MiscEditorScreen extends Screen {
     private static final int TIP_EXAMPLES = 5;
 
     private enum Tab {
-        IFV, ANTI_AIR, MISSILE_SYSTEM, ARTILLERY, CARRIER,
+        IFV, ANTI_AIR, MISSILE_SYSTEM, ARTILLERY, CARRIER, TANK, TECHNICAL, MORTAR,
         PLANE_MISSILE, PLANE_BOMB, PLANE_ROCKET, PLANE_CANNON,
         ARMOR_RU, ARMOR_US, ARMOR_PMC
     }
@@ -189,7 +189,7 @@ public class MiscEditorScreen extends Screen {
 
     private static Kind kindOf(Tab t) {
         return switch (t) {
-            case IFV, ANTI_AIR, MISSILE_SYSTEM, ARTILLERY, CARRIER -> Kind.VEHICLE_CLUE;
+            case IFV, ANTI_AIR, MISSILE_SYSTEM, ARTILLERY, CARRIER, TANK, TECHNICAL, MORTAR -> Kind.VEHICLE_CLUE;
             case PLANE_MISSILE, PLANE_BOMB, PLANE_ROCKET, PLANE_CANNON -> Kind.PLANE_CLUE;
             case ARMOR_RU, ARMOR_US, ARMOR_PMC -> Kind.ARMOR;
         };
@@ -234,6 +234,9 @@ public class MiscEditorScreen extends Screen {
             case MISSILE_SYSTEM -> cues.get(CueKind.MISSILE_SYSTEM);
             case ARTILLERY -> cues.get(CueKind.ARTILLERY);
             case CARRIER -> cues.get(CueKind.CARRIER);
+            case TANK -> cues.get(CueKind.TANK);
+            case TECHNICAL -> cues.get(CueKind.TECHNICAL);
+            case MORTAR -> cues.get(CueKind.MORTAR);
             case PLANE_MISSILE -> cues.get(CueKind.PLANE_MISSILE);
             case PLANE_BOMB -> cues.get(CueKind.PLANE_BOMB);
             case PLANE_ROCKET -> cues.get(CueKind.PLANE_ROCKET);
@@ -538,6 +541,9 @@ public class MiscEditorScreen extends Screen {
             case MISSILE_SYSTEM -> resetCue(CueKind.MISSILE_SYSTEM);
             case ARTILLERY -> resetCue(CueKind.ARTILLERY);
             case CARRIER -> resetCue(CueKind.CARRIER);
+            case TANK -> resetCue(CueKind.TANK);
+            case TECHNICAL -> resetCue(CueKind.TECHNICAL);
+            case MORTAR -> resetCue(CueKind.MORTAR);
             case PLANE_MISSILE -> resetCue(CueKind.PLANE_MISSILE);
             case PLANE_BOMB -> resetCue(CueKind.PLANE_BOMB);
             case PLANE_ROCKET -> resetCue(CueKind.PLANE_ROCKET);
@@ -561,6 +567,9 @@ public class MiscEditorScreen extends Screen {
             case MISSILE_SYSTEM -> this.cueDefaults.get(CueKind.MISSILE_SYSTEM);
             case ARTILLERY -> this.cueDefaults.get(CueKind.ARTILLERY);
             case CARRIER -> this.cueDefaults.get(CueKind.CARRIER);
+            case TANK -> this.cueDefaults.get(CueKind.TANK);
+            case TECHNICAL -> this.cueDefaults.get(CueKind.TECHNICAL);
+            case MORTAR -> this.cueDefaults.get(CueKind.MORTAR);
             case PLANE_MISSILE -> this.cueDefaults.get(CueKind.PLANE_MISSILE);
             case PLANE_BOMB -> this.cueDefaults.get(CueKind.PLANE_BOMB);
             case PLANE_ROCKET -> this.cueDefaults.get(CueKind.PLANE_ROCKET);

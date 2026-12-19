@@ -40,7 +40,7 @@ public final class InfantryArmorDoctrine {
         Entity mount = target.getRootVehicle();
         if (mount instanceof VehicleEntity hull) {
             if (hull.isRemoved()) return 0.0f;
-            return tier(HullFacts.engineType(hull), HullFacts.isIfvHull(hull));
+            return tier(HullFacts.engineType(hull), HullFacts.resolve(hull).role());
         }
         return LvCompat.isArmouredHull(mount) ? 0.8f : 0.0f;
     }
@@ -53,6 +53,28 @@ public final class InfantryArmorDoctrine {
         return switch (engine) {
             case TRACK -> ifv ? 0.8f : 1.0f;
             case WHEEL -> ifv ? 0.8f : 0.5f;
+            case HELICOPTER, AIRCRAFT -> 0.8f;
+            case FIXED -> 0.7f;
+            case SHIP -> 0.6f;
+            default -> 0.0f;
+        };
+    }
+
+    public static float tier(@Nullable EngineType engine, com.neoalive.tacz_sewv.util.VehicleRoleCatalog.Role role) {
+        if (engine == null) return 0.0f;
+        return switch (engine) {
+            case TRACK -> switch (role) {
+                case TANK, ARTILLERY, ANTI_AIR -> 1.0f;
+                case IFV -> 0.8f;
+                case TECHNICAL -> 0.6f;
+                case CARRIER, MORTAR, MISSILE_SYSTEM -> 0.4f;
+            };
+            case WHEEL -> switch (role) {
+                case TANK, IFV -> 0.8f;
+                case ARTILLERY, ANTI_AIR -> 0.7f;
+                case TECHNICAL -> 0.5f;
+                case CARRIER, MORTAR, MISSILE_SYSTEM -> 0.3f;
+            };
             case HELICOPTER, AIRCRAFT -> 0.8f;
             case FIXED -> 0.7f;
             case SHIP -> 0.6f;

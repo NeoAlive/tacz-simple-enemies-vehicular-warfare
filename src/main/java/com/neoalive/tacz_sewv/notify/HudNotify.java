@@ -462,6 +462,11 @@ public final class HudNotify {
         if (engine == EngineType.FIXED) return VehicleMarker.Kind.EMPLACEMENT;
         if (HullFacts.isMissileSystemHull(hull)) return VehicleMarker.Kind.MISSILE_SYSTEM;
         if (HullFacts.isAntiAirHull(hull)) return VehicleMarker.Kind.ANTI_AIR;
-        return HullFacts.isIfvHull(hull) ? VehicleMarker.Kind.MECHANIZED : VehicleMarker.Kind.ARMOR;
+        return switch (HullFacts.resolve(hull).role()) {
+            case IFV -> VehicleMarker.Kind.MECHANIZED;
+            case CARRIER -> VehicleMarker.Kind.CARRIER;
+            case TECHNICAL -> VehicleMarker.Kind.TECHNICAL;
+            default -> VehicleMarker.Kind.ARMOR;
+        };
     }
 }

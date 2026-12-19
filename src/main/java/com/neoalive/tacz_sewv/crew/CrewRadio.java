@@ -34,10 +34,18 @@ import com.neoalive.tacz_sewv.init.ModSounds.SoundPool;
  * {@link Group} at once, ordered and spaced by {@link Tier}. A per-line cooldown still applies. A line's clips are the pool
  * {@code <line.pool>_<faction>[_panicked]}; a line with no clips for a faction falls back along
  * {@link Line#fallback}, and is silent when the chain runs out.
+ *
+ * <p>{@link CrewTalk} sits on the same triggers. When a talk fires it plays one authored
+ * conversation from {@link CrewTalkBook} and holds the hull radio for the whole run. Talk cooldown
+ * is three times the trigger line, and never under 20 seconds.
  */
 public final class CrewRadio {
 
-    private static final float VOICELINE_VOLUME = 1.8F;
+    static final float VOICELINE_VOLUME = 1.8F;
+
+    static float volume() {
+        return VOICELINE_VOLUME;
+    }
     /** Hull health fraction below which low-health / panicked shoot pools apply (&lt; 60%). */
     public static final float LOW_HEALTH_FRACTION = 0.6F;
     /** Hull health fraction below which the critical (burning) line applies. */
@@ -757,10 +765,19 @@ public final class CrewRadio {
             pool = pool(voice, domain, resolved, panicked);
         }
         if (pool == null) return false;
-        return playPool(hull, line, pool, hull.getPersistentData());
+        CompoundTag data = hull.getPersistentData();
+        long now = hull.level().getGameTime();
+        if (now >= data.getLong(TYPE_KEY + line.cooldownKey())) {
+            CrewTalk.Session talk = CrewTalk.prepare(hull, speaker, line, panicked);
+            if (talk != null && ((IHullRadio) hull).sewv$radio().offer(
+                    now, line.ordinal(), line.group, line.tier.rank, talk, hull, SINK)) {
+                return true;
+            }
+        }
+        return playPool(hull, line, pool, data);
     }
 
-    private static SoundPool pool(String voice, Domain domain, Line line, boolean panicked) {
+    static SoundPool pool(String voice, Domain domain, Line line, boolean panicked) {
         SoundPool[] pair = POOLS.computeIfAbsent(voice, CrewRadio::build)[domain.ordinal()][line.ordinal()];
         if (panicked && pair[1] != null) return pair[1];
         return pair[0];
@@ -801,6 +818,7 @@ public final class CrewRadio {
         if (hull.level().isClientSide) return;
         if (hull.isWreck() || !enabled()) {
             q.clear();
+            ((IHullRadio) hull).sewv$talk(null);
             return;
         }
         q.drain(hull.level().getGameTime(), hull, SINK);
@@ -817,6 +835,9 @@ public final class CrewRadio {
         @Override
         public int play(Object ctx, int lineId, Object payload) {
             VehicleEntity hull = (VehicleEntity) ctx;
+            if (payload instanceof CrewTalk.Session talk) {
+                return CrewTalk.begin(hull, talk);
+            }
             Line line = LINES[lineId];
             SoundPool pool = (SoundPool) payload;
             long now = hull.level().getGameTime();

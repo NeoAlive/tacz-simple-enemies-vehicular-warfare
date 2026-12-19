@@ -58,7 +58,7 @@ final class LvShipGoal extends Goal {
         if (LvHulls.seat0Occupant(v) != this.unit || v.isDestroyed()) return false;
         HullProfile p = LvHulls.profileOf(v);
         if (p == null) return false;
-        if (this.hull != v) this.helm.attach(v, new LvHullInput(v, LvSteering.Kind.VESSEL), p);
+        if (this.hull != v) this.helm.attach(v, new LvHullInput(v, LvSteering.Kind.VESSEL));
         this.hull = v;
         this.profile = p;
         return true;
@@ -148,7 +148,7 @@ final class LvShipGoal extends Goal {
 
     @Override
     public void stop() {
-        if (this.hull != null) this.helm.stopEngines();
+        if (this.hull != null) this.helm.releaseInputs();
         this.helm.clear();
         this.hull = null;
         this.profile = null;

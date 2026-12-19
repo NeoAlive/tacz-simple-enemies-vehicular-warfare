@@ -4,6 +4,8 @@ import java.util.Set;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.PathNavigationRegion;
@@ -11,53 +13,41 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
-import org.joml.Vector3f;
 
+import com.neoalive.tacz_sewv.compat.NeoArmsShipAccess;
 import com.neoalive.tacz_sewv.config.EasyMode;
+import com.neoalive.tacz_sewv.debug.SewvDiag;
+import com.neoalive.tacz_sewv.entity.ai.navigation.ShipFootprint;
 import com.neoalive.tacz_sewv.entity.ai.navigation.ShipVehicleNodeEvaluator;
 import com.neoalive.tacz_sewv.entity.ai.sensor.ShipTerrainSensor;
 import com.neoalive.tacz_sewv.entity.ai.support.WaterSupport;
 
-/**
- * Makes a floating hull go where it is told — the locomotion half of {@code DriveShipGoal}, split
- * out so a boat from another vehicle mod (compat/lv) is steered by the same rules. Knows nothing
- * about why; the goal decides where.
- *
- * <p>A hull that floats handles nothing like one that rolls: it steers only while making way (SBW
- * scales yaw change by current speed), it cannot pivot in place, it dies outright if it beaches,
- * and every destination it is given has to be pulled back onto water first. The manoeuvre that
- * replaces a tank's turn-in-place is <b>back and fill</b>: when the bearing is behind the beam or
- * the bow is fouled, reverse with the rudder over, which swings the bow around, then drive out of
- * it.
- *
- * <p>Steering goes through {@link HullInput} only. {@code sbw} is the same hull when it is an SBW
- * one and gates the collaborators that exist only there (beached-hull tow recovery).
- */
+/** Follows water routes with a short-horizon rollout of executable helm inputs. */
 public final class ShipHelm {
 
-    private static final double MIN_ANGLE_RAD = Math.toRadians(6.0);
-    private static final double MAX_ANGLE_RAD = Math.toRadians(30.0);
-    private static final double MIN_DISTANCE = 4.0;
-    private static final double MAX_DISTANCE = 32.0;
+    private static final ShipMotion.Control[] CONTROLS = {
+            new ShipMotion.Control(1, 0, 1),
+            new ShipMotion.Control(1, -1, 1),
+            new ShipMotion.Control(1, 1, 1),
+            new ShipMotion.Control(1, -1, 2),
+            new ShipMotion.Control(1, 1, 2),
+            new ShipMotion.Control(1, 0, 2),
+            new ShipMotion.Control(-1, 0, 1),
+            new ShipMotion.Control(-1, -1, 1),
+            new ShipMotion.Control(-1, 1, 1),
+            ShipMotion.Control.COAST
+    };
 
-    // Throttle duty through a turn: engine on one tick in N. A hard-over rudder gets the deeper
-    // cut because that is where the momentum overshoot actually hurts. Never 0 — steerage way is
-    // what makes a ship answer the rudder at all.
-    private static final double HARD_TURN_RAD = Math.toRadians(45.0);
-    private static final int TURN_DUTY = 2;
-    private static final int HARD_TURN_DUTY = 3;
-
-    /** Past this bearing error the hull backs and fills instead of trying to sweep round. */
-    private static final double REVERSE_ANGLE_RAD = Math.toRadians(110.0);
-    private static final int REVERSE_TICKS = 40;
-    private static final int REVERSE_MAX_TICKS = 90;
+    private static final int DRIVE_COMMIT_TICKS = 24;
+    private static final int HOLD_COMMIT_TICKS = 5;
 
     private static final int PATH_RECALC_COOLDOWN = 20;
     private static final int PATH_FAIL_COOLDOWN = 60;
     private static final int MAX_PATH_AGE_TICKS = 100;
     private static final double PATH_TARGET_DRIFT_SQ = 16.0;
     private static final double NODE_REACHED_SQ = 16.0;
-    private static final int PATH_SEARCH_RANGE = 48;
+    private static final int PATH_SEARCH_RANGE = 96;
+    private static final int ROUTE_LEG = 64;
     private static final int PATH_SEARCH_VERTICAL = 8;
 
     private static final int STUCK_TICKS_THRESHOLD = 30;
@@ -76,37 +66,34 @@ public final class ShipHelm {
     private Path currentPath;
     private int pathRecalcCooldown;
     private int pathAge;
+    private long pathWaitingSince = Long.MIN_VALUE;
     private BlockPos lastPathTarget;
+    private BlockPos routeTarget;
 
-    private int reverseTicks;
-    private int reverseTotal;
-    private boolean reverseSwingLeft;
+    private ShipMotion.Control lastControl = ShipMotion.Control.COAST;
 
     private Vec3 lastStuckPos;
     private float lastStuckYaw;
     private int stuckTicks;
 
-    /** Free-running counter behind the turn throttle's duty cycle. */
-    private int throttlePhase;
-
     public ShipHelm(AbstractUnit unit) {
         this.unit = unit;
-        this.sensor = new ShipTerrainSensor(unit);
+        this.sensor = new ShipTerrainSensor();
     }
 
     public void attach(VehicleEntity v) {
-        if (this.sbw != v || this.input == null) this.input = new SbwHullInput(v);
+        if (this.vehicle != v) clear();
+        if (this.input == null) this.input = new SbwHullInput(v);
         this.vehicle = v;
         this.sbw = v;
-        this.sensor.attach(v);
     }
 
     /** A boat that is not an SBW hull: steering through {@code in}, size from {@code p}. */
-    public void attach(Entity hull, HullInput in, HullProfile p) {
+    public void attach(Entity hull, HullInput in) {
+        if (this.vehicle != hull) clear();
         this.vehicle = hull;
         this.sbw = null;
         this.input = in;
-        this.sensor.attach(hull, in, p);
     }
 
     /** Age the path throttles. Call once per game tick before any steering. */
@@ -124,132 +111,122 @@ public final class ShipHelm {
     }
 
     public void navigateTo(BlockPos dest) {
-        if (this.reverseTicks > 0) {
-            backAndFill(dest);
-            return;
-        }
+        navigateTo(dest, Double.NaN);
+    }
 
-        BlockPos steer = getSteerTarget(dest);
-        Vec3 desired = new Vec3(
-                steer.getX() + 0.5 - this.vehicle.getX(), 0.0, steer.getZ() + 0.5 - this.vehicle.getZ());
-        if (desired.lengthSqr() < 1.0E-6) {
-            stopEngines();
-            return;
-        }
-        desired = desired.normalize();
-
-        Vector3f forward = this.input.forwardDirection().normalize();
-        double angle = VehicleTargeting.signedAngleTo(forward, desired);
-
-        // Evaluated unconditionally: || would short-circuit past it on a wide bearing and leave
-        // the tracker's baseline stale.
-        boolean wedged = updateStuck();
-        if (wedged && this.sbw != null && this.vehicle.onGround()
+    /** Desired heading is vanilla yaw in radians, applied during the final approach. */
+    public void navigateTo(BlockPos dest, double heading) {
+        if (updateStuck() && this.sbw != null && this.vehicle.onGround()
                 && !this.vehicle.isInWater() && !this.vehicle.isUnderWater()) {
             com.neoalive.tacz_sewv.entity.ai.support.TowRecoverySupport.onBeachedStuck(this.sbw);
         }
-        // Too far off the bow to sweep round, or wedged: back and fill.
-        if (Math.abs(angle) > REVERSE_ANGLE_RAD || wedged) {
-            beginReverse(angle);
-            backAndFill(dest);
+
+        BlockPos steer = getSteerTarget(dest);
+        if (steer == null) {
+            stopEngines();
+            return;
+        }
+        steer(steer.getX() + 0.5, steer.getZ() + 0.5, steer.equals(dest) ? heading : Double.NaN, false);
+    }
+
+    private void steer(double x, double z, double terminalHeading, boolean hold) {
+        if (this.sbw != null && NeoArmsShipAccess.isStaticMode(this.sbw)) {
+            this.sensor.clear();
+            this.input.release();
             return;
         }
 
-        Vec3 bearing = desired;
-        if (this.sensor.enabled()) {
-            bearing = this.sensor.chooseClearBearing(desired);
-            if (bearing == null) {
-                // Nothing ahead is water — never plough on, back out the way we came.
-                beginReverse(angle);
-                backAndFill(dest);
-                return;
+        ShipMotion motion = ShipMotion.of(this.vehicle);
+        ShipMotion.State start = motion.observe(this.vehicle);
+        long now = this.vehicle.level().getGameTime();
+        double drift = motion.driftDistance(start);
+        ShipFootprint footprint = ShipFootprint.of(this.vehicle);
+        int horizon = Mth.clamp((int) Math.ceil(34 + footprint.radius() * 0.35 + drift), 34, 64);
+        boolean avoid = this.sensor.enabled();
+        if (avoid) {
+            this.sensor.begin(this.vehicle, horizon, Math.max(drift, horizon * motion.ahead()));
+            if (!hold) {
+                Vec3 passing = this.sensor.passingTarget(x, z);
+                if (passing.x != x || passing.z != z) terminalHeading = Double.NaN;
+                x = passing.x;
+                z = passing.z;
             }
-            angle = VehicleTargeting.signedAngleTo(forward, bearing);
         }
+        double distance = Math.hypot(x - start.x(), z - start.z());
 
-        driveForward(angle, this.vehicle.distanceToSqr(
-                steer.getX() + 0.5, this.vehicle.getY(), steer.getZ() + 0.5));
-    }
-
-    /**
-     * Ahead, rudder over once roughly lined up — but <b>throttled back through the turn</b>.
-     *
-     * <p>A boat does not go where it is pointing, it goes where its momentum is carrying it: SBW
-     * integrates {@code deltaMovement}, so while the bow swings the hull keeps sliding along its old
-     * course and the turn comes out wide. At full ahead that overshoot is what puts a speedboat on
-     * the rocks it was steering around, and the sensor cannot save it because its own look-ahead
-     * shrinks the moment the hull is finally slow enough to matter.
-     *
-     * <p>Throttle is a boolean in SBW, so "slower" is a duty cycle: the sharper the turn, the fewer
-     * ticks in which the engine is actually driving. That has to bleed speed <b>without stopping</b>
-     * — yaw change is scaled by current speed, so a stalled boat cannot turn at all — and pulsing
-     * settles at an equilibrium against drag rather than running down to zero, which is exactly the
-     * property wanted here. No speed constant is involved, so it holds for any hull.
-     */
-    private void driveForward(double angle, double distanceSq) {
-        double threshold = Mth.clampedLerp(MIN_ANGLE_RAD, MAX_ANGLE_RAD,
-                Mth.inverseLerp(Math.sqrt(distanceSq), MIN_DISTANCE, MAX_DISTANCE));
-        boolean turning = Math.abs(angle) >= threshold;
-
-        this.input.setInputs(!turning || throttleTick(Math.abs(angle)), false,
-                turning && angle > 0, turning && angle < 0);
-    }
-
-    /**
-     * Whether the engine drives on this tick, given how hard over the rudder is. One tick in two
-     * through a moderate turn, one in three through a hard one; anything gentler runs full ahead
-     * and never reaches here.
-     */
-    private boolean throttleTick(double angle) {
-        int duty = angle >= HARD_TURN_RAD ? HARD_TURN_DUTY : TURN_DUTY;
-        return this.throttlePhase++ % duty == 0;
-    }
-
-    /**
-     * Astern with the rudder over: the stern walks across, the bow swings toward the bearing. The
-     * steering sense inverts because SBW flips the yaw term on negative power.
-     */
-    private void backAndFill(BlockPos dest) {
-        this.reverseTicks--;
-        this.reverseTotal++;
-        this.input.setInputs(false, true, !this.reverseSwingLeft, this.reverseSwingLeft);
-
-        if (this.reverseTicks > 0) return;
-
-        // Bounded: a hull that can't find a way out astern either stops backing and tries ahead
-        // again rather than reversing forever.
-        if (this.reverseTotal >= REVERSE_MAX_TICKS) {
-            clearRecovery();
-            return;
+        ShipMotion.Control best = ShipMotion.Control.COAST;
+        int longestClear = -1;
+        double bestScore = -Double.MAX_VALUE;
+        for (ShipMotion.Control command : CONTROLS) {
+            ShipMotion.State next = start;
+            int clear = 0;
+            double preference = 0;
+            for (int tick = 0; tick < horizon; tick++) {
+                // Commit briefly and account for residual thrust after releasing the keys.
+                ShipMotion.Control input = tick < (hold ? HOLD_COMMIT_TICKS : DRIVE_COMMIT_TICKS) ? command : ShipMotion.Control.COAST;
+                ShipMotion.State previous = next;
+                next = motion.advance(previous, input, now + tick);
+                if (avoid && !sweepClear(previous, next, footprint.radius(), tick)) break;
+                clear++;
+                if (avoid && tick == 6) preference = this.sensor.reciprocalCost(next.vx(), next.vz());
+            }
+            double score = distance - Math.hypot(x - next.x(), z - next.z());
+            double bearing = Math.atan2(start.x() - x, z - start.z());
+            if (Double.isFinite(terminalHeading)) {
+                double blend = Mth.clamp(1.0 - distance / Math.max(12, footprint.radius()), 0, 1);
+                bearing += wrap(terminalHeading - bearing) * blend;
+            }
+            if (!hold) score -= Math.abs(wrap(bearing - next.yaw())) * (command.gear() < 0 ? 1.8 : 2.5);
+            if (hold) score -= Math.hypot(next.vx(), next.vz()) * 4 + Math.abs(next.power()) * 3;
+            score -= preference * 6;
+            if (command.gear() < 0) score -= 0.35;
+            if (command.rudder() != 0) score -= 0.12;
+            if (command.equals(this.lastControl)) score += 0.18;
+            if (clear > longestClear || (clear == longestClear && score > bestScore)) {
+                best = command;
+                longestClear = clear;
+                bestScore = score;
+            }
         }
-
-        // Come out of it only when there is somewhere to go; otherwise keep backing.
-        Vec3 desired = new Vec3(
-                dest.getX() + 0.5 - this.vehicle.getX(), 0.0, dest.getZ() + 0.5 - this.vehicle.getZ());
-        if (desired.lengthSqr() < 1.0E-6) {
-            clearRecovery();
-            return;
-        }
-        desired = desired.normalize();
-        Vector3f forward = this.input.forwardDirection().normalize();
-        boolean lined = Math.abs(VehicleTargeting.signedAngleTo(forward, desired)) < REVERSE_ANGLE_RAD;
-        boolean clear = !this.sensor.enabled() || this.sensor.chooseClearBearing(desired) != null;
-        if (lined && clear) {
-            clearRecovery();
-        } else {
-            this.reverseTicks = REVERSE_TICKS;
+        if (longestClear == 0) best = ShipMotion.Control.COAST;
+        this.lastControl = best;
+        int gear = best.gearAt(now);
+        this.input.setInputs(gear > 0, gear < 0, best.rudder() > 0, best.rudder() < 0);
+        if (avoid && now % 20 == 0 && SewvDiag.shipPathingVerbose()
+                && this.vehicle.level() instanceof ServerLevel level) {
+            this.sensor.showFootprint(level);
+            drawTrajectory(level, motion, start, best, now, longestClear, hold);
+            SewvDiag.ship("helm vehicle={} clear={}/{} gear={} rudder={} beam={} bow={} stern={}",
+                    this.vehicle.getId(), longestClear, horizon, gear, best.rudder(),
+                    footprint.halfBeam() * 2, footprint.bow(), footprint.stern());
         }
     }
 
-    private void beginReverse(double angle) {
-        if (this.reverseTicks <= 0) {
-            this.reverseTicks = REVERSE_TICKS;
-            // Swing the bow the short way round.
-            this.reverseSwingLeft = angle > 0;
+    private void drawTrajectory(ServerLevel level, ShipMotion motion, ShipMotion.State state,
+                                ShipMotion.Control command, long now, int clear, boolean hold) {
+        for (int step = 0; step < Math.min(clear, 24); step++) {
+            state = motion.advance(state, step < (hold ? HOLD_COMMIT_TICKS : DRIVE_COMMIT_TICKS) ? command : ShipMotion.Control.COAST, now + step);
+            if (step % 4 == 3) {
+                level.sendParticles(ParticleTypes.END_ROD, state.x(), this.vehicle.getY() + 0.6,
+                        state.z(), 1, 0, 0, 0, 0);
+            }
         }
-        this.stuckTicks = 0;
-        this.currentPath = null;
-        this.pathRecalcCooldown = 0;
+    }
+
+    private boolean sweepClear(ShipMotion.State from, ShipMotion.State to, double radius, int tick) {
+        double tipTravel = Math.hypot(to.x() - from.x(), to.z() - from.z())
+                + Math.abs(to.yaw() - from.yaw()) * radius;
+        int steps = Math.max(1, (int) Math.ceil(tipTravel / 0.5));
+        for (int step = 1; step <= steps; step++) {
+            double t = (double) step / steps;
+            if (!this.sensor.clear(Mth.lerp(t, from.x(), to.x()), Mth.lerp(t, from.z(), to.z()),
+                    Mth.lerp(t, from.yaw(), to.yaw()), tick + t)) return false;
+        }
+        return true;
+    }
+
+    private static double wrap(double radians) {
+        return Math.IEEEremainder(radians, Math.PI * 2);
     }
 
     private BlockPos getSteerTarget(BlockPos dest) {
@@ -259,36 +236,65 @@ public final class ShipHelm {
                 || this.pathAge > EasyMode.pathCadence(this.unit, MAX_PATH_AGE_TICKS)
                 || drift > PATH_TARGET_DRIFT_SQ;
 
-        if (stale && this.pathRecalcCooldown <= 0) {
-            recomputePath(dest);
-            this.lastPathTarget = dest;
-            this.pathAge = 0;
-            this.pathRecalcCooldown = EasyMode.pathCadence(this.unit,
-                    this.currentPath == null ? PATH_FAIL_COOLDOWN : PATH_RECALC_COOLDOWN);
-        }
+        if (stale && this.pathRecalcCooldown <= 0) refreshRoute(dest);
 
+        int half = ShipVehicleNodeEvaluator.halfFootprint(this.vehicle);
         while (this.currentPath != null && !this.currentPath.isDone()) {
-            BlockPos node = this.currentPath.getNextNodePos();
+            BlockPos node = this.currentPath.getNextNodePos().offset(half, 0, half);
             double distSq = this.vehicle.distanceToSqr(
                     node.getX() + 0.5, this.vehicle.getY(), node.getZ() + 0.5);
-            if (distSq >= NODE_REACHED_SQ) return node;
+            if (distSq >= NODE_REACHED_SQ) return lookAheadOnStraight(half);
             this.currentPath.advance();
         }
-        return dest;
+        return this.currentPath != null && this.currentPath.canReach()
+                && dest.equals(this.lastPathTarget) && dest.atY(this.routeTarget.getY()).closerThan(this.routeTarget, 3) ? dest : null;
+    }
+
+    private void refreshRoute(BlockPos dest) {
+        if (!PathBudget.tryAcquire(this.unit.level(), this.pathWaitingSince, false)) {
+            if (this.pathWaitingSince == Long.MIN_VALUE) this.pathWaitingSince = this.unit.level().getGameTime();
+            return;
+        }
+        this.pathWaitingSince = Long.MIN_VALUE;
+        recomputePath(dest);
+        this.lastPathTarget = dest;
+        this.pathAge = 0;
+        this.pathRecalcCooldown = EasyMode.pathCadence(this.unit,
+                this.currentPath == null ? PATH_FAIL_COOLDOWN : PATH_RECALC_COOLDOWN);
+    }
+
+    private BlockPos lookAheadOnStraight(int shift) {
+        Path path = this.currentPath;
+        int first = path.getNextNodeIndex();
+        BlockPos head = path.getNodePos(first);
+        if (first + 1 >= path.getNodeCount()) return head.offset(shift, 0, shift);
+        BlockPos direction = path.getNodePos(first + 1).subtract(head);
+        int limit = Mth.clamp((int) Math.ceil(ShipFootprint.of(this.vehicle).radius()), 4, 12);
+        BlockPos end = head;
+        for (int i = first + 1; i < path.getNodeCount() && i <= first + limit; i++) {
+            BlockPos next = path.getNodePos(i);
+            if (!next.subtract(end).equals(direction)) break;
+            end = next;
+        }
+        return end.offset(shift, 0, shift);
     }
 
     private void recomputePath(BlockPos target) {
-        try {
-            BlockPos origin = this.vehicle.blockPosition();
-            PathNavigationRegion region = new PathNavigationRegion(
-                    this.unit.level(),
-                    origin.offset(-PATH_SEARCH_RANGE, -PATH_SEARCH_VERTICAL, -PATH_SEARCH_RANGE),
-                    origin.offset(PATH_SEARCH_RANGE, PATH_SEARCH_VERTICAL, PATH_SEARCH_RANGE));
-            this.currentPath = this.pathFinder.findPath(
-                    region, this.unit, Set.of(target), PATH_SEARCH_RANGE, 1, 1.0F);
-        } catch (Exception e) {
-            this.currentPath = null;
-        }
+        BlockPos origin = this.vehicle.blockPosition();
+        double dx = target.getX() - origin.getX();
+        double dz = target.getZ() - origin.getZ();
+        double scale = Math.min(1.0, ROUTE_LEG / Math.max(1, Math.hypot(dx, dz)));
+        int half = ShipVehicleNodeEvaluator.halfFootprint(this.vehicle);
+        this.routeTarget = BlockPos.containing(origin.getX() + dx * scale + 0.5,
+                origin.getY(), origin.getZ() + dz * scale + 0.5);
+        Integer surface = WaterSupport.navigationY(this.unit.level(), origin);
+        BlockPos corner = this.routeTarget.atY(surface == null ? origin.getY() - 1 : surface).offset(-half, 0, -half);
+        PathNavigationRegion region = new PathNavigationRegion(
+                this.unit.level(),
+                origin.offset(-PATH_SEARCH_RANGE, -PATH_SEARCH_VERTICAL, -PATH_SEARCH_RANGE),
+                origin.offset(PATH_SEARCH_RANGE, PATH_SEARCH_VERTICAL, PATH_SEARCH_RANGE));
+        this.currentPath = this.pathFinder.findPath(
+                region, this.unit, Set.of(corner), PATH_SEARCH_RANGE, 1, 1.0F);
     }
 
     /** No headway and no swing while under power — aground or fouled. */
@@ -308,14 +314,26 @@ public final class ShipHelm {
     }
 
     public void clearRecovery() {
-        this.reverseTicks = 0;
-        this.reverseTotal = 0;
         this.stuckTicks = 0;
         this.lastStuckPos = null;
     }
 
-    /** Release every steering input. An instruction to hold, not the absence of one. */
+    /** Bleed residual way before releasing the helm. */
     public void stopEngines() {
+        ShipMotion motion = ShipMotion.of(this.vehicle);
+        if (!this.sensor.enabled()) {
+            this.sensor.clear();
+            this.input.release();
+            return;
+        }
+        if (motion.driftDistance(motion.observe(this.vehicle)) < 0.2) {
+            this.input.release();
+            return;
+        }
+        steer(this.vehicle.getX(), this.vehicle.getZ(), Double.NaN, true);
+    }
+
+    public void releaseInputs() {
         this.input.release();
     }
 
@@ -326,10 +344,13 @@ public final class ShipHelm {
         this.input = null;
         this.currentPath = null;
         this.lastPathTarget = null;
-        this.reverseTicks = 0;
-        this.reverseTotal = 0;
+        this.routeTarget = null;
+        this.pathRecalcCooldown = 0;
+        this.pathWaitingSince = Long.MIN_VALUE;
+        this.pathAge = 0;
         this.stuckTicks = 0;
         this.lastStuckPos = null;
+        this.lastControl = ShipMotion.Control.COAST;
         this.sensor.clear();
     }
 }

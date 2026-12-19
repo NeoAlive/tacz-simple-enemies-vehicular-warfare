@@ -78,14 +78,44 @@ final class LvSpawner {
         if (pos == null) return null;
 
         hull.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-        level.addFreshEntity(hull);
+        return deploy(level, hull, faction, ownerId);
+    }
+
+    @Nullable
+    static Entity prepareSurface(ServerLevel level, BlockPos pos, String id) {
+        if (LvHulls.categoryOf(id) != WorldVehiclePools.Category.SURFACE) return null;
+        AbstractVehicle hull = build(level, pos, id);
+        if (hull == null || hull.getMainCubeOBB() == null) return null;
+        hull.updateOBBs();
+        return hull;
+    }
+
+    @Nullable
+    static Entity deploySurface(ServerLevel level, Entity hull, TankFaction faction) {
+        if (!(hull instanceof AbstractVehicle vehicle)) return null;
+        vehicle.updateOBBs();
+        if (!addSuppliedHull(level, vehicle)) return null;
+        // Exact event placement needs both crews before commit. LvEvents preserves their first-tick seats.
+        mountCrew(level, vehicle, faction, null);
+        return vehicle.isRemoved() ? null : vehicle;
+    }
+
+    @Nullable
+    private static Entity deploy(ServerLevel level, AbstractVehicle hull, TankFaction faction,
+                                 @Nullable UUID ownerId) {
+        if (!addSuppliedHull(level, hull)) return null;
+        LvPendingCrews.enqueue(level, hull, faction, ownerId);
+        return hull;
+    }
+
+    private static boolean addSuppliedHull(ServerLevel level, AbstractVehicle hull) {
+        if (!level.addFreshEntity(hull)) return false;
         // A fresh hull starts dry and empty. A crew cannot refuel or rearm itself, so it leaves full;
         // after that the supply doctrine (LvSupply) decides who gets topped up.
         if (hull.energyInfo != null) hull.setEnergy(hull.energyInfo.energyCapacity);
         loadMagazines(hull);
 
-        LvPendingCrews.enqueue(level, hull, faction, ownerId);
-        return hull;
+        return true;
     }
 
     /** Called by {@link LvPendingCrews} once the hull is past its first tick: one unit per seat. */
@@ -97,8 +127,7 @@ final class LvSpawner {
             AbstractUnit crew = TankSpawner.createCrewUnit(level, faction, ownerId);
             crew.setPos(hull.getX(), hull.getY(), hull.getZ());
             crew.finalizeSpawn(level, level.getCurrentDifficultyAt(hull.blockPosition()), MobSpawnType.EVENT, null, null);
-            level.addFreshEntity(crew);
-            if (!crew.startRiding(hull)) {
+            if (!level.addFreshEntity(crew) || !crew.startRiding(hull)) {
                 crew.discard();
                 break;
             }

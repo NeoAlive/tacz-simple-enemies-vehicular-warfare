@@ -9,9 +9,12 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 import com.mojang.logging.LogUtils;
+import net.minecraft.server.level.ServerLevel;
 import net.nekoyuni.SimpleEnemyMod.procedural.events.DynamicEventManager;
 import net.nekoyuni.SimpleEnemyMod.procedural.events.system.DynamicEvent;
 import org.slf4j.Logger;
+
+import com.neoalive.tacz_sewv.procedural.events.NavalBattleEvent;
 
 /**
  * Which registered SEM events run as marks, and what ground and room each needs. SEM keeps its
@@ -31,7 +34,7 @@ public final class MarkEvents {
      * the approach lane for asymmetric_invasion, a full column for convoy.
      */
     private static final Map<String, Integer> REACH = Map.of(
-            "large_combat", 88, "naval_battle", 60, "asymmetric_invasion", 70, "convoy", 54);
+            "large_combat", 88, "asymmetric_invasion", 70, "convoy", 54);
 
     private static final Map<String, MarkRules.Profile> PROFILES = Map.of(
             "far_combat", MarkRules.Profile.VEHICLE,
@@ -54,7 +57,8 @@ public final class MarkEvents {
         return !ANCHORED.contains(id);
     }
 
-    public static int reach(String id) {
+    public static int reach(ServerLevel level, String id) {
+        if (NavalBattleEvent.ID.equals(id)) return NavalBattleEvent.siteReach(level);
         return REACH.getOrDefault(id, 0);
     }
 

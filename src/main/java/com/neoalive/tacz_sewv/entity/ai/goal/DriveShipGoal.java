@@ -7,16 +7,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.compat.TripodCompat;
 import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
+import com.neoalive.tacz_sewv.entity.ai.core.ShipBroadside;
 import com.neoalive.tacz_sewv.entity.ai.core.ShipHelm;
 import com.neoalive.tacz_sewv.entity.ai.core.StalemateBreaker;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons.TargetCategory;
+import com.neoalive.tacz_sewv.entity.ai.navigation.ShipFootprint;
 import com.neoalive.tacz_sewv.entity.ai.support.DecoyEpisode;
 import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.WaterSupport;
@@ -56,6 +59,7 @@ public class DriveShipGoal extends Goal {
     private final AbstractUnit unit;
     private final HullFacts hull = new HullFacts();
     private final ShipHelm helm;
+    private final ShipBroadside broadside = new ShipBroadside();
     private final StalemateBreaker breaker;
     private final DecoyEpisode smoke = new DecoyEpisode();
     private final VehicleTargeting.AllyAssist allyAssist = new VehicleTargeting.AllyAssist();
@@ -106,7 +110,7 @@ public class DriveShipGoal extends Goal {
     @Override
     public void stop() {
         if (this.vehicle != null) {
-            this.helm.stopEngines();
+            this.helm.releaseInputs();
             this.vehicle.setDecoyInputDown(false);
         }
         this.vehicle = null;
@@ -116,6 +120,7 @@ public class DriveShipGoal extends Goal {
         this.allyAssist.clear();
         this.helm.clear();
         this.breaker.clear();
+        this.broadside.clear();
     }
 
     @Override
@@ -197,6 +202,16 @@ public class DriveShipGoal extends Goal {
         TargetCategory category = VehicleWeapons.classifyTarget(target);
         boolean armour = category == TargetCategory.VEHICLE;
         double ring = TripodCompat.standoffRing(this.unit, target, armour ? VEHICLE_RING : TOO_FAR);
+        Entity threatHull = target.getRootVehicle();
+        if (armour && threatHull != target) {
+            Vec3 toThreat = new Vec3(threatHull.getX() - this.vehicle.getX(), 0,
+                    threatHull.getZ() - this.vehicle.getZ()).normalize();
+            ShipFootprint ownShape = ShipFootprint.of(this.vehicle);
+            ShipFootprint threatShape = ShipFootprint.of(threatHull);
+            double separation = ownShape.reach(Math.toRadians(this.vehicle.getYRot()), toThreat.x, toThreat.z)
+                    + threatShape.reach(Math.toRadians(threatHull.getYRot()), -toThreat.x, -toThreat.z);
+            ring = Math.max(ring, separation + 16);
+        }
 
         selectWeaponForTarget(target);
         if (this.selectedRole == VehicleWeapons.WEAPON_SPECIAL) {
@@ -211,10 +226,22 @@ public class DriveShipGoal extends Goal {
             return;
         }
 
+        ShipBroadside.Station station = armour ? this.broadside.station(this.vehicle, threatHull, ring) : null;
+        if (station != null && !station.onStation()) {
+            this.helm.navigateTo(station.position(), station.heading());
+            return;
+        }
+
         BlockPos orbit = this.breaker.update(target, targetPos, ring);
         if (orbit != null) {
             BlockPos wet = waterNear(orbit);
             this.helm.navigateTo(wet != null ? wet : combatPos);
+            return;
+        }
+
+        if (station != null) {
+            this.helm.stopEngines();
+            this.helm.clearRecovery();
             return;
         }
 

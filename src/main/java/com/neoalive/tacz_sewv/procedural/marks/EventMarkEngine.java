@@ -28,6 +28,7 @@ import org.slf4j.Logger;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.notify.HudNotify;
 import com.neoalive.tacz_sewv.procedural.events.EventBand;
+import com.neoalive.tacz_sewv.procedural.events.NavalBattleEvent;
 import com.neoalive.tacz_sewv.spawn.AmbientSpawnGate;
 import com.neoalive.tacz_sewv.zone.SpawnZones;
 
@@ -198,7 +199,7 @@ public final class EventMarkEngine {
             int pick = e.result().getNow(-1);
             if (pick < 0) return;
             MarkSites.Candidate c = e.candidates().get(pick);
-            double clear = radius + MarkEvents.reach(e.eventId()) + 16.0;
+            double clear = radius + MarkEvents.reach(level, e.eventId()) + 16.0;
             if (nearAnyPlayer(players, c.x(), c.z(), clear) || nearAnyMark(data, c.x(), c.z())) return;
             data.add(e.eventId(), c.x() + 0.5, c.z() + 0.5, now + SewvConfig.EVENT_MARK_EXPIRY_SECONDS.get() * 20L,
                     e.owner());
@@ -219,14 +220,20 @@ public final class EventMarkEngine {
         DynamicEvent event = pickEvent(level, player);
         if (event == null) return;
         String id = event.getId();
-        int reach = MarkEvents.reach(id);
+        int reach = MarkEvents.reach(level, id);
         double[] band = MarkRules.electionBand(radius);
         double clear = radius + reach + 16.0;
+        double inner = band[0];
+        double outer = band[1];
+        if (NavalBattleEvent.ID.equals(id)) {
+            inner = Math.max(inner, clear);
+            outer = Math.max(outer, inner + 32);
+        }
         List<MarkSites.Candidate> candidates = new ArrayList<>();
         int wanted = MarkEvents.profile(id) == MarkRules.Profile.VEHICLE ? VEHICLE_CANDIDATES : CANDIDATES;
         for (int i = 0; i < wanted; i++) {
             double a = RANDOM.nextDouble() * Math.PI * 2.0;
-            double d = band[0] + RANDOM.nextDouble() * (band[1] - band[0]);
+            double d = inner + RANDOM.nextDouble() * (outer - inner);
             int x = (int) Math.floor(player.getX() + Math.cos(a) * d);
             int z = (int) Math.floor(player.getZ() + Math.sin(a) * d);
             if (nearAnyPlayer(players, x, z, clear) || nearAnyMark(data, x, z)) continue;

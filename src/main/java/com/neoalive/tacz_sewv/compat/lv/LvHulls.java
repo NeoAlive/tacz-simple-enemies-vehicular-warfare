@@ -8,6 +8,7 @@ import java.util.WeakHashMap;
 
 import javax.annotation.Nullable;
 
+import com.atsuishio.superbwarfare.tools.OBB;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,6 +16,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.ywzj.vehicle.api.YwzjVehicleAPI;
 import org.ywzj.vehicle.custom.vehicle.BaseVehicleData;
@@ -229,6 +232,16 @@ final class LvHulls {
                 vessel || canWade(v), Math.max(1.0F, v.maxUpStep()), width, height, Double.NaN);
         PROFILES.put(v, p);
         return p;
+    }
+
+    static List<OBB> shipBoxes(Entity entity) {
+        if (!(entity instanceof VesselVehicle vessel)) return List.of();
+        List<OBB> boxes = new ArrayList<>();
+        for (var box : vessel.getOBBs()) {
+            boxes.add(new OBB(new Vector3d(box.center()), new Vector3d(box.extents()),
+                    new Quaterniond(box.rotation()), OBB.Part.COLLISION));
+        }
+        return boxes;
     }
 
     /** {@code canWade} is protected on the hull; the same value is public on its data. */

@@ -104,7 +104,7 @@ public abstract class MixinDynamicEventManager {
     private static boolean tacz_sewv$notifyOnEventSuccess(
             DynamicEvent event, ServerLevel level, ServerPlayer player, BlockPos pos) {
         EventBand band = tacz_sewv$band(level, event.getMinDistance(), event.getMaxDistance(),
-                MarkEvents.reach(event.getId()));
+                NAVAL_EVENT.equals(event.getId()) ? 60 : MarkEvents.reach(level, event.getId()));
         // The cave event finds its own cave near the player and ignores the spot.
         if (!CAVE_EVENT.equals(event.getId())) {
             pos = EventSpots.pick(level, player, band, NAVAL_EVENT.equals(event.getId()), level.random);

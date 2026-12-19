@@ -37,9 +37,25 @@ public final class WaterSupport {
     /** Surface Y of the water column at (x,z), or null when there is none. */
     @Nullable
     public static Integer surfaceY(Level level, int x, int z) {
+        if (!LoadedTerrain.loadedAt(level, x, z)) return null;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         for (int dy = 0; dy <= 2; dy++) {
             if (level.getFluidState(new BlockPos(x, y - dy, z)).is(FluidTags.WATER)) return y - dy;
+        }
+        return null;
+    }
+
+    /** Water level near the hull even while buoyancy carries its origin above the surface. */
+    @Nullable
+    public static Integer navigationY(Level level, BlockPos origin) {
+        if (!LoadedTerrain.loadedAt(level, origin)) return null;
+        Integer surface = surfaceY(level, origin.getX(), origin.getZ());
+        if (surface != null && Math.abs(surface - origin.getY()) <= 12) return surface;
+
+        BlockPos.MutableBlockPos pos = origin.mutable();
+        for (int dy = 2; dy >= -8; dy--) {
+            pos.set(origin.getX(), origin.getY() + dy, origin.getZ());
+            if (level.getFluidState(pos).is(FluidTags.WATER)) return pos.getY();
         }
         return null;
     }

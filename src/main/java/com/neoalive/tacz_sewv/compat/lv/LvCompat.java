@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import javax.annotation.Nullable;
 
+import com.atsuishio.superbwarfare.tools.OBB;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -100,6 +101,10 @@ public final class LvCompat {
         return e != null && present() ? LvHulls.profileOf(e) : null;
     }
 
+    public static java.util.List<OBB> shipBoxes(Entity entity) {
+        return present() ? LvHulls.shipBoxes(entity) : java.util.List.of();
+    }
+
     /** Could a unit be ordered onto it right now (crewable, a free seat, not knocked out). */
     public static boolean boardable(@Nullable Entity e) {
         return e != null && present() && LvHulls.boardable(e);
@@ -139,6 +144,16 @@ public final class LvCompat {
     public static Entity spawnCrewed(ServerLevel level, BlockPos pos, TankFaction faction, @Nullable UUID ownerId,
                                      String vehicleId, WorldVehiclePools.Category category) {
         return aiEnabled() ? LvSpawner.spawnCrewed(level, pos, faction, ownerId, vehicleId, category) : null;
+    }
+
+    @Nullable
+    public static Entity prepareSurface(ServerLevel level, BlockPos pos, String id) {
+        return aiEnabled() ? LvSpawner.prepareSurface(level, pos, id) : null;
+    }
+
+    @Nullable
+    public static Entity deploySurface(ServerLevel level, Entity hull, TankFaction faction) {
+        return aiEnabled() ? LvSpawner.deploySurface(level, hull, faction) : null;
     }
 
     /** Every LV vehicle id a pool could hold, for the pool editor's add catalog. Empty without LV. */

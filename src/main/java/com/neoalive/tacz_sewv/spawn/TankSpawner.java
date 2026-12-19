@@ -304,6 +304,53 @@ public final class TankSpawner {
         return spawned;
     }
 
+    public record PreparedSurface(Entity hull, String id, TankFaction faction) {}
+
+    /** Deal a surface hull for exact placement after the event has validated its whole layout. */
+    @Nullable
+    public static PreparedSurface prepareSurface(ServerLevel level, BlockPos origin, TankFaction faction) {
+        if (!acceptsFaction(level, faction)) return null;
+        var category = WorldVehiclePools.Category.SURFACE;
+        String id = pickSpawnable(level, faction.surfacePool(level), faction, category, null);
+        if (id == null) return null;
+        Entity hull = null;
+        if (LvCompat.isLvVehicleId(id)) {
+            hull = LvCompat.prepareSurface(level, origin, id);
+        } else {
+            EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(ResourceLocation.tryParse(id));
+            if (type != null && type.create(level) instanceof VehicleEntity vehicle) {
+                EngineType engine = NpcVehicleOverrides.applyEngineHint(id, vehicle.computed().getEngineType());
+                if (engine == EngineType.SHIP) {
+                    vehicle.setPos(Vec3.atBottomCenterOf(origin));
+                    vehicle.updateOBB();
+                    hull = vehicle;
+                }
+            }
+        }
+        if (hull == null) {
+            SpawnBags.of(faction, category, null).putBack(id);
+            return null;
+        }
+        return new PreparedSurface(hull, id, faction);
+    }
+
+    @Nullable
+    public static Entity deploySurface(ServerLevel level, PreparedSurface prepared, BlockPos pos, float yaw) {
+        Entity hull = prepared.hull();
+        hull.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0);
+        if (hull instanceof VehicleEntity vehicle) {
+            vehicle.setYRot(yaw);
+            vehicle.updateOBB();
+            vehicle.refreshBoundingBoxFromOBBs();
+            return deployCrewedVehicle(level, vehicle, pos, prepared.faction(), null);
+        }
+        return LvCompat.deploySurface(level, hull, prepared.faction());
+    }
+
+    public static void returnSurface(PreparedSurface prepared) {
+        SpawnBags.of(prepared.faction(), WorldVehiclePools.Category.SURFACE, null).putBack(prepared.id());
+    }
+
     /** The entries of {@code pool} carrying {@code role}. */
     private static List<String> withRole(ServerLevel level, List<? extends String> pool, VehicleTags.Tag role) {
         List<String> out = new ArrayList<>();
@@ -556,8 +603,14 @@ public final class TankSpawner {
             return null; // configured id isn't an SW vehicle
         }
 
+        return deployCrewedVehicle(level, tank, pos, faction, ownerId);
+    }
+
+    @Nullable
+    private static VehicleEntity deployCrewedVehicle(ServerLevel level, VehicleEntity tank, BlockPos pos,
+                                                     TankFaction faction, @Nullable UUID ownerId) {
         tank.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-        level.addFreshEntity(tank);
+        if (!level.addFreshEntity(tank)) return null;
 
         // Freshly-created vehicles start with 0 energy and an empty container — an AI
         // driver can't refuel/rearm itself, so fully charge it and stock its guns'
@@ -577,8 +630,7 @@ public final class TankSpawner {
             AbstractUnit crew = createCrewUnit(level, faction, ownerId);
             crew.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
             crew.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
-            level.addFreshEntity(crew);
-            if (!crew.startRiding(tank)) {
+            if (!level.addFreshEntity(crew) || !crew.startRiding(tank)) {
                 // Seat refused the rider (vehicle full despite getMaxPassengers, or
                 // a mod cancelled the mount) — don't leave the unit standing around.
                 crew.discard();

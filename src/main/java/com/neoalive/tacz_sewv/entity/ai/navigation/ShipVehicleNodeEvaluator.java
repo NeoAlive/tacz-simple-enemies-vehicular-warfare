@@ -1,83 +1,113 @@
 package com.neoalive.tacz_sewv.entity.ai.navigation;
 
-import java.util.EnumMap;
-import java.util.Map;
-
-import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
-import net.minecraft.core.Direction;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.SwimNodeEvaluator;
 
-import com.neoalive.tacz_sewv.compat.lv.LvCompat;
-import com.neoalive.tacz_sewv.entity.ai.core.HullProfile;
 import com.neoalive.tacz_sewv.entity.ai.support.WaterSupport;
+import com.neoalive.tacz_sewv.util.LoadedTerrain;
 
-/**
- * Vanilla's swim pathfinder, sized to the hull, flattened to a surface search, and cost-weighted
- * by depth so routes favour open water and only cut through shallows when there is no alternative.
- */
+/** Surface routing over a beam-sized corridor, with depth and turn room as route preferences. */
 public class ShipVehicleNodeEvaluator extends SwimNodeEvaluator {
 
-    /** Depth (in water blocks) at or above which a node costs nothing extra. */
     private static final int COMFORTABLE_DEPTH = 3;
-    /** Added cost per block of draft short of {@link #COMFORTABLE_DEPTH}. Steep, but finite. */
-    private static final float SHALLOW_PENALTY = 6.0F;
+    private static final int[] DX = {1, 0, -1, 0};
+    private static final int[] DZ = {0, 1, 0, -1};
+    private final Node[] sides = new Node[4];
+    private final Long2ByteOpenHashMap depths = new Long2ByteOpenHashMap();
+    private Entity hull;
+    private int half;
+    private int waterY;
+    private int turnRoom;
+    private int draft;
 
     public ShipVehicleNodeEvaluator() {
         super(false);
     }
 
+    public static int halfFootprint(Entity hull) {
+        return Math.max(0, Mth.ceil(ShipFootprint.of(hull).halfBeam() - 0.5));
+    }
+
     @Override
     public void prepare(PathNavigationRegion region, Mob mob) {
         super.prepare(region, mob);
-        if (mob.getVehicle() instanceof VehicleEntity vehicle) {
-            this.entityWidth = Mth.floor(vehicle.getBbWidth() + 1.0F);
-            this.entityHeight = Mth.floor(vehicle.getBbHeight() + 1.0F);
-            this.entityDepth = Mth.floor(vehicle.getBbWidth() + 1.0F);
-        } else {
-            // A hull from another vehicle mod (compat/lv): sized from its profile, not getBbWidth().
-            HullProfile p = LvCompat.profileOf(mob.getVehicle());
-            if (p != null) {
-                this.entityWidth = Mth.floor(p.width() + 1.0);
-                this.entityHeight = Mth.floor(p.height() + 1.0);
-                this.entityDepth = Mth.floor(p.width() + 1.0);
-            }
-        }
+        this.hull = mob.getVehicle();
+        this.half = hull == null ? 0 : halfFootprint(hull);
+        var pos = hull == null ? mob.blockPosition() : hull.blockPosition();
+        Integer surface = WaterSupport.navigationY(mob.level(), pos);
+        this.waterY = surface == null ? pos.getY() - 1 : surface;
+        this.depths.clear();
+        this.turnRoom = hull == null ? 0 : Math.min(24, Mth.ceil(ShipFootprint.of(hull).radius()));
+        this.draft = hull == null ? 1 : ShipFootprint.of(hull).draft();
     }
 
-    /** Deeper water is cheaper; a one-block puddle is expensive but still reachable. */
+    @Override
+    public Node getStart() {
+        BlockPos at = hull == null ? mob.blockPosition() : hull.blockPosition();
+        return getNode(at.getX() - half, waterY, at.getZ() - half);
+    }
+
+    @Override
+    public void done() {
+        super.done();
+        this.hull = null;
+        this.depths.clear();
+    }
+
     @Override
     protected Node findAcceptedNode(int x, int y, int z) {
-        Node node = super.findAcceptedNode(x, y, z);
-        if (node == null) return null;
-        int depth = WaterSupport.depthAt(this.level, x, y, z, COMFORTABLE_DEPTH);
-        if (depth < COMFORTABLE_DEPTH) {
-            node.costMalus += SHALLOW_PENALTY * (COMFORTABLE_DEPTH - depth);
+        int shallowest = COMFORTABLE_DEPTH;
+        for (int dx = 0; dx <= 2 * half; dx++) {
+            for (int dz = 0; dz <= 2 * half; dz++) {
+                int depth = depth(x + dx, y, z + dz);
+                if (depth < draft) return null;
+                shallowest = Math.min(shallowest, depth);
+            }
+        }
+        Node node = getNode(x, y, z);
+        node.type = BlockPathTypes.WATER;
+        node.costMalus = (COMFORTABLE_DEPTH - shallowest) * 2.0F;
+        if (turnRoom > half + 1) {
+            for (int i = 0; i < 4; i++) {
+                if (depth(x + half + DX[i] * turnRoom, y, z + half + DZ[i] * turnRoom) == 0) {
+                    node.costMalus += 0.75F;
+                }
+            }
         }
         return node;
     }
 
-    /** Horizontal only — a hull rides the surface and never wants a vertical waypoint. */
+    private int depth(int x, int y, int z) {
+        long key = BlockPos.asLong(x, y, z);
+        byte cached = depths.get(key);
+        if (cached == 0) {
+            cached = (byte) (LoadedTerrain.loadedAt(mob.level(), x, z)
+                    ? WaterSupport.depthAt(this.level, x, y, z, COMFORTABLE_DEPTH) + 1 : 1);
+            depths.put(key, cached);
+        }
+        return cached - 1;
+    }
+
     @Override
     public int getNeighbors(Node[] nodes, Node node) {
         int found = 0;
-        Map<Direction, Node> sides = new EnumMap<>(Direction.class);
-
-        for (Direction dir : Direction.Plane.HORIZONTAL) {
-            Node neighbor = findAcceptedNode(node.x + dir.getStepX(), node.y, node.z + dir.getStepZ());
-            sides.put(dir, neighbor);
-            if (isNodeValid(neighbor)) nodes[found++] = neighbor;
+        for (int i = 0; i < 4; i++) {
+            Node next = findAcceptedNode(node.x + DX[i], node.y, node.z + DZ[i]);
+            sides[i] = next;
+            if (isNodeValid(next)) nodes[found++] = next;
         }
-
-        for (Direction dir : Direction.Plane.HORIZONTAL) {
-            Direction cw = dir.getClockWise();
-            Node diagonal = findAcceptedNode(
-                    node.x + dir.getStepX() + cw.getStepX(), node.y,
-                    node.z + dir.getStepZ() + cw.getStepZ());
-            if (isDiagonalNodeValid(diagonal, sides.get(dir), sides.get(cw))) nodes[found++] = diagonal;
+        for (int i = 0; i < 4; i++) {
+            int j = (i + 1) % 4;
+            if (sides[i] == null || sides[j] == null) continue;
+            Node diagonal = findAcceptedNode(node.x + DX[i] + DX[j], node.y, node.z + DZ[i] + DZ[j]);
+            if (isNodeValid(diagonal)) nodes[found++] = diagonal;
         }
         return found;
     }

@@ -27,7 +27,7 @@ public final class LangFilesSelfCheck {
     private static final String FORBIDDEN = "—–…→←↔⇒⟶⟵➔➜►▶▸➡⟹⇐↑↓⇑⇓";
 
     private static final Pattern SPEC = Pattern.compile("%(?:(\\d+)\\$)?(?:\\.\\d+)?([sdif])");
-    private static final Pattern NUMBER = Pattern.compile("\\d+(?:\\.\\d+)?");
+    private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)?");
     private static final Pattern TECHNICAL = Pattern.compile(
             "/sewv\\b\\S*|/superbwarfare\\b\\S*|/reload\\b|/team_base\\b|/team\\b|config/[\\w./-]+"
                     + "|\\b[a-z]+(?:[A-Z][A-Za-z0-9]*)+\\b|\\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\\b");
@@ -319,7 +319,7 @@ public final class LangFilesSelfCheck {
         List<String> found = new ArrayList<>();
         Matcher matcher = NUMBER.matcher(masked);
         while (matcher.find()) {
-            found.add(matcher.group());
+            found.add(matcher.group().replace(',', '.'));
         }
         found.sort(null);
         return found;

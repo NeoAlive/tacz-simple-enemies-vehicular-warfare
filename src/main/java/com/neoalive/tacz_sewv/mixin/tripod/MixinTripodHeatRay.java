@@ -14,11 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.neoalive.tacz_sewv.compat.TripodCompat;
 
 /**
- * The heat ray burns the HULL it crosses ({@link TripodCompat#heatRayHullHits}). The mod's own
- * {@code trace} only scans {@code LivingEntity}, and a {@code VehicleEntity} is not one, so a hull
- * was only ever hurt second-hand through SBW forwarding its enclosed crew's damage: an empty hull was
- * immune and a full one took the beam once per rider. Hooked at {@code trace} RETURN, the one place
- * that has the beam's exact segment for this tick, once per beam.
+ * Fallback hull hits for Xiaoxiang builds whose {@code trace} still scans {@code LivingEntity}
+ * alone ({@link TripodCompat#heatRayHullHits}). 0.0.213 already hurts vehicles itself; that
+ * path is scaled on the hull by {@link TripodCompat#scaleHullHeatRay} instead. Hooked at
+ * {@code trace} RETURN, the one place that has the beam's exact segment for this tick.
  *
  * <p>{@code owner} is read reflectively: its type ({@code TripodEntity}) is not on the compile
  * classpath, so a {@code @Shadow} cannot name it.

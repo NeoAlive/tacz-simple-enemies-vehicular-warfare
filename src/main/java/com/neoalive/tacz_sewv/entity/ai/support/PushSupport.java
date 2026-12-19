@@ -6,6 +6,7 @@ import java.util.Map;
 
 import javax.annotation.Nullable;
 
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.network.message.receive.ShakeClientMessage;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
@@ -17,6 +18,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
@@ -28,9 +31,9 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.init.ModSounds;
 
 /**
- * On-foot shove. A hostile player inside 2 blocks starts the clip that matches the gun in the
- * unit's hand; whoever is still in reach on the clip's strike frame is knocked back for 3 hearts.
- * One shove, then nothing until that clip ends.
+ * On-foot shove. A hostile within 2 blocks starts the clip that matches the gun in the unit's
+ * hand; whoever is still in reach on the strike frame takes 3 hearts and a knockback. One shove,
+ * then nothing until that clip ends. A {@link VehicleEntity} is never a target.
  */
 public final class PushSupport {
 
@@ -66,7 +69,7 @@ public final class PushSupport {
     private static final float DAMAGE = 6.0F;
     private static final double KNOCKBACK = 0.8;
 
-    /** Keep facing the nearest player from the start of the shove. */
+    /** Keep facing the nearest hostile from the start of the shove. */
     private static final Map<Integer, Integer> FACING = new HashMap<>();
 
     private PushSupport() {}
@@ -74,7 +77,7 @@ public final class PushSupport {
     public static void tryPush(AbstractUnit unit) {
         if (unit.level().isClientSide()) return;
         byte clip = unit.getEntityData().get(CLIP);
-        if (!unit.isAlive() || unit.getVehicle() != null || VehicleTargeting.isFactionFriendly(unit)
+        if (!unit.isAlive() || unit.getVehicle() != null
                 || (unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced())) {
             if (clip != NONE) clear(unit);
             return;
@@ -91,10 +94,10 @@ public final class PushSupport {
         }
         if (UnitHolster.isThrowingGrenade(unit)) return;
 
-        List<Player> near = targets(unit);
+        List<LivingEntity> near = targets(unit);
         if (near.isEmpty()) return;
 
-        Player nearest = near.get(0);
+        LivingEntity nearest = near.get(0);
         double best = unit.distanceToSqr(nearest);
         for (int i = 1; i < near.size(); i++) {
             double d = unit.distanceToSqr(near.get(i));
@@ -114,25 +117,32 @@ public final class PushSupport {
     }
 
     private static void strike(AbstractUnit unit) {
-        List<Player> hits = targets(unit);
-        for (Player player : hits) {
-            player.hurt(unit.damageSources().mobAttack(unit), DAMAGE);
-            player.knockback(KNOCKBACK, unit.getX() - player.getX(), unit.getZ() - player.getZ());
+        List<LivingEntity> hits = targets(unit);
+        for (LivingEntity target : hits) {
+            target.hurt(unit.damageSources().mobAttack(unit), DAMAGE);
+            target.knockback(KNOCKBACK, unit.getX() - target.getX(), unit.getZ() - target.getZ());
         }
         if (!hits.isEmpty()) ShakeClientMessage.Companion.sendToNearbyPlayers(unit, 8.0, 5.8, 2.08);
     }
 
-    private static List<Player> targets(AbstractUnit unit) {
+    private static List<LivingEntity> targets(AbstractUnit unit) {
         AABB box = unit.getBoundingBox().inflate(Math.sqrt(REACH_SQR));
-        return unit.level().getEntitiesOfClass(Player.class, box, player ->
-                unit.distanceToSqr(player) < REACH_SQR && canPush(unit, player));
+        return unit.level().getEntitiesOfClass(LivingEntity.class, box, living ->
+                !isHull(living) && unit.distanceToSqr(living) < REACH_SQR && canPush(unit, living));
     }
 
-    private static boolean canPush(AbstractUnit unit, Player player) {
-        if (unit.isAlliedTo(player) || !VehicleTargeting.isValidHostileTarget(unit, player)) {
+    private static boolean isHull(Entity entity) {
+        return entity instanceof VehicleEntity;
+    }
+
+    private static boolean canPush(AbstractUnit unit, LivingEntity target) {
+        if (VehicleTargeting.isMedic(target)) return false;
+        if (target instanceof AbstractUnit other && VehicleTargeting.isSameFaction(unit, other)) return false;
+        if (unit.isAlliedTo(target) || !VehicleTargeting.isValidHostileTarget(unit, target)) {
             return false;
         }
         // PMC only engages players marked as enemies by diplomacy or invasion.
+        if (!(target instanceof Player player)) return true;
         return !(unit instanceof PmcUnitEntity pmc)
                 || (!player.getUUID().equals(pmc.getOwnerUUID()) && VehicleTargeting.isDiplomacyEnemy(unit, player));
     }
@@ -170,9 +180,9 @@ public final class PushSupport {
     private static void face(AbstractUnit unit) {
         Integer id = FACING.get(unit.getId());
         if (id == null) return;
-        if (!(unit.level().getEntity(id) instanceof Player player) || !player.isAlive()) return;
-        double dx = player.getX() - unit.getX();
-        double dz = player.getZ() - unit.getZ();
+        if (!(unit.level().getEntity(id) instanceof LivingEntity target) || !target.isAlive()) return;
+        double dx = target.getX() - unit.getX();
+        double dz = target.getZ() - unit.getZ();
         float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
         unit.setYRot(yaw);
         unit.setYBodyRot(yaw);

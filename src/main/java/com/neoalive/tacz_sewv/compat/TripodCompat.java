@@ -28,6 +28,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -54,7 +55,10 @@ import com.neoalive.tacz_sewv.util.LoadedClip;
  *   <li>hulls pass through the shield, AI units on foot only outward ({@link #passesShield});</li>
  *   <li>a gun that cannot reach the body still fires when its line meets a raised shield ({@link #shieldInLine});</li>
  *   <li>SBW's homing missiles aim at the body, not under it ({@link #homingY});</li>
- *   <li>the heat ray burns the hull it crosses, not the crew inside ({@link #heatRayHullHits}).</li>
+ *   <li>the heat ray burns the hull it crosses, not the crew inside ({@link #heatRayHullHits}),
+ *       and 0.0.213's 32x hull multiplier is scaled back ({@link #scaleHullHeatRay});</li>
+ *   <li>the shield and the body take {@link TripodDurability} damage, so a tank fight can drop a
+ *       walker and two rifle rounds still cannot.</li>
  * </ul>
  *
  * <p>Nothing here links against the mod: the tripod and its shield are matched by registry id,
@@ -78,10 +82,15 @@ public final class TripodCompat {
     private static final ResourceLocation SHIELD_ID = new ResourceLocation(MODID, "tripod_shield");
     private static final ResourceKey<DamageType> HEAT_RAY =
             ResourceKey.create(Registries.DAMAGE_TYPE, new ResourceLocation(MODID, "heat_ray"));
-    /** A hull takes the beam this many times harder than a body would; Easy Mode's soft heat ray drops it to 1. */
-    private static final float HULL_HEAT_MULT = 4.0F;
     /** Per hull, two beams of {last tick, streak, next hit tick}: the mod's {@code Exposure}, game-timed. */
     private static final Map<VehicleEntity, long[]> RAY_EXPOSURE = new WeakHashMap<>();
+    @Nullable
+    private static Boolean xiaoxiangHurtsHulls;
+    @Nullable
+    private static Method xiaoxiangHullMultGet;
+    @Nullable
+    private static Object xiaoxiangHullMultOwner;
+    private static boolean xiaoxiangHullMultResolved;
 
     private static Boolean present;
     @Nullable
@@ -306,16 +315,19 @@ public final class TripodCompat {
 
     /**
      * Burns every hull the beam segment {@code start → end} crosses, called once per beam per tick
-     * from {@code MixinTripodHeatRay}. The hit test, the ramp (18 + 0.8 per consecutive tick, capped
-     * at 100; one hit every 10 - streak/6 ticks, floored at 1) and the damage type are the mod's own
-     * {@code TripodHeatRay.trace} copied verbatim, so the only thing decided here is that the target
-     * is the hull: its own {@code DamageModifiers} then price the beam ({@code heat_ray} matches only
-     * the {@code All} rows, so a T-90's flat -20 shrugs off the opening pulses and the full beam
-     * still melts it in seconds). The crew stays out of it through
+     * from {@code MixinTripodHeatRay}. Used only on Xiaoxiang builds whose {@code trace} still
+     * scans {@code LivingEntity} alone. 0.0.213 already hurts vehicles itself, at
+     * {@code vehicleHeatRayDamageMultiplier} (default 32): that path is left alone here and
+     * rewritten on the hull's {@code hurt} by {@link #scaleHullHeatRay}.
+     *
+     * <p>The hit test, the ramp (18 + 0.8 per consecutive tick, capped at 100; one hit every
+     * 10 - streak/6 ticks, floored at 1) and the damage type are the mod's own
+     * {@code TripodHeatRay.trace} copied verbatim. The crew stays out of it through
      * {@code superbwarfare:vehicle_not_absorb}, or an enclosed crew would hand the hull the same
      * beam again once per rider.
      */
     public static void heatRayHullHits(Entity tripod, Vec3 start, Vec3 end, int beam) {
+        if (xiaoxiangHurtsHulls()) return;
         Level level = tripod.level();
         if (level.isClientSide()) return;
         long now = level.getGameTime();
@@ -336,8 +348,61 @@ public final class TripodCompat {
                         .getHolderOrThrow(HEAT_RAY), tripod);
             }
             float pulse = 18.0F + Math.min(82.0F, e[i + 1] * 0.8F);
-            hull.hurt(source, EasyMode.softTripodHeatRay() ? pulse : pulse * HULL_HEAT_MULT);
+            float mult = EasyMode.softTripodHeatRay()
+                    ? TripodDurability.EASY_HULL_HEAT_MULT : TripodDurability.HULL_HEAT_MULT;
+            hull.hurt(source, pulse * mult);
         }
+    }
+
+    /**
+     * Rewrites Xiaoxiang's hull heat-ray hit. 0.0.213 multiplies the pulse by
+     * {@code vehicleHeatRayDamageMultiplier} (32 by default); two beams then kill a T-90 in
+     * half a second. The amount is scaled back to {@link TripodDurability#HULL_HEAT_MULT}.
+     */
+    public static float scaleHullHeatRay(DamageSource source, float amount) {
+        if (!present() || !xiaoxiangHurtsHulls() || !source.is(HEAT_RAY)) return amount;
+        float to = EasyMode.softTripodHeatRay()
+                ? TripodDurability.EASY_HULL_HEAT_MULT : TripodDurability.HULL_HEAT_MULT;
+        return TripodDurability.rescaleHullHeat(amount, xiaoxiangHullMult(), to);
+    }
+
+    /** 0.0.213 added {@code TripodCombatTargets.vehicle}: {@code trace} hurts hulls itself. */
+    static boolean xiaoxiangHurtsHulls() {
+        if (xiaoxiangHurtsHulls == null) {
+            try {
+                Class.forName("com.xiaoxiang.tripod.entity.locomotion.TripodCombatTargets")
+                        .getMethod("vehicle", Entity.class);
+                xiaoxiangHurtsHulls = true;
+            } catch (Throwable absent) {
+                xiaoxiangHurtsHulls = false;
+            }
+        }
+        return xiaoxiangHurtsHulls;
+    }
+
+    private static float xiaoxiangHullMult() {
+        if (!xiaoxiangHullMultResolved) {
+            xiaoxiangHullMultResolved = true;
+            try {
+                Class<?> cfg = Class.forName("com.xiaoxiang.tripod.config.ModCommonConfig");
+                Object config = cfg.getField("CONFIG").get(null);
+                Object value = cfg.getField("vehicleRayDamage").get(config);
+                xiaoxiangHullMultGet = value.getClass().getMethod("get");
+                xiaoxiangHullMultOwner = value;
+            } catch (Throwable missing) {
+                xiaoxiangHullMultGet = null;
+            }
+        }
+        if (xiaoxiangHullMultGet == null || xiaoxiangHullMultOwner == null) {
+            return TripodDurability.XIAOXIANG_HULL_MULT;
+        }
+        try {
+            Object got = xiaoxiangHullMultGet.invoke(xiaoxiangHullMultOwner);
+            if (got instanceof Number n && n.floatValue() > 0.01F) return n.floatValue();
+        } catch (Throwable ignored) {
+            // Unbaked config or a renamed getter: assume the shipped default.
+        }
+        return TripodDurability.XIAOXIANG_HULL_MULT;
     }
 
     /** Eye-to-eye block ray with shields transparent (see {@link LoadedClip}). */
@@ -363,6 +428,13 @@ public final class TripodCompat {
             if (event.getLevel().isClientSide()) return;
             List<Entity> tripods = LIVE.get(event.getLevel());
             if (tripods != null) tripods.remove(event.getEntity());
+        }
+
+        /** Shield-up hits never reach here: {@code hurt} returns after the shield absorbs them. */
+        @SubscribeEvent
+        public static void onHurt(LivingHurtEvent event) {
+            if (event.getEntity().level().isClientSide() || !isTripod(event.getEntity())) return;
+            event.setAmount(TripodDurability.bodyHit(event.getAmount()));
         }
     }
 }

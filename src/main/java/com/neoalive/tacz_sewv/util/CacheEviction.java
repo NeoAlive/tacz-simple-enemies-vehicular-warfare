@@ -21,6 +21,7 @@ import com.neoalive.tacz_sewv.entity.ai.sensor.ContactBoard;
 import com.neoalive.tacz_sewv.entity.ai.sensor.HullLocalScan;
 import com.neoalive.tacz_sewv.entity.ai.support.DroneSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.ReviveClaims;
+import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 import com.neoalive.tacz_sewv.entity.ai.utility.Facts;
 import com.neoalive.tacz_sewv.entity.ai.utility.TacticalPosture;
 import com.neoalive.tacz_sewv.map.PreferredPathwayData;
@@ -51,6 +52,7 @@ public final class CacheEviction {
             AwarenessCues.forget(id);
         }
         if (entity instanceof AbstractUnit unit) {
+            WallCover.of(unit).release(unit);
             Facts.unbindIfPresent(id);
             TacticalPosture.clearUnit(id);
             DroneSupport.forgetOwner(unit.getUUID());

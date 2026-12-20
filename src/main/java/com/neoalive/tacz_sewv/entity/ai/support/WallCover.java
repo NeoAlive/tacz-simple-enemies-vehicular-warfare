@@ -1,5 +1,9 @@
 package com.neoalive.tacz_sewv.entity.ai.support;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
@@ -18,7 +22,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.USunitEntity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.util.SoldierState;
 
 public final class WallCover {
-    public static final int IN = 9;
+    public static final int IN = WallCoverRules.IN;
     public static final int OUT = 7;
     public static final EntityDataAccessor<Long> START =
             SynchedEntityData.defineId(AbstractUnit.class, EntityDataSerializers.LONG);
@@ -29,7 +33,57 @@ public final class WallCover {
     public static final EntityDataAccessor<BlockPos> SPOT =
             SynchedEntityData.defineId(AbstractUnit.class, EntityDataSerializers.BLOCK_POS);
 
-    private WallCover() {}
+    private static final Map<Level, Map<BlockPos, Integer>> CLAIMS = new WeakHashMap<>();
+
+    private BlockPos claimed;
+    private boolean seeking;
+    private long lastBlocked;
+    private long retryAt;
+
+    public interface Holder {
+        WallCover sewv$cover();
+    }
+
+    public static WallCover of(AbstractUnit unit) {
+        return ((Holder) unit).sewv$cover();
+    }
+
+    public static boolean reserved(AbstractUnit unit, BlockPos spot) {
+        Map<BlockPos, Integer> claims = CLAIMS.get(unit.level());
+        if (claims == null) return false;
+        Integer owner = claims.get(spot);
+        return owner != null && owner != unit.getId()
+                && unit.level().getEntity(owner) instanceof AbstractUnit other && other.isAlive() && !other.isPassenger();
+    }
+
+    public boolean claim(AbstractUnit unit, BlockPos spot) {
+        if (spot.equals(claimed)) return true;
+        if (reserved(unit, spot)) return false;
+        release(unit);
+        claimed = spot.immutable();
+        CLAIMS.computeIfAbsent(unit.level(), l -> new HashMap<>()).put(claimed, unit.getId());
+        return true;
+    }
+
+    public void release(AbstractUnit unit) {
+        if (claimed == null) return;
+        Map<BlockPos, Integer> claims = CLAIMS.get(unit.level());
+        if (claims != null) claims.remove(claimed, unit.getId());
+        claimed = null;
+        seeking = false;
+    }
+
+    public boolean seek(AbstractUnit unit, BlockPos spot) {
+        if (!claim(unit, spot)) return false;
+        seeking = true;
+        return true;
+    }
+
+    public void finishSeek(AbstractUnit unit) {
+        if (!seeking) return;
+        seeking = false;
+        if (unit.getSoldierState() != SoldierState.HOLD_COVER && !active(unit)) release(unit);
+    }
 
     public static void define(SynchedEntityData data) {
         data.define(START, -1L);
@@ -45,7 +99,13 @@ public final class WallCover {
         return stop < 0 || unit.level().getGameTime() < stop + OUT;
     }
 
-    public static void tick(AbstractUnit unit) {
+    public static boolean committed(AbstractUnit unit) {
+        return usesWallCover(unit) && active(unit) && unit.getEntityData().get(STOP) < 0
+                && unit.level().getGameTime() - unit.getEntityData().get(START) < WallCoverRules.HOLD
+                && unit.getSoldierState() != SoldierState.TACTICAL_MOV;
+    }
+
+    public void tick(AbstractUnit unit) {
         if (unit.level().isClientSide()) return;
         SynchedEntityData data = unit.getEntityData();
         long start = data.get(START);
@@ -53,6 +113,9 @@ public final class WallCover {
         LivingEntity target = unit.getTarget();
         boolean hasThreat = target != null && target.isAlive();
         boolean holding = unit.getSoldierState() == SoldierState.HOLD_COVER;
+        if (claimed != null && (!unit.isAlive() || unit.isPassenger()
+                || (start < 0 && !seeking && !(holding && claimed.equals(unit.getCoverBlock()))
+                && !CoverHoldOrders.has(unit)))) release(unit);
         if (start < 0 && (automatic ? !hasThreat : !holding)) return;
         long now = unit.level().getGameTime();
         if (!unit.isAlive() || unit.isPassenger() || UnitHolster.hideHeldItems(unit)
@@ -65,27 +128,45 @@ public final class WallCover {
             if (now >= data.get(STOP) + OUT) data.set(START, -1L);
             return;
         }
-        Direction preferred = start < 0 ? null : data.get(WALL);
-        Direction wall = null;
-        if (UnitStance.footed(unit)) {
-            if (automatic && hasThreat) {
-                wall = findBlockingWall(unit.level(), unit.blockPosition(), unit.getEyePosition(),
-                        target.getEyePosition(), preferred);
-            } else if (!automatic && holding && unit.getNavigation().isDone()
-                    && unit.getDeltaMovement().horizontalDistanceSqr() <= 0.0025) {
-                wall = findBlockingWall(unit.level(), unit.blockPosition(), unit.getEyePosition(), null, preferred);
-            }
-        }
+        BlockPos feet = unit.blockPosition();
+        boolean footed = UnitStance.footed(unit);
         if (start < 0) {
-            if (wall == null) return;
+            if (!footed || (claimed != null && !claimed.equals(feet))) return;
+            if (automatic && now < retryAt && !seeking) return;
+            if (!automatic && (!unit.getNavigation().isDone()
+                    || unit.getDeltaMovement().horizontalDistanceSqr() > 0.0025)) return;
+            Vec3 threat = automatic ? target.getEyePosition() : null;
+            Direction wall = findBlockingWall(unit.level(), feet, unit.getEyePosition(), threat);
+            if (wall == null || !claim(unit, feet)) return;
             data.set(WALL, wall);
-            data.set(SPOT, unit.blockPosition());
+            data.set(SPOT, feet);
             data.set(STOP, -1L);
             data.set(START, now);
+            lastBlocked = now;
             if (automatic) unit.getNavigation().stop();
-        } else if (wall != data.get(WALL) || !unit.blockPosition().equals(data.get(SPOT))) {
+            return;
+        }
+
+        Direction wall = data.get(WALL);
+        if (!footed || !feet.equals(data.get(SPOT)) || !solidWall(unit.level(), feet.relative(wall))
+                || (!automatic && (!holding || !unit.getNavigation().isDone()))) {
             data.set(STOP, now);
-        } else if (now - start >= IN) {
+            return;
+        }
+        if (automatic) {
+            boolean blocked = hasThreat && crossesWallFace(feet.relative(wall), wall, unit.getEyePosition(),
+                    target.getEyePosition(), 0);
+            if (blocked) lastBlocked = now;
+            if (committed(unit)) {
+                unit.getNavigation().stop();
+            } else if (!blocked && !WallCoverRules.linger(now - start, now - lastBlocked)) {
+                retryAt = now + 40;
+                data.set(STOP, now);
+                return;
+            }
+            if (!blocked) return;
+        }
+        if (now - start >= IN) {
             MobEffectInstance effect = unit.getEffect(MobEffects.DAMAGE_RESISTANCE);
             if (effect == null || (!effect.isInfiniteDuration() && effect.getDuration() <= 2 && effect.getAmplifier() == 0)) {
                 unit.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 5, 0, false, false));
@@ -98,25 +179,34 @@ public final class WallCover {
     }
 
     @Nullable
-    public static Direction findBlockingWall(Level level, BlockPos feet, Vec3 eye, @Nullable Vec3 threat,
-                                             @Nullable Direction preferred) {
-        if (preferred != null && blocksThreat(level, feet, preferred, eye, threat)) return preferred;
+    public static Direction findBlockingWall(Level level, BlockPos feet, Vec3 eye, @Nullable Vec3 threat) {
         for (Direction side : Direction.Plane.HORIZONTAL) {
-            if (side != preferred && blocksThreat(level, feet, side, eye, threat)) return side;
+            if (blocksThreat(level, feet, side, eye, threat)) return side;
         }
         return null;
+    }
+
+    public static boolean besideWall(Level level, BlockPos feet) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (solidWall(level, feet.relative(side))) return true;
+        }
+        return false;
     }
 
     private static boolean blocksThreat(Level level, BlockPos feet, Direction side, Vec3 eye,
                                         @Nullable Vec3 threat) {
         BlockPos wall = feet.relative(side);
-        if (threat != null && !crossesWallFace(wall, side, eye, threat)) return false;
+        if (threat != null && !crossesWallFace(wall, side, eye, threat, 0.2)) return false;
+        return solidWall(level, wall);
+    }
+
+    private static boolean solidWall(Level level, BlockPos wall) {
         BlockPos upper = wall.above();
         return level.hasChunkAt(wall) && level.getBlockState(wall).isCollisionShapeFullBlock(level, wall)
                 && level.getBlockState(upper).isCollisionShapeFullBlock(level, upper);
     }
 
-    private static boolean crossesWallFace(BlockPos wall, Direction side, Vec3 eye, Vec3 threat) {
+    private static boolean crossesWallFace(BlockPos wall, Direction side, Vec3 eye, Vec3 threat, double margin) {
         boolean alongX = side.getAxis() == Direction.Axis.X;
         double nearFace = alongX ? wall.getX() : wall.getZ();
         if (side.getAxisDirection() == Direction.AxisDirection.NEGATIVE) nearFace++;
@@ -128,6 +218,6 @@ public final class WallCover {
         double across = alongX ? eye.z + t * (threat.z - eye.z) : eye.x + t * (threat.x - eye.x);
         int edge = alongX ? wall.getZ() : wall.getX();
         double height = eye.y + t * (threat.y - eye.y);
-        return across > edge && across < edge + 1 && height > wall.getY() && height < wall.getY() + 2;
+        return WallCoverRules.intersects(across - edge, height - wall.getY(), margin);
     }
 }

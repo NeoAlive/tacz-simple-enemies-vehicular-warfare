@@ -86,6 +86,7 @@ public final class CoverHoldOrders {
 
     public static void write(AbstractUnit unit, @Nullable BlockPos spot, double originX, double originZ,
                              Vec3 threat, long holdTicks, boolean mounted, boolean open) {
+        WallCover.of(unit).release(unit);
         CompoundTag t = new CompoundTag();
         if (spot != null) t.putLong(SPOT, spot.asLong());
         t.putDouble(ORIGIN_X, originX);
@@ -126,6 +127,12 @@ public final class CoverHoldOrders {
             return null;
         }
         BlockPos spot = t.contains(SPOT) ? BlockPos.of(t.getLong(SPOT)) : null;
+        if (!mounted && spot != null && !t.getBoolean(OPEN) && !WallCover.of(unit).claim(unit, spot)) {
+            t.remove(SPOT);
+            t.putBoolean(HOLDING, false);
+            holding = false;
+            spot = null;
+        }
         return new Order(spot, t.getDouble(ORIGIN_X), t.getDouble(ORIGIN_Z),
                 new Vec3(t.getDouble(THREAT_X), t.getDouble(THREAT_Y), t.getDouble(THREAT_Z)), holding, mounted,
                 t.getBoolean(OPEN));
@@ -143,6 +150,10 @@ public final class CoverHoldOrders {
     public static void setSpot(AbstractUnit unit, BlockPos spot, boolean open) {
         if (!has(unit)) return;
         CompoundTag t = unit.getPersistentData().getCompound(TAG);
+        if (!t.getBoolean(MOUNTED)) {
+            if (open) WallCover.of(unit).release(unit);
+            else if (!WallCover.of(unit).claim(unit, spot)) return;
+        }
         t.putLong(SPOT, spot.asLong());
         t.putBoolean(OPEN, open);
     }
@@ -163,6 +174,7 @@ public final class CoverHoldOrders {
 
     /** Silent cancel: a new order replaced it. */
     public static void clear(AbstractUnit unit) {
+        if (has(unit)) WallCover.of(unit).release(unit);
         unit.getPersistentData().remove(TAG);
         leaveBatch(unit);
     }
@@ -172,6 +184,7 @@ public final class CoverHoldOrders {
     }
 
     private static void expire(AbstractUnit unit) {
+        if (has(unit)) WallCover.of(unit).release(unit);
         unit.getPersistentData().remove(TAG);
         Batch batch = BATCHES.remove(unit.getId());
         if (batch == null) return;

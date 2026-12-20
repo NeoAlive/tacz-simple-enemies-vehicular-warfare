@@ -15,6 +15,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldSearch;
 import com.neoalive.tacz_sewv.entity.ai.support.PmcDownedSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SuppressOrders;
+import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 
 /**
  * Cover and Hold on foot ({@link CoverHoldOrders}). Walks to the cover SEM's own finder picked, then
@@ -97,7 +98,8 @@ public class CoverHoldGoal extends Goal {
         Vec3 at = Vec3.atBottomCenterOf(spot);
         double d = this.unit.distanceToSqr(at);
         if (!order.holding()) {
-            if (d < ARRIVE * ARRIVE) {
+            if (d < ARRIVE * ARRIVE && (order.open() || spot.equals(unit.blockPosition())
+                    || !WallCover.besideWall(unit.level(), spot))) {
                 arrive(spot, order.open(), now);
                 return;
             }

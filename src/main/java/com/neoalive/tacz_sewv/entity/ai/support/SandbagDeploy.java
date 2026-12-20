@@ -25,6 +25,7 @@ import com.neoalive.tacz_sewv.zone.SpawnZones;
  * A combat engineer sets a sandbag fighting position. Facing uses the same enemy parse as a
  * minefield ({@link ThreatBearing}): the bags look toward that contact. Placement is local, one
  * block ahead of the engineer. Each unit may put down {@link #MAX} bags, with a cooldown between.
+ * The dig clips own the moment of placement.
  */
 public final class SandbagDeploy {
 
@@ -32,6 +33,8 @@ public final class SandbagDeploy {
     public static final int COOLDOWN_TICKS = 300;
     private static final String TAG_COUNT = "sewv:sandbags";
     private static final String TAG_READY = "sewv:sandbag_ready";
+    private static final String TAG_ORDER = "sewv:sandbag_order";
+    private static final String TAG_ORDER_YAW = "sewv:sandbag_yaw";
     private static final double AHEAD = 1.5;
 
     private SandbagDeploy() {}
@@ -56,8 +59,24 @@ public final class SandbagDeploy {
         return MinefieldPlanner.yaw(threat.x - unit.getX(), threat.z - unit.getZ());
     }
 
-    public static boolean hasThreat(ServerLevel level, AbstractUnit unit) {
-        return ThreatBearing.nearest(level, unit, unit.position(), SewvConfig.MINEFIELD_THREAT_RADIUS.get()) != null;
+    public static boolean ordered(AbstractUnit unit) {
+        return unit.getPersistentData().getBoolean(TAG_ORDER);
+    }
+
+    public static float orderYaw(AbstractUnit unit) {
+        return unit.getPersistentData().getFloat(TAG_ORDER_YAW);
+    }
+
+    public static void order(AbstractUnit unit, float yaw) {
+        CompoundTag tag = unit.getPersistentData();
+        tag.putBoolean(TAG_ORDER, true);
+        tag.putFloat(TAG_ORDER_YAW, yaw);
+    }
+
+    public static void clearOrder(AbstractUnit unit) {
+        CompoundTag tag = unit.getPersistentData();
+        tag.remove(TAG_ORDER);
+        tag.remove(TAG_ORDER_YAW);
     }
 
     /** Place one bag facing {@code yaw}. True when the block is in the world. */
@@ -77,7 +96,7 @@ public final class SandbagDeploy {
     }
 
     @Nullable
-    static BlockPos spot(ServerLevel level, AbstractUnit unit, float yaw) {
+    public static BlockPos spot(ServerLevel level, AbstractUnit unit, float yaw) {
         double fx = -Mth.sin(yaw * Mth.DEG_TO_RAD);
         double fz = Mth.cos(yaw * Mth.DEG_TO_RAD);
         int ax = Mth.floor(unit.getX() + fx * AHEAD);

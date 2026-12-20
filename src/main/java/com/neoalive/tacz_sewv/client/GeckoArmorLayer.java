@@ -22,20 +22,7 @@ import net.nekoyuni.SimpleEnemyMod.compat.geckolib.GeckoCompatClient;
 import net.nekoyuni.SimpleEnemyMod.compat.geckolib.internal.GeckoArmorAdjuster;
 import software.bernie.geckolib.renderer.GeoArmorRenderer;
 
-/**
- * Draws GeckoLib armor ({@code GeoItem} + {@link GeoArmorRenderer}) on SEM units whose renderer
- * never got SEM's own gecko layer.
- *
- * <p>SEM only hangs {@code GeckoArmorLayerImpl} on {@code PmcUnitRenderer}. RU/US (and this mod's
- * support / commander renderers) therefore equip DragonRise / other GeoItem kits invisibly —
- * {@link BedrockArmorLayer} deliberately skips gecko, and SEM's UniversalArmorLayer only exists on
- * PMC. This layer mirrors SEM's pose path: bake the {@code unit} bone's transform into a vanilla
- * humanoid carrier, hand that to {@code prepForRender}, then apply SEM's
- * {@link GeckoArmorAdjuster} so the kit lands the same way it does on a PMC.
- *
- * <p>Do <b>not</b> hang this on {@code pmcunit} — SEM's layer already draws there and a second
- * pass would double the mesh.
- */
+/** Gecko armor for units without SEM's PMC layer. */
 public class GeckoArmorLayer<T extends LivingEntity, M extends EntityModel<T>> extends RenderLayer<T, M> {
 
     private static final EquipmentSlot[] ARMOR_SLOTS = {
@@ -65,20 +52,19 @@ public class GeckoArmorLayer<T extends LivingEntity, M extends EntityModel<T>> e
             ItemStack stack = entity.getItemBySlot(slot);
             if (stack.isEmpty() || !GeckoCompatClient.isGeckoArmor(stack)) continue;
 
-            syncFromUnit(unit);
+            copyLocalPose(unit, this.pose);
             this.pose.young = entity.isBaby();
 
             Model armor = ForgeHooksClient.getArmorModel(entity, stack, slot, this.pose);
             if (!(armor instanceof HumanoidModel<?> humanoid) || armor == this.pose) continue;
 
             if (armor instanceof GeoArmorRenderer<?> geo) {
-                // DragonRise's IClientItemExtensions already prepForRender inside the Forge hook;
-                // re-bind with our posed carrier so applyBaseTransformations reads the unit pose.
                 geo.prepForRender(entity, stack, slot, this.pose);
                 GeckoArmorAdjuster.applyAdjustments(geo, this.pose, slot);
             }
 
             poseStack.pushPose();
+            applyUnitPose(poseStack, root, this.pose);
             // GeoArmorRenderer.renderToBuffer ignores this VertexConsumer's texture and builds its
             // own from the GeoModel — same call shape SEM's gecko layer uses.
             humanoid.renderToBuffer(poseStack,
@@ -88,48 +74,22 @@ public class GeckoArmorLayer<T extends LivingEntity, M extends EntityModel<T>> e
         }
     }
 
-    /**
-     * Same composition SEM's {@code syncModelParts} uses: copy each limb, then add the {@code unit}
-     * bone's translate+rotate so the armor follows the hierarchical model when drawn at entity root
-     * (GeckoLib's own {@code translate(0,1.5)/scale(-1,-1,1)} expects that).
-     */
-    private void syncFromUnit(ModelPart unit) {
-        float ux = unit.x;
-        float uy = unit.y;
-        float uz = unit.z;
-        float urx = unit.xRot;
-        float ury = unit.yRot;
-        float urz = unit.zRot;
-
-        copyWithUnitOffset(unit, "head", this.pose.head, ux, uy, uz, urx, ury, urz);
-        copyWithUnitOffset(unit, "body", this.pose.body, ux, uy, uz, urx, ury, urz);
-        copyWithUnitOffset(unit, "rightArm", this.pose.rightArm, ux, uy, uz, urx, ury, urz);
-        copyWithUnitOffset(unit, "leftArm", this.pose.leftArm, ux, uy, uz, urx, ury, urz);
-        copyWithUnitOffset(unit, "rightLeg", this.pose.rightLeg, ux, uy, uz, urx, ury, urz);
-        copyWithUnitOffset(unit, "leftLeg", this.pose.leftLeg, ux, uy, uz, urx, ury, urz);
-
-        this.pose.crouching = false;
-        this.pose.riding = false;
-        this.pose.young = false;
+    /** SEM adjusts bone scales and carrier positions. Keep the scales and replace the standing offsets. */
+    public static void applyUnitPose(PoseStack stack, ModelPart root, HumanoidModel<?> pose) {
+        ModelPart unit = root.getChild("unit");
+        root.translateAndRotate(stack);
+        unit.translateAndRotate(stack);
+        copyLocalPose(unit, pose);
     }
 
-    private static void copyWithUnitOffset(ModelPart unit, String bone, ModelPart target,
-                                           float ux, float uy, float uz,
-                                           float urx, float ury, float urz) {
-        if (!unit.hasChild(bone)) return;
-        boolean visible = target.visible;
-        target.setPos(0.0F, 0.0F, 0.0F);
-        target.setRotation(0.0F, 0.0F, 0.0F);
-        target.xScale = 1.0F;
-        target.yScale = 1.0F;
-        target.zScale = 1.0F;
-        target.copyFrom(unit.getChild(bone));
-        target.visible = visible;
-        target.x += ux;
-        target.y += uy;
-        target.z += uz;
-        target.xRot += urx;
-        target.yRot += ury;
-        target.zRot += urz;
+    private static void copyLocalPose(ModelPart unit, HumanoidModel<?> pose) {
+        pose.head.copyFrom(unit.getChild("head"));
+        pose.body.copyFrom(unit.getChild("body"));
+        pose.rightArm.copyFrom(unit.getChild("rightArm"));
+        pose.leftArm.copyFrom(unit.getChild("leftArm"));
+        pose.rightLeg.copyFrom(unit.getChild("rightLeg"));
+        pose.leftLeg.copyFrom(unit.getChild("leftLeg"));
+        pose.crouching = false;
+        pose.riding = false;
     }
 }

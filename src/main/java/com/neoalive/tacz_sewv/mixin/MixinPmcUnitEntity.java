@@ -374,6 +374,8 @@ public abstract class MixinPmcUnitEntity
         ((Mob) self).goalSelector.addGoal(1, new com.neoalive.tacz_sewv.entity.ai.support.TimedOrders.WatchGoal(self));
         // Deploy Minefield: a combat engineer's run between mine slots. Idle without an order: one map lookup.
         ((Mob) self).goalSelector.addGoal(1, new com.neoalive.tacz_sewv.entity.ai.goal.LayMineGoal(self));
+        // Deploy Sandbag: the dig clips own the placement, same as a foxhole.
+        ((Mob) self).goalSelector.addGoal(1, new com.neoalive.tacz_sewv.entity.ai.goal.DeploySandbagGoal(self));
         // Soft-compat: PlayerReviveMod. Any friendly PMC — no medical kit required, unlike
         // MedicGoal — revives a downed player automatically; see PlayerReviveCompat/PlayerReviveGoal.
         // Gated at goal-add time rather than inside canUse() so the goal simply doesn't exist

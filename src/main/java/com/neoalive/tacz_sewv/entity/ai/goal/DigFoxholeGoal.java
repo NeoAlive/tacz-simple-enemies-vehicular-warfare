@@ -10,12 +10,14 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.crew.CrewRadio;
 import com.neoalive.tacz_sewv.entity.ai.support.DigFoxholeSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.SandbagDeploy;
 import com.neoalive.tacz_sewv.entity.ai.support.TrenchAnim;
 
 /**
- * One foxhole dig for a Combat Engineer, played as {@code digging_in}, then {@code digging_mid} for 3 to
- * 10 s, then {@code digging_out}. The foxhole is placed when the out clip ends, so the unit is never
- * dropped mid clip. A target interrupts the dig and nothing is placed; the engineer may try again later.
+ * One fortification for a Combat Engineer, played as {@code digging_in}, then {@code digging_mid} for 3 to
+ * 10 s, then {@code digging_out}. A coin flip picks a foxhole or a sandbag; the block or structure is
+ * placed when the out clip ends, so the unit is never dropped mid clip. A target interrupts the dig
+ * and nothing is placed; the engineer may try again later.
  * Gates: lifetime dig flag, 15&nbsp;s age, inverted SBW container clearance, no fortification within
  * {@link DigFoxholeSupport#CLEARANCE_RADIUS}.
  */
@@ -31,6 +33,7 @@ public class DigFoxholeGoal extends Goal {
     private long midEnd;
     private float yaw;
     private boolean aborted;
+    private boolean sandbag;
 
     public DigFoxholeGoal(AbstractUnit unit) {
         this.unit = unit;
@@ -59,8 +62,13 @@ public class DigFoxholeGoal extends Goal {
         long now = this.unit.level().getGameTime();
         this.midEnd = now + TrenchAnim.DIG_IN_TICKS
                 + MID_MIN_TICKS + this.unit.getRandom().nextInt(MID_MAX_TICKS - MID_MIN_TICKS + 1);
-        this.yaw = this.unit.getYRot();
         this.aborted = false;
+        this.sandbag = this.unit.getRandom().nextBoolean();
+        this.yaw = this.unit.getYRot();
+        if (this.sandbag && this.unit.level() instanceof ServerLevel level) {
+            this.yaw = SandbagDeploy.threatYaw(level, this.unit, this.yaw);
+            if (SandbagDeploy.spot(level, this.unit, this.yaw) == null) this.sandbag = false;
+        }
         this.unit.getNavigation().stop();
         TrenchAnim.startDig(this.unit);
         CrewRadio.speakUnit(this.unit, CrewRadio.Line.UNIT_DIG);
@@ -98,6 +106,11 @@ public class DigFoxholeGoal extends Goal {
         boolean finished = !this.aborted && this.unit.isAlive()
                 && this.unit.getEntityData().get(TrenchAnim.DIG_STOPPED) >= 0;
         TrenchAnim.clearDig(this.unit);
-        if (finished && this.unit.level() instanceof ServerLevel level) DigFoxholeSupport.place(level, this.unit);
+        if (!finished || !(this.unit.level() instanceof ServerLevel level)) return;
+        if (this.sandbag) {
+            if (SandbagDeploy.place(level, this.unit, this.yaw)) DigFoxholeSupport.markDug(this.unit);
+            return;
+        }
+        DigFoxholeSupport.place(level, this.unit);
     }
 }

@@ -47,6 +47,7 @@ public final class OrderStandDown {
         com.neoalive.tacz_sewv.command.quick.GearSearchTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.MinefieldTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.scavenge.ScavengeTracker.release(pmc);
+        SandbagDeploy.clearOrder(pmc);
     }
 
     /**
@@ -68,6 +69,7 @@ public final class OrderStandDown {
         if (CoverHoldOrders.has(pmc)) return true;
         if (com.neoalive.tacz_sewv.command.quick.GearSearchTracker.isSearching(pmc)) return true;
         if (com.neoalive.tacz_sewv.command.quick.MinefieldTracker.isLaying(pmc)) return true;
+        if (SandbagDeploy.ordered(pmc)) return true;
         if (com.neoalive.tacz_sewv.command.quick.scavenge.ScavengeTracker.isScavenging(pmc)) return true;
         IVehicleBoarder boarder = (IVehicleBoarder) pmc;
         if (boarder.tacz_sewv$isBoarding() || boarder.tacz_sewv$getMountTargetId() >= 0) return true;
@@ -94,6 +96,7 @@ public final class OrderStandDown {
         com.neoalive.tacz_sewv.command.quick.GearSearchTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.MinefieldTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.scavenge.ScavengeTracker.release(pmc);
+        SandbagDeploy.clearOrder(pmc);
         toIdle(pmc);
         com.neoalive.tacz_sewv.order.FireStance.set(pmc, true);
 

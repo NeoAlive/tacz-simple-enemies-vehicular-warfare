@@ -97,7 +97,8 @@ public class MedicGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        return this.patient != null
+        return this.unit.isAlive()
+                && this.patient != null
                 && this.patient.isAlive()
                 && this.patient.getHealth() < this.patient.getMaxHealth()
                 && this.unit.getTarget() == null
@@ -127,7 +128,10 @@ public class MedicGoal extends Goal {
 
     @Override
     public void tick() {
-        if (this.patient == null) return;
+        if (this.patient == null || !this.patient.isAlive() || !this.unit.isAlive()) {
+            MedicControl.setTreating(this.unit, false);
+            return;
+        }
         this.approachTicks++;
 
         if (this.patient != this.unit) {

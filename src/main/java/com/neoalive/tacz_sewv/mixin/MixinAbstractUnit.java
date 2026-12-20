@@ -191,6 +191,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         WallCover.tick(unit);
         UnitStance.tick(unit);
         IdleAnim.tick(unit);
+        MedicControl.tick(unit);
     }
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))

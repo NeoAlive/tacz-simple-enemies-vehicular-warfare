@@ -143,6 +143,7 @@ public abstract class MixinPacketIssueOrder {
         com.neoalive.tacz_sewv.command.quick.GearSearchTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.scavenge.ScavengeTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.MinefieldTracker.release(pmc);
+        com.neoalive.tacz_sewv.entity.ai.support.SandbagDeploy.clearOrder(pmc);
         // Any player SEM order cancels an in-flight REACH promote (FREE_FIRE included).
         GuardSupport.clearReach(pmc);
         // EscortGoal is priority 1 MOVE and ignores the SEM order — an uncleared VIP steals

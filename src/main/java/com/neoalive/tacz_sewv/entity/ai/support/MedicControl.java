@@ -18,6 +18,9 @@ public final class MedicControl {
 
     public static final int IN_TICKS = 12;
     public static final int OUT_TICKS = 11;
+    /** Goal ticks the heal pose may go without a refresh before the timeline is dropped. */
+    private static final int STALE_TICKS = 10;
+    private static final String TOUCHED = "sewv:heal_touch";
 
     private MedicControl() {}
 
@@ -33,6 +36,7 @@ public final class MedicControl {
             data.set(HEAL_STOPPED, -1L);
         }
         treat.sewv$setTreating(true);
+        unit.getPersistentData().putLong(TOUCHED, unit.level().getGameTime());
     }
 
     public static void setTreating(AbstractUnit unit, boolean treating) {
@@ -47,10 +51,49 @@ public final class MedicControl {
         treat.sewv$setTreating(treating);
     }
 
+    /** Drop the pose at once. Death never calls the goal's stop(). */
+    public static void abort(AbstractUnit unit) {
+        if (!(unit instanceof IMedicTreat treat)) return;
+        SynchedEntityData data = unit.getEntityData();
+        data.set(HEAL_STARTED, -1L);
+        data.set(HEAL_STOPPED, -1L);
+        treat.sewv$setTreating(false);
+        unit.getPersistentData().remove(TOUCHED);
+    }
+
+    /**
+     * Server tick: a dead or downed medic drops the pose, a heal whose goal stopped driving it
+     * starts the out clip, and a finished out clip is cleared.
+     */
+    public static void tick(AbstractUnit unit) {
+        if (unit.level().isClientSide || !(unit instanceof IMedicTreat)) return;
+        if (!unit.isAlive() || unit.deathTime > 0
+                || unit instanceof IPmcDowned downed && downed.sewv$isDowned()) {
+            if (isTreating(unit) || unit.getEntityData().get(HEAL_STARTED) >= 0) abort(unit);
+            return;
+        }
+        SynchedEntityData data = unit.getEntityData();
+        long started = data.get(HEAL_STARTED);
+        if (started < 0) return;
+        long now = unit.level().getGameTime();
+        long stopped = data.get(HEAL_STOPPED);
+        if (stopped < 0) {
+            long touched = unit.getPersistentData().getLong(TOUCHED);
+            if (!isTreating(unit) || now - touched > STALE_TICKS) setTreating(unit, false);
+            return;
+        }
+        if (now - stopped >= OUT_TICKS) {
+            data.set(HEAL_STARTED, -1L);
+            data.set(HEAL_STOPPED, -1L);
+        }
+    }
+
     public static boolean playingHeal(Entity unit) {
         if (!(unit instanceof IMedicTreat) || unit.getEntityData().get(HEAL_STARTED) < 0) return false;
         long stop = unit.getEntityData().get(HEAL_STOPPED);
         if (stop >= 0 && unit.level().getGameTime() >= stop + OUT_TICKS) return false;
+        // An open timeline with the treating flag already down is a goal that never stopped.
+        if (stop < 0 && !isTreating(unit)) return false;
         return unit.isAlive() && !unit.isPassenger()
                 && !(unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced())
                 && unit.getEntityData().get(PushSupport.CLIP) == PushSupport.NONE

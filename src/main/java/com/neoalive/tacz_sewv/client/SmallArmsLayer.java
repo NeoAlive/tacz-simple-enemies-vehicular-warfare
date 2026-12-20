@@ -25,6 +25,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import com.neoalive.tacz_sewv.entity.ai.support.GrenadeSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.TrenchAnim;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
+import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 
 /**
  * Draws a SuperbWarfare gun / monitor / medical kit / military shovel in a unit's right hand.
@@ -61,6 +62,11 @@ public class SmallArmsLayer<T extends LivingEntity, M extends EntityModel<T>> ex
         }
         if (UnitHolster.hideHeldItems(entity) && !UnitHolster.isThrowingGrenade(entity)) return;
 
+        if (entity instanceof AbstractUnit unit && WallCover.active(unit)
+                && this.getParentModel() instanceof HierarchicalModel<?> coverModel) {
+            WallCoverPose.renderGun(coverModel.root(), unit, poseStack, buffer, packedLight, partialTicks);
+            return;
+        }
         if (entity instanceof AbstractUnit unit && IdlePose.active(unit)
                 && this.getParentModel() instanceof HierarchicalModel<?> idleModel) {
             IdleProps.render(idleModel.root(), unit, poseStack, buffer, packedLight, partialTicks);

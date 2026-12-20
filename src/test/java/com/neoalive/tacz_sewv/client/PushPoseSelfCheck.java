@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.neoalive.tacz_sewv.client.fpas.BedrockClip;
+import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 
 /** Run with {@code ./gradlew selfCheckPushPose}. Shove and stance clips, no world. */
 public final class PushPoseSelfCheck {
@@ -18,6 +19,25 @@ public final class PushPoseSelfCheck {
         boolean ea = false;
         assert ea = true;
         if (!ea) throw new IllegalStateException("run with -ea");
+
+        try (Reader r = new InputStreamReader(Objects.requireNonNull(PushPoseSelfCheck.class.getResourceAsStream(
+                "/assets/tacz_sewv/animations/wall_cover.animation.json")), StandardCharsets.UTF_8)) {
+            Map<String, BedrockClip> cover = BedrockClip.parse(r);
+            for (String name : new String[]{"wall_cover_rifle", "wall_cover_pistol"}) {
+                BedrockClip in = Objects.requireNonNull(cover.get(name + "_in"));
+                BedrockClip mid = Objects.requireNonNull(cover.get(name + "_mid"));
+                BedrockClip out = Objects.requireNonNull(cover.get(name + "_out"));
+                assert near(in.length() * 20, WallCover.IN, 0.001F);
+                assert near(out.length() * 20, WallCover.OUT, 0.001F);
+                String gun = name.endsWith("rifle") ? "rifle" : "sidearm";
+                assert mid.sample(gun, BedrockClip.Channel.POSITION, 0) != null;
+                assert mid.sample(gun, BedrockClip.Channel.ROTATION, 0) != null;
+                checkJoin(name, in, mid);
+                checkJoin(name, mid, mid);
+                checkJoin(name, mid, out);
+                checkJoin(name, out, in);
+            }
+        }
 
         Map<String, BedrockClip> clips;
         try (Reader r = new InputStreamReader(Objects.requireNonNull(PushPoseSelfCheck.class.getResourceAsStream(
@@ -153,7 +173,7 @@ public final class PushPoseSelfCheck {
 
     private static void checkJoin(String name, BedrockClip from, BedrockClip to) {
         for (String bone : new String[]{"unit", "body", "head", "rightArm", "leftArm", "rightLeg", "leftLeg",
-                "monitor", "sidearm"}) {
+                "monitor", "sidearm", "rifle"}) {
             for (BedrockClip.Channel channel : BedrockClip.Channel.values()) {
                 assert Arrays.equals(from.sample(bone, channel, from.length()), to.sample(bone, channel, 0))
                         : name + " " + bone + " " + channel;

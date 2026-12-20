@@ -131,7 +131,7 @@ public final class IdleAnim {
             return false;
         }
         if (DroneControl.isLocked(unit) || MedicControl.playingHeal(unit) || MedicControl.isTreating(unit)) return false;
-        if (TrenchAnim.busy(unit)) return false;
+        if (TrenchAnim.busy(unit) || WallCover.active(unit)) return false;
         if (SupportRole.of(unit) != SupportRole.NONE) return false;
         ItemStack main = unit.getMainHandItem();
         IGun gun = IGun.getIGunOrNull(main);

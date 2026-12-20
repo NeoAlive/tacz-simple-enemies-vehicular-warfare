@@ -27,10 +27,12 @@ import com.neoalive.tacz_sewv.client.PushPose;
 import com.neoalive.tacz_sewv.client.SandbagSeatPose;
 import com.neoalive.tacz_sewv.client.TrenchPose;
 import com.neoalive.tacz_sewv.client.UnitStancePose;
+import com.neoalive.tacz_sewv.client.WallCoverPose;
 import com.neoalive.tacz_sewv.entity.SandbagSeatEntity;
 import com.neoalive.tacz_sewv.entity.ai.support.MedicControl;
 import com.neoalive.tacz_sewv.entity.ai.support.TrenchAnim;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
+import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 import com.neoalive.tacz_sewv.entity.client.pmc_commander.PmcCommanderModel;
 
 /**
@@ -69,7 +71,7 @@ public abstract class MixinUnitModelSeatPose {
         if (entity instanceof AbstractUnit unit
                 && state == unit.hurtAnimationState
                 && (UnitStance.kind(unit) != UnitStance.Kind.STAND || DronePose.active(unit)
-                    || MedicControl.playingHeal(unit) || IdlePose.active(unit) || TrenchAnim.busy(unit))) {
+                    || MedicControl.playingHeal(unit) || IdlePose.active(unit) || TrenchAnim.busy(unit) || WallCover.active(unit))) {
             return false;
         }
         return state.isStarted();
@@ -115,6 +117,7 @@ public abstract class MixinUnitModelSeatPose {
             HealingPose.apply(root, soldier, ageInTicks, netHeadYaw);
             TrenchPose.apply(root, soldier, ageInTicks);
             IdlePose.apply(root, soldier, ageInTicks);
+            WallCoverPose.apply(root, soldier, ageInTicks);
             PushPose.applyShove(root, soldier, ageInTicks);
             GrenadeTossPose.apply(root, soldier, ageInTicks);
             // Last: an IA scene actor gets a player rest pose for IA to pose from.

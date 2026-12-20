@@ -119,7 +119,7 @@ public final class IdleProps {
         return true;
     }
 
-    private static void drawGun(AbstractUnit unit, PoseStack stack, MultiBufferSource buffer, int light,
+    static void drawGun(AbstractUnit unit, PoseStack stack, MultiBufferSource buffer, int light,
                                 BedrockClip clip, float s, String bone, ItemStack gun) {
         stack.pushPose();
         try {

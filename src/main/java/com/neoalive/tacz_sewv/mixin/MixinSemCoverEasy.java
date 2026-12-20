@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.mixin;
 import net.nekoyuni.SimpleEnemyMod.config.common.TacticalAiConfig;
 import net.nekoyuni.SimpleEnemyMod.entity.ai.goals.SeekCoverGoal;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.util.SoldierState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -10,11 +11,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 import com.neoalive.tacz_sewv.config.EasyMode;
+import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 
 /**
- * Easy Mode: a timid hostile rifleman re-checks for cover twice as often (SEM still floors the
- * wait at 20 ticks). {@code require = 0}, like every SEM-facing Easy injector — the config call
- * has already moved once between SEM builds.
+ * SEM cover search integration.
  */
 @Mixin(SeekCoverGoal.class)
 public abstract class MixinSemCoverEasy {
@@ -22,6 +22,15 @@ public abstract class MixinSemCoverEasy {
     @Shadow(remap = false)
     @Final
     private AbstractUnit unit;
+
+    // SEM can enter SEEK_COVER without acquiring or refreshing the movement lock.
+    @Redirect(method = "canUse",
+            at = @At(value = "INVOKE", target = "Lnet/nekoyuni/SimpleEnemyMod/entity/unit/AbstractUnit;isMovementLockedByManager()Z",
+                    remap = false))
+    private boolean tacz_sewv$allowCoverSearch(AbstractUnit candidate) {
+        return candidate.isMovementLockedByManager()
+                || (WallCover.usesWallCover(candidate) && candidate.getSoldierState() == SoldierState.SEEK_COVER);
+    }
 
     @Redirect(method = "*",
             at = @At(value = "INVOKE",

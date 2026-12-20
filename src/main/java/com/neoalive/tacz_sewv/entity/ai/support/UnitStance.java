@@ -150,7 +150,7 @@ public final class UnitStance {
         if (!footed(unit)) return false;
         if (DroneControl.isLocked(unit)) return false;
         if (unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return false;
-        if (inTrench(unit) || TrenchAnim.busy(unit)) return false;
+        if (inTrench(unit) || TrenchAnim.busy(unit) || WallCover.active(unit)) return false;
         if (unit instanceof PmcUnitEntity pmc) return autoEnabled(pmc);
         return unit instanceof RUunitEntity || unit instanceof USunitEntity;
     }

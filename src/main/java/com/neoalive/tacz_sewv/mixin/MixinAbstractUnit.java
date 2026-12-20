@@ -31,6 +31,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.TrenchAnim;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitLod;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
+import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 import com.neoalive.tacz_sewv.map.MapIdentity;
 import com.neoalive.tacz_sewv.notify.HudNotify;
 import com.neoalive.tacz_sewv.order.AttackOrderRestore;
@@ -164,6 +165,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         if (IdleAnim.CLIP == null || IdleAnim.STARTED == null || IdleAnim.STOPPED == null || IdleAnim.EXIT == null) {
             throw new ExceptionInInitializerError("IdleAnim");
         }
+        if (WallCover.START == null) throw new ExceptionInInitializerError("WallCover");
         if (TrenchAnim.DIG_STARTED == null || TrenchAnim.CLIMB_YAW == null) {
             throw new ExceptionInInitializerError("TrenchAnim");
         }
@@ -186,6 +188,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         PushSupport.tryPush(unit);
         this.tacz_sewv$run.tick(unit);
         this.tacz_sewv$run.faceCourse(unit);
+        WallCover.tick(unit);
         UnitStance.tick(unit);
         IdleAnim.tick(unit);
     }
@@ -204,6 +207,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         self.getEntityData().define(UnitStance.STATE, UnitStance.STANDING);
         self.getEntityData().define(UnitStance.STARTED, 0);
         IdleAnim.define(self.getEntityData());
+        WallCover.define(self.getEntityData());
         TrenchAnim.define(self.getEntityData());
     }
 

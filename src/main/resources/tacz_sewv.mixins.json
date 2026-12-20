@@ -83,6 +83,7 @@
     "MixinRangedGunAttackGoal",
     "MixinSemRifleEasy",
     "MixinSemCoverEasy",
+    "MixinTacticalCoverFinder",
     "MixinMoveToAttackRangeGoal",
     "MixinSemOnFootTacticalGoals",
     "MixinTacticalManagerGoal",

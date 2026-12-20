@@ -18,6 +18,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.support.SuppressOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.SuppressiveFire;
+import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 import com.neoalive.tacz_sewv.util.LoadedClip;
 
 /**
@@ -114,6 +115,7 @@ public class SuppressAreaGoal extends Goal {
         if (VehicleTargeting.friendlyNearPoint(this.unit, aim, SewvConfig.FRIENDLY_FIRE_VEHICLE_RADIUS.get())) return;
 
         IGunOperator op = IGunOperator.fromLivingEntity(this.unit);
+        if (WallCover.active(this.unit)) return;
         ShootResult result = op.shoot(() -> pitch, () -> yaw);
         switch (result) {
             case SUCCESS -> {

@@ -7,6 +7,7 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
@@ -20,6 +21,7 @@ import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
 import com.neoalive.tacz_sewv.compat.PlayerReviveCompat;
 import com.neoalive.tacz_sewv.config.SewvConfig;
+import com.neoalive.tacz_sewv.init.ModSounds;
 import com.neoalive.tacz_sewv.invasion.PmcOwnerSupport;
 import com.neoalive.tacz_sewv.network.PacketReviveProgress;
 import com.neoalive.tacz_sewv.notify.HudNotify;
@@ -105,6 +107,7 @@ public final class PmcDownedSupport {
         downed.sewv$setDownedSynced(true);
         pmc.setHealth((float) Math.max(1.0, SewvConfig.PMC_DOWNED_HEALTH.get()));
         OrderStandDown.clearAll(pmc, "PmcDownedSupport.onDeath");
+        pmc.level().playSound(null, pmc, ModSounds.animation("downed_enter"), SoundSource.NEUTRAL, 1, 1);
         HudNotify.pmcDowned(pmc, event.getSource());
     }
 

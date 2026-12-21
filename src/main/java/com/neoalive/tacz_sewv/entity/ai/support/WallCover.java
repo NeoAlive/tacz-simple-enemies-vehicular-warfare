@@ -39,6 +39,10 @@ public final class WallCover {
     private boolean seeking;
     private long lastBlocked;
     private long retryAt;
+    private Vec3 lastThreatEye;
+    private long threatSeenAt;
+    private int contactRoll;
+    private int quietRoll = -1;
 
     public interface Holder {
         WallCover sewv$cover();
@@ -105,6 +109,42 @@ public final class WallCover {
                 && unit.getSoldierState() != SoldierState.TACTICAL_MOV;
     }
 
+    public void rememberThreat(AbstractUnit unit, LivingEntity target) {
+        if (!usesWallCover(unit) || unit.isPassenger() || !target.isAlive() || target.level() != unit.level()) return;
+        long now = unit.level().getGameTime();
+        if (!hasRecentTarget(now)) {
+            contactRoll = unit.getRandom().nextInt(100);
+            quietRoll = -1;
+        }
+        lastThreatEye = target.getEyePosition();
+        threatSeenAt = now;
+    }
+
+    private boolean hasRecentTarget(long now) {
+        return lastThreatEye != null && WallCoverRules.remembersThreat(now - threatSeenAt);
+    }
+
+    public static boolean allowsAutomatic(AbstractUnit unit) {
+        if (!usesWallCover(unit) || unit.isPassenger()) return false;
+        WallCover cover = of(unit);
+        long now = unit.level().getGameTime();
+        LivingEntity target = unit.getTarget();
+        if (!cover.hasRecentTarget(now) && target != null) cover.rememberThreat(unit, target);
+        if (cover.hasRecentTarget(now)) return WallCoverRules.allowsCover(cover.contactRoll, true);
+        if (cover.quietRoll < 0) cover.quietRoll = unit.getRandom().nextInt(100);
+        return WallCoverRules.allowsCover(cover.quietRoll, false);
+    }
+
+    private Vec3 recentThreat(AbstractUnit unit, long now) {
+        if (hasRecentTarget(now)) return lastThreatEye;
+        LivingEntity attacker = unit.getLastHurtByMob();
+        if (attacker != null && attacker.isAlive() && attacker.level() == unit.level()
+                && WallCoverRules.remembersThreat(unit.tickCount - unit.getLastHurtByMobTimestamp())) {
+            return attacker.getEyePosition();
+        }
+        return null;
+    }
+
     public void tick(AbstractUnit unit) {
         if (unit.level().isClientSide()) return;
         SynchedEntityData data = unit.getEntityData();
@@ -116,8 +156,9 @@ public final class WallCover {
         if (claimed != null && (!unit.isAlive() || unit.isPassenger()
                 || (start < 0 && !seeking && !(holding && claimed.equals(unit.getCoverBlock()))
                 && !CoverHoldOrders.has(unit)))) release(unit);
-        if (start < 0 && (automatic ? !hasThreat : !holding)) return;
         long now = unit.level().getGameTime();
+        if (automatic && hasThreat) rememberThreat(unit, target);
+        if (start < 0 && !automatic && !holding) return;
         if (!unit.isAlive() || unit.isPassenger() || UnitHolster.hideHeldItems(unit)
                 || UnitHolster.isThrowingGrenade(unit) || DroneControl.isLocked(unit)
                 || !RoleKit.isGun(unit.getMainHandItem())) {
@@ -135,9 +176,10 @@ public final class WallCover {
             if (automatic && now < retryAt && !seeking) return;
             if (!automatic && (!unit.getNavigation().isDone()
                     || unit.getDeltaMovement().horizontalDistanceSqr() > 0.0025)) return;
-            Vec3 threat = automatic ? target.getEyePosition() : null;
-            Direction wall = findBlockingWall(unit.level(), feet, unit.getEyePosition(), threat);
-            if (wall == null || !claim(unit, feet)) return;
+            Vec3 threat = automatic ? recentThreat(unit, now) : null;
+            if (automatic && threat == null && !(holding && feet.equals(unit.getCoverBlock()))) return;
+            Direction wall = findCoverWall(unit.level(), feet, unit.getEyePosition(), threat);
+            if (wall == null || (automatic && !allowsAutomatic(unit)) || !claim(unit, feet)) return;
             data.set(WALL, wall);
             data.set(SPOT, feet);
             data.set(STOP, -1L);
@@ -179,11 +221,26 @@ public final class WallCover {
     }
 
     @Nullable
-    public static Direction findBlockingWall(Level level, BlockPos feet, Vec3 eye, @Nullable Vec3 threat) {
+    public static Direction findCoverWall(Level level, BlockPos feet, Vec3 eye, @Nullable Vec3 threat) {
+        Direction best = null;
+        double bestAlignment = 0;
         for (Direction side : Direction.Plane.HORIZONTAL) {
-            if (blocksThreat(level, feet, side, eye, threat)) return side;
+            BlockPos wall = feet.relative(side);
+            if (threat == null) {
+                if (solidWall(level, wall)) return side;
+                continue;
+            }
+            double dx = threat.x - eye.x;
+            double dz = threat.z - eye.z;
+            double toward = dx * side.getStepX() + dz * side.getStepZ();
+            if (!WallCoverRules.facesThreat(toward, dx * dx + dz * dz) || !solidWall(level, wall)) continue;
+            if (crossesWallFace(wall, side, eye, threat, 0.2)) return side;
+            if (toward > bestAlignment) {
+                best = side;
+                bestAlignment = toward;
+            }
         }
-        return null;
+        return best;
     }
 
     public static boolean besideWall(Level level, BlockPos feet) {
@@ -191,13 +248,6 @@ public final class WallCover {
             if (solidWall(level, feet.relative(side))) return true;
         }
         return false;
-    }
-
-    private static boolean blocksThreat(Level level, BlockPos feet, Direction side, Vec3 eye,
-                                        @Nullable Vec3 threat) {
-        BlockPos wall = feet.relative(side);
-        if (threat != null && !crossesWallFace(wall, side, eye, threat, 0.2)) return false;
-        return solidWall(level, wall);
     }
 
     private static boolean solidWall(Level level, BlockPos wall) {

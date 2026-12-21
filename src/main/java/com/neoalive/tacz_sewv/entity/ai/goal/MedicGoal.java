@@ -5,9 +5,6 @@ import java.util.EnumSet;
 import java.util.List;
 
 import com.atsuishio.superbwarfare.item.misc.MedicalKitItem;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
@@ -42,11 +39,6 @@ public class MedicGoal extends Goal {
     private static final int TREAT_COOLDOWN = 40;
     /** Goal ticks between pulses of an unlimited supply — faster, since each one heals only a little. */
     private static final int DRIP_TREAT_COOLDOWN = 20;
-    /** Wool sounds, picked at random per pulse for tonal variety — bandage-ish and distinctly non-combat. */
-    private static final SoundEvent[] TREAT_SOUNDS = {
-            SoundEvents.WOOL_PLACE, SoundEvents.WOOL_BREAK, SoundEvents.WOOL_HIT,
-            SoundEvents.WOOL_STEP, SoundEvents.WOOL_FALL
-    };
     /**
      * Goal ticks before looking for a patient again after finding none. Load-bearing: without it the
      * kit check and the entity search would run on every evaluation of every idle unit on the map.
@@ -164,7 +156,7 @@ public class MedicGoal extends Goal {
         // works on someone over a few seconds instead of topping them up in a single tick.
         if (issuedKit() != null) {
             this.patient.heal(SewvConfig.MEDIC_HEAL_PER_TREAT.get().floatValue());
-            playTreatSound();
+            speakOnFirstTreatment();
             this.pulseCooldown = DRIP_TREAT_COOLDOWN;
             return;
         }
@@ -181,20 +173,16 @@ public class MedicGoal extends Goal {
 
         // A consumed kit does its full job — SuperbWarfare's heal + Regeneration II.
         medkit.treat(this.patient);
-        playTreatSound();
+        speakOnFirstTreatment();
         this.pulseCooldown = TREAT_COOLDOWN;
         // Keep the patient for the session; canContinueToUse drops out when healed or out of kits.
     }
 
-    private void playTreatSound() {
+    private void speakOnFirstTreatment() {
         if (!this.healingVoiced) {
             this.healingVoiced = true;
             CrewRadio.speakUnit(this.unit, CrewRadio.Line.UNIT_HEAL);
         }
-        SoundEvent sound = TREAT_SOUNDS[this.unit.getRandom().nextInt(TREAT_SOUNDS.length)];
-        // Entity-bound overload so the clip follows the patient rather than being left behind.
-        this.unit.level().playSound(null, this.patient, sound, SoundSource.NEUTRAL,
-                1.0F, 0.9F + this.unit.getRandom().nextFloat() * 0.3F);
     }
 
     /**

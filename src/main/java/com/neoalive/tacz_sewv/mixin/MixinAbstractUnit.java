@@ -323,6 +323,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         if (target == null) return;
         AbstractUnit self = (AbstractUnit) (Object) this;
         if (self.level().isClientSide() || self.getTarget() != target) return; // HEAD veto cancelled it
+        this.tacz_sewv$cover.rememberThreat(self, target);
         ContactBoard.onTargetAcquired(self, target);
         ContactBoard.relayIfvContact(self, target);
         MapIdentity.onTargetAcquired(self, target);

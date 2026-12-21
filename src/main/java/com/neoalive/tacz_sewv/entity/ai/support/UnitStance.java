@@ -184,7 +184,9 @@ public final class UnitStance {
      */
     static Kind choose(double distance, float sample) {
         float standCut = distance < 16.0 ? 0.72F : distance < 32.0 ? 0.42F : distance < 56.0 ? 0.22F : 0.10F;
-        float kneelSpan = distance < 24.0 ? 0.22F : distance < 56.0 ? 0.40F : 0.28F;
+        // Prone starts further along the sample so a drop is a little more likely to kneel.
+        float kneelSpan = distance < 16.0 ? 0.24F : distance < 24.0 ? 0.32F
+                : distance < 56.0 ? 0.44F : 0.34F;
         if (sample < standCut) return Kind.STAND;
         if (sample < standCut + kneelSpan) return Kind.KNEEL;
         return Kind.PRONE;

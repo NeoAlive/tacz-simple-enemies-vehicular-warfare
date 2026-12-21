@@ -35,7 +35,7 @@ public final class ConfigLayout {
                 "grenadeThrowCadence", "ifvDismountsEnabled", "autoBoardEnabled", "medicEnabled",
                 "pmcDownedEnabled", "npcArmorEnabled"));
         ESSENTIALS.put("essentials.world", List.of(
-                "gracePeriodDays", "groundSpawnChanceRu", "groundSpawnChanceUs", "rotorSpawnChanceRu", "rotorSpawnChanceUs",
+                "gracePeriodDays", "eventFrequency", "groundSpawnChanceRu", "groundSpawnChanceUs", "rotorSpawnChanceRu", "rotorSpawnChanceUs",
                 "convoyEventsEnabled", "largeCombatEventsEnabled",
                 "shellingEventsEnabled", "factionInfiniteAmmo", "vehicleDeathDrops"));
         ESSENTIALS.put("essentials.display", List.of(
@@ -79,7 +79,7 @@ public final class ConfigLayout {
 
         rule("events", "spawns", "groundSpawn", "groundIn", "rotorSpawn", "rotorIn", "planeSpawn", "planesIn",
                 "garrison");
-        rule("events", "marks", "legacyEvent", "eventMark");
+        rule("events", "marks", "eventFrequency", "legacyEvent", "eventMark");
         rule("events", "structures", "structures", "nativeStructures");
         rule("events", "convoy", "convoy");
         rule("events", "column_ambush", "columnAmbush");
@@ -111,7 +111,8 @@ public final class ConfigLayout {
         for (String p : ADVANCED_PREFIXES) {
             if (e.key.startsWith(p)) return true;
         }
-        return false;
+        // Escalation only exists in SEM's own roller; shelling is the one event that still uses it by default.
+        return e.key.endsWith("FailureMultiplier") && !e.key.startsWith("shelling");
     }
 
     /** Section id for an entry on its category page, or null when the category is not sectioned. */

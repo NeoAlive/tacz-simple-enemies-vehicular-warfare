@@ -9,6 +9,8 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
+import com.neoalive.tacz_sewv.config.EventFrequency;
+
 /** Pins {@link MarkRules} and {@link MarkDeck}. */
 public final class EventMarksSelfCheck {
 
@@ -19,6 +21,7 @@ public final class EventMarksSelfCheck {
         footprints();
         creep();
         deck();
+        frequency();
         System.out.println("EventMarksSelfCheck OK");
     }
 
@@ -128,6 +131,17 @@ public final class EventMarksSelfCheck {
         int[] a = new int[n];
         java.util.Arrays.fill(a, v);
         return a;
+    }
+
+    private static void frequency() {
+        check(EventFrequency.triggerChance(0.6, 1.0) == 0.6, "dial 1 leaves the trigger chance alone");
+        check(EventFrequency.triggerChance(0.6, 0.5) == 0.3, "dial 0.5 halves the trigger chance");
+        check(EventFrequency.triggerChance(0.6, 4.0) == 1.0, "trigger chance caps at 1");
+        check(EventFrequency.triggerChance(0.6, 0.0) == 0.0, "dial 0 never fires");
+        check(EventFrequency.cooldownTicks(3600, 1.0) == 3600, "dial 1 leaves the cooldown alone");
+        check(EventFrequency.cooldownTicks(3600, 2.0) == 1800, "dial 2 halves the cooldown");
+        check(EventFrequency.cooldownTicks(3600, 0.5) == 7200, "dial 0.5 doubles the cooldown");
+        check(EventFrequency.cooldownTicks(3600, 0.0) > 100_000_000L, "dial 0 is effectively forever");
     }
 
     private static void check(boolean ok, String what) {

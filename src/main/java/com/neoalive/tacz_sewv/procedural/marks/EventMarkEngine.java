@@ -25,6 +25,7 @@ import net.nekoyuni.SimpleEnemyMod.procedural.events.system.DynamicEvent;
 import net.nekoyuni.SimpleEnemyMod.world.data.EventProbabilityData;
 import org.slf4j.Logger;
 
+import com.neoalive.tacz_sewv.config.EventFrequency;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.notify.HudNotify;
 import com.neoalive.tacz_sewv.procedural.events.EventBand;
@@ -115,7 +116,7 @@ public final class EventMarkEngine {
             if (!mark.crossed) {
                 mark.crossed = true;
                 data.setDirty();
-                if (RANDOM.nextDouble() >= SewvConfig.EVENT_MARK_TRIGGER_CHANCE.get()) {
+                if (RANDOM.nextDouble() >= EventFrequency.triggerChance(SewvConfig.EVENT_MARK_TRIGGER_CHANCE.get(), SewvConfig.EVENT_FREQUENCY.get())) {
                     it.remove();
                     continue;
                 }
@@ -158,7 +159,7 @@ public final class EventMarkEngine {
                 player.getGameProfile().getName(), ok ? "fired" : "declined");
         if (!ok) return;
         HudNotify.eventNearby(player, mark.eventId, pos);
-        COOLDOWN.put(player.getUUID(), now + SewvConfig.EVENT_MARK_COOLDOWN_SECONDS.get() * 20L);
+        COOLDOWN.put(player.getUUID(), now + EventFrequency.cooldownTicks(SewvConfig.EVENT_MARK_COOLDOWN_SECONDS.get() * 20L, SewvConfig.EVENT_FREQUENCY.get()));
         try {
             DynamicEventManager.getCooldownManager().triggerCooldown(player);
         } catch (Throwable ignored) {

@@ -311,6 +311,8 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.ROTOR_SPAWN_CHANCE_RU, SewvConfig.ROTOR_SPAWN_CHANCE_RU::set);
         b.doubleRange(ConfigScope.SERVER, "events", "rotorSpawnChanceUs", 0.0, 1.0,
                 SewvConfig.ROTOR_SPAWN_CHANCE_US, SewvConfig.ROTOR_SPAWN_CHANCE_US::set);
+        b.doubleRange(ConfigScope.SERVER, "events", "eventFrequency", 0.0, 4.0,
+                SewvConfig.EVENT_FREQUENCY, SewvConfig.EVENT_FREQUENCY::set);
         b.bool(ConfigScope.SERVER, "events", "legacyEventEngine",
                 SewvConfig.LEGACY_EVENT_ENGINE, SewvConfig.LEGACY_EVENT_ENGINE::set);
         b.intRange(ConfigScope.SERVER, "events", "eventMarksPerPlayer", 1, 8,

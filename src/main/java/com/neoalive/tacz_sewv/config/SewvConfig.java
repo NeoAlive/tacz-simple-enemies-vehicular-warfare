@@ -23,6 +23,7 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.BooleanValue LEGACY_EVENT_ENGINE;
     public static final ForgeConfigSpec.IntValue EVENT_MARKS_PER_PLAYER;
     public static final ForgeConfigSpec.IntValue EVENT_MARK_EXPIRY_SECONDS;
+    public static final ForgeConfigSpec.DoubleValue EVENT_FREQUENCY;
     public static final ForgeConfigSpec.DoubleValue EVENT_MARK_TRIGGER_CHANCE;
     public static final ForgeConfigSpec.IntValue EVENT_MARK_COOLDOWN_SECONDS;
     public static final ForgeConfigSpec.BooleanValue EVENT_MARK_CREEP;
@@ -537,18 +538,27 @@ public final class SewvConfig {
                         "Allow ground vehicles (ground pool) in events: distant fights, large battles, convoys,",
                         "invasions and village garrisons.")
                 .define("groundInEvents", true);
-        GROUND_SPAWN_CHANCE_RU = builder.comment("Chance an RU ground vehicle appears when Simple Enemy Mod rolls a distant fight.")
+        GROUND_SPAWN_CHANCE_RU = builder.comment("Chance an RU ground vehicle appears when Simple Enemy Mod rolls a distant fight.",
+                        "Rolled only after a distant fight starts, so the real rate is this times how often distant fights happen.")
                 .defineInRange("groundSpawnChanceRu", 0.12, 0.0, 1.0);
-        GROUND_SPAWN_CHANCE_US = builder.comment("Chance a US ground vehicle appears when Simple Enemy Mod rolls a distant fight.")
+        GROUND_SPAWN_CHANCE_US = builder.comment("Chance a US ground vehicle appears when Simple Enemy Mod rolls a distant fight.",
+                        "Rolled only after a distant fight starts, so the real rate is this times how often distant fights happen.")
                 .defineInRange("groundSpawnChanceUs", 0.12, 0.0, 1.0);
         ROTOR_IN_EVENTS = builder.comment("Allow helicopters (rotor pool) in events: distant fights and large battles.")
                 .define("rotorInEvents", true);
         ROTOR_SPAWN_CHANCE_RU = builder.comment("Chance an RU helicopter appears when Simple Enemy Mod rolls a distant fight.",
+                        "Rolled only after a distant fight starts, so the real rate is this times how often distant fights happen.",
                         "Rolled separately from the ground vehicle, so a fight can bring both.")
                 .defineInRange("rotorSpawnChanceRu", 0.06, 0.0, 1.0);
         ROTOR_SPAWN_CHANCE_US = builder.comment("Chance a US helicopter appears when Simple Enemy Mod rolls a distant fight.",
+                        "Rolled only after a distant fight starts, so the real rate is this times how often distant fights happen.",
                         "Rolled separately from the ground vehicle, so a fight can bring both.")
                 .defineInRange("rotorSpawnChanceUs", 0.06, 0.0, 1.0);
+        EVENT_FREQUENCY = builder.comment(
+                        "Master dial for how often world events happen. 1 = as configured, 0.5 = about half as often,",
+                        "2 = about twice as often, 0 = no world events. Scales the event mark trigger chance and cooldown,",
+                        "and the Simple Enemy Mod event cooldown (shelling, legacy engine).")
+                .defineInRange("eventFrequency", 1.0, 0.0, 4.0);
         LEGACY_EVENT_ENGINE = builder.comment(
                         "Use Simple Enemy Mod's own random event roller (2.5x distance, placed inside the simulated",
                         "area) instead of event marks. Marks pick a spot out past the simulated area and the event",
@@ -572,26 +582,34 @@ public final class SewvConfig {
         EVENT_MARK_CREEP_IDLE_SECONDS = builder.comment("How long a player must stay within 32 blocks before marks creep in.")
                 .defineInRange("eventMarkCreepIdleSeconds", 300, 60, 1800);
         PLANES_IN_EVENTS = builder.comment("Allow rare RU/US planes to appear in combat events.").define("planesInEvents", true);
-        PLANE_SPAWN_CHANCE_RU = builder.comment("Chance an RU plane appears when Simple Enemy Mod rolls a distant fight.")
+        PLANE_SPAWN_CHANCE_RU = builder.comment("Chance an RU plane appears when Simple Enemy Mod rolls a distant fight.",
+                        "Rolled only after a distant fight starts, so the real rate is this times how often distant fights happen.")
                 .defineInRange("planeSpawnChanceRu", 0.02, 0.0, 1.0);
-        PLANE_SPAWN_CHANCE_US = builder.comment("Chance a US plane appears when Simple Enemy Mod rolls a distant fight.")
+        PLANE_SPAWN_CHANCE_US = builder.comment("Chance a US plane appears when Simple Enemy Mod rolls a distant fight.",
+                        "Rolled only after a distant fight starts, so the real rate is this times how often distant fights happen.")
                 .defineInRange("planeSpawnChanceUs", 0.02, 0.0, 1.0);
         CONVOY_EVENTS_ENABLED = builder.comment("Allow convoy events (vehicles on the move).").define("convoyEventsEnabled", true);
-        CONVOY_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for a convoy.")
+        CONVOY_BASE_CHANCE = builder.comment("Relative weight of a convoy among world events (only the ratio to the other base chances matters).",
+                        "Under the legacy event engine it is also the starting chance of each roll.")
                 .defineInRange("convoyBaseChance", 0.06, 0.0, 1.0);
-        CONVOY_FAILURE_MULTIPLIER = builder.comment("How much the convoy chance grows after each miss (until it fires).")
+        CONVOY_FAILURE_MULTIPLIER = builder.comment("Legacy event engine only: how much the convoy chance grows after each miss.",
+                        "Has no effect with event marks (the default).")
                 .defineInRange("convoyFailureMultiplier", 0.06, 0.0, 1.0);
         COLUMN_AMBUSH_EVENTS_ENABLED = builder.comment(
                         "Allow column ambush events: unarmed hulls with technicals at each end, enemy tanks on a parallel screen.")
                 .define("columnAmbushEventsEnabled", true);
-        COLUMN_AMBUSH_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for a column ambush.")
+        COLUMN_AMBUSH_BASE_CHANCE = builder.comment("Relative weight of a column ambush among world events (only the ratio to the other base chances matters).",
+                        "Under the legacy event engine it is also the starting chance of each roll.")
                 .defineInRange("columnAmbushBaseChance", 0.04, 0.0, 1.0);
-        COLUMN_AMBUSH_FAILURE_MULTIPLIER = builder.comment("How much the column-ambush chance grows after each miss.")
+        COLUMN_AMBUSH_FAILURE_MULTIPLIER = builder.comment("Legacy event engine only: how much the column-ambush chance grows after each miss.",
+                        "Has no effect with event marks (the default).")
                 .defineInRange("columnAmbushFailureMultiplier", 0.04, 0.0, 1.0);
         LARGE_COMBAT_EVENTS_ENABLED = builder.comment("Allow large multi-vehicle battles.").define("largeCombatEventsEnabled", true);
-        LARGE_COMBAT_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for a large battle.")
+        LARGE_COMBAT_BASE_CHANCE = builder.comment("Relative weight of a large battle among world events (only the ratio to the other base chances matters).",
+                        "Under the legacy event engine it is also the starting chance of each roll.")
                 .defineInRange("largeCombatBaseChance", 0.02, 0.0, 1.0);
-        LARGE_COMBAT_FAILURE_MULTIPLIER = builder.comment("How much the large-battle chance grows after each miss.")
+        LARGE_COMBAT_FAILURE_MULTIPLIER = builder.comment("Legacy event engine only: how much the large-battle chance grows after each miss.",
+                        "Has no effect with event marks (the default).")
                 .defineInRange("largeCombatFailureMultiplier", 0.02, 0.0, 1.0);
         LARGE_COMBAT_GROUND_VEHICLES = builder.comment("How many ground vehicles each side gets in a large battle.")
                 .defineInRange("largeCombatGroundVehicles", 2, 0, 8);
@@ -602,16 +620,20 @@ public final class SewvConfig {
         LARGE_COMBAT_PLANE_CHANCE = builder.comment("Per side: chance to also spawn a plane.")
                 .defineInRange("largeCombatPlaneChance", 0.03, 0.0, 1.0);
         NAVAL_EVENTS_ENABLED = builder.comment("Allow ship battles on open water.").define("navalEventsEnabled", true);
-        NAVAL_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for a naval battle.")
+        NAVAL_BASE_CHANCE = builder.comment("Relative weight of a naval battle among world events (only the ratio to the other base chances matters).",
+                        "Under the legacy event engine it is also the starting chance of each roll.")
                 .defineInRange("navalBaseChance", 0.05, 0.0, 1.0);
-        NAVAL_FAILURE_MULTIPLIER = builder.comment("How much the naval-battle chance grows after each miss.")
+        NAVAL_FAILURE_MULTIPLIER = builder.comment("Legacy event engine only: how much the naval-battle chance grows after each miss.",
+                        "Has no effect with event marks (the default).")
                 .defineInRange("navalFailureMultiplier", 0.05, 0.0, 1.0);
         NAVAL_SURFACE_PER_SIDE = builder.comment("How many boats (surface pool) each side gets in a naval battle.")
                 .defineInRange("navalSurfacePerSide", 4, 0, 12);
         INVASION_EVENTS_ENABLED = builder.comment("Allow invasion events (attackers vs a defended position).").define("invasionEventsEnabled", true);
-        INVASION_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for an invasion.")
+        INVASION_BASE_CHANCE = builder.comment("Relative weight of an invasion among world events (only the ratio to the other base chances matters).",
+                        "Under the legacy event engine it is also the starting chance of each roll.")
                 .defineInRange("invasionBaseChance", 0.03, 0.0, 1.0);
-        INVASION_FAILURE_MULTIPLIER = builder.comment("How much the invasion chance grows after each miss.")
+        INVASION_FAILURE_MULTIPLIER = builder.comment("Legacy event engine only: how much the invasion chance grows after each miss.",
+                        "Has no effect with event marks (the default).")
                 .defineInRange("invasionFailureMultiplier", 0.03, 0.0, 1.0);
         INVASION_DEFENDER_INFANTRY = builder.comment("How many defending foot soldiers spawn in an invasion.")
                 .defineInRange("invasionDefenderInfantry", 6, 0, 32);
@@ -620,9 +642,11 @@ public final class SewvConfig {
         INVASION_DEFENDER_MORTARS = builder.comment("How many defending mortars spawn.")
                 .defineInRange("invasionDefenderMortars", 2, 0, 8);
         SHELLING_EVENTS_ENABLED = builder.comment("Allow mortar batteries to shell a player's base.").define("shellingEventsEnabled", true);
-        SHELLING_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for shelling.")
+        SHELLING_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for shelling.",
+                        "Shelling is tied to the player's base, so it always uses Simple Enemy Mod's own roll, not event marks.")
                 .defineInRange("shellingBaseChance", 0.05, 0.0, 1.0);
-        SHELLING_FAILURE_MULTIPLIER = builder.comment("How much the shelling chance grows after each miss.")
+        SHELLING_FAILURE_MULTIPLIER = builder.comment("How much the shelling chance grows after each miss.",
+                        "Shelling always uses Simple Enemy Mod's own roll, whatever the event engine.")
                 .defineInRange("shellingFailureMultiplier", 0.04, 0.0, 1.0);
         SHELLING_BASE_RADIUS = builder.comment("Player must be this close to their bed/respawn point for shelling to target it.")
                 .defineInRange("shellingBaseRadius", 48, 8, 256);
@@ -645,9 +669,11 @@ public final class SewvConfig {
                         "Less common rocket for MLRS emplacements in the mortar pool (item id).")
                 .define("lowChanceType63Rocket", "superbwarfare:medium_rocket_ap", SewvConfig::isValidResourceId);
         DERELICT_EVENTS_ENABLED = builder.comment("Allow wrecked vehicles with a few survivors nearby.").define("derelictEventsEnabled", true);
-        DERELICT_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for a derelict.")
+        DERELICT_BASE_CHANCE = builder.comment("Relative weight of a derelict among world events (only the ratio to the other base chances matters).",
+                        "Under the legacy event engine it is also the starting chance of each roll.")
                 .defineInRange("derelictBaseChance", 0.05, 0.0, 1.0);
-        DERELICT_FAILURE_MULTIPLIER = builder.comment("How much the derelict chance grows after each miss.")
+        DERELICT_FAILURE_MULTIPLIER = builder.comment("Legacy event engine only: how much the derelict chance grows after each miss.",
+                        "Has no effect with event marks (the default).")
                 .defineInRange("derelictFailureMultiplier", 0.05, 0.0, 1.0);
         DERELICT_HEALTH_FRACTION = builder.comment("How healthy a derelict hull is (0.15 = 15%). Keep this below autoBoardMinHealthFraction",
                         "so nearby enemy infantry do not climb in and drive it away.")
@@ -658,18 +684,22 @@ public final class SewvConfig {
                 .defineInRange("derelictAmmoCount", 2, 0, 64);
         OVERFLIGHT_EVENTS_ENABLED = builder.comment("Allow flyovers by RU/US planes from the plane spawn lists.")
                 .define("overflightEventsEnabled", true);
-        OVERFLIGHT_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for an overflight.")
+        OVERFLIGHT_BASE_CHANCE = builder.comment("Relative weight of an overflight among world events (only the ratio to the other base chances matters).",
+                        "Under the legacy event engine it is also the starting chance of each roll.")
                 .defineInRange("overflightBaseChance", 0.04, 0.0, 1.0);
-        OVERFLIGHT_FAILURE_MULTIPLIER = builder.comment("How much the overflight chance grows after each miss.")
+        OVERFLIGHT_FAILURE_MULTIPLIER = builder.comment("Legacy event engine only: how much the overflight chance grows after each miss.",
+                        "Has no effect with event marks (the default).")
                 .defineInRange("overflightFailureMultiplier", 0.04, 0.0, 1.0);
         OVERFLIGHT_PLANES = builder.comment("Max planes in one overflight.")
                 .defineInRange("overflightPlanes", 1, 1, 3);
         AIR_ASSAULT_EVENTS_ENABLED = builder.comment(
                         "Allow air assault events: helicopters lifting onto a position that already has anti-air.")
                 .define("airAssaultEventsEnabled", true);
-        AIR_ASSAULT_BASE_CHANCE = builder.comment("Starting chance each time Simple Enemy Mod checks for an air assault.")
+        AIR_ASSAULT_BASE_CHANCE = builder.comment("Relative weight of an air assault among world events (only the ratio to the other base chances matters).",
+                        "Under the legacy event engine it is also the starting chance of each roll.")
                 .defineInRange("airAssaultBaseChance", 0.04, 0.0, 1.0);
-        AIR_ASSAULT_FAILURE_MULTIPLIER = builder.comment("How much the air-assault chance grows after each miss.")
+        AIR_ASSAULT_FAILURE_MULTIPLIER = builder.comment("Legacy event engine only: how much the air-assault chance grows after each miss.",
+                        "Has no effect with event marks (the default).")
                 .defineInRange("airAssaultFailureMultiplier", 0.04, 0.0, 1.0);
         GARRISON_VEHICLES_ENABLED = builder.comment("Let village garrisons sometimes get one crewed tank.")
                 .define("garrisonVehiclesEnabled", true);

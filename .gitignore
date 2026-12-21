@@ -11,6 +11,9 @@ scripts/
 tools/
 .mcp.json
 .pt_work/
+animation_*/
+MODPACK_EDGE_CASES.md
+MODPACK_IMPLEMENTATION_PLAN.md
 
 # IDE
 .idea/

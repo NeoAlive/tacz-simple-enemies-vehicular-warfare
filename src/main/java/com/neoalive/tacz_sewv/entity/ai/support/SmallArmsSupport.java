@@ -14,9 +14,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.item.gun.GunItem;
 import com.atsuishio.superbwarfare.item.gun.launcher.IglaItem;
-import com.atsuishio.superbwarfare.item.gun.special.BocekItem;
 import com.atsuishio.superbwarfare.item.gun.special.RepairToolItem;
-import com.atsuishio.superbwarfare.item.gun.special.TaserItem;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
@@ -30,6 +28,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.USunitEntity;
 
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
+import com.neoalive.tacz_sewv.util.AmmoIds;
 
 /**
  * SuperbWarfare hand weapons on SEM units: which SBW guns the AI can use at all, what each one
@@ -69,12 +68,11 @@ public final class SmallArmsSupport {
 
     /**
      * SBW "guns" with no class of their own to exclude by that a mob still cannot use: the star
-     * shooter is a joke weapon, the other two are internal placeholders. The Bocek (fires only on
-     * a Player's draw-and-release), taser (needs FE nothing recharges) and repair tool are
-     * excluded by class in {@link #isUsableSbwGun}.
+     * shooter is a joke weapon, the Bocek fires only on a Player's draw and release, the taser needs
+     * FE nothing recharges and the other two are internal placeholders.
      */
     private static final Set<String> EXCLUDED_IDS = Set.of(
-            "superbwarfare:super_star_shooter", "superbwarfare:vehicle_gun", "superbwarfare:empty_gun");
+            "superbwarfare:bocek", "superbwarfare:taser", "superbwarfare:super_star_shooter", "superbwarfare:vehicle_gun", "superbwarfare:empty_gun");
 
     private SmallArmsSupport() {}
 
@@ -83,7 +81,7 @@ public final class SmallArmsSupport {
         if (!(item instanceof GunItem)) return false;
         // RepairToolItem extends GunGeoItem extends GunItem and carries readable gun data, so
         // without this an engineer would "shoot" a repair beam at infantry.
-        if (item instanceof RepairToolItem || item instanceof BocekItem || item instanceof TaserItem) return false;
+        if (item instanceof RepairToolItem) return false;
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
         return id != null && !EXCLUDED_IDS.contains(id.toString());
     }
@@ -116,7 +114,7 @@ public final class SmallArmsSupport {
                 if (consumers != null && !consumers.isEmpty()) {
                     AmmoConsumer c = gun.selectedAmmoConsumer(consumers);
                     ammoClass = c.getPlayerAmmoType();
-                    String ammo = c.getAmmo();
+                    String ammo = AmmoIds.of(c);
                     itemAmmo = ammoClass == null && ammo != null && ammo.contains(":");
                 }
             } catch (Throwable ignored) {

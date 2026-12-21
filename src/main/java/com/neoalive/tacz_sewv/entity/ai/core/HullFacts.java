@@ -24,7 +24,6 @@ import com.neoalive.tacz_sewv.compat.AshAmmoCompat;
 import com.neoalive.tacz_sewv.compat.NpcVehicleOverrides;
 import com.neoalive.tacz_sewv.compat.fcp.FcpMortarCompat;
 import com.neoalive.tacz_sewv.config.SewvConfig;
-import com.neoalive.tacz_sewv.entity.ai.maneuver.WheelTurnModel;
 import com.neoalive.tacz_sewv.entity.ai.support.CarrierRules;
 import com.neoalive.tacz_sewv.util.GlobalPools;
 import com.neoalive.tacz_sewv.util.VehicleRoleCatalog;
@@ -81,11 +80,13 @@ public final class HullFacts {
     private VehicleRoleCatalog.Role role = VehicleRoleCatalog.Role.CARRIER;
     private VehicleRoleCatalog.Handler handler = VehicleRoleCatalog.Handler.NONE;
     private CarrierKind carrier = CarrierKind.NONE;
-    /** SBW {@code SteeringSpeed} for a wheeled hull; NaN = unreadable (the maneuver planner refuses). */
+    /** Full lock curvature of a wheeled hull, 1/blocks; NaN = unreadable (the maneuver planner refuses). */
     private double steeringSpeed = Double.NaN;
-    /** SBW {@code SteeringSpeed} for any ground hull, wheeled or tracked; the pivot model reads it. */
+    /** Set while the wheel boxes are not placed yet, so the curvature is still an estimate. */
+    private VehicleEntity wheelbasePending;
+    /** Settled pivot rate of a tracked hull, degrees per tick. */
     private double turnSteeringSpeed = Double.NaN;
-    /** SBW {@code MaxForwardSpeedRate} / {@code MaxBackwardSpeedRate}, as magnitudes; NaN = unreadable. */
+    /** Top speeds off the data, blocks per tick, as magnitudes; NaN = unreadable. */
     private double forwardRate = Double.NaN;
     private double backwardRate = Double.NaN;
     private HullPace.Rec pace;
@@ -107,11 +108,12 @@ public final class HullFacts {
         this.plane = computePlane(v);
         this.tracked = computeTracked(v);
         this.wheeled = computeWheeled(v);
-        this.steeringSpeed = this.wheeled ? computeSteeringSpeed(v) : Double.NaN;
+        this.steeringSpeed = this.wheeled ? GroundSpec.wheelCurvature(v) : Double.NaN;
+        this.wheelbasePending = this.wheeled && !GroundSpec.wheelbaseKnown(v) ? v : null;
         boolean ground = this.wheeled || this.tracked;
-        this.turnSteeringSpeed = ground ? computeSteeringSpeed(v) : Double.NaN;
-        this.forwardRate = ground ? engineRate(v, "MaxForwardSpeedRate", SBW_DEFAULT_FORWARD_RATE) : Double.NaN;
-        this.backwardRate = ground ? engineRate(v, "MaxBackwardSpeedRate", SBW_DEFAULT_BACKWARD_RATE) : Double.NaN;
+        this.turnSteeringSpeed = this.tracked ? GroundSpec.pivotRate(v) : Double.NaN;
+        this.forwardRate = ground ? GroundSpec.forwardSpeed(v) : Double.NaN;
+        this.backwardRate = ground ? GroundSpec.backwardSpeed(v) : Double.NaN;
         this.pace = ground ? HullPace.of(v.getType()) : null;
         this.ship = computeShip(v);
         this.groundMobile = computeGroundMobile(v);
@@ -134,6 +136,7 @@ public final class HullFacts {
         this.tracked = p.tracked();
         this.wheeled = p.wheeled();
         this.steeringSpeed = p.steeringSpeed();
+        this.wheelbasePending = null;
         this.turnSteeringSpeed = Double.NaN;
         this.forwardRate = Double.NaN;
         this.backwardRate = Double.NaN;
@@ -186,26 +189,34 @@ public final class HullFacts {
         return this.wheeled;
     }
 
-    /**
-     * SBW {@code SteeringSpeed} of a wheeled hull, the one per-hull input to its turn radius (SBW
-     * has no wheelbase or steer angle; see {@code WheelTurnModel}). NaN when not wheeled or
-     * unreadable. An absent field is SBW's own default, which is what SBW really drives it at.
-     */
+    /** Full lock curvature of a wheeled hull, 1/blocks; see {@code WheelTurnModel}. NaN when not wheeled or unreadable. */
     public double steeringSpeed() {
+        VehicleEntity v = this.wheelbasePending;
+        if (v != null) {
+            this.steeringSpeed = GroundSpec.wheelCurvature(v);
+            if (GroundSpec.wheelbaseKnown(v)) this.wheelbasePending = null;
+        }
         return this.steeringSpeed;
     }
 
-    /** SBW {@code SteeringSpeed} of any ground hull; NaN off the ground or unreadable. */
+    /**
+     * What {@code GearChoice} turns the hull with: the wheeled curvature, or a tracked hull's pivot rate in
+     * degrees per tick, measured once its type has been seen pivoting. NaN off the ground or unreadable.
+     */
     public double turnSteeringSpeed() {
+        if (this.wheeled) return steeringSpeed();
+        if (this.tracked && this.pace != null && this.pace.measuredPivotDegPerTick() > 0.0) {
+            return this.pace.measuredPivotDegPerTick();
+        }
         return this.turnSteeringSpeed;
     }
 
-    /** Data top-speed rate ahead, a magnitude; NaN for LV hulls, non-ground hulls or unreadable data. */
+    /** Data top speed ahead, blocks per tick; NaN for LV hulls, non-ground hulls or unreadable data. */
     public double forwardRate() {
         return this.forwardRate;
     }
 
-    /** Data top-speed rate astern, a magnitude (SBW's own default is negative); NaN as {@link #forwardRate}. */
+    /** Data top speed astern, blocks per tick, a magnitude; NaN as {@link #forwardRate}. */
     public double backwardRate() {
         return this.backwardRate;
     }
@@ -875,47 +886,11 @@ public final class HullFacts {
         }
     }
 
-    /** Same engine-info read as {@link #computeTracked}; no engine-type read. Absent field: SBW's
-     * default. Throws, or not a positive finite number: NaN, and the planner falls back to legacy. */
-    private static double computeSteeringSpeed(VehicleEntity v) {
-        try {
-            var data = v.data().compute();
-            if (data == null) return Double.NaN;
-            var value = data.getEngineInfo().get("SteeringSpeed");
-            if (value == null) return WheelTurnModel.SBW_DEFAULT_STEERING_SPEED;
-            double s = value.getAsDouble();
-            return s > 0.0 && !Double.isInfinite(s) ? s : Double.NaN;
-        } catch (Throwable ignored) {
-            return Double.NaN;
-        }
-    }
-
-    // EngineInfo.Wheel no-arg defaults. The backward default is stored negative; only its size counts.
-    private static final double SBW_DEFAULT_FORWARD_RATE = 0.2;
-    private static final double SBW_DEFAULT_BACKWARD_RATE = 0.1;
-
-    /** A speed rate off the engine data as a magnitude. Absent: SBW's default. Unreadable or zero: NaN. */
-    private static double engineRate(VehicleEntity v, String key, double fallback) {
-        try {
-            var data = v.data().compute();
-            if (data == null) return Double.NaN;
-            var value = data.getEngineInfo().get(key);
-            if (value == null) return fallback;
-            double r = Math.abs(value.getAsDouble());
-            return r > 0.0 && !Double.isInfinite(r) ? r : Double.NaN;
-        } catch (Throwable ignored) {
-            return Double.NaN;
-        }
-    }
-
     private static boolean computeTracked(VehicleEntity v) {
         try {
-            var data = v.data().compute();
-            if (data != null) {
-                var trackRotSpeed = data.getEngineInfo().get("TrackRotSpeed");
-                return trackRotSpeed != null && trackRotSpeed.getAsInt() > 0;
-            }
-        } catch (Exception ignored) {}
-        return false;
+            return v.computed().getEngineType() == EngineType.TRACK;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 }

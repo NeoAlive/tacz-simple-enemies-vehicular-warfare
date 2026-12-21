@@ -21,6 +21,8 @@ import com.neoalive.tacz_sewv.bridge.FireMission;
 import com.neoalive.tacz_sewv.bridge.IIssuedAmmo;
 import com.neoalive.tacz_sewv.bridge.IMortarCrew;
 import com.neoalive.tacz_sewv.compat.fcp.FcpMortarCompat;
+import com.neoalive.tacz_sewv.util.SeatTurrets;
+import com.neoalive.tacz_sewv.util.TurretAim;
 
 /**
  * Mortar ballistics and magazine reload for crewed <b>vehicle</b> mortars (FCP Hilux /
@@ -40,7 +42,7 @@ public final class VehicleMortarSupport {
         if (!(unit.getVehicle() instanceof VehicleEntity hull)) return false;
         if (!FcpMortarCompat.isMortarHull(hull)) return false;
         int seat = hull.getSeatIndex(unit);
-        return seat >= 0 && seat == hull.getTurretControllerIndex();
+        return seat >= 0 && seat == SeatTurrets.gunnerSeat(hull);
     }
 
     /**
@@ -116,7 +118,7 @@ public final class VehicleMortarSupport {
 
     /** Lays the tube along {@code launch} via SBW's public turret aim path. */
     public static void aimAt(VehicleEntity hull, Vec3 launch) {
-        hull.turretAutoAimFromVector(launch);
+        TurretAim.lay(hull, launch);
     }
 
     /**
@@ -144,17 +146,17 @@ public final class VehicleMortarSupport {
         try {
             Vec3 barrelPos = hull.getBarrelPosition();
             if (barrelPos == null) {
-                hull.turretAutoAimFromVector(gunner.getViewVector(1.0F));
+                TurretAim.lay(hull, gunner.getViewVector(1.0F));
                 return;
             }
             Vec3 aimPos = hull.getBoundingBox().getCenter().add(gunner.getViewVector(1.0F).scale(512.0));
-            var transform = hull.getTurretTransform(1.0F);
+            var transform = hull.getTurretTransform(0, 1.0F);
             var world = com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
                     .transformPosition(transform, barrelPos.x, barrelPos.y, barrelPos.z);
             Vec3 aimVec = new Vec3(world.x, world.y, world.z).vectorTo(aimPos);
-            hull.turretAutoAimFromVector(aimVec);
+            TurretAim.lay(hull, aimVec);
         } catch (Throwable ignored) {
-            hull.turretAutoAimFromVector(gunner.getViewVector(1.0F));
+            TurretAim.lay(hull, gunner.getViewVector(1.0F));
         }
     }
 
@@ -183,7 +185,7 @@ public final class VehicleMortarSupport {
      */
     public static boolean reload(VehicleEntity hull, AbstractUnit unit) {
         try {
-            int seat = hull.getTurretControllerIndex();
+            int seat = SeatTurrets.gunnerSeat(hull);
             GunData gun = hull.getGunData(seat);
             if (gun == null) return false;
 

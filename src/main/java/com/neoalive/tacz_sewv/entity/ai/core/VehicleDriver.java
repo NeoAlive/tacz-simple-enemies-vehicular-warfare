@@ -32,6 +32,7 @@ import com.neoalive.tacz_sewv.entity.ai.maneuver.KPointPlanner;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.Maneuver;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.ManeuverPlanner;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.PursuitPoint;
+import com.neoalive.tacz_sewv.entity.ai.maneuver.SteerServo;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.SweepCheck;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.TrackedClearance;
 import com.neoalive.tacz_sewv.entity.ai.maneuver.TrackedPlanner;
@@ -92,6 +93,8 @@ public final class VehicleDriver {
     // Wheeled hulls overshoot grid corners; consume nodes a touch earlier and aim further along
     // the polyline so the car rolls an arc instead of trying to pivot onto each vertex.
     private static final double WHEEL_NODE_REACHED_SQ = 16.0;
+    // Inside this a node counts as passed once the next one is nearer.
+    private static final double WHEEL_NODE_PASSED_SQ = 64.0;
     // Pursuit lookahead along the path: 4 + 12 x speed blocks, clamped. Long at speed so the line is smooth, short
     // when slow so a corner is not cut through a building.
     private static final double WHEEL_LOOKAHEAD_MIN = 5.0;
@@ -969,7 +972,7 @@ public final class VehicleDriver {
             BlockPos node = this.currentPath.getNextNodePos();
             double nodeDistSq = this.vehicle.distanceToSqr(
                     node.getX() + 0.5, this.vehicle.getY(), node.getZ() + 0.5);
-            if (nodeDistSq >= reachedSq) {
+            if (nodeDistSq >= reachedSq && !cutPast(nodeDistSq)) {
                 this.atReachableLimit = false;
                 notePathNode(node);
                 logSteerTarget("pathNode", node);
@@ -1702,10 +1705,10 @@ public final class VehicleDriver {
     }
 
     /**
-     * One tick of a hybrid route: pure pursuit along the current leg, ahead or astern, on the hull's real rudder.
+     * One tick of a hybrid route: pure pursuit along the current leg, ahead or astern, through the tracked wheels.
      * Closed-loop, unlike the full-lock maneuvers, because a hybrid route is long enough for an open-loop drift to
-     * matter. Astern the rudder target is negated: SBW turns the bow by the sign of engine power, so the same
-     * rudder swings the bow the other way when backing. A direction change is braked out by {@link ShiftGuard}.
+     * matter. Astern the steering target is negated: the same
+     * lock swings the bow the other way when backing. A direction change is braked out by {@link ShiftGuard}.
      */
     private int runHybrid(HybridRun run) {
         if (++run.ticks > HYBRID_MAX_TICKS) return hybridEnd(run, RUN_ABORTED, "timeout");
@@ -1749,13 +1752,11 @@ public final class VehicleDriver {
         double dist = to.length();
         double beta = dist > 1.0E-6 ? VehicleTargeting.signedAngleTo(travel, to.normalize()) : 0.0;
         boolean fluid = this.vehicle.isInFluidType() && !this.vehicle.onGround();
-        double rudder = WheelTurnModel.rudderFor(2.0 * Math.sin(beta) / Math.max(dist, 1.5), fluid);
-        if (astern) rudder = -rudder;
-        int key = WheelTurnModel.chooseKey(this.sbw.getRudderRot(), this.sbw.getDeltaRot(), this.sbw.getHoldTick(),
-                rudder, this.hull.steeringSpeed(), speed);
+        double kappa = 2.0 * Math.sin(beta) / Math.max(dist, 1.5);
+        int key = steerKey(astern ? -kappa : kappa, speed, fluid);
         boolean left = key == WheelTurnModel.KEY_LEFT;
         boolean right = key == WheelTurnModel.KEY_RIGHT;
-        double cap = Math.min(HYBRID_SPEED, WheelTurnModel.turnSpeed(rudder));
+        double cap = Math.min(HYBRID_SPEED, WheelTurnModel.turnSpeed(kappa, this.hull.steeringSpeed(), fluid));
         if (speed > TURN_OVERSPEED * cap) {
             this.input.brake(left, right);
             return RUN_ACTIVE;
@@ -1858,27 +1859,45 @@ public final class VehicleDriver {
 
     /**
      * A wheeled SBW hull rolling ahead onto a clear steer point: pure pursuit for the curvature, the key that
-     * brings the hull's own rudder onto it ({@link WheelTurnModel#chooseKey}), and a speed the bend allows.
-     * The bang-bang it replaces held a full key outside a deadband while SBW's rudder was still building:
-     * in the self-check model it ran 2.9 blocks wide on a right-angle corner (1.5 now) and settled half a
-     * block off a straight line.
+     * brings the wheels onto it ({@link SteerServo}), and a speed the bend allows.
      */
     private void pursue(double angle, double dist) {
         VehicleEntity v = this.sbw;
         double kappa = 2.0 * Math.sin(angle) / Math.max(dist, 3.0);
         boolean fluid = v.isInFluidType() && !v.onGround();
-        double rudder = WheelTurnModel.rudderFor(kappa, fluid);
         double speed = v.getDeltaMovement().horizontalDistance();
-        int key = WheelTurnModel.chooseKey(v.getRudderRot(), v.getDeltaRot(), v.getHoldTick(), rudder,
-                this.hull.steeringSpeed(), speed);
+        int key = steerKey(kappa, speed, fluid);
         boolean left = key == WheelTurnModel.KEY_LEFT;
         boolean right = key == WheelTurnModel.KEY_RIGHT;
-        double turnCap = WheelTurnModel.turnSpeed(rudder);
+        double turnCap = WheelTurnModel.turnSpeed(kappa, this.hull.steeringSpeed(), fluid);
         if (speed > TURN_OVERSPEED * turnCap) {
             this.input.brake(left, right);
             return;
         }
         this.input.setInputs(underSpeedCap() && speed < turnCap, false, left, right);
+    }
+
+    private final SteerServo servo = new SteerServo();
+
+    /** This tick's steering key toward curvature {@code kappa}, left positive as the wheels point. */
+    private int steerKey(double kappa, double speed, boolean fluid) {
+        int held = (this.sbw.leftInputDown() ? WheelTurnModel.KEY_LEFT : 0)
+                + (this.sbw.rightInputDown() ? WheelTurnModel.KEY_RIGHT : 0);
+        this.servo.resume(this.unit.level().getGameTime(), held);
+        return this.servo.choose(WheelTurnModel.fractionFor(kappa, this.hull.steeringSpeed(), speed, fluid));
+    }
+
+    /**
+     * A wheeled hull that rounded a corner wide of its node is already nearer the one after. Without this it
+     * turns back for a node behind it.
+     */
+    private boolean cutPast(double nodeDistSq) {
+        int next = this.currentPath.getNextNodeIndex() + 1;
+        if (!this.hull.isWheeled() || nodeDistSq >= WHEEL_NODE_PASSED_SQ || next >= this.currentPath.getNodeCount()) {
+            return false;
+        }
+        BlockPos after = this.currentPath.getNodePos(next);
+        return this.vehicle.distanceToSqr(after.getX() + 0.5, this.vehicle.getY(), after.getZ() + 0.5) < nodeDistSq;
     }
 
     /** Pulse throttle on wheeled turns — same duty idea as {@link DriveShipGoal}, ground-side. */
@@ -2111,7 +2130,14 @@ public final class VehicleDriver {
             this.input.setInputs(false, false, keyLeft, !keyLeft);
             return RUN_ACTIVE;
         }
-        this.input.setInputs(!reverse, reverse, keyLeft, !keyLeft);
+        // The plan's arcs only hold below the planning speed: past it SBW opens the lock.
+        double speed = this.vehicle.getDeltaMovement().horizontalDistance();
+        if (speed > TURN_OVERSPEED * ManeuverPlanner.PLAN_SPEED_MAX) {
+            this.input.brake(keyLeft, !keyLeft);
+            return RUN_ACTIVE;
+        }
+        boolean throttle = speed < ManeuverPlanner.PLAN_SPEED_MAX;
+        this.input.setInputs(throttle && !reverse, throttle && reverse, keyLeft, !keyLeft);
         return RUN_ACTIVE;
     }
 

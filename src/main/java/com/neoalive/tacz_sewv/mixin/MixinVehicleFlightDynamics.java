@@ -1,27 +1,13 @@
 package com.neoalive.tacz_sewv.mixin;
 
-import java.util.List;
 
-import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 import com.neoalive.tacz_sewv.heli.HeliRuntime;
 import com.neoalive.tacz_sewv.heli.IFlightDynamics;
 
-/**
- * Gives every SBW hull the {@link IFlightDynamics} slots, and keeps SBW's landing-gear alignment
- * ({@code terrainCompact}, which rewrites pitch and roll within 4 m of the ground) off a hull our
- * integrator is flying. An empty TerrainCompat list makes {@code baseTick} skip the call
- * (javap-verified: {@code if (!list.isEmpty() ...) terrainCompact(list)}). A parked hull keeps it,
- * so it still settles onto its skids.
- *
- * <p>Nothing else redirects this call (checked over {@code src/main} and every non-SBW jar in
- * {@code libs/}). {@code baseTick} is vanilla's override (SRG in production), so the method name
- * keeps remap ON; the SBW-owned call target is {@code remap = false}.
- */
+/** Gives every SBW hull the {@link IFlightDynamics} slots. */
 @Mixin(targets = "com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity")
 public abstract class MixinVehicleFlightDynamics implements IFlightDynamics {
 
@@ -85,15 +71,4 @@ public abstract class MixinVehicleFlightDynamics implements IFlightDynamics {
     public void sewv$setClientRollTime(long gameTime) {
         this.tacz_sewv$clientRollTime = gameTime;
     }
-
-    @Redirect(
-            method = "baseTick",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lcom/atsuishio/superbwarfare/data/vehicle/DefaultVehicleData;getTerrainCompat()Ljava/util/List;",
-                    remap = false))
-    private List<?> tacz_sewv$noTerrainCompatInFlight(DefaultVehicleData data) {
-        return this.tacz_sewv$flightMode == IFlightDynamics.FLYING ? List.of() : data.getTerrainCompat();
-    }
-
 }

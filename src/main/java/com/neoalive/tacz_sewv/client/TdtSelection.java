@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Set;
 
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -27,6 +26,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.ai.support.DroneControl;
 import com.neoalive.tacz_sewv.entity.ai.support.SupportRole;
 import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 import com.neoalive.tacz_sewv.map.VehicleMarker;
@@ -350,7 +350,7 @@ public final class TdtSelection {
 
     /** Client-safe mirror of OwnedVehicleTracker.computeKind — no NBT cache write. */
     private static VehicleMarker.Kind hullKind(VehicleEntity hull) {
-        if (hull instanceof DroneEntity) return VehicleMarker.Kind.DRONE;
+        if (DroneControl.isDrone(hull)) return VehicleMarker.Kind.DRONE;
         EngineType engine = null;
         try {
             engine = hull.computed().getEngineType();

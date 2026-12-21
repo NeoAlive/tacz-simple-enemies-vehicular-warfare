@@ -7,19 +7,14 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 
 import com.neoalive.tacz_sewv.debug.SewvDiag;
-import com.neoalive.tacz_sewv.entity.ai.maneuver.GearChoice;
 
 /**
- * Real top speeds per hull type, learned from the hulls themselves. The data rates are only a
- * prior: FCP hulls are Java subclasses that may drive differently from SBW's engine, and the rate
- * to blocks-per-tick factor {@link #K} is a calibration, not a read. A type is sampled only on a
- * steady straight run (one key held {@link #HOLD_TICKS}+ ticks, flat ground, speed settled), so a
- * march duty cycle or a hill never pollutes it. Server thread only.
+ * Real top speeds per hull type, learned from the hulls themselves; the physics data is only a prior.
+ * A type is sampled only on a steady straight run (one key held {@link #HOLD_TICKS}+ ticks, flat
+ * ground, speed settled), so a march duty cycle or a hill never pollutes it. Server thread only.
  */
 public final class HullPace {
 
-    /** Data rate to blocks per tick, for a type not yet measured. Calibrated live. */
-    public static final double K = 1.0;
     static final int HOLD_TICKS = 20;
     private static final double ALPHA = 0.1;
     private static final double STEADY_EPS = 0.002;
@@ -98,10 +93,10 @@ public final class HullPace {
         return BY_TYPE.computeIfAbsent(type, t -> new Rec(EntityType.getKey(t).toString()));
     }
 
-    /** Top speed ahead: measured, else the data rate scaled by {@link #K}. NaN if neither. */
+    /** Top speed ahead: measured, else the data speed. NaN if neither. */
     public static double forward(Rec rec, double fwdRate) {
         if (rec != null && rec.vFwd > 0.0) return rec.vFwd;
-        return fwdRate > 0.0 ? fwdRate * K : Double.NaN;
+        return fwdRate > 0.0 ? fwdRate : Double.NaN;
     }
 
     /** Top speed astern: measured, else the forward speed scaled by the data ratio. */
@@ -118,6 +113,6 @@ public final class HullPace {
     private static void note(Rec rec, double steering) {
         if (rec.samples++ % LOG_EVERY != 0 || !SewvDiag.groundPathingVerbose()) return;
         SewvDiag.pathing("pace type={} vFwd={} vBack={} pivotDeg={} pivotModelDeg={} samples={}",
-                rec.name, rec.vFwd, rec.vBack, rec.yawRate, GearChoice.pivotSteadyDegPerTick(steering), rec.samples);
+                rec.name, rec.vFwd, rec.vBack, rec.yawRate, steering, rec.samples);
     }
 }

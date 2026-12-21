@@ -26,6 +26,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.ArtilleryProcedure;
 import com.neoalive.tacz_sewv.entity.ai.support.ArtillerySupport;
 import com.neoalive.tacz_sewv.util.ChunkTicket;
 import com.neoalive.tacz_sewv.util.ImpactTickets;
+import com.neoalive.tacz_sewv.util.TurretAim;
 
 /**
  * Fires an artillery-class hull on a fire-mission / radio designation. It does not free-fight:
@@ -163,7 +164,7 @@ public class ManArtilleryGoal extends Goal {
     private void tickM270(VehicleEntity hull, Vec3 aim, ArtilleryEnvelope.Verdict verdict) {
         Vec3 launch = ArtillerySupport.solveVehicle(hull, this.unit, aim);
         if (launch == null) return;
-        hull.turretAutoAimFromVector(launch);
+        TurretAim.lay(hull, launch);
         if (verdict != null && verdict.kind() == ArtilleryEnvelope.Kind.TRAVERSE) return;
         double tolerance = SewvConfig.ARTILLERY_AIM_TOLERANCE_DEG.get();
         if (ArtillerySupport.angleDeg(hull.getBarrelVector(1.0F), launch) > tolerance) return;

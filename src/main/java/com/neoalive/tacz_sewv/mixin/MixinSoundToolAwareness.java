@@ -2,6 +2,7 @@ package com.neoalive.tacz_sewv.mixin;
 
 import com.atsuishio.superbwarfare.tools.SoundTool;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -20,7 +21,7 @@ import com.neoalive.tacz_sewv.entity.ai.sensor.AwarenessCues;
 public abstract class MixinSoundToolAwareness {
 
     @Inject(
-            method = "playDistantSound(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/world/phys/Vec3;FFLnet/minecraft/world/entity/Entity;)V",
+            method = "playDistantSound(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/world/phys/Vec3;FFLnet/minecraft/world/entity/Entity;Lnet/minecraft/server/level/ServerPlayer;)V",
             at = @At("HEAD"))
     private static void tacz_sewv$registerDistantCue(
             ServerLevel serverLevel,
@@ -29,6 +30,7 @@ public abstract class MixinSoundToolAwareness {
             float radius,
             float pitch,
             Entity sender,
+            ServerPlayer except,
             CallbackInfo ci) {
         AwarenessCues.registerDistantSound(serverLevel, soundEvent, pos, sender);
     }

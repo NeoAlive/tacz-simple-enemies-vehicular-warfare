@@ -17,6 +17,7 @@ import org.jetbrains.annotations.Nullable;
 
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleMissileAim;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
+import com.neoalive.tacz_sewv.util.AmmoIds;
 
 /**
  * Pilot/gunner seat armament doctrine for helicopter combat: which weapons a crewed seat
@@ -192,7 +193,7 @@ public final class HeliArmament {
             if (consumers == null) return "";
             for (AmmoConsumer c : consumers) {
                 if (c == null) continue;
-                String id = c.getAmmo();
+                String id = AmmoIds.of(c);
                 if (id != null && !id.isEmpty()) return id;
             }
         } catch (Exception ignored) {

@@ -239,7 +239,7 @@ final class LvHulls {
         List<OBB> boxes = new ArrayList<>();
         for (var box : vessel.getOBBs()) {
             boxes.add(new OBB(new Vector3d(box.center()), new Vector3d(box.extents()),
-                    new Quaterniond(box.rotation()), OBB.Part.COLLISION));
+                    new Quaterniond(box.rotation()), OBB.Part.BODY, null));
         }
         return boxes;
     }

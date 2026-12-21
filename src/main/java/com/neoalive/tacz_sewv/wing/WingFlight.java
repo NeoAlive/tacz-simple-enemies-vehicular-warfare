@@ -1,6 +1,5 @@
 package com.neoalive.tacz_sewv.wing;
 
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.mojang.logging.LogUtils;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -8,14 +7,16 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import org.slf4j.Logger;
 
 import com.neoalive.tacz_sewv.config.SewvConfig;
+import com.neoalive.tacz_sewv.flight.FlightHook;
 import com.neoalive.tacz_sewv.flight.HullStateBridge;
 import com.neoalive.tacz_sewv.heli.IFlightDynamics;
+import com.neoalive.tacz_sewv.util.EngineData;
 import com.neoalive.tacz_sewv.wing.data.WingAirframes;
 import com.neoalive.tacz_sewv.wing.physics.WingAirframe;
 
 /**
  * Static entry points between Minecraft and the fixed-wing flight stack, the counterpart of
- * {@code HeliFlight}: {@code MixinWingEngine} calls {@link #serverTick}/{@link #clientTick}, the
+ * {@code HeliFlight}: {@code MixinVehicleFlightHook} calls {@link #serverTick}/{@link #clientTick}, the
  * plane drive goal calls {@link #attach}/{@link #detach}.
  *
  * <p>A hull is ours only while it holds a runtime attached by its CURRENT seat-0 pilot and
@@ -26,8 +27,6 @@ public final class WingFlight {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** SBW's propeller visual rate: propellerRot += 30 x power per tick (aircraftEngine). */
     private static final float PROPELLER_VISUAL_RATE = 30.0F;
-    /** A client treats the hull as server-flown while roll packets are this fresh (2 heartbeats). */
-    private static final long CLIENT_OWNERSHIP_TICKS = 40;
 
     private WingFlight() {}
 
@@ -62,17 +61,10 @@ public final class WingFlight {
      * the synced roll, the propeller, the gear. Position, yaw and pitch arrive through SBW's own
      * client sync. Control-surface (flap) animation is not reproduced: nothing syncs it.
      */
-    public static int clientTick(VehicleEntity hull, EngineInfo.Aircraft engine) {
+    public static int clientTick(VehicleEntity hull) {
         if (!(hull.getFirstPassenger() instanceof AbstractUnit)) return IFlightDynamics.NONE;
-        IFlightDynamics fd = (IFlightDynamics) hull;
-        long mark = fd.sewv$clientRollTime();
-        if (mark == Long.MIN_VALUE || hull.level().getGameTime() - mark > CLIENT_OWNERSHIP_TICKS) {
-            return IFlightDynamics.NONE;
-        }
-        float roll = fd.sewv$clientRoll();
-        if (!Float.isNaN(roll)) hull.setZRot(roll);
+        if (!FlightHook.freshMark(hull)) return IFlightDynamics.NONE;
         hull.setPropellerRot(hull.getPropellerRot() + PROPELLER_VISUAL_RATE * hull.getPower());
-        if (engine != null && engine.getHasGear()) hull.setGearRot(hull.getSynchedGearRot() * engine.getGearRotateAngle());
         return IFlightDynamics.FLYING;
     }
 
@@ -88,8 +80,7 @@ public final class WingFlight {
             return existing;
         }
         String id = String.valueOf(ForgeRegistries.ENTITY_TYPES.getKey(hull.getType()));
-        var info = hull.computed().getEngineInfo();
-        boolean hasGear = info == null || !info.has("HasGear") || info.get("HasGear").getAsBoolean();
+        boolean hasGear = EngineData.flag(hull, "HasGear", true);
         WingAirframe af = WingAirframes.resolve(id, hasGear, hull.getBbWidth());
         if (af == null) {
             LOGGER.error("[sewv wing] no airframe table loaded; {} stays on SBW's engine", id);

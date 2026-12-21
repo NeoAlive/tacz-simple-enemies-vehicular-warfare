@@ -31,6 +31,7 @@ import com.neoalive.tacz_sewv.compat.fcp.FcpCompat;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.util.SeatTurrets;
 
 /**
  * Aim for AI-crewed SPH / coastal artillery ({@link ArtilleryEntity} on the artillery clue list,
@@ -67,7 +68,7 @@ public final class ArtillerySupport {
         if (!(unit.getVehicle() instanceof VehicleEntity hull)) return false;
         if (!isArtilleryHull(hull)) return false;
         int seat = hull.getSeatIndex(unit);
-        return seat >= 0 && (seat == 0 || seat == hull.getTurretControllerIndex());
+        return seat >= 0 && (seat == 0 || seat == SeatTurrets.gunnerSeat(hull));
     }
 
     /** Artillery class, and a hull one of the procedures can work: an SBW gun or the HIMARS. */
@@ -159,14 +160,14 @@ public final class ArtillerySupport {
      */
     public static boolean isLaying(VehicleEntity hull) {
         return !hull.isWreck() && isArtilleryHull(hull)
-                && hull.getNthEntity(hull.getTurretControllerIndex()) instanceof AbstractUnit gunner
+                && hull.getNthEntity(SeatTurrets.gunnerSeat(hull)) instanceof AbstractUnit gunner
                 && hasFireWork(gunner);
     }
 
     /** Whoever works the gun: the turret controller when it is a unit, else the driver. */
     @Nullable
     public static AbstractUnit gunnerOf(VehicleEntity hull) {
-        if (hull.getNthEntity(hull.getTurretControllerIndex()) instanceof AbstractUnit g) return g;
+        if (hull.getNthEntity(SeatTurrets.gunnerSeat(hull)) instanceof AbstractUnit g) return g;
         return hull.getFirstPassenger() instanceof AbstractUnit d ? d : null;
     }
 

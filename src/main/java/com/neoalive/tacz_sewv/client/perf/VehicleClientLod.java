@@ -1,12 +1,12 @@
 package com.neoalive.tacz_sewv.client.perf;
 
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 import com.neoalive.tacz_sewv.config.PerfFlags;
+import com.neoalive.tacz_sewv.entity.ai.support.DroneControl;
 
 /**
  * Which client-side SBW vehicle simulation can be skipped. SBW predicts every vehicle on the
@@ -23,7 +23,7 @@ public final class VehicleClientLod {
 
     /** The local player rides this hull, views through it, or it is a drone. */
     public static boolean isLocal(VehicleEntity vehicle) {
-        if (vehicle instanceof DroneEntity) return true;
+        if (DroneControl.isDrone(vehicle)) return true;
         Minecraft mc = Minecraft.getInstance();
         Entity player = mc.player;
         if (player != null && player.getRootVehicle() == vehicle) return true;

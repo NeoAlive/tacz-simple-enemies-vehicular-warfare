@@ -85,7 +85,7 @@ public final class ThreatDecoy {
         if (type == VehicleType.AIRPLANE || type == VehicleType.HELICOPTER) {
             hull.releaseDecoy();
         } else {
-            hull.releaseSmokeDecoy(hull.getTurretVector(1.0F));
+            hull.releaseSmokeDecoy(hull.getTurretVector(0, 1.0F));
         }
         return true;
     }

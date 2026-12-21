@@ -372,7 +372,6 @@ public final class TankSpawner {
         if (hull instanceof VehicleEntity vehicle) {
             vehicle.setYRot(yaw);
             vehicle.updateOBB();
-            vehicle.refreshBoundingBoxFromOBBs();
             return deployCrewedVehicle(level, vehicle, pos, prepared.faction(), null);
         }
         return LvCompat.deploySurface(level, hull, prepared.faction());
@@ -467,9 +466,8 @@ public final class TankSpawner {
 
     private static double cruiseSpeed(VehicleEntity plane) {
         try {
-            var info = plane.computed().getEngineInfo();
-            double rate = info != null && info.has("SpeedRate") ? info.get("SpeedRate").getAsDouble() : 1.0;
-            double res = info != null && info.has("Resistance") ? info.get("Resistance").getAsDouble() : 1.0;
+            double rate = com.neoalive.tacz_sewv.util.EngineData.number(plane, "SpeedRate", 1.0);
+            double res = com.neoalive.tacz_sewv.util.EngineData.number(plane, "Resistance", 1.0);
             return cruiseSpeed(rate, res);
         } catch (Exception e) {
             return PLANE_AIR_SPAWN_SPEED;

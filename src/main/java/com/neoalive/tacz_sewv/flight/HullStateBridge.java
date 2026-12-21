@@ -40,6 +40,8 @@ public final class HullStateBridge {
     private final Vector3d predicted = new Vector3d();
     private final Vector3d pubFrom = new Vector3d();
     private float pubYaw, pubPitch, pubRoll, sentRoll = Float.NaN;
+    /** The published attitude. Compared as a rotation: the angles are ambiguous near the vertical. */
+    private final Quaterniond pubQ = new Quaterniond();
     private Vector3d lastDm;
 
     /** Adopt the entity's pose into {@code p}/{@code v}/{@code q}; {@code w} is zeroed. */
@@ -49,9 +51,7 @@ public final class HullStateBridge {
         v.set(dm.x * 20.0, dm.y * 20.0, dm.z * 20.0);
         q.set(McPose.toQuat(hull.getYRot(), hull.getXRot(), hull.getRoll()));
         w.zero();
-        pubYaw = hull.getYRot();
-        pubPitch = hull.getXRot();
-        pubRoll = hull.getRoll();
+        readBack(hull);
         predicted.set(p);
         lastDm = null;
     }
@@ -85,9 +85,8 @@ public final class HullStateBridge {
         }
         boolean collided = hull.horizontalCollision || hull.verticalCollision;
         double jump = predicted.distance(hull.getX(), hull.getY(), hull.getZ());
-        boolean attitudeWritten = Math.abs(McPose.wrapDeg(hull.getYRot() - pubYaw)) > RESEAT_ANGLE
-                || Math.abs(hull.getXRot() - pubPitch) > RESEAT_ANGLE
-                || Math.abs(McPose.wrapDeg(hull.getRoll() - pubRoll)) > RESEAT_ANGLE;
+        boolean attitudeWritten = angleDeg(pubQ,
+                McPose.toQuat(hull.getYRot(), hull.getXRot(), hull.getRoll())) > RESEAT_ANGLE;
         if ((jump > RESEAT_DISTANCE && !collided) || attitudeWritten) {
             return true;
         }
@@ -105,9 +104,9 @@ public final class HullStateBridge {
     }
 
     /**
-     * As above; {@code heartbeat} resends the roll even when unchanged. A fixed-wing client only
-     * cancels SBW's client engine while roll packets keep arriving (it cannot otherwise tell whether
-     * the server is flying the hull), so the plane runtime asks for one every second.
+     * As above; {@code heartbeat} resends the roll even when unchanged. A client only keeps
+     * SBW's physics off the hull while roll packets keep arriving (it cannot otherwise tell whether
+     * the server is flying it), so the plane runtime asks for one every second.
      */
     public void publishPose(VehicleEntity hull, Vector3d p, Quaterniond q, boolean heartbeat) {
         // From the entity, not from p0: p0 may carry a residual vanilla dropped last tick.
@@ -117,24 +116,28 @@ public final class HullStateBridge {
         lastDm = dm;
         predicted.set(p);
 
-        McPose.Euler e = McPose.toEuler(q, new McPose.Euler(pubYaw, pubPitch, pubRoll));
-        if (Math.abs(McPose.wrapDeg(e.yawDeg() - pubYaw)) >= ANGLE_DEADBAND) {
-            hull.setYRot((float) e.yawDeg());
-            pubYaw = hull.getYRot();
-        }
-        if (Math.abs(e.pitchDeg() - pubPitch) >= ANGLE_DEADBAND) {
-            hull.setXRot((float) e.pitchDeg());
-            pubPitch = hull.getXRot();
-        }
-        if (Math.abs(McPose.wrapDeg(e.rollDeg() - pubRoll)) >= ANGLE_DEADBAND) {
-            hull.setZRot((float) e.rollDeg());
-            pubRoll = hull.getRoll();
+        if (angleDeg(pubQ, q) >= ANGLE_DEADBAND) {
+            McPose.Euler e = McPose.toEuler(q, new McPose.Euler(pubYaw, pubPitch, pubRoll));
+            hull.setBodyRotationFromEuler((float) e.yawDeg(), (float) e.pitchDeg(), (float) e.rollDeg());
+            readBack(hull);
         }
         if (heartbeat || Float.isNaN(sentRoll) || Math.abs(McPose.wrapDeg(pubRoll - sentRoll)) >= ANGLE_DEADBAND) {
             sentRoll = pubRoll;
             NetworkHandler.CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> hull),
                     new PacketHeliRoll(hull.getId(), pubRoll));
         }
+    }
+
+    private void readBack(VehicleEntity hull) {
+        pubYaw = hull.getYRot();
+        pubPitch = hull.getXRot();
+        pubRoll = hull.getRoll();
+        pubQ.set(McPose.toQuat(pubYaw, pubPitch, pubRoll));
+    }
+
+    private static double angleDeg(Quaterniond a, Quaterniond b) {
+        double dot = Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w);
+        return Math.toDegrees(2.0 * Math.acos(Math.min(1.0, dot)));
     }
 
     /** Tell tracking clients the integrator let go: a NaN roll, which clears their ownership mark. */

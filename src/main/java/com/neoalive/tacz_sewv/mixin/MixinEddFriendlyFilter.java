@@ -16,7 +16,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.mines.MineFriends;
 @Mixin(EDDEntity.class)
 public abstract class MixinEddFriendlyFilter {
 
-    @Inject(method = "tick$lambda$2", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "tick$lambda$3", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private static void tacz_sewv$spareFriendly(EDDEntity self, Entity e, CallbackInfoReturnable<Boolean> cir) {
         if (MineFriends.spares(self, e)) cir.setReturnValue(false);
     }

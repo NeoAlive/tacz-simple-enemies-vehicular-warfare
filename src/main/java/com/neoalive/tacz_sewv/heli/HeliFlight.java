@@ -49,17 +49,13 @@ public final class HeliFlight {
 
     /**
      * Client: no physics. For an AI-crewed helicopter, cancel SBW's client-side engine (it would
-     * re-simulate from synced stick inputs our hulls no longer use), spin the rotor from the synced
-     * rotor speed with SBW's own visual rule, and apply the server's roll (roll is not synced by
-     * SBW; {@code PacketHeliRoll} carries it). Position, yaw and pitch arrive through SBW's own
-     * client interpolation.
+     * re-simulate from synced stick inputs our hulls no longer use) and spin the rotor from the synced
+     * rotor speed with SBW's own visual rule. Position and attitude arrive through SBW's own sync.
      */
     public static int clientTick(VehicleEntity hull) {
         if (!(hull.getFirstPassenger() instanceof AbstractUnit)) return IFlightDynamics.NONE;
         hull.setPropellerRot(hull.getPropellerRot() + PROPELLER_VISUAL_RATE * hull.getSynchedPropellerRot());
         Downwash.dust(hull);
-        float roll = ((IFlightDynamics) hull).sewv$clientRoll();
-        if (!Float.isNaN(roll)) hull.setZRot(roll);
         return IFlightDynamics.FLYING;
     }
 

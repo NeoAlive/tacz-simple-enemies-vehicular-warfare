@@ -2,7 +2,7 @@ package com.neoalive.tacz_sewv.mixin;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import org.joml.Matrix4d;
-import org.joml.Vector4d;
+import org.joml.Vector3d;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -25,8 +25,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * against a finite {@code getY()} yields {@code Inf + (-Inf) = NaN} in Y ALONE, while
  * X and Z stay clean because only Y is built that way. That asymmetry is the
  * fingerprint: no NaN rotation can corrupt exactly one axis (yaw hits X/Z, pitch Y/Z,
- * roll X/Y), so this is a separate fault from the turret-aim NaN that
- * {@link MixinVehicleTurretNaN} guards.
+ * roll X/Y), so this is a separate fault from a turret aim NaN.
  *
  * <p>Substituting the hull's own position keeps the rider attached and finite — one
  * tick at the hull centre instead of a permanently unloadable world. The next tick
@@ -38,17 +37,13 @@ public abstract class MixinVehiclePassengerNaN {
 
     @Redirect(
             method = "passengerPos",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lcom/atsuishio/superbwarfare/entity/vehicle/base/VehicleEntity;"
-                            + "transformPosition(Lorg/joml/Matrix4d;DDD)Lorg/joml/Vector4d;"),
+            at = @At(value = "INVOKE",
+                    target = "Lorg/joml/Matrix4d;getTranslation(Lorg/joml/Vector3d;)Lorg/joml/Vector3d;"),
             remap = false)
-    private Vector4d tacz_sewv$sanitizeSeatPos(
-            VehicleEntity self, Matrix4d transform, double x, double y, double z) {
-        Vector4d pos = self.transformPosition(transform, x, y, z);
-        if (Double.isFinite(pos.x) && Double.isFinite(pos.y) && Double.isFinite(pos.z)) {
-            return pos;
-        }
-        return new Vector4d(self.getX(), self.getY(), self.getZ(), 1.0);
+    private Vector3d tacz_sewv$sanitizeSeatPos(Matrix4d transform, Vector3d out) {
+        Vector3d pos = transform.getTranslation(out);
+        if (Double.isFinite(pos.x) && Double.isFinite(pos.y) && Double.isFinite(pos.z)) return pos;
+        VehicleEntity self = (VehicleEntity) (Object) this;
+        return pos.set(self.getX(), self.getY(), self.getZ());
     }
 }

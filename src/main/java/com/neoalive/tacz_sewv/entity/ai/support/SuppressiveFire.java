@@ -17,6 +17,8 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.crew.CrewFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
+import com.neoalive.tacz_sewv.util.SeatTurrets;
+import com.neoalive.tacz_sewv.util.TurretAim;
 
 /**
  * Keep an enemy's head down where it was last seen: Steve's Army's suppressive fire on a last-known
@@ -145,8 +147,9 @@ public final class SuppressiveFire {
         Vec3 dir = aim.subtract(from);
         if (dir.lengthSqr() < 1.0e-4) return true;
 
-        if (seat == hull.getTurretControllerIndex() && hull.hasTurret()) {
-            hull.turretAutoAimFromVector(dir.normalize());
+        String turret = SeatTurrets.turretOf(hull, seat);
+        if (turret != null) {
+            TurretAim.lay(hull, dir, turret);
         } else {
             gunner.lookAt(EntityAnchorArgument.Anchor.EYES, aim);
         }

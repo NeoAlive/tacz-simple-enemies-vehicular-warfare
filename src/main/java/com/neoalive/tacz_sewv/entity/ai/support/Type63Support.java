@@ -88,20 +88,21 @@ public final class Type63Support {
         // Cancel any pending hoe body slew so setYRot is not fought on the next baseTick.
         launcher.getEntityData().set(Type63Entity.BODY_YAW, 0.0F);
         launcher.setYRot(bearing);
-        return new float[]{0.0F, pitch};
+        // Turret pitch is negative upwards.
+        return new float[]{0.0F, -pitch};
     }
 
     /**
      * Writes demand angles and snaps the turret there. {@code travel()} only closes
      * 10% of the gap per tick — fine for a player, too slow for AI on a moving target.
-     * {@link #aimSettled} reads {@code turretXRot/turretYRot}, the same fields
+     * {@link #aimSettled} reads the turret runtime, the same angles
      * {@code travel()} slews; do not compare {@code SHOOT_*} (barrel-vector space).
      */
     public static void aimAt(Type63Entity launcher, float turretYaw, float pitch) {
         launcher.getEntityData().set(Type63Entity.TARGET_YAW, turretYaw);
         launcher.getEntityData().set(Type63Entity.TARGET_PITCH, pitch);
-        launcher.setTurretYRot(turretYaw);
-        launcher.setTurretXRot(pitch);
+        launcher.setTurretYaw(0, turretYaw);
+        launcher.setTurretPitch(0, pitch);
     }
 
     public static void stabilizeClaimed(Type63Entity launcher) {
@@ -122,10 +123,10 @@ public final class Type63Support {
 
     public static boolean aimSettled(Type63Entity launcher, float toleranceDeg) {
         float pitchError = Mth.degreesDifferenceAbs(
-                launcher.getTurretXRot(),
+                launcher.getTurretPitch(0),
                 launcher.getEntityData().get(Type63Entity.TARGET_PITCH));
         float yawError = Mth.degreesDifferenceAbs(
-                launcher.getTurretYRot(),
+                launcher.getTurretYaw(0),
                 launcher.getEntityData().get(Type63Entity.TARGET_YAW));
         return pitchError <= toleranceDeg && yawError <= toleranceDeg;
     }

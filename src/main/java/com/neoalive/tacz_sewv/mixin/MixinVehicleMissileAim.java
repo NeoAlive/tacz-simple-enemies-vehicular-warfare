@@ -18,6 +18,7 @@ import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleMissileAim;
 import com.neoalive.tacz_sewv.entity.ai.support.ArtillerySupport;
 import com.neoalive.tacz_sewv.entity.ai.support.VehicleMortarSupport;
+import com.neoalive.tacz_sewv.util.TurretAim;
 
 /**
  * Corrects AI turret aim for selected beam-rider / seeker missiles, and for FCP mortar
@@ -44,16 +45,16 @@ import com.neoalive.tacz_sewv.entity.ai.support.VehicleMortarSupport;
 public abstract class MixinVehicleMissileAim {
 
     @Inject(
-            method = "turretAutoAimFromUuid(Ljava/lang/String;Lnet/minecraft/world/entity/LivingEntity;)V",
+            method = "turretAutoAimFromUuid(Ljava/lang/String;Lnet/minecraft/world/entity/LivingEntity;Ljava/lang/String;)V",
             at = @At("HEAD"), cancellable = true, remap = false)
     private void tacz_sewv$aimMissileByPhysics(
-            String targetUuid, LivingEntity controller, CallbackInfo ci) {
+            String targetUuid, LivingEntity controller, String turretId, CallbackInfo ci) {
 
         if (!(controller instanceof AbstractUnit)) return;
         VehicleEntity vehicle = (VehicleEntity) (Object) this;
 
         if (FcpMortarCompat.isMortarHull(vehicle)) {
-            tacz_sewv$aimFcpMortar(vehicle, controller, targetUuid);
+            tacz_sewv$aimFcpMortar(vehicle, controller, targetUuid, turretId);
             ci.cancel();
             return;
         }
@@ -65,7 +66,7 @@ public abstract class MixinVehicleMissileAim {
                 && (vehicle.level().isClientSide() || ArtillerySupport.isLaying(vehicle))) {
             Vec3 lay = FcpCompat.himarsLay(vehicle);
             if (lay != null) {
-                vehicle.turretAutoAimFromVector(lay);
+                TurretAim.lay(vehicle, lay, turretId);
                 ci.cancel();
                 return;
             }
@@ -76,7 +77,7 @@ public abstract class MixinVehicleMissileAim {
         // there shootVec is the server's lay or the server's barrel, synced.
         if (vehicle instanceof ArtilleryEntity artillery && HullFacts.isArtilleryHull(vehicle)
                 && (vehicle.level().isClientSide() || ArtillerySupport.isLaying(vehicle))) {
-            vehicle.turretAutoAimFromVector(new Vec3(artillery.getShootVec()));
+            TurretAim.lay(vehicle, new Vec3(artillery.getShootVec()), turretId);
             ci.cancel();
             return;
         }
@@ -91,19 +92,19 @@ public abstract class MixinVehicleMissileAim {
         Vec3 aim = VehicleMissileAim.aimOverride(vehicle, controller, target);
         if (aim == null) return; // ballistic / unknown weapon — leave SBW alone
 
-        vehicle.turretAutoAimFromVector(aim);
+        TurretAim.lay(vehicle, aim, turretId);
         ci.cancel();
     }
 
     private static void tacz_sewv$aimFcpMortar(
-            VehicleEntity vehicle, LivingEntity controller, String targetUuid) {
+            VehicleEntity vehicle, LivingEntity controller, String targetUuid, String turretId) {
         Entity target = EntityFindUtil.findEntity(vehicle.level(), targetUuid);
         if (target != null) {
             if (target.getVehicle() != null) target = target.getVehicle();
             Vec3 launch = VehicleMortarSupport.solveAim(vehicle, controller, target.position());
             if (launch != null) {
                 VehicleMortarSupport.faceLaunch(controller, launch);
-                vehicle.turretAutoAimFromVector(launch);
+                TurretAim.lay(vehicle, launch, turretId);
                 return;
             }
         }

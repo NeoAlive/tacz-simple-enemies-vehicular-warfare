@@ -4,7 +4,6 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.init.ModParticleTypes;
 import com.atsuishio.superbwarfare.init.ModSounds;
@@ -20,6 +19,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.crew.CrewFacts;
 import com.neoalive.tacz_sewv.crew.CrewRadio;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.ai.support.DroneControl;
 import com.neoalive.tacz_sewv.entity.ai.support.RepairLockSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SupportRole;
 import com.neoalive.tacz_sewv.skin.VehicleSkinSupport;
@@ -87,7 +87,7 @@ public class RepairGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         return this.target != null
-                && !(this.target instanceof DroneEntity)
+                && !DroneControl.isDrone(this.target)
                 && this.target.isAlive()
                 && !this.target.isWreck()
                 && this.target.getHealth() < this.target.getMaxHealth()
@@ -214,7 +214,7 @@ public class RepairGoal extends Goal {
         List<VehicleEntity> nearby = unit.level().getEntitiesOfClass(
                 VehicleEntity.class,
                 unit.getBoundingBox().inflate(radius),
-                v -> !(v instanceof DroneEntity)
+                v -> !DroneControl.isDrone(v)
                         && !v.isWreck()
                         && v.getHealth() < v.getMaxHealth()
                         && VehicleTargeting.isFriendlyOrEmptyHull(unit, v));

@@ -1,37 +1,35 @@
 package com.neoalive.tacz_sewv.entity.ai.maneuver;
 
 /**
- * SuperbWarfare's wheel steering ({@code VehicleEngineUtils.wheelEngine}) as a pure model.
+ * SuperbWarfare's wheeled steering as a pure model. A steered hull follows a bicycle arc: a held key
+ * slews the front wheels to full lock in a few ticks, and the arc is then {@code curvature * fraction}
+ * whatever the speed, until the tyres run out and SBW opens the lock to hold a lateral limit.
  *
- * <p>Per tick with a key held: {@code deltaRot += s*0.12*min(hold,10)} (minus for left),
- * {@code deltaRot *= max(0.78 - 0.25v, 0.1)}, {@code rudder = clamp(rudder - deltaRot, +-0.8)*0.75},
- * {@code yRot -= gain*v*rudder*sign(power)} with gain 12 on ground, 6 afloat. Yaw rate scales with
- * speed, so once the rudder has settled the turn radius does not depend on speed.
+ * <p>The one per hull number is {@code s}, the full lock curvature at a crawl in 1/blocks. The
+ * steering state is a fraction of the current lock in [-1, 1], left positive.
  *
- * <p><b>The settling is slow, and that is why this class integrates rather than drawing circles.</b>
- * At the default steering speed and v = 0.5 the rudder needs ~13 ticks and ~29 degrees of yaw to
- * saturate, and a switch to the opposite key takes as long again — so a short segment, and every
- * segment boundary of a three-point turn, follows a wider and straighter curve than r_min. A
- * {@link Table} is the recurrence stepped from one start state until it settles; past its end the
- * hull really is at constant curvature, so the remainder is summed in closed form tick by tick.
- * The composition equals naive stepping, which {@code ManeuverSelfCheck} asserts.
+ * <p>The slew still matters: a switch to the opposite key takes twice as long as a turn in, so a
+ * {@link Table} is the model stepped from one start state until it settles; past its end the hull is
+ * at constant curvature and the remainder is summed in closed form tick by tick. The composition
+ * equals naive stepping, which {@code ManeuverSelfCheck} asserts.
  *
  * <p>Local frame throughout: {@code a} forward, {@code l} LEFT, {@code psi} left-positive. A
  * table is built for a bow swinging left while driving forward; right is the exact mirror and
- * reverse negates the translation (SBW flips the yaw sense with power sign, which the mirrored keys
+ * reverse negates the translation (the bow swings the other way astern, which the mirrored keys
  * cancel), so symmetry holds by construction rather than by matching arithmetic.
  */
 public final class WheelTurnModel {
 
-    /** SBW's own default when a hull's data has no {@code SteeringSpeed}. */
-    public static final float SBW_DEFAULT_STEERING_SPEED = 0.1F;
-    /** Steady-state |rudder| at full lock: the clamp, then the 0.75 factor. */
-    static final double RUDDER_LIMIT = 0.8 * 0.75;
-    /** r_min is quoted at the top of the planning speed band — the conservative (widest) end. */
-    static final double RMIN_SPEED = 0.5;
-    /** r_min for a hull whose data carries no steering speed: SBW runs it at its default, so this
-     * is that hull's real radius, not a borrowed one. */
-    public static final double FALLBACK_R_MIN = rMin(SBW_DEFAULT_STEERING_SPEED, false);
+    /** Share of full lock one tick on a key moves the wheels. Hulls take 3 to 8 ticks. */
+    static final double SLEW = 0.2;
+    /** Lateral limit SBW opens the lock for, blocks per tick squared (about 6 m/s2). */
+    static final double LATERAL = 0.015;
+    /** Afloat a wheeled hull answers the helm about half as well. */
+    static final double FLUID_SHARE = 0.5;
+    /** Bends gentler than this are driven straight, or the keys chase every step of a grid path. */
+    private static final double STRAIGHT = 0.004;
+    /** r_min is quoted at the top of the planning speed band, the widest end. */
+    static final double RMIN_SPEED = ManeuverPlanner.PLAN_SPEED_MAX;
 
     private static final int MAX_TABLE_TICKS = 400;
     private static final double SETTLE_EPS = 1.0E-12;
@@ -48,28 +46,19 @@ public final class WheelTurnModel {
 
     private WheelTurnModel() {}
 
-    static double gainDeg(boolean fluid) {
-        return fluid ? 6.0 : 12.0;
+    /** Curvature full lock really gives at speed {@code v}. */
+    public static double curvature(double s, double v, boolean fluid) {
+        double k = fluid ? s * FLUID_SHARE : s;
+        return v > 1.0E-6 ? Math.min(k, LATERAL / (v * v)) : k;
     }
 
-    static double decay(double v) {
-        return Math.max(0.78 - 0.25 * v, 0.1);
+    /** Settled full lock radius at {@link #RMIN_SPEED}. NaN for a NaN or non-positive curvature (refuse to plan). */
+    public static double rMin(double s, boolean fluid) {
+        if (!(s > 0.0) || Double.isInfinite(s)) return Double.NaN;
+        return 1.0 / curvature(s, RMIN_SPEED, fluid);
     }
 
-    /**
-     * Settled full-lock radius: {@code 180 / (pi * gain * |rudder|)}, with
-     * {@code |rudder| = min(0.6, 3 * delta_ss)} and {@code delta_ss = 1.2 s k / (1 - k)} at
-     * {@link #RMIN_SPEED}. NaN for a NaN or non-positive steering speed (refuse to plan).
-     */
-    public static double rMin(double steeringSpeed, boolean fluid) {
-        if (!(steeringSpeed > 0.0) || Double.isInfinite(steeringSpeed)) return Double.NaN;
-        double k = decay(RMIN_SPEED);
-        double delta = 1.2 * steeringSpeed * k / (1.0 - k);
-        double rudder = Math.min(RUDDER_LIMIT, 3.0 * delta);
-        return 180.0 / (StrictMath.PI * gainDeg(fluid) * rudder);
-    }
-
-    /** The recurrence stepped from one start state, bow swinging left, driving forward. */
+    /** The model stepped from one start state, bow swinging left, driving forward. */
     public static final class Table {
         final double v;
         final double[] a;
@@ -89,120 +78,54 @@ public final class WheelTurnModel {
         }
     }
 
-    /** One SBW steering tick with the LEFT key held. {@code st} = {rudder, deltaRot, hold}. */
-    private static double stepLeft(double[] st, double s, double v, boolean fluid) {
-        st[2] += 1.0;
-        st[1] -= s * 0.12 * Math.min(st[2], 10.0);
-        st[1] *= decay(v);
-        st[0] = Math.max(-0.8, Math.min(0.8, st[0] - st[1])) * 0.75;
-        // left key -> rudder > 0 -> SBW yRot decreases -> bow swings left (psi grows)
-        return StrictMath.toRadians(gainDeg(fluid) * v * st[0]);
-    }
-
     /** Steering key for {@link #step}: bow left, nothing, bow right (driving ahead). */
     public static final int KEY_LEFT = 1;
     public static final int KEY_NONE = 0;
     public static final int KEY_RIGHT = -1;
-    /** Ticks {@link #chooseKey} looks ahead: one tick on the key, then coasting. */
-    static final int CHOOSE_HORIZON = 4;
-    /**
-     * A settled rudder this close to the target is left alone. Without it the key chases every
-     * one-block step of a grid path and the wheel never rests (measured on a staircase: 50 to 98
-     * yaw reversals per 350 ticks, 0 to 3 with it).
-     */
-    static final double HOLD_BAND = 0.05;
-    static final double HOLD_RATE = 0.02;
 
-    /**
-     * One SBW steering tick ({@code wheelEngine}): the right key wins when both are held, no key
-     * resets the hold count, and the rate decay and rudder clamp run every tick. {@code st} =
-     * {rudder, deltaRot, hold}, the hull's own {@code getRudderRot / getDeltaRot / getHoldTick}.
-     */
-    public static void step(double[] st, int key, double s, double v) {
-        if (key == KEY_NONE) {
-            st[2] = 0.0;
-        } else {
-            st[2] += 1.0;
-            st[1] -= key * s * 0.12 * Math.min(st[2], 10.0);
-        }
-        st[1] *= decay(v);
-        st[0] = Math.max(-0.8, Math.min(0.8, st[0] - st[1])) * 0.75;
+    /** One tick of the wheels slewing toward the lock {@code key} asks for. */
+    public static double step(double frac, int key) {
+        return frac + Math.max(-SLEW, Math.min(SLEW, key - frac));
     }
 
-    /** Rudder that holds curvature {@code kappa} (1/blocks, left positive), clamped to full lock. */
-    public static double rudderFor(double kappa, boolean fluid) {
-        double r = kappa * 180.0 / (StrictMath.PI * gainDeg(fluid));
-        return Math.max(-RUDDER_LIMIT, Math.min(RUDDER_LIMIT, r));
+    /** Steering fraction that holds curvature {@code kappa} (1/blocks, left positive) at speed {@code v}. */
+    public static double fractionFor(double kappa, double s, double v, boolean fluid) {
+        if (Math.abs(kappa) < STRAIGHT) return 0.0;
+        return Math.max(-1.0, Math.min(1.0, kappa / curvature(s, v, fluid)));
     }
 
     /**
-     * The key that brings the rudder closest to {@code target} over the next few ticks, pressing it
-     * once and then coasting, so the rate already built up is counted and the rudder is not driven
-     * past the target. Ties keep the wheel still.
+     * Top speed (blocks/tick) for a bend of curvature {@code kappa}: what the tyres hold with some
+     * margin, and a crawl once the bend needs nearly full lock.
      */
-    public static int chooseKey(double rudder, double deltaRot, double hold, double target, double s, double v) {
-        if (Math.abs(rudder - target) < HOLD_BAND && Math.abs(deltaRot) < HOLD_RATE) return KEY_NONE;
-        int best = KEY_NONE;
-        double bestCost = Double.MAX_VALUE;
-        for (int key : new int[] {KEY_NONE, KEY_LEFT, KEY_RIGHT}) {
-            double[] st = {rudder, deltaRot, hold};
-            double cost = 0.0;
-            for (int t = 0; t < CHOOSE_HORIZON; t++) {
-                step(st, t == 0 ? key : KEY_NONE, s, v);
-                double e = st[0] - target;
-                cost += e * e;
-            }
-            if (cost < bestCost - 1.0E-12) {
-                bestCost = cost;
-                best = key;
-            }
-        }
-        return best;
-    }
-
-    /**
-     * Top speed (blocks/tick) for a bend needing {@code rudder}: free below three quarters of full
-     * lock, then falling to a crawl at full lock, so a hard bend is taken slowly instead of pulsed.
-     */
-    public static double turnSpeed(double rudder) {
-        double frac = Math.abs(rudder) / RUDDER_LIMIT;
-        if (frac < 0.75) return Double.POSITIVE_INFINITY;
-        return Math.max(0.15, 0.5 * (1.0 - frac) + 0.15);
+    public static double turnSpeed(double kappa, double s, boolean fluid) {
+        double k = Math.abs(kappa);
+        if (k < 1.0E-4) return Double.POSITIVE_INFINITY;
+        double grip = StrictMath.sqrt(0.8 * LATERAL / k);
+        double frac = Math.min(1.0, k / curvature(s, 0.0, fluid));
+        double lock = frac < 0.75 ? Double.POSITIVE_INFINITY : 0.5 * (1.0 - frac) + 0.15;
+        return Math.max(0.15, Math.min(grip, lock));
     }
 
     public static Table table(double s, double v, boolean fluid, Start start) {
-        double[] st = new double[3];
-        if (start != Start.REST) {
-            // settle on the key the previous segment held, then hand over
-            for (int i = 0; i < MAX_TABLE_TICKS; i++) {
-                if (start == Start.SAME) stepLeft(st, s, v, fluid);
-                else stepRightInPlace(st, s, v);
-            }
-        }
+        double frac = start == Start.REST ? 0.0 : start == Start.SAME ? 1.0 : -1.0;
+        double full = v * curvature(s, v, fluid);
         double[] a = new double[MAX_TABLE_TICKS + 1];
         double[] l = new double[MAX_TABLE_TICKS + 1];
         double[] psi = new double[MAX_TABLE_TICKS + 1];
         int n = 0;
         double omega = 0.0;
         for (int k = 1; k <= MAX_TABLE_TICKS; k++) {
-            double r0 = st[0];
-            double d0 = st[1];
-            omega = stepLeft(st, s, v, fluid);
+            double before = frac;
+            frac = step(frac, KEY_LEFT);
+            omega = full * frac;
             psi[k] = psi[k - 1] + omega;
             a[k] = a[k - 1] + v * StrictMath.cos(psi[k]);
             l[k] = l[k - 1] + v * StrictMath.sin(psi[k]);
             n = k;
-            if (st[2] >= 10.0 && Math.abs(st[0] - r0) < SETTLE_EPS && Math.abs(st[1] - d0) < SETTLE_EPS) break;
+            if (Math.abs(frac - before) < SETTLE_EPS) break;
         }
         return new Table(v, a, l, psi, n, omega);
-    }
-
-    /** Right key, used only to settle an OPPOSITE start; the motion it produces is discarded. */
-    private static void stepRightInPlace(double[] st, double s, double v) {
-        st[2] += 1.0;
-        st[1] += s * 0.12 * Math.min(st[2], 10.0);
-        st[1] *= decay(v);
-        st[0] = Math.max(-0.8, Math.min(0.8, st[0] - st[1])) * 0.75;
     }
 
     /**

@@ -1,37 +1,41 @@
 package com.neoalive.tacz_sewv.mixin;
 
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
-import net.minecraft.world.phys.Vec3;
+import com.atsuishio.superbwarfare.physics.VehiclePhysics;
+import kotlin.jvm.functions.Function0;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 import com.neoalive.tacz_sewv.util.NpcMobility;
 
 /**
- * Scales an AI-crewed vehicle's drive thrust by {@link NpcMobility} (health × addon speed caps).
+ * Scales an AI crewed ground hull's throttle by {@link NpcMobility} (health and addon speed caps).
  *
- * <p>Both engine functions apply thrust the same way in each of their movement branches:
- * {@code deltaMovement = deltaMovement.add(getViewVector(1f).scale(<0.03|0.15> * targetSpeed * power))}.
- * The scalar there is the whole drive contribution, so redirecting the {@code Vec3.scale} that builds
- * it — at every branch — scales the tank's speed. Nothing else on the hull is a
- * {@code getViewVector().scale()}, and at full health with no override the multiplier is 1.0.
+ * <p>{@code control} reads the keys through {@code keyThrottle} three times: steering first, then the
+ * wheeled throttle, then the tracked one. Only the two throttle reads are scaled. A partial
+ * throttle lowers the drive force, and with it the speed the hull settles at.
  */
-@Mixin(targets = "com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils")
+@Mixin(value = VehiclePhysics.class, remap = false)
 public abstract class MixinVehicleEngineMobility {
 
-    @Redirect(method = "trackEngine",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/world/phys/Vec3;scale(D)Lnet/minecraft/world/phys/Vec3;"))
-    private static Vec3 tacz_sewv$slowTrack(Vec3 view, double factor, VehicleEntity vehicle, EngineInfo.Track engine) {
-        return view.scale(factor * NpcMobility.driveMultiplier(vehicle));
+    @Shadow
+    private float keyThrottle(boolean forward, boolean backward) {
+        throw new AssertionError();
     }
 
-    @Redirect(method = "wheelEngine",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/world/phys/Vec3;scale(D)Lnet/minecraft/world/phys/Vec3;"))
-    private static Vec3 tacz_sewv$slowWheel(Vec3 view, double factor, VehicleEntity vehicle, EngineInfo.Wheel engine) {
-        return view.scale(factor * NpcMobility.driveMultiplier(vehicle));
+    @Redirect(method = "control", at = @At(value = "INVOKE", ordinal = 1,
+            target = "Lcom/atsuishio/superbwarfare/physics/VehiclePhysics;keyThrottle(ZZ)F"))
+    private float tacz_sewv$slowWheels(VehiclePhysics self, boolean forward, boolean backward,
+            VehicleEntity vehicle, Function0<?> legacy) {
+        return this.keyThrottle(forward, backward) * NpcMobility.driveMultiplier(vehicle);
+    }
+
+    @Redirect(method = "control", at = @At(value = "INVOKE", ordinal = 2,
+            target = "Lcom/atsuishio/superbwarfare/physics/VehiclePhysics;keyThrottle(ZZ)F"))
+    private float tacz_sewv$slowTracks(VehiclePhysics self, boolean forward, boolean backward,
+            VehicleEntity vehicle, Function0<?> legacy) {
+        return this.keyThrottle(forward, backward) * NpcMobility.driveMultiplier(vehicle);
     }
 }

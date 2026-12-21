@@ -1,6 +1,6 @@
 package com.neoalive.tacz_sewv.entity.ai.navigation;
 
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo;
+import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
@@ -10,6 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import com.neoalive.tacz_sewv.debug.SewvDiag;
+import com.neoalive.tacz_sewv.util.EngineData;
 import com.neoalive.tacz_sewv.util.WarnOnce;
 
 /**
@@ -225,9 +226,9 @@ public final class GroundMobility {
 
     public static boolean isAmphibious(VehicleEntity v) {
         try {
-            EngineInfo engine = v.getEngineInfo();
-            if (engine == null) return false;
-            return engine instanceof EngineInfo.Ship || engine.getBuoyancy() > 0.0;
+            // The live engine field stays null on ground hulls, SBW's physics never runs their engine.
+            var data = v.computed();
+            return data.getEngineType() == EngineType.SHIP || EngineData.number(data, "Buoyancy", 0.0) > 0.0;
         } catch (Exception e) {
             WarnOnce.warn(SewvDiag.LOG, "amphibious:" + v.getId(),
                     "Failed to read engine buoyancy for " + v.getType().getDescriptionId(), e);

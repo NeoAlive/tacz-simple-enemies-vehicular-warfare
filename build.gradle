@@ -171,6 +171,10 @@ tasks.configureEach { task ->
 }
 
 // Pure-function self-checks (no game launch). No test framework — see *SelfCheck mains.
+// Compile only stand ins for SBW classes the 0.8.10 snapshot removed and FCP 2.0.0 still extends.
+sourceSets { stubs { java.srcDir 'src/stubs/java' } }
+sourceSets.stubs.compileClasspath += configurations.compileClasspath
+sourceSets.main.compileClasspath += sourceSets.stubs.output
 sourceSets.test.compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
 sourceSets.test.runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
 
@@ -1113,58 +1117,51 @@ repositories {
 }
 
 // ---------------------------------------------------------------------------
-// Superb Warfare compile jar (flatDir → blank:superbwarfare:1.0)
+// Superb Warfare compile jar (flatDir, blank:superbwarfare:0.8.10)
 // ---------------------------------------------------------------------------
-// Compatibility matrix for THIS branch (main):
-//   SBW 0.8.9.2+  → supported (mods.toml versionRange [0.8.9.2,))
-//   SBW 0.8.9.1   → API identical to 0.8.9.2 (hotfix), but no longer the target
-//   SBW 0.8.9     → NOT supported — API/mixin surface diverged; use git branch
-//                   hotfix/0.8.9 for that line. Do not point libs/ at a 0.8.9 jar.
-//
-// Parent Progetti/ (or Progetti/<version>/) may hold several release jars. This script
-// only ever copies the required 1.20.1 *-all.jar into libs/superbwarfare.jar. FlatDir is
-// version-blind (blank:superbwarfare:1.0 → that literal filename), so the copy step is
-// what enforces the right build. No-op if no matching jar is found (another machine),
-// whatever is already in libs/ is used untouched.
-//
-// -PstableSbw used to swap in 0.8.9; that is deliberately rejected on main.
-if (project.hasProperty('stableSbw')) {
-    throw new GradleException(
-            "main is not compatible with SBW 0.8.9. Drop -PstableSbw and use " +
-            "superbwarfare-0.8.9.2-*-all.jar, or check out branch hotfix/0.8.9.")
+// This branch targets the SBW 0.8.10 physics snapshot (commit f79d2a3eba) and nothing older.
+// The coordinate carries its own version on purpose: ForgeGradle keeps deobf jars in one cache
+// for every checkout, and reusing main's blank:superbwarfare:1.0 would swap the jar under main.
+// The jar is copied from the Prism mods folder when it is not in libs/ yet.
+def sbwRequiredVersion = findProperty('sbw_required_version') ?: '0.8.10-snapshot'
+def sbwJar = file('libs/superbwarfare-0.8.10.jar')
+if (!sbwJar.exists()) {
+    def sbwJarPattern = ~("superbwarfare-${java.util.regex.Pattern.quote(sbwRequiredVersion)}-.*mc1\\.20\\.1.*\\.jar")
+    def sbwCandidates = ((prismMods.listFiles() ?: []) as List).findAll { it.name ==~ sbwJarPattern }
+    if (sbwCandidates.size() != 1) {
+        throw new GradleException("Expected one superbwarfare-${sbwRequiredVersion} jar in ${prismMods}, " +
+                "found ${sbwCandidates*.name}. Put it at libs/superbwarfare-0.8.10.jar.")
+    }
+    copy {
+        from sbwCandidates.first()
+        into 'libs'
+        rename { 'superbwarfare-0.8.10.jar' }
+    }
 }
-def sbwRequiredVersion = findProperty('sbw_required_version') ?: '0.8.9.2'
-def sbwSourceDir = file("${projectDir}/..")
-// Version followed by a hyphen, so 0.8.9-final never matches 0.8.9.x. 1.20.1 builds only:
-// the 1.21.1 jars sit beside them and are not *-all.jar, but the mc tag makes it explicit.
-def sbwJarPattern = ~("superbwarfare-${java.util.regex.Pattern.quote(sbwRequiredVersion)}-.*mc1\\.20\\.1.*-all\\.jar")
-def sbwCandidates = [sbwSourceDir, new File(sbwSourceDir, sbwRequiredVersion)].collectMany { dir ->
-    (dir.listFiles({ f -> f.isFile() && f.name ==~ sbwJarPattern } as FileFilter) ?: []) as List
-}
-if (sbwCandidates.size() > 1) {
-    throw new GradleException("Multiple superbwarfare ${sbwRequiredVersion} candidates in " +
-            "${sbwSourceDir}: ${sbwCandidates*.name}")
-} else if (sbwCandidates.size() == 1) {
-    def sourceSbwJar = sbwCandidates.first()
-    def targetSbwJar = file('libs/superbwarfare.jar')
-    if (!targetSbwJar.exists() || targetSbwJar.length() != sourceSbwJar.length()) {
+// Mods SBW nests in its jar, unpacked for the compile and dev run classpath.
+[spark_core: 'spark_core', lumenfx: 'lumenfx', 'apricityui-1.3.0': 'ApricityUI', 'rhino-1.8.1': 'rhino'].each { lib, nested ->
+    if (!file("libs/${lib}.jar").exists()) {
         copy {
-            from sourceSbwJar
+            from(zipTree(sbwJar)) { include "META-INF/jarjar/${nested}-*.jar" }
             into 'libs'
-            rename { 'superbwarfare.jar' }
+            includeEmptyDirs = false
+            eachFile { it.path = "${lib}.jar" }
         }
     }
-    println "SBW jar: ${sourceSbwJar.name} (required ${sbwRequiredVersion}+; not 0.8.9)"
-} else {
-    println "SBW jar: using libs/superbwarfare.jar as-is " +
-            "(no superbwarfare-${sbwRequiredVersion}-*-all.jar in ${sbwSourceDir} or its ${sbwRequiredVersion}/)"
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    // Superb Warfare — main requires 0.8.9.2+ (see block above + mods.toml).
-    // Not back-compatible with 0.8.9; that line lives on branch hotfix/0.8.9.
-    implementation fg.deobf("blank:superbwarfare:1.0")
+    // Superb Warfare 0.8.10 snapshot (see block above + mods.toml).
+    implementation fg.deobf("blank:superbwarfare:0.8.10")
+    // VehicleEntity implements its physics interfaces. SBW jarjars these, but a dev run does not
+    // unpack nested jars, so runs and self checks need them here.
+    compileOnly fg.deobf("blank:spark_core:1.0")
+    runtimeOnly fg.deobf("blank:spark_core:1.0")
+    runtimeOnly fg.deobf("blank:lumenfx:1.0")
+    runtimeOnly fg.deobf("blank:apricityui:1.3.0")
+    runtimeOnly "blank:rhino:1.8.1"
+    runtimeOnly "blank:mixinextras:1.0"
     implementation fg.deobf("blank:curios:1.0")
     implementation fg.deobf("blank:geckolib:1.0")
     implementation fg.deobf("blank:kotlin:1.0")
@@ -1180,12 +1177,12 @@ dependencies {
         runtimeOnly fg.deobf("blank:openpac:1.0")
     }
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-    // Compile-only: SBW 0.8.9.2 jarjars this (and requires [2.5.1,) in its mods.toml); needed so
+    // Compile-only: SBW 0.8.10 jarjars 2.6.0 of this; needed so
     // MixinGeoArmorRenderer can target GeoArmorRenderer and the runway renderer can use SBM models.
     // Absent-path verification: ./gradlew runClient -PnoSbm  (skips runtimeOnly).
-    compileOnly fg.deobf("com.github.mcmodderanchor:simplebedrockmodel:2.5.1-forge-mc1.20.1")
+    compileOnly fg.deobf("com.github.mcmodderanchor:simplebedrockmodel:2.6.0-forge-mc1.20.1")
     if (!project.hasProperty('noSbm')) {
-        runtimeOnly fg.deobf("com.github.mcmodderanchor:simplebedrockmodel:2.5.1-forge-mc1.20.1")
+        runtimeOnly fg.deobf("com.github.mcmodderanchor:simplebedrockmodel:2.6.0-forge-mc1.20.1")
     }
     // MAE types (Skeleton/Pose) are on SBM's public surface; SBM jarjars MAE at runtime, so this
     // is compileOnly only (same shape SBW itself uses).
@@ -1214,7 +1211,7 @@ dependencies {
     // omit it. libs/komodo.jar is the official Forge 1.20.1 release jar (github.com/
     // Warfactory-Official/Komodo), same flatDir pattern as the other libs/*.jar deps.
     // Absent-path verification: ./gradlew runClient -PnoKomodo  (skips runtimeOnly;
-    // KomodoMixinPlugin then refuses MixinKmodoDormancy so no "target was not found" warning).
+    // KomodoMixinPlugin then refuses MixinKmodoLight so no "target was not found" warning).
     compileOnly fg.deobf("blank:komodo:1.0")
     if (!project.hasProperty('noKomodo')) {
         runtimeOnly fg.deobf("blank:komodo:1.0")
@@ -1342,9 +1339,6 @@ dependencies {
     compileOnly fg.deobf("blank:ywzj_vehicle:1.0")
     if (project.hasProperty('withLv')) {
         runtimeOnly fg.deobf("blank:ywzj_vehicle:1.0")
-        runtimeOnly fg.deobf("blank:apricityui:1.0")
-        runtimeOnly "blank:rhino:1.0"
-        runtimeOnly "blank:mixinextras:1.0"
     }
     // Soft: compile against Enhanced Falling Trees (MC 1.20/Forge 46, github.com/addavriance/
     // EnhancedFallingTrees). libs/efallingtrees.jar is its Forge release jar, same flatDir
@@ -1384,7 +1378,7 @@ tasks.named('processResources', ProcessResources).configure {
             loader_version_range: loader_version_range,
             mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
             mod_authors: mod_authors, mod_description: mod_description,
-            sbw_version_range: findProperty('sbw_version_range') ?: '[0.8.9.2,)',
+            sbw_version_range: findProperty('sbw_version_range') ?: '[0.8.10-snapshot,)',
             sem_version_range: findProperty('sem_version_range') ?: '[1.20.1-0.1.7-beta,)',
     ]
     inputs.properties replaceProperties

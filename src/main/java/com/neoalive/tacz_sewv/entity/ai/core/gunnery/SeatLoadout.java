@@ -14,11 +14,11 @@ import com.atsuishio.superbwarfare.data.gun.GunData;
 import com.atsuishio.superbwarfare.data.gun.GunProp;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import net.minecraft.world.entity.EntityType;
 
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
+import com.neoalive.tacz_sewv.util.AmmoIds;
+import com.neoalive.tacz_sewv.util.SbwJson;
 
 /**
  * Every round a seat can fire, read once per vehicle type and seat and kept until the next
@@ -66,7 +66,7 @@ public final class SeatLoadout {
                 for (int i = 0; i < consumers.size(); i++) {
                     AmmoConsumer c = consumers.get(i);
                     if (c == null) continue;
-                    out.add(round(slot, i, consumers.size(), c.getAmmo(), base, c.getOverride(), role));
+                    out.add(round(slot, i, consumers.size(), AmmoIds.of(c), base, c.getOverride(), role));
                 }
             } catch (Throwable ignored) {
                 // Unreadable gun data: the slot is simply not a candidate.
@@ -76,7 +76,7 @@ public final class SeatLoadout {
     }
 
     private static Round round(int slot, int index, int count, @Nullable String ammo, DefaultGunData base,
-                               @Nullable JsonObject o, int role) {
+                               @Nullable Map<?, ?> o, int role) {
         String baseProjectile = base.projectile() == null ? "" : String.valueOf(base.projectile().getId());
         String projectile = str(o, "Projectile", baseProjectile).toLowerCase(Locale.ROOT);
         String shellType = str(o, "ShellType", base.getShellType() == null ? "" : base.getShellType());
@@ -91,19 +91,11 @@ public final class SeatLoadout {
                 num(o, "Spread", base.getSpread()));
     }
 
-    private static double num(@Nullable JsonObject o, String key, double fallback) {
-        if (o == null) return fallback;
-        JsonElement e = o.get(key);
-        try {
-            return e != null && e.isJsonPrimitive() ? e.getAsDouble() : fallback;
-        } catch (Exception ex) {
-            return fallback;
-        }
+    private static double num(@Nullable Map<?, ?> o, String key, double fallback) {
+        return SbwJson.number(o, key, fallback);
     }
 
-    private static String str(@Nullable JsonObject o, String key, String fallback) {
-        if (o == null) return fallback;
-        JsonElement e = o.get(key);
-        return e != null && e.isJsonPrimitive() ? e.getAsString() : fallback;
+    private static String str(@Nullable Map<?, ?> o, String key, String fallback) {
+        return SbwJson.text(o, key, fallback);
     }
 }

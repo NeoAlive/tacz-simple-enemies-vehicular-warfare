@@ -14,7 +14,6 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo;
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity;
-import com.google.gson.JsonElement;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -146,8 +145,7 @@ public final class VehicleIndex {
     /** Same field {@code GroundMobility.isAmphibious} reads off a live hull's engine. */
     private static double buoyancy(DefaultVehicleData data) {
         try {
-            JsonElement b = data.getEngineInfo() == null ? null : data.getEngineInfo().get("Buoyancy");
-            return b == null ? 0.0 : b.getAsDouble();
+            return EngineData.number(data, "Buoyancy", 0.0);
         } catch (Throwable ignored) {
             return 0.0;
         }

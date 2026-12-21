@@ -271,8 +271,7 @@ public final class HeliRuntime {
      */
     private static double fuelPerJoule(Airframe af, double g, VehicleEntity hull) {
         // computed() is valid from the spawn tick; getEngineInfo() is null until the first travel().
-        var info = hull.computed().getEngineInfo();
-        double rate = info != null && info.has("EnergyCostRate") ? info.get("EnergyCostRate").getAsDouble() : 1.0;
+        double rate = com.neoalive.tacz_sewv.util.EngineData.number(hull, "EnergyCostRate", 1.0);
         double pHover = RotorModel.hoverPower(af, g, Airframe.RHO0);
         return 20.0 * af.hoverBurnFraction * rate / (pHover / af.efficiency + af.idlePower);
     }

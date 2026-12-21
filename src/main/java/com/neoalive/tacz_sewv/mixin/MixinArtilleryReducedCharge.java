@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 import com.neoalive.tacz_sewv.entity.ai.support.ArtillerySupport;
+import com.neoalive.tacz_sewv.util.SeatTurrets;
 
 /**
  * Fires an AI artillery crew's shell at the reduced charge its lay was solved for.
@@ -35,7 +36,7 @@ public abstract class MixinArtilleryReducedCharge {
                                          float velocity, float inaccuracy) {
         if (shell.getOwner() instanceof AbstractUnit gunner
                 && gunner.getVehicle() instanceof ArtilleryEntity hull
-                && hull.getNthEntity(hull.getTurretControllerIndex()) == gunner
+                && hull.getNthEntity(SeatTurrets.gunnerSeat(hull)) == gunner
                 && ArtillerySupport.isLaying(hull)) {
             Float charge = ArtillerySupport.chargeFor(hull);
             if (charge != null) velocity = charge;

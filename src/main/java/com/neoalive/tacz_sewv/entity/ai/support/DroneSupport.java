@@ -8,11 +8,10 @@ import java.util.UUID;
 
 import javax.annotation.Nullable;
 
-import com.atsuishio.superbwarfare.data.CustomData;
-import com.atsuishio.superbwarfare.data.drone_attachment.DroneAttachmentData;
+import com.atsuishio.superbwarfare.data.vehicle.VehicleMountDefinition;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.init.ModDamageTypes;
 import com.atsuishio.superbwarfare.init.ModItems;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -37,7 +36,8 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 public final class DroneSupport {
 
     private static final ResourceLocation DRONE_ID = new ResourceLocation("superbwarfare", "drone");
-    private static final String MORTAR_SHELL_ID = "superbwarfare:mortar_shell";
+    private static final ResourceLocation MORTAR_SHELL_ID = new ResourceLocation("superbwarfare", "mortar_shell");
+    private static final String PAYLOAD_SLOT = "payload";
     /** Fast, reload-local lookup; persistent owner NBT + engineer claim UUID are sources of truth. */
     private static final Map<UUID, List<Integer>> OWNED_DRONE_IDS = new HashMap<>();
 
@@ -48,7 +48,7 @@ public final class DroneSupport {
      * {@link SewvConfig#DRONE_BROADCAST_RADIUS} (map markers / soft cache).
      */
     @Nullable
-    public static AbstractUnit crewOf(DroneEntity drone) {
+    public static AbstractUnit crewOf(VehicleEntity drone) {
         UUID ownerId = readOwner(drone);
         if (ownerId == null) return null;
         double radius = SewvConfig.DRONE_BROADCAST_RADIUS.get();
@@ -64,17 +64,17 @@ public final class DroneSupport {
      * then the soft network-id cache, then a nearby AABB scan. If a claim UUID exists but the
      * entity is unloaded, returns empty <em>without</em> clearing the claim — caller must not spawn.
      */
-    public static List<DroneEntity> findOwnedDrones(ServerLevel level, AbstractUnit owner) {
+    public static List<VehicleEntity> findOwnedDrones(ServerLevel level, AbstractUnit owner) {
         UUID ownerId = owner.getUUID();
         UUID claimed = DroneControl.readDroneClaim(owner);
         if (claimed != null) {
             Entity entity = level.getEntity(claimed);
-            if (entity instanceof DroneEntity drone && drone.isAlive() && ownerId.equals(readOwner(drone))) {
+            if (entity instanceof VehicleEntity drone && DroneControl.isDrone(drone) && drone.isAlive() && ownerId.equals(readOwner(drone))) {
                 rememberNetworkId(ownerId, drone);
                 return List.of(drone);
             }
             // Live entity under the claim UUID but wrong type / dead — drop stale claim and fall through.
-            if (entity != null && (!(entity instanceof DroneEntity) || !entity.isAlive())) {
+            if (entity != null && (!(DroneControl.isDrone(entity)) || !entity.isAlive())) {
                 DroneControl.clearDroneClaim(owner);
             }
             // entity == null: unloaded OR already removed. Fall through to soft cache / AABB; if
@@ -82,11 +82,11 @@ public final class DroneSupport {
         }
 
         List<Integer> ids = OWNED_DRONE_IDS.computeIfAbsent(ownerId, ignored -> new ArrayList<>());
-        List<DroneEntity> resolved = new ArrayList<>(ids.size());
+        List<VehicleEntity> resolved = new ArrayList<>(ids.size());
         boolean mismatch = ids.isEmpty();
         for (int id : ids) {
             Entity entity = level.getEntity(id);
-            if (entity instanceof DroneEntity drone && drone.isAlive() && ownerId.equals(readOwner(drone))) {
+            if (entity instanceof VehicleEntity drone && DroneControl.isDrone(drone) && drone.isAlive() && ownerId.equals(readOwner(drone))) {
                 resolved.add(drone);
             } else {
                 mismatch = true;
@@ -101,10 +101,10 @@ public final class DroneSupport {
 
         double radius = Math.max(SewvConfig.DRONE_BROADCAST_RADIUS.get(), SewvConfig.DRONE_LEASH_RADIUS.get());
         AABB box = AABB.ofSize(owner.position(), radius * 2, radius * 2, radius * 2);
-        List<DroneEntity> scanned = level.getEntitiesOfClass(DroneEntity.class, box,
+        List<VehicleEntity> scanned = level.getEntitiesOfClass(VehicleEntity.class, box,
                 d -> d.isAlive() && ownerId.equals(readOwner(d)));
         ids.clear();
-        for (DroneEntity drone : scanned) {
+        for (VehicleEntity drone : scanned) {
             ids.add(drone.getId());
         }
         if (ids.isEmpty()) {
@@ -125,13 +125,13 @@ public final class DroneSupport {
     }
 
     /** Spawns one mortar_shell-armed, AI-flown drone above {@code owner} (not overlapping them). */
-    public static DroneEntity spawnDrone(ServerLevel level, AbstractUnit owner) {
+    public static VehicleEntity spawnDrone(ServerLevel level, AbstractUnit owner) {
         EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(DRONE_ID);
         if (type == null) return null;
         Entity entity = type.create(level);
-        if (!(entity instanceof DroneEntity drone)) return null;
+        if (!(entity instanceof VehicleEntity drone && DroneControl.isDrone(drone))) return null;
 
-        // Y+1 spawned inside the engineer; SBW hitEntityCrash + mortar_shell instantly kills both.
+        // Y+1 spawned inside the engineer and the warhead killed both.
         double alt = Math.max(8.0, SewvConfig.DRONE_SCAN_ALTITUDE.get());
         drone.setPos(owner.getX(), owner.getY() + alt, owner.getZ());
         drone.setYRot(owner.getYRot());
@@ -146,31 +146,12 @@ public final class DroneSupport {
         return drone;
     }
 
-    /** Mirrors SBW player interact mount for {@code superbwarfare:mortar_shell}. */
-    public static void armMortarShell(DroneEntity drone) {
-        DroneAttachmentData data = CustomData.DRONE_ATTACHMENT.get(MORTAR_SHELL_ID);
-        if (data == null) return;
-
-        ItemStack shell = new ItemStack(ModItems.MORTAR_SHELL.get());
-        drone.setCurrentItem(shell.copyWithCount(1));
-        drone.getEntityData().set(DroneEntity.DISPLAY_ENTITY, data.displayEntity());
-        drone.setAmmo(1);
-        drone.getEntityData().set(DroneEntity.IS_KAMIKAZE, data.isKamikaze);
-        drone.getEntityData().set(DroneEntity.MAX_AMMO, data.count());
-
-        float[] scale = data.scale();
-        float[] offset = data.offset();
-        float[] rotation = data.rotation();
-        drone.getEntityData().set(DroneEntity.DISPLAY_DATA, List.of(
-                scale[0], scale[1], scale[2],
-                offset[0], offset[1], offset[2],
-                rotation[0], rotation[1], rotation[2],
-                data.xLength, data.zLength,
-                (float) data.tickCount
-        ));
+    /** Hangs one mortar shell on the payload mount, as a player would by hand. */
+    public static void armMortarShell(VehicleEntity drone) {
+        drone.getMounts().install(PAYLOAD_SLOT, new ItemStack(ModItems.MORTAR_SHELL.get()), false, 1);
     }
 
-    private static void rememberNetworkId(UUID ownerId, DroneEntity drone) {
+    private static void rememberNetworkId(UUID ownerId, VehicleEntity drone) {
         List<Integer> ids = OWNED_DRONE_IDS.computeIfAbsent(ownerId, ignored -> new ArrayList<>());
         int netId = drone.getId();
         if (!ids.contains(netId)) ids.add(netId);
@@ -194,9 +175,9 @@ public final class DroneSupport {
         if (!DroneControl.isEngineer(owner)) return;
         if (!(owner.level() instanceof ServerLevel level)) return;
 
-        List<DroneEntity> owned = findOwnedDrones(level, owner);
+        List<VehicleEntity> owned = findOwnedDrones(level, owner);
         DroneControl.setLocked(owner, false);
-        for (DroneEntity drone : owned) {
+        for (VehicleEntity drone : owned) {
             DroneControl.crashDive(drone);
         }
         DroneControl.clearDroneClaim(owner);
@@ -208,7 +189,7 @@ public final class DroneSupport {
      * points at this hull — {@link #findOwnedDrones} otherwise treats a missing UUID as unload
      * and blocks redeploy forever.
      */
-    public static void onAiDroneRemoved(DroneEntity drone, Entity.RemovalReason reason) {
+    public static void onAiDroneRemoved(VehicleEntity drone, Entity.RemovalReason reason) {
         if (!DroneControl.isAiOwned(drone)) return;
         if (reason != Entity.RemovalReason.KILLED && reason != Entity.RemovalReason.DISCARDED) return;
         if (!(drone.level() instanceof ServerLevel level)) return;
@@ -229,7 +210,7 @@ public final class DroneSupport {
     }
 
     @Nullable
-    public static UUID readOwner(DroneEntity drone) {
+    public static UUID readOwner(VehicleEntity drone) {
         CompoundTag tag = drone.getPersistentData();
         return tag.hasUUID(DroneControl.OWNER_TAG) ? tag.getUUID(DroneControl.OWNER_TAG) : null;
     }
@@ -240,7 +221,7 @@ public final class DroneSupport {
      * Cheap enough for many drones: one class filter, sticky caller cadence, flat-ish AABB.
      */
     @Nullable
-    public static LivingEntity findDiveTarget(DroneEntity drone, AbstractUnit owner) {
+    public static LivingEntity findDiveTarget(VehicleEntity drone, AbstractUnit owner) {
         double radius = SewvConfig.DRONE_TARGET_RADIUS.get();
         double halfH = Math.max(SewvConfig.DRONE_SCAN_ALTITUDE.get() + 24.0, 48.0);
         int surface = drone.level().getHeight(Heightmap.Types.WORLD_SURFACE, drone.getBlockX(), drone.getBlockZ());
@@ -282,40 +263,42 @@ public final class DroneSupport {
     }
 
     /**
-     * AI kamikaze warhead. SBW's {@code kamikazeExplosion} returns immediately when
-     * {@code CONTROLLER} is not a player ("undefined" for AI), so mortar_shell damage/radius
-     * never ran — only the hull's empty destroy puff.
+     * AI kamikaze warhead. SBW only detonates a payload for a player at the controls, so the
+     * mount definition's own damage and radius are applied here and the shell is spent.
      */
-    public static void detonateWarhead(DroneEntity drone) {
-        if (drone.level().isClientSide()) return;
-        String itemId = DroneEntity.getItemId(drone.getCurrentItem());
-        if (itemId == null || itemId.isEmpty()) itemId = MORTAR_SHELL_ID;
-        DroneAttachmentData data = CustomData.DRONE_ATTACHMENT.get(itemId);
-        if (data == null) data = CustomData.DRONE_ATTACHMENT.get(MORTAR_SHELL_ID);
-        if (data == null || data.explosionDamage <= 0.0f || data.explosionRadius <= 0.0f) return;
+    public static void detonateWarhead(VehicleEntity drone, @Nullable Entity hit) {
+        if (!(drone.level() instanceof ServerLevel level)) return;
+        VehicleMountDefinition definition = drone.getMounts().getDefinition(MORTAR_SHELL_ID);
+        drone.getMounts().setInstalled(PAYLOAD_SLOT, null);
+        if (definition == null) return;
+        VehicleMountDefinition.Action action = definition.getAction();
 
         Entity attacker = crewOf(drone);
         if (attacker == null) {
             UUID ownerId = readOwner(drone);
-            if (ownerId != null && drone.level() instanceof ServerLevel level) {
-                Entity entity = level.getEntity(ownerId);
-                if (entity != null) attacker = entity;
-            }
+            if (ownerId != null) attacker = level.getEntity(ownerId);
         }
         if (attacker == null) attacker = drone;
 
+        Float direct = action.getDamage();
+        if (hit != null && direct != null && direct > 0.0f) {
+            hit.hurt(ModDamageTypes.causeProjectileHitDamage(level.registryAccess(), drone, attacker), direct);
+        }
+        Float damage = action.getExplosionDamage();
+        Float radius = action.getExplosionRadius();
+        if (damage == null || radius == null || damage <= 0.0f || radius <= 0.0f) return;
         drone.createCustomExplosion()
                 .source(drone)
                 .attacker(attacker)
-                .damage(data.explosionDamage)
-                .radius(data.explosionRadius)
+                .damage(damage)
+                .radius(radius)
                 .explode();
     }
 
-    /** {@code EngineType != EMPTY} — excludes Type:Drone hulls (default EMPTY) and bare placeholders. */
+    /** Drones and bare placeholders are not worth a warhead. */
     private static boolean hasRealEngine(VehicleEntity hull) {
         try {
-            return hull.computed().getEngineType() != EngineType.EMPTY;
+            return !hull.isDroneEngine() && hull.computed().getEngineType() != EngineType.EMPTY;
         } catch (Exception ignored) {
             return false;
         }

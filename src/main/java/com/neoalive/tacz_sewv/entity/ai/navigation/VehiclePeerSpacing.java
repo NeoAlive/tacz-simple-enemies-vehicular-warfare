@@ -1,13 +1,11 @@
 package com.neoalive.tacz_sewv.entity.ai.navigation;
 
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
-import com.atsuishio.superbwarfare.tools.OBB;
 import net.minecraft.world.entity.Entity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
-import org.joml.Vector3d;
 
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.ai.support.DroneControl;
 
 /**
  * Soft standoff between allied / wreck hulls — preference only, never a hard block.
@@ -43,25 +41,20 @@ public final class VehiclePeerSpacing {
     public static boolean isCollisionPeer(Entity self, AbstractUnit crew, VehicleEntity other) {
         if (other == self || !other.isAlive()) return false;
         if (other.isWreck()) return true;
-        if (other instanceof DroneEntity) return false;
+        if (DroneControl.isDrone(other)) return false;
         return other.getVehicle() == null;
     }
 
-    /** Ground plan from the hull's collision box, or a round one of half its width without one. */
+    /** Ground plan from the hull's chassis boxes, or a round one of half its width without any. */
     public static VehicleOrca.Footprint footprintOf(Entity hull) {
         double half = hull.getBbWidth() * 0.5;
-        if (!(hull instanceof VehicleEntity v)) return VehicleOrca.Footprint.round(half);
-        OBB box;
-        try {
-            box = v.getCollisionOBB();
-        } catch (Throwable broken) {
+        if (!(hull instanceof VehicleEntity)) return VehicleOrca.Footprint.round(half);
+        HullDims dims = HullDims.of(hull);
+        if (dims.halfWidth() <= 0.0 || (dims.bow() == dims.halfWidth() && dims.stern() == dims.halfWidth())) {
             return VehicleOrca.Footprint.round(half);
         }
-        if (box == null) return VehicleOrca.Footprint.round(half);
-        Vector3d ext = box.extents();
-        Vector3d fwd = box.rotation().transform(new Vector3d(0.0, 0.0, 1.0));
-        double len = Math.sqrt(fwd.x * fwd.x + fwd.z * fwd.z);
-        if (len < 1.0E-6 || ext.x <= 0.0 || ext.z <= 0.0) return VehicleOrca.Footprint.round(half);
-        return new VehicleOrca.Footprint(ext.x, ext.z, fwd.x / len, fwd.z / len, false);
+        double yaw = Math.toRadians(hull.getYRot());
+        return new VehicleOrca.Footprint(dims.halfWidth(), (dims.bow() + dims.stern()) * 0.5,
+                -Math.sin(yaw), Math.cos(yaw), false);
     }
 }

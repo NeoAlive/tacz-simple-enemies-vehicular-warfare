@@ -25,6 +25,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
+import com.neoalive.tacz_sewv.util.AmmoIds;
 
 /**
  * Every TACZ gun and attachment that is actually loaded, from TACZ's own indices rather than any
@@ -136,8 +137,8 @@ public final class WeaponCatalogSource {
             if (infos != null) infos.forEach(f -> modes.add(f.name.toUpperCase(Locale.ROOT)));
             String ammo = "";
             List<AmmoConsumer> consumers = gun.get(GunProp.AMMO_CONSUMER);
-            if (consumers != null && !consumers.isEmpty() && consumers.get(0).getAmmo() != null) {
-                ammo = consumers.get(0).getAmmo();
+            if (consumers != null && !consumers.isEmpty()) {
+                ammo = AmmoIds.of(consumers.get(0));
             }
             String type = "sbw_" + SmallArmsSupport.classOf(item, gun).name().toLowerCase(Locale.ROOT);
             return Optional.of(new GunMeta(type, ammo, mag, mag, List.copyOf(modes), true));

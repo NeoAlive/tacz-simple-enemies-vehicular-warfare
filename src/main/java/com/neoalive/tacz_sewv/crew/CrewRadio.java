@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.crew;
 import java.util.List;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -407,7 +408,7 @@ public final class CrewRadio {
     }
 
     private static Line traverseLine(VehicleEntity hull, LivingEntity target) {
-        Vec3 turret = hull.getTurretVector(1.0F);
+        Vec3 turret = hull.getTurretVector(0, 1.0F);
         double tx = target.getX() - hull.getX();
         double tz = target.getZ() - hull.getZ();
         if (turret.horizontalDistanceSqr() < 1.0E-6 || tx * tx + tz * tz < 1.0E-6) return null;
@@ -556,7 +557,12 @@ public final class CrewRadio {
         int bits = 0;
         if (hull.getLeftWheelDamaged() || hull.getRightWheelDamaged()) bits |= BIT_TRACK;
         if (hull.getMainEngineDamaged() || hull.getSubEngineDamaged()) bits |= BIT_ENGINE;
-        if (hull.getTurretDamaged()) bits |= BIT_TURRET;
+        for (VehicleTurretRuntime turret : hull.getTurrets()) {
+            if (turret.getDamaged()) {
+                bits |= BIT_TURRET;
+                break;
+            }
+        }
         return bits;
     }
 

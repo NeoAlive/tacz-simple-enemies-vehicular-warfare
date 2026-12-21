@@ -25,8 +25,10 @@ import com.neoalive.tacz_sewv.entity.ai.navigation.GroundMobility;
 public final class ManeuverSelfCheck {
 
     private static final double DEG = StrictMath.PI / 180.0;
-    private static final double R_MIN = WheelTurnModel.FALLBACK_R_MIN;
-    private static final float S = WheelTurnModel.SBW_DEFAULT_STEERING_SPEED;
+    private static final double R_MIN = 8.0;
+    private static final double S = 1.0 / R_MIN;
+    /** Tracked pivot rate, degrees per tick. */
+    private static final double PIVOT = 3.0;
     private static final SweepCheck ALL_CLEAR = (x, z, hx, hz, reverse) -> true;
 
     /** Mirrored maneuver families, by (direction pattern, first bow side). Drift between the two
@@ -42,11 +44,11 @@ public final class ManeuverSelfCheck {
         double radius = StrictMath.hypot(3, 1);
         TrackedPlanner.Clearance narrow = p -> Math.abs(p.z()) + Math.abs(StrictMath.cos(p.yaw()))
                 + 3 * Math.abs(StrictMath.sin(p.yaw())) <= 1.1;
-        var straight = TrackedPlanner.plan(start, 12, 0, 0.5, S, radius, narrow);
+        var straight = TrackedPlanner.plan(start, 12, 0, 0.5, PIVOT, radius, narrow);
         assert straight.size() == 1 && straight.get(0).direction() == 1;
         assert !TrackedPlanner.sweep(start, new TrackedPlanner.Pose(0, 0, StrictMath.PI), radius, narrow);
         TrackedPlanner.Clearance pocket = p -> p.x() < -5 || (p.x() <= 0 && narrow.clear(p));
-        var escape = TrackedPlanner.plan(start, -7, 7, 0.5, S, radius, pocket);
+        var escape = TrackedPlanner.plan(start, -7, 7, 0.5, PIVOT, radius, pocket);
         assert !escape.isEmpty() && escape.get(0).direction() == -1 : escape;
         assert escape.stream().anyMatch(leg -> leg.direction() == 0 && leg.from().x() < -5);
         var previous = start;
@@ -56,8 +58,8 @@ public final class ManeuverSelfCheck {
             previous = leg.to();
         }
         assert previous.distance(new TrackedPlanner.Pose(-7, 7, 0)) <= 0.5;
-        assert TrackedPlanner.plan(start, 4, 0, 1, S, radius, p -> false).isEmpty();
-        assert TrackedPlanner.plan(start, 0, 7, 1, S, radius, narrow).isEmpty();
+        assert TrackedPlanner.plan(start, 4, 0, 1, PIVOT, radius, p -> false).isEmpty();
+        assert TrackedPlanner.plan(start, 0, 7, 1, PIVOT, radius, narrow).isEmpty();
         assert TrackedPlanner.plan(start, 4, 0, 1, Double.NaN, radius, narrow).isEmpty();
     }
 
@@ -87,7 +89,7 @@ public final class ManeuverSelfCheck {
         TrackedPlanner.Clearance alley = p -> p.x() >= -9 && p.x() <= 0
                 && (p.x() <= -4 || Math.abs(p.yaw()) < 0.01);
         for (double goal : new double[]{10, 250}) {
-            var local = TrackedPlanner.plan(start, goal, 0, 1, S, 4, alley);
+            var local = TrackedPlanner.plan(start, goal, 0, 1, PIVOT, 4, alley);
             assert !local.isEmpty() && local.get(0).direction() == -1;
             assert local.get(local.size() - 1).to().x() <= -4;
         }
@@ -138,38 +140,44 @@ public final class ManeuverSelfCheck {
 
     // ------------------------------------------------------------------ steering and helm
 
-    /** {@code step} is the same recurrence the tables are built from: a held left key settles on the table's yaw rate. */
+    /** A held left key settles on the table's yaw rate, right mirrors it, no key centres the wheels. */
     private static void checkSteerStep() {
-        double s = 0.1, v = 0.4;
-        double[] st = new double[3];
-        for (int i = 0; i < 200; i++) WheelTurnModel.step(st, WheelTurnModel.KEY_LEFT, s, v);
-        WheelTurnModel.Table t = WheelTurnModel.table(s, v, false, WheelTurnModel.Start.REST);
-        double omegaFromStep = StrictMath.toRadians(12.0 * v * st[0]);
-        assert Math.abs(omegaFromStep - t.omega) < 1.0E-9 : omegaFromStep + " vs " + t.omega;
-        // right is the exact mirror
-        double[] r = new double[3];
-        for (int i = 0; i < 200; i++) WheelTurnModel.step(r, WheelTurnModel.KEY_RIGHT, s, v);
-        assert Math.abs(r[0] + st[0]) < 1.0E-12;
-        // no key: SBW resets the hold count and the rudder runs back to centre
-        WheelTurnModel.step(st, WheelTurnModel.KEY_NONE, s, v);
-        assert st[2] == 0.0;
-        for (int i = 0; i < 20; i++) WheelTurnModel.step(st, WheelTurnModel.KEY_NONE, s, v);
-        assert Math.abs(st[0]) < 0.01 : "rudder did not centre: " + st[0];
+        double v = 0.25;
+        double left = 0.0;
+        double right = 0.0;
+        for (int i = 0; i < 20; i++) {
+            left = WheelTurnModel.step(left, WheelTurnModel.KEY_LEFT);
+            right = WheelTurnModel.step(right, WheelTurnModel.KEY_RIGHT);
+        }
+        WheelTurnModel.Table t = WheelTurnModel.table(S, v, false, WheelTurnModel.Start.REST);
+        assert Math.abs(v * S * left - t.omega) < 1.0E-9 : left + " vs " + t.omega;
+        assert Math.abs(right + left) < 1.0E-12;
+        for (int i = 0; i < 20; i++) left = WheelTurnModel.step(left, WheelTurnModel.KEY_NONE);
+        assert Math.abs(left) < 1.0E-9 : "wheels did not centre: " + left;
+        assert WheelTurnModel.curvature(S, 1.0, false) < 0.2 * S : "full lock at road speed must open up";
+        assert WheelTurnModel.turnSpeed(0.0, S, false) == Double.POSITIVE_INFINITY;
+        assert WheelTurnModel.turnSpeed(S, S, false) < WheelTurnModel.turnSpeed(0.3 * S, S, false);
     }
 
-    /** Held on a fixed target, the chosen keys bring the rudder there and keep it on the target's side. */
+    /** The keys the servo picks average out to any steady target, and a straight course gets none. */
     private static void checkChooseKeyConverges() {
-        double s = 0.1, v = 0.4;
-        for (double target : new double[] {0.3, -0.2, 0.0}) {
-            double[] st = {target == 0.0 ? 0.6 : 0.0, 0.0, 0.0};
-            for (int i = 0; i < 60; i++) {
-                int key = WheelTurnModel.chooseKey(st[0], st[1], st[2], target, s, v);
-                WheelTurnModel.step(st, key, s, v);
-                if (i >= 30) {
-                    assert Math.abs(st[0] - target) < 0.12 : "target " + target + " rudder " + st[0] + " at " + i;
-                }
+        for (double target : new double[] {0.05, 0.3, -0.5, -0.93, 1.0}) {
+            SteerServo servo = new SteerServo();
+            servo.resume(0, 0);
+            double sum = 0.0;
+            for (int i = 0; i < 260; i++) {
+                servo.choose(target);
+                if (i >= 60) sum += servo.frac();
             }
+            assert Math.abs(sum / 200.0 - target) < 0.02 : "target " + target + " averaged " + sum / 200.0;
         }
+        SteerServo servo = new SteerServo();
+        servo.resume(0, WheelTurnModel.KEY_LEFT);
+        for (int i = 0; i < 20; i++) {
+            int key = servo.choose(0.0);
+            assert i < 6 || key == WheelTurnModel.KEY_NONE : "keeps tapping on a straight";
+        }
+        assert Math.abs(servo.frac()) < 1.0E-9;
     }
 
     /**
@@ -177,9 +185,9 @@ public final class ManeuverSelfCheck {
      * overshoot, and once on it never fights itself left against right.
      */
     private static void checkPursuitNoWeave() {
-        double s = 0.1, v = 0.4;
+        double s = S, v = 0.4;
         double x = 0, y = 3, psi = 0;
-        double[] st = new double[3];
+        SteerServo servo = new SteerServo();
         int crossings = 0;
         int lateFlips = 0;
         int lastKey = 0;
@@ -188,17 +196,16 @@ public final class ManeuverSelfCheck {
             double ld = Math.max(5.0, Math.min(12.0, 4.0 + 12.0 * v));
             double alpha = Math.atan2(-y, ld) - psi;
             double kappa = 2.0 * Math.sin(alpha) / ld;
-            int key = WheelTurnModel.chooseKey(st[0], st[1], st[2], WheelTurnModel.rudderFor(kappa, false), s, v);
-            WheelTurnModel.step(st, key, s, v);
-            psi += StrictMath.toRadians(12.0 * v * st[0]);
+            int key = servo.choose(WheelTurnModel.fractionFor(kappa, s, v, false));
+            psi += v * WheelTurnModel.curvature(s, v, false) * servo.frac();
             x += v * Math.cos(psi);
             y += v * Math.sin(psi);
-            if (Math.signum(y) != Math.signum(lastY) && lastY != 0) crossings++;
+            // A dithered key wanders a few centimetres about the line; only a real swing across counts.
+            if (Math.abs(y) > 0.15 && Math.signum(y) != Math.signum(lastY)) crossings++;
             if (i >= 400 && key != 0 && lastKey != 0 && key != lastKey) lateFlips++;
             if (key != 0) lastKey = key;
-            lastY = y;
+            if (Math.abs(y) > 0.15) lastY = y;
         }
-        // The hold band leaves a small standing offset (0.36 here; the old deadband controller sat 0.43 off).
         assert Math.abs(y) < 0.4 : "did not settle on the line: " + y;
         assert crossings <= 1 : "weaves across the line " + crossings + " times";
         assert lateFlips == 0 : "left/right fight once settled: " + lateFlips;
@@ -215,9 +222,14 @@ public final class ManeuverSelfCheck {
         return PursuitPoint.along(xs, zs, from, nodes.length, x, y, ld);
     }
 
-    /** The driver's next-node rule: a wheeled hull takes a node as reached inside 4 blocks (WHEEL_NODE_REACHED_SQ). */
+    /** The driver's next-node rule: a wheeled hull takes a node inside 4 blocks, or inside 8 once the next is nearer. */
     private static int advance(double[][] nodes, int from, double x, double y) {
-        while (from < nodes.length - 1 && Math.hypot(nodes[from][0] - x, nodes[from][1] - y) < 4.0) from++;
+        while (from < nodes.length - 1) {
+            double here = Math.hypot(nodes[from][0] - x, nodes[from][1] - y);
+            double after = Math.hypot(nodes[from + 1][0] - x, nodes[from + 1][1] - y);
+            if (here >= 4.0 && !(here < 8.0 && after < here)) break;
+            from++;
+        }
         return from;
     }
 
@@ -226,14 +238,14 @@ public final class ManeuverSelfCheck {
      * reversals in this run before the smoothing and the hold band); it must now track the line calmly.
      */
     private static void checkPursuitStaircase() {
-        double s = 0.1;
+        double s = S;
         for (double v : new double[] {0.3, 0.6}) {
             for (double deg : new double[] {10.0, 30.0}) {
                 double[][] nodes = new double[400][];
                 double tan = Math.tan(Math.toRadians(deg));
                 for (int i = 0; i < nodes.length; i++) nodes[i] = new double[] {i + 0.5, Math.floor(i * tan) + 0.5};
                 double x = 0.5, y = 0.5, psi = Math.toRadians(deg), lastOmega = 0, maxDev = 0;
-                double[] st = new double[3];
+                SteerServo servo = new SteerServo();
                 int reversals = 0;
                 int from = 0;
                 for (int t = 0; t < 400; t++) {
@@ -242,9 +254,9 @@ public final class ManeuverSelfCheck {
                     double[] p = pursuit(nodes, from, x, y, ld);
                     double alpha = Math.atan2(p[1] - y, p[0] - x) - psi;
                     double dist = Math.hypot(p[0] - x, p[1] - y);
-                    double target = WheelTurnModel.rudderFor(2.0 * Math.sin(alpha) / Math.max(dist, 3.0), false);
-                    WheelTurnModel.step(st, WheelTurnModel.chooseKey(st[0], st[1], st[2], target, s, v), s, v);
-                    double omega = StrictMath.toRadians(12.0 * v * st[0]);
+                    double target = 2.0 * Math.sin(alpha) / Math.max(dist, 3.0);
+                    servo.choose(WheelTurnModel.fractionFor(target, s, v, false));
+                    double omega = v * WheelTurnModel.curvature(s, v, false) * servo.frac();
                     if (t > 50 && Math.abs(omega) > 1e-4 && Math.abs(lastOmega) > 1e-4
                             && Math.signum(omega) != Math.signum(lastOmega)) reversals++;
                     if (Math.abs(omega) > 1e-4) lastOmega = omega;
@@ -262,11 +274,11 @@ public final class ManeuverSelfCheck {
 
     /** A right-angle path corner is taken without running wide past it. */
     private static void checkPursuitCorner() {
-        double s = 0.1;
+        double s = S;
         double[][] nodes = new double[120][];
         for (int i = 0; i < nodes.length; i++) nodes[i] = i <= 40 ? new double[] {i, 0} : new double[] {40, i - 40};
         double x = 0, y = 0, psi = 0, v = 0, overshoot = 0;
-        double[] st = new double[3];
+        SteerServo servo = new SteerServo();
         boolean through = false;
         int from = 0;
         for (int t = 0; t < 1200 && !through; t++) {
@@ -277,8 +289,8 @@ public final class ManeuverSelfCheck {
             double alpha = Math.atan2(py - y, px - x) - psi;
             while (alpha > Math.PI) alpha -= 2 * Math.PI;
             while (alpha < -Math.PI) alpha += 2 * Math.PI;
-            double target = WheelTurnModel.rudderFor(2.0 * Math.sin(alpha) / Math.max(Math.hypot(px - x, py - y), 3.0), false);
-            double cap = WheelTurnModel.turnSpeed(target);
+            double target = 2.0 * Math.sin(alpha) / Math.max(Math.hypot(px - x, py - y), 3.0);
+            double cap = WheelTurnModel.turnSpeed(target, s, false);
             boolean throttle = v < Math.min(cap, 0.6);
             if (v > 1.3 * cap) {
                 v *= 0.85;
@@ -286,8 +298,8 @@ public final class ManeuverSelfCheck {
             }
             v = throttle ? Math.min(0.6, v + 0.02) : v * 0.97;
             double sv = Math.max(v, 0.05);
-            WheelTurnModel.step(st, WheelTurnModel.chooseKey(st[0], st[1], st[2], target, s, sv), s, sv);
-            psi += StrictMath.toRadians(12.0 * v * st[0]);
+            servo.choose(WheelTurnModel.fractionFor(target, s, sv, false));
+            psi += v * WheelTurnModel.curvature(s, v, false) * servo.frac();
             x += v * Math.cos(psi);
             y += v * Math.sin(psi);
             overshoot = Math.max(overshoot, x - 40);
@@ -423,10 +435,10 @@ public final class ManeuverSelfCheck {
      * by the sign of engine power; with the wrong sign this diverges.
      */
     private static void checkHybridFollowAstern() {
-        double s = 0.1, v = 0.2;
+        double s = S, v = 0.2;
         for (int dir : new int[] {1, -1}) {
             double x = 0, z = 1.5, psi = 0;
-            double[] st = new double[3];
+            SteerServo servo = new SteerServo();
             double[] lx = new double[201];
             double[] lz = new double[201];
             for (int i = 0; i < lx.length; i++) {
@@ -440,11 +452,11 @@ public final class ManeuverSelfCheck {
                 double tx = dir * Math.cos(psi), tz = dir * Math.sin(psi);
                 double bx = p[0] - x, bz = p[1] - z;
                 double beta = Math.atan2(tx * bz - tz * bx, tx * bx + tz * bz);
-                double rudder = WheelTurnModel.rudderFor(2.0 * Math.sin(beta) / Math.max(Math.hypot(bx, bz), 1.5), false);
+                double rudder = 2.0 * Math.sin(beta) / Math.max(Math.hypot(bx, bz), 1.5);
                 if (dir < 0) rudder = -rudder;
-                WheelTurnModel.step(st, WheelTurnModel.chooseKey(st[0], st[1], st[2], rudder, s, v), s, v);
-                // SBW: yRot -= gain * v * rudder * sign(power); left-positive heading gains it
-                psi += StrictMath.toRadians(12.0 * v * st[0]) * dir;
+                servo.choose(WheelTurnModel.fractionFor(rudder, s, v, false));
+                // the same lock swings the bow the other way astern
+                psi += v * WheelTurnModel.curvature(s, v, false) * servo.frac() * dir;
                 x += dir * v * Math.cos(psi);
                 z += dir * v * Math.sin(psi);
             }
@@ -572,16 +584,16 @@ public final class ManeuverSelfCheck {
         System.out.println("kpoint " + name + ": " + m + " nodes=" + r.nodes() + " checks=" + r.checks());
     }
 
-    /** 19: the two live pockets. LAV r_min about 10 (steering 0.08); the pickup routed up the alley behind it. */
+    /** 19: the two live pockets. LAV r_min about 9 (full lock curvature 0.115); the pickup routed up the alley behind it. */
     private static void checkKPointVillagePockets() {
-        kpointEscapes("lav", pocket(-324.0, -18.4, -23.0, -312.0, -24.0, 0.08), 1.44, 3.06, 3.56);
-        kpointEscapes("pickup", pocket(-326.7, -17.2, 0.0, -324.0, -28.0, 0.08), 1.25, 2.6, 2.6);
+        kpointEscapes("lav", pocket(-324.0, -18.4, -23.0, -312.0, -24.0, 0.115), 1.44, 3.06, 3.56);
+        kpointEscapes("pickup", pocket(-326.7, -17.2, 0.0, -324.0, -28.0, 0.115), 1.25, 2.6, 2.6);
     }
 
     /** 20: walled in a block off every side: no plan, and the search stops at its caps. */
     private static void checkKPointSealed() {
         SweepCheck sealed = hullRect(1.44, 3.06, 3.56, (x, z) -> Math.abs(x + 0.5) > 4.5 || Math.abs(z + 0.5) > 4.5);
-        Input in = pocket(0.0, 0.0, 0.0, 0.0, -20.0, 0.08);
+        Input in = pocket(0.0, 0.0, 0.0, 0.0, -20.0, 0.115);
         KPointPlanner.Limits lim = KPointPlanner.Limits.forHull(3.56);
         KPointPlanner.Result r = KPointPlanner.plan(in, sealed, lim);
         assert r.maneuver() == null : "sealed: a plan out of a closed box " + r.maneuver();
@@ -591,7 +603,7 @@ public final class ManeuverSelfCheck {
 
     /** 21: the same input gives the same plan. */
     private static void checkKPointDeterminism() {
-        Input in = pocket(-324.0, -18.4, -23.0, -312.0, -24.0, 0.08);
+        Input in = pocket(-324.0, -18.4, -23.0, -312.0, -24.0, 0.115);
         java.util.Set<Long> touching = startCells(in, 1.44, 3.06, 3.56);
         SweepCheck check = hullRect(1.44, 3.06, 3.56, (x, z) -> villageBlocked(x, z)
                 && !touching.contains(((long) x << 32) ^ ((long) z & 0xFFFFFFFFL)));
@@ -605,7 +617,7 @@ public final class ManeuverSelfCheck {
     // ------------------------------------------------------------------ helpers
 
     private static Input route(double ta, double tl, boolean finalPoint, boolean tracked, boolean preferLeft) {
-        return new Input(0.0, 0.0, 0.0, 1.0, ta, tl, Double.NaN, -1.0, R_MIN, S, false, 0.5,
+        return new Input(0.0, 0.0, 0.0, 1.0, ta, tl, Double.NaN, -1.0, R_MIN, S, false, 0.3,
                 tracked, 3.0 * DEG, finalPoint, false, preferLeft);
     }
 
@@ -671,28 +683,14 @@ public final class ManeuverSelfCheck {
 
     // ------------------------------------------------------------------ 2
 
-    /** Independent copy of SBW's recurrence, stepped naively: left key, forward. */
+    /** Independent copy of the model, stepped naively: left key, forward. */
     private static double[][] naive(double s, double v, Start start, int ticks) {
-        double r = 0.0;
-        double d = 0.0;
-        double hold = 0.0;
-        double k = Math.max(0.78 - 0.25 * v, 0.1);
-        if (start != Start.REST) {
-            double sign = start == Start.SAME ? -1.0 : 1.0; // SAME settles on left (-), OPPOSITE on right (+)
-            for (int i = 0; i < 400; i++) {
-                hold++;
-                d += sign * s * 0.12 * Math.min(hold, 10.0);
-                d *= k;
-                r = Math.max(-0.8, Math.min(0.8, r - d)) * 0.75;
-            }
-        }
+        int steps = start == Start.REST ? 0 : start == Start.SAME ? 5 : -5; // fifths of full lock
+        double k = Math.min(s, 0.015 / (v * v));
         double[][] out = new double[3][ticks + 1];
         for (int t = 1; t <= ticks; t++) {
-            hold++;
-            d -= s * 0.12 * Math.min(hold, 10.0);
-            d *= k;
-            r = Math.max(-0.8, Math.min(0.8, r - d)) * 0.75;
-            out[2][t] = out[2][t - 1] + StrictMath.toRadians(12.0 * v * r);
+            steps = Math.min(5, steps + 1);
+            out[2][t] = out[2][t - 1] + v * k * steps / 5.0;
             out[0][t] = out[0][t - 1] + v * StrictMath.cos(out[2][t]);
             out[1][t] = out[1][t - 1] + v * StrictMath.sin(out[2][t]);
         }
@@ -730,11 +728,11 @@ public final class ManeuverSelfCheck {
     private static void checkShortHold() {
         boolean circleFailedSomewhere = false;
         int compared = 0;
-        for (double s : new double[] {0.03, 0.1}) {
-            for (double v : new double[] {0.2, 0.5}) {
+        for (double s : new double[] {0.08, 0.25}) {
+            for (double v : new double[] {0.2, 0.3}) {
                 for (Start start : new Start[] {Start.REST, Start.OPPOSITE}) {
                     Table t = WheelTurnModel.table(s, v, false, start);
-                    for (int n = 1; n <= 15; n++) {
+                    for (int n = 1; n <= 25; n++) {
                         double[][] nv = naive(s, v, start, n);
                         double sweep = nv[2][n];
                         boolean firstReach = sweep > 0.0;
@@ -798,7 +796,7 @@ public final class ManeuverSelfCheck {
     // ------------------------------------------------------------------ 3b
 
     private static Input routeArrive(double ta, double tl, double arrive) {
-        return new Input(0.0, 0.0, 0.0, 1.0, ta, tl, Double.NaN, arrive, R_MIN, S, false, 0.5,
+        return new Input(0.0, 0.0, 0.0, 1.0, ta, tl, Double.NaN, arrive, R_MIN, S, false, 0.3,
                 false, 3.0 * DEG, true, false, true);
     }
 
@@ -1037,7 +1035,7 @@ public final class ManeuverSelfCheck {
 
     private static GearChoice.Input gear(double thetaDeg, double d, double vf, double vb, boolean tracked,
                                          double maxBlocks, boolean latched) {
-        return new GearChoice.Input(thetaDeg * DEG, d, vf, vb, Double.NaN, Double.NaN, tracked, S, false,
+        return new GearChoice.Input(thetaDeg * DEG, d, vf, vb, Double.NaN, Double.NaN, tracked, tracked ? PIVOT : S, false,
                 ManeuverPlanner.PLAN_SPEED_MIN, maxBlocks, latched, 0.0);
     }
 
@@ -1149,17 +1147,16 @@ public final class ManeuverSelfCheck {
         }
     }
 
-    // 17: the tracked pivot table matches the SBW recurrence and is monotone.
+    // 17: the tracked pivot ramps up, settles and is monotone.
     private static void checkGearPivotModel() {
-        double half = GearChoice.pivotTicks(S, StrictMath.PI);
-        System.out.println("gear pivot 180 at s=" + S + ": " + half + " ticks");
+        double half = GearChoice.pivotTicks(PIVOT, StrictMath.PI);
         assert half > 30.0 && half < 120.0 : "pivot model out of band: " + half;
         double prev = 0.0;
         for (double t = 5; t <= 360; t += 5) {
-            double ticks = GearChoice.pivotTicks(S, t * DEG);
+            double ticks = GearChoice.pivotTicks(PIVOT, t * DEG);
             assert ticks > prev : "pivot ticks not monotone at " + t;
             prev = ticks;
         }
-        assert Double.isNaN(GearChoice.pivotTicks(Double.NaN, 1.0)) && GearChoice.pivotTicks(S, 0.0) == 0.0;
+        assert Double.isNaN(GearChoice.pivotTicks(Double.NaN, 1.0)) && GearChoice.pivotTicks(PIVOT, 0.0) == 0.0;
     }
 }

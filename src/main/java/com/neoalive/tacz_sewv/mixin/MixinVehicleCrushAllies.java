@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.mixin;
 import java.util.ArrayList;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleDeckCarry;
 import net.minecraft.world.entity.Entity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import org.spongepowered.asm.mixin.Mixin;
@@ -54,7 +55,7 @@ public abstract class MixinVehicleCrushAllies {
     }
 
     @Inject(method = "handleEntityObbCollision", at = @At("HEAD"), cancellable = true, remap = false)
-    private void tacz_sewv$skipRappeller(VehicleEntity vehicle, Entity entity, CallbackInfo ci) {
+    private void tacz_sewv$skipRappeller(VehicleEntity vehicle, Entity entity, VehicleDeckCarry carry, CallbackInfo ci) {
         if (RappelSupport.onRopeOf(entity, vehicle)) ci.cancel();
     }
 }

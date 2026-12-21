@@ -38,7 +38,7 @@ import com.neoalive.tacz_sewv.util.VehicleDarknessAccuracy;
  * Dispersing the round instead leaves the barrel pointed true: the gate still passes, rate of
  * fire is untouched, the turret still tracks convincingly, and the shot simply goes wide.
  *
- * <p>Hooked at {@code GunItem.shootBullet}'s single read of {@code ShootParameters.spread} —
+ * <p>Hooked at {@code GunItem.doShoot$firePosition}'s single read of {@code ShootParameters.spread} —
  * SBW's own dispersion channel, applied per projectile (so grapeshot's 36 pellets each scatter
  * independently) and in the same units as the datapack's {@code Spread}. It is the one place
  * every vehicle weapon's dispersion funnels through, and it carries the shooter, which is what
@@ -80,13 +80,13 @@ public abstract class MixinAiAimSpread {
     private static final String TACZ_SEWV$SCALED = "scaled";
 
     @Redirect(
-            method = "shootBullet(Lcom/atsuishio/superbwarfare/data/gun/ShootParameters;)Z",
+            method = "doShoot$firePosition",
             at = @At(
                     value = "FIELD",
                     target = "Lcom/atsuishio/superbwarfare/data/gun/ShootParameters;spread:D",
                     opcode = Opcodes.GETFIELD),
             remap = false)
-    private double tacz_sewv$disperseAiShot(ShootParameters parameters) {
+    private static double tacz_sewv$disperseAiShot(ShootParameters parameters) {
         double spread = parameters.spread;
 
         if (!(parameters.shooter instanceof AbstractUnit unit)) return spread;

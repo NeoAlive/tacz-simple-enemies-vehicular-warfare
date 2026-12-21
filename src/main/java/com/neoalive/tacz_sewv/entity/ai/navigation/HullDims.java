@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.tools.OBB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import org.joml.Matrix4d;
 import org.joml.Vector3d;
 
 import com.neoalive.tacz_sewv.compat.lv.LvCompat;
@@ -79,7 +80,7 @@ public record HullDims(double halfWidth, double bow, double stern, double top) {
             return null;
         }
         if (obbs == null || obbs.isEmpty()) return null;
-        double[][] axes = frame(v, obbs);
+        double[][] axes = frame(v);
         int n = 0;
         double[][] corners = new double[obbs.size() * 8][];
         for (OBB obb : obbs) {
@@ -100,22 +101,19 @@ public record HullDims(double halfWidth, double bow, double stern, double top) {
         return fromLocalCorners(used);
     }
 
-    /** Side, up and forward axes: the collision OBB's own, else the hull's yaw. */
-    private static double[][] frame(VehicleEntity v, List<OBB> obbs) {
+    /** Side, up and forward axes of the hull, tilt included, else its yaw alone. */
+    private static double[][] frame(VehicleEntity v) {
         float yaw = v.getYRot() * Mth.DEG_TO_RAD;
         double fx = -Mth.sin(yaw);
         double fz = Mth.cos(yaw);
-        for (OBB obb : obbs) {
-            if (obb.part != OBB.Part.COLLISION) continue;
-            Vector3d[] a = obb.getAxes();
-            double sign = a[2].x * fx + a[2].z * fz < 0.0 ? -1.0 : 1.0;
-            return new double[][] {
-                {a[0].x * sign, a[0].y * sign, a[0].z * sign},
-                {a[1].x, a[1].y, a[1].z},
-                {a[2].x * sign, a[2].y * sign, a[2].z * sign}
-            };
+        Matrix4d m = v.getVehicleTransform(1.0F);
+        Vector3d side = m.transformDirection(new Vector3d(1.0, 0.0, 0.0));
+        Vector3d up = m.transformDirection(new Vector3d(0.0, 1.0, 0.0));
+        Vector3d forward = m.transformDirection(new Vector3d(0.0, 0.0, 1.0));
+        if (!side.isFinite() || !up.isFinite() || !forward.isFinite() || forward.x * fx + forward.z * fz <= 0.0) {
+            return new double[][] {{-fz, 0.0, fx}, {0.0, 1.0, 0.0}, {fx, 0.0, fz}};
         }
-        return new double[][] {{-fz, 0.0, fx}, {0.0, 1.0, 0.0}, {fx, 0.0, fz}};
+        return new double[][] {{side.x, side.y, side.z}, {up.x, up.y, up.z}, {forward.x, forward.y, forward.z}};
     }
 
     private static double dot(double[] axis, double x, double y, double z) {

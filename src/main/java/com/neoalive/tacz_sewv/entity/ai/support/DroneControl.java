@@ -4,7 +4,8 @@ import java.util.UUID;
 
 import javax.annotation.Nullable;
 
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,8 +17,8 @@ import com.neoalive.tacz_sewv.entity.unit.UsEngineerEntity;
 /**
  * Synched lock flag + dive-arm / ownership helpers for engineer kamikaze drones.
  * Lock freezes the engineer (see {@link com.neoalive.tacz_sewv.entity.ai.goal.DroneControlLockGoal})
- * and is the gate for drone steering: unlocked → park with zero inputs until the close-range
- * threat clears. Dive-arm gates {@code kamikazeExplosion} so wander terrain bumps do not detonate.
+ * and is the gate for drone steering: unlocked means parked with zero inputs until the close-range
+ * threat clears. Dive-arm gates the warhead so wander terrain bumps do not detonate.
  */
 public final class DroneControl {
 
@@ -38,6 +39,11 @@ public final class DroneControl {
     public static final int SPAWN_GRACE_TICKS = 40;
 
     private DroneControl() {}
+
+    /** A flying remote vehicle. SBW 0.8.10 has no drone class, only an engine type on RCEntity. */
+    public static boolean isDrone(@Nullable Entity entity) {
+        return entity instanceof RCEntity rc && rc.isDroneEngine();
+    }
 
     public static boolean isLocked(Entity entity) {
         if (entity instanceof RuEngineerEntity ru) {
@@ -64,7 +70,7 @@ public final class DroneControl {
         return entity instanceof RuEngineerEntity || entity instanceof UsEngineerEntity;
     }
 
-    public static void rememberDrone(AbstractUnit owner, DroneEntity drone) {
+    public static void rememberDrone(AbstractUnit owner, VehicleEntity drone) {
         owner.getPersistentData().putUUID(ENGINEER_DRONE_ID, drone.getUUID());
     }
 
@@ -82,7 +88,7 @@ public final class DroneControl {
         return owner.getPersistentData().hasUUID(ENGINEER_DRONE_ID);
     }
 
-    public static void setDiveArmed(DroneEntity drone, boolean armed) {
+    public static void setDiveArmed(VehicleEntity drone, boolean armed) {
         if (armed) {
             drone.getPersistentData().putBoolean(DIVE_ARMED_TAG, true);
         } else {
@@ -90,26 +96,26 @@ public final class DroneControl {
         }
     }
 
-    public static boolean isDiveArmed(DroneEntity drone) {
+    public static boolean isDiveArmed(VehicleEntity drone) {
         return drone.getPersistentData().getBoolean(DIVE_ARMED_TAG);
     }
 
-    public static boolean isAiOwned(DroneEntity drone) {
+    public static boolean isAiOwned(VehicleEntity drone) {
         return drone.getPersistentData().hasUUID(OWNER_TAG);
     }
 
     @Nullable
-    public static UUID readOwnerId(DroneEntity drone) {
+    public static UUID readOwnerId(VehicleEntity drone) {
         CompoundTag tag = drone.getPersistentData();
         return tag.hasUUID(OWNER_TAG) ? tag.getUUID(OWNER_TAG) : null;
     }
 
-    public static boolean inSpawnGrace(DroneEntity drone) {
+    public static boolean inSpawnGrace(VehicleEntity drone) {
         long until = drone.getPersistentData().getLong(SPAWN_GRACE_UNTIL);
         return until > 0L && drone.level().getGameTime() < until;
     }
 
-    public static void zeroInputs(DroneEntity drone) {
+    public static void zeroInputs(VehicleEntity drone) {
         drone.setForwardInputDown(false);
         drone.setBackInputDown(false);
         drone.setLeftInputDown(false);
@@ -119,11 +125,10 @@ public final class DroneControl {
     }
 
     /**
-     * Operator-death dive: arm the warhead and latch down + forward + yaw so SBW carries the
-     * hull into terrain/entity crash without a living writer. Inputs stay set (latched) until
-     * impact; {@link #isDiveArmed} lets {@code destroy()} run kamikaze.
+     * Operator-death dive: arm the warhead and latch down + forward + yaw so {@link DroneFlight}
+     * carries the hull into the ground without a living writer. Inputs stay latched until impact.
      */
-    public static void crashDive(DroneEntity drone) {
+    public static void crashDive(VehicleEntity drone) {
         setDiveArmed(drone, true);
         boolean left = (drone.getId() & 1) == 0;
         drone.setForwardInputDown(true);

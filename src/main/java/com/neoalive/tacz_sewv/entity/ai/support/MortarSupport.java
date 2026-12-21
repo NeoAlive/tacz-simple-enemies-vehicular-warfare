@@ -87,7 +87,7 @@ public final class MortarSupport {
 
     /**
      * The turret angles that put a shell on {@code aimPos}, as {@code {yaw, pitch}} in
-     * the mortar's own rotation space, or null if it can't reach.
+     * world rotation, or null if it can't reach.
      *
      * <p>Deliberately does not go through {@code MortarEntity.setTarget}: that returns
      * void and silently leaves the barrel alone when it can't solve, re-rolls its own
@@ -118,12 +118,12 @@ public final class MortarSupport {
     }
 
     /**
-     * Lays the barrel. travel() slews the mortar onto these every tick, and the shell
-     * launches along the resulting getLookAngle().
+     * Lays the barrel. An unlocked mortar slews its turret onto shootVec every tick, and the shell
+     * launches along the barrel. The hull itself no longer turns.
      */
     public static void aimAt(MortarEntity mortar, float yaw, float pitch) {
-        mortar.getEntityData().set(MortarEntity.TARGET_YAW, yaw);
-        mortar.getEntityData().set(MortarEntity.TARGET_PITCH, pitch);
+        mortar.setShootVec(Vec3.directionFromRotation(pitch, yaw).toVector3f());
+        mortar.setLockTurret(false);
     }
 
     /**
@@ -163,11 +163,11 @@ public final class MortarSupport {
 
     /** Whether the barrel has finished slewing onto what it was last asked to point at. */
     public static boolean aimSettled(MortarEntity mortar, float toleranceDeg) {
-        float yawError = Mth.degreesDifferenceAbs(
-                mortar.getYRot(), mortar.getEntityData().get(MortarEntity.TARGET_YAW));
-        float pitchError = Mth.degreesDifferenceAbs(
-                mortar.getXRot(), mortar.getEntityData().get(MortarEntity.TARGET_PITCH));
-        return yawError <= toleranceDeg && pitchError <= toleranceDeg;
+        Vec3 barrel = mortar.getShootVec(WEAPON, 1.0F);
+        Vec3 laid = new Vec3(mortar.getShootVec());
+        if (barrel.lengthSqr() < 1.0e-6 || laid.lengthSqr() < 1.0e-6) return false;
+        double cos = Mth.clamp(barrel.normalize().dot(laid.normalize()), -1.0, 1.0);
+        return Math.toDegrees(Math.acos(cos)) <= toleranceDeg;
     }
 
     /**

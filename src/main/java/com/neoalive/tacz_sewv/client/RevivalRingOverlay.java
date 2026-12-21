@@ -13,13 +13,13 @@ import net.minecraftforge.fml.common.Mod;
 import com.neoalive.tacz_sewv.TaczSewv;
 
 /**
- * Reinvokes SBW's own artillery-indicator ring widget ({@code RenderHelper.renderCircularRing}) for
+ * Reinvokes SBW's own artillery-indicator ring widget ({@code RenderHelper.INSTANCE.renderCircularRing}) for
  * this mod's revival channels — only when the local player is involved:
  * {@code PlayerReviveGoal} (a PMC reviving a downed player) and {@code PmcDownedSupport}'s
  * hold-to-revive (player reviving a downed PMC). PMC→PMC revives do not drive this overlay.
  * SBW's own overlay, {@code SpyglassRangeOverlay}, is hard-gated at the bytecode level to only
  * draw while holding the literal Artillery Indicator item and using/scoping it — reusing that class
- * would need a mixin to relax that guard. {@code RenderHelper.renderCircularRing} itself is a plain,
+ * would need a mixin to relax that guard. {@code RenderHelper.INSTANCE.renderCircularRing} itself is a plain,
  * unbound public static utility with no such coupling, so this calls it directly instead, driven by
  * whatever {@link #accept} was last told, with none of SBW's own item/state gating.
  *
@@ -88,7 +88,7 @@ public final class RevivalRingOverlay {
         GuiGraphics g = event.getGuiGraphics();
         float centerX = mc.getWindow().getGuiScaledWidth() / 2.0F;
         float centerY = mc.getWindow().getGuiScaledHeight() * CENTER_Y_FRACTION;
-        RenderHelper.renderCircularRing(g, centerX, centerY, OUTER_RADIUS, INNER_RADIUS,
+        RenderHelper.INSTANCE.renderCircularRing(g, centerX, centerY, OUTER_RADIUS, INNER_RADIUS,
                 track, fill, progress, true);
     }
 }

@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.entity.ai.core;
 import javax.annotation.Nullable;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -83,12 +84,11 @@ public final class ShipBroadside {
 
     private static int gunsOnSide(VehicleEntity ship, float angle) {
         int count = 0;
-        if (ship.hasTurret() && !ship.getTurretBurned()
-                && insideArc(angle, ship.getTurretMinYaw(), ship.getTurretMaxYaw())
-                && manned(ship, ship.getTurretControllerIndex())) count++;
-        if (ship.hasPassengerWeaponStation()
-                && insideArc(angle, ship.getPassengerWeaponMinYaw(), ship.getPassengerWeaponMaxYaw())
-                && manned(ship, ship.getPassengerWeaponStationControllerIndex())) count++;
+        for (VehicleTurretRuntime turret : ship.getTurrets()) {
+            var arc = ship.turretYawRangeFor(turret);
+            if (!turret.getBurned() && insideArc(angle, arc.getFirst(), arc.getSecond())
+                    && manned(ship, ship.turretControllerSeat(turret.getDef().getId()))) count++;
+        }
         return count;
     }
 

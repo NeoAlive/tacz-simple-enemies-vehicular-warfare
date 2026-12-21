@@ -22,8 +22,8 @@ import com.neoalive.tacz_sewv.util.VehicleDrops;
 })
 public abstract class MixinFcpVehicleHold {
 
-    // remove is Entity's vanilla method, SRG in production, so remap stays on.
-    @Inject(method = "remove", at = @At("HEAD"), remap = true)
+    // Both names of Entity's remove. The refmap cannot resolve it through the superclass SBW dropped.
+    @Inject(method = {"remove", "m_142687_"}, at = @At("HEAD"), remap = false)
     private void tacz_sewv$scrubHold(Entity.RemovalReason reason, CallbackInfo ci) {
         VehicleDrops.scrubFcpHold((VehicleEntity) (Object) this, reason);
     }

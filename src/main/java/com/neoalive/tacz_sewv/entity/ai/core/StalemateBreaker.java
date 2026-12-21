@@ -2,7 +2,7 @@ package com.neoalive.tacz_sewv.entity.ai.core;
 
 import javax.annotation.Nullable;
 
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.ai.TowerAI;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
@@ -208,7 +208,7 @@ public final class StalemateBreaker {
         try {
             // The muzzle, matching the origin SBW's own 4° gate measures from.
             Vec3 muzzle = this.vehicle.getShootPos(this.unit, 1.0F);
-            return AutoAimableEntity.canAim(muzzle, target,
+            return TowerAI.canAim(muzzle, target,
                     this.turretMinPitch - ARC_SLACK_DEG,
                     this.turretMaxPitch + ARC_SLACK_DEG);
         } catch (Exception e) {

@@ -3,7 +3,6 @@ package com.neoalive.tacz_sewv.mixin.perf;
 import java.util.List;
 
 import com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer;
-import com.atsuishio.superbwarfare.client.renderer.entity.VehicleRenderer;
 import com.atsuishio.superbwarfare.tools.SpritePixelHelper;
 import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import com.neoalive.tacz_sewv.client.perf.DogTagTextureCache;
 
 /** Routes SBW's per-frame dog tag texture rebuild through {@link DogTagTextureCache}. */
-@Mixin(value = {GeoVehicleRenderer.class, VehicleRenderer.class}, remap = false)
+@Mixin(value = GeoVehicleRenderer.class, remap = false)
 public abstract class MixinDogTagIconCache {
 
     private static final String GET_DOG_TAG_ICON =

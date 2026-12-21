@@ -1,7 +1,6 @@
 package com.neoalive.tacz_sewv.mixin.perf;
 
 import com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer;
-import com.atsuishio.superbwarfare.client.renderer.entity.VehicleRenderer;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.nekoyuni.SimpleEnemyMod.client.system.ClientGlowManager;
@@ -22,7 +21,7 @@ import com.neoalive.tacz_sewv.config.PerfFlags;
  * for {@link VehicleClientLod}. The Embeddium test reads the culling box, so it waits for the full
  * box ({@code vehicleCullingBox}); the vanilla one would hide turrets.
  */
-@Mixin(value = {GeoVehicleRenderer.class, VehicleRenderer.class}, remap = false)
+@Mixin(value = GeoVehicleRenderer.class, remap = false)
 public abstract class MixinVehicleRendererCull {
 
     @Inject(

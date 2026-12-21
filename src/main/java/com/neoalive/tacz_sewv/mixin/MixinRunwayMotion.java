@@ -16,7 +16,7 @@ public abstract class MixinRunwayMotion {
         if (RunwayTraffic.shared(self, other)) cir.setReturnValue(false);
     }
 
-    @Inject(method = {"supportEntities$lambda$2", "crushEntities$lambda$6", "crushEntities$lambda$8"},
+    @Inject(method = {"supportEntities$lambda$2", "crushEntities$lambda$5", "crushEntities$lambda$7"},
             at = @At("HEAD"), cancellable = true)
     private static void sewv$contact(VehicleEntity self, Entity other, CallbackInfoReturnable<Boolean> cir) {
         if (RunwayTraffic.shared(self, other)) cir.setReturnValue(false);

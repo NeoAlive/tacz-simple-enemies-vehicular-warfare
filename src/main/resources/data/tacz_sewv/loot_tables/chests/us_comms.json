@@ -31,8 +31,14 @@
         },
         {
           "type": "minecraft:item",
-          "name": "superbwarfare:drone",
-          "weight": 2
+          "name": "superbwarfare:container",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{BlockEntityTag:{EntityType:\"superbwarfare:drone\"}}"
+            }
+          ]
         },
         {
           "type": "minecraft:item",

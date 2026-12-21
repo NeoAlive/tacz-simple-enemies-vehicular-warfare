@@ -1,7 +1,5 @@
 package com.neoalive.tacz_sewv.mixin.perf;
 
-import java.util.List;
-
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -41,7 +39,6 @@ public abstract class MixinVehicleClientSim implements IVehicleSeen {
     }
 
     private static final int FAR_INTERPOLATION_STEPS = 3;
-    private static final int FAR_TERRAIN_STRIDE = 4;
 
     @Shadow(remap = false)
     private int interpolationSteps;
@@ -65,16 +62,6 @@ public abstract class MixinVehicleClientSim implements IVehicleSeen {
         if (!self.level().isClientSide() || VehicleClientLod.isLocal(self)) return;
         if (interpolationSteps > FAR_INTERPOLATION_STEPS && VehicleClientLod.far(self)) {
             interpolationSteps = FAR_INTERPOLATION_STEPS;
-        }
-    }
-
-    @Inject(method = "terrainCompact", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
-    private void tacz_sewv$throttleFarTerrain(List<Vec3> points, CallbackInfo ci) {
-        VehicleEntity self = (VehicleEntity) (Object) this;
-        if (!self.level().isClientSide()) return;
-        if ((self.tickCount + self.getId()) % FAR_TERRAIN_STRIDE == 0) return;
-        if (!VehicleClientLod.isLocal(self) && VehicleClientLod.far(self)) {
-            ci.cancel();
         }
     }
 

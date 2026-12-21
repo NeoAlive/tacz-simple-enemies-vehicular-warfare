@@ -20,8 +20,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
  * ({@code Cannot invoke "NativeImage.upload()" because "this.pixels" is null}) that crashes the
  * whole client. This is Komodo's own bug (its retained-rendering fallback — used for a vehicle's
  * first frame or two before its GPU-instanced path is baked — is reachable from a non-render-thread
- * caller), not anything this mod's dormancy compat ({@link MixinKmodoDormancy}) does; the two
- * mixins target unrelated classes.
+ * caller), not anything this mod does.
  *
  * <p>{@code worldLightLightmap} is the single choke point for every use of that texture, so
  * guarding it here is sufficient: off the render thread, skip the whole body (no texture

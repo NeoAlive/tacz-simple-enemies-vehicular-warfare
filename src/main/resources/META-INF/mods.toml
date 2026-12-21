@@ -30,7 +30,7 @@ config="tacz_sewv.xaerominimap.mixins.json"
 
 # Komodo (client-only SBW vehicle renderer) compat. Separate config ("required": false) +
 # KomodoMixinPlugin (LoadingModList gate on mod id komodo) so an absent Komodo never queues
-# MixinKmodoDormancy. Compiled against libs/komodo.jar (compileOnly), same as Xaero above.
+# MixinKmodoLight. Compiled against libs/komodo.jar (compileOnly), same as Xaero above.
 [[mixins]]
 config="tacz_sewv.komodo.mixins.json"
 
@@ -148,8 +148,8 @@ config="tacz_sewv.gunfire.mixins.json"
     ordering="AFTER"
     side="CLIENT"
 
-# Soft compat: Komodo speeds up SBW vehicle rendering and lets AI-crewed hulls that are actually
-# idle enter its dormancy fast path (MixinKmodoDormancy). Client-only, absent by default.
+# Soft compat: Komodo speeds up SBW vehicle rendering; MixinKmodoLight guards one of its
+# textures. Client-only, absent by default.
 [[dependencies.tacz_sewv]]
     modId="komodo"
     mandatory=false

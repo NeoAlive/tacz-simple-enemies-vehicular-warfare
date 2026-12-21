@@ -5,7 +5,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.WeakHashMap;
 
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -24,6 +23,7 @@ import com.neoalive.tacz_sewv.compat.lv.LvCompat;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.navigation.ShipFootprint;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehicleOrca;
+import com.neoalive.tacz_sewv.entity.ai.support.DroneControl;
 import com.neoalive.tacz_sewv.entity.ai.support.WaterSupport;
 import com.neoalive.tacz_sewv.util.LoadedTerrain;
 
@@ -107,7 +107,7 @@ public final class ShipTerrainSensor {
     }
 
     public static boolean isHull(Entity entity) {
-        if (entity instanceof VehicleEntity) return !(entity instanceof DroneEntity);
+        if (entity instanceof VehicleEntity) return !DroneControl.isDrone(entity);
         return LvCompat.isLvHull(entity) || NeoArmsShipAccess.isVessel(entity);
     }
 

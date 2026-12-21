@@ -12,6 +12,8 @@ import com.neoalive.tacz_sewv.crew.CrewRadio;
 import com.neoalive.tacz_sewv.entity.ai.support.ArtillerySupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SuppressiveFire;
 import com.neoalive.tacz_sewv.entity.ai.utility.Facts;
+import com.neoalive.tacz_sewv.util.SeatTurrets;
+import com.neoalive.tacz_sewv.util.TurretAim;
 
 /**
  * What a crew does between fights that isn't driving: sweeps the turret across the horizon and
@@ -141,10 +143,10 @@ public class IdleCrewGoal extends Goal {
             float pitch = (this.unit.getRandom().nextFloat() * 2.0F - 1.0F) * SWEEP_PITCH;
             this.bearing = Vec3.directionFromRotation(pitch, yaw);
         }
-        this.vehicle.turretAutoAimFromVector(this.bearing);
+        TurretAim.lay(this.vehicle, this.bearing);
     }
 
     private boolean isTurretController(VehicleEntity v) {
-        return v.getNthEntity(v.getTurretControllerIndex()) == this.unit;
+        return v.getNthEntity(SeatTurrets.gunnerSeat(v)) == this.unit;
     }
 }

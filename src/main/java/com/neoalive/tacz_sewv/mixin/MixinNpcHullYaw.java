@@ -1,6 +1,7 @@
 package com.neoalive.tacz_sewv.mixin;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.physics.VehiclePhysics;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,6 +23,8 @@ public abstract class MixinNpcHullYaw {
     private void tacz_sewv$forceKantemirYaw(CallbackInfo ci) {
         VehicleEntity hull = (VehicleEntity) (Object) this;
         if (!(hull.getFirstPassenger() instanceof AbstractUnit unit)) return;
+        // An outside yaw write resets the physics body, so leave the hull alone while SBW owns it.
+        if (VehiclePhysics.INSTANCE.isManaged(hull)) return;
         if (!NpcVehicleOverrides.isT80bvKantemir(hull)) return;
         float yaw = unit.getYRot();
         if (!Float.isFinite(yaw)) return;

@@ -31,7 +31,7 @@ public final class ManeuverPlanner {
     public static final double ALIGN_STAY_RAD = StrictMath.toRadians(8.0);
     public static final double ALIGN_ENTER_WHEELED_RAD = StrictMath.toRadians(15.0);
     public static final double PLAN_SPEED_MIN = 0.2;
-    public static final double PLAN_SPEED_MAX = 0.5;
+    public static final double PLAN_SPEED_MAX = 0.3;
     /** Same total the executor allows: 3 x WHEEL_REVERSE_MAX_TICKS. */
     public static final int MAX_MANEUVER_TICKS = 240;
     /** A shuffle never plans a sample past this multiple of the arrival radius (the ring's hysteresis band). */
@@ -345,7 +345,7 @@ public final class ManeuverPlanner {
     /**
      * Every segment, at both ends of the speed band (transient geometry depends on v), through the
      * check. One false discards the candidate. This is not a complete guarantee — a hull outside
-     * [0.2, 0.5] sweeps outside it — the executor's live probes are the net there.
+     * [0.2, 0.3] sweeps outside it — the executor's live probes are the net there.
      */
     static boolean clear(Input in, Maneuver m, SweepCheck check) {
         double[][][] all = worldSamples(in, m);

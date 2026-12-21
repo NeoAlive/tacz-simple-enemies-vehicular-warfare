@@ -11,7 +11,6 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
@@ -52,6 +51,7 @@ import com.neoalive.tacz_sewv.entity.ai.command.platoon.Platoon;
 import com.neoalive.tacz_sewv.entity.ai.command.platoon.PlatoonRegistry;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.ai.support.DroneControl;
 import com.neoalive.tacz_sewv.entity.ai.support.DroneSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.GuardSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.MortarSupport;
@@ -310,8 +310,8 @@ public final class OwnedVehicleTracker {
                 collectIndirectEmplacement(level, hull, candidates);
                 continue;
             }
-            if (hull instanceof DroneEntity drone) {
-                collectDrone(level, drone, candidates);
+            if (DroneControl.isDrone(hull)) {
+                collectDrone(level, hull, candidates);
                 continue;
             }
 
@@ -466,7 +466,7 @@ public final class OwnedVehicleTracker {
      * {@link VehicleMarker.Kind#DRONE} — SBW's datapack {@code Type} is {@code Drone}, not
      * {@code HELICOPTER}.
      */
-    private static void collectDrone(ServerLevel level, DroneEntity drone, List<Candidate> candidates) {
+    private static void collectDrone(ServerLevel level, VehicleEntity drone, List<Candidate> candidates) {
         AbstractUnit crew = DroneSupport.crewOf(drone);
         if (crew == null) return;
 
@@ -751,7 +751,7 @@ public final class OwnedVehicleTracker {
 
     private static VehicleMarker.Kind computeKind(VehicleEntity hull) {
         // Datapack Type "Drone" is not EngineType.HELICOPTER — pin it before the engine switch.
-        if (hull instanceof DroneEntity) return VehicleMarker.Kind.DRONE;
+        if (DroneControl.isDrone(hull)) return VehicleMarker.Kind.DRONE;
         EngineType engine;
         try {
             engine = hull.computed().getEngineType();

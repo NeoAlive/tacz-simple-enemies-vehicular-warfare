@@ -24,6 +24,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.USunitEntity;
 import org.slf4j.Logger;
 
 import com.neoalive.tacz_sewv.crew.CrewRadio;
+import com.neoalive.tacz_sewv.util.AmmoIds;
 
 /**
  * Weapon doctrine for AI crews. Ground crews ({@link DriveVehicleGoal}) classify
@@ -421,7 +422,7 @@ public final class VehicleWeapons {
      * purpose: that accessor returns {@code deltaMovement.length() * VELOCITY} for
      * {@code AddShooterDeltaMovement} weapons, which is 0 whenever the hull is parked.
      * Gating on it would make a stationary gunship disarm itself. The dynamic zero is
-     * MixinVehicleTurretNaN's job; this only removes slots that are never firable.
+     * the turret runtime's job; this only removes slots that are never firable.
      *
      * <p>Defensive like the rest of this class: unreadable gun data must never crash
      * the AI tick. On error assume the slot IS real — the mixin still backstops the
@@ -469,7 +470,7 @@ public final class VehicleWeapons {
                     for (AmmoConsumer c : consumers) {
                         if (c == null) continue;
                         if (ammoId.isEmpty()) {
-                            String id = lower(c.getAmmo());
+                            String id = lower(AmmoIds.of(c));
                             if (!id.isEmpty()) ammoId = id;
                         }
                         if (ammoClass == null && c.getPlayerAmmoType() != null) {
@@ -647,7 +648,7 @@ public final class VehicleWeapons {
             }
             for (String want : preferences) {
                 for (AmmoConsumer c : consumers) {
-                    if (c != null && lower(c.getAmmo()).endsWith(want) && c.count(gun, source) > 0) return true;
+                    if (c != null && lower(AmmoIds.of(c)).endsWith(want) && c.count(gun, source) > 0) return true;
                 }
             }
             return false;
@@ -686,14 +687,14 @@ public final class VehicleWeapons {
             for (String want : preferences) {
                 for (int i = 0; i < consumers.size(); i++) {
                     AmmoConsumer c = consumers.get(i);
-                    if (c == null || !lower(c.getAmmo()).endsWith(want)) continue;
+                    if (c == null || !lower(AmmoIds.of(c)).endsWith(want)) continue;
                     if (i == gun.selectedAmmoType.get()) return null;
                     if (c.count(gun, source) <= 0) break;
                     int index = i;
                     vehicle.modifyGunData(seatIndex, weaponIndex,
                             d -> d.changeAmmoConsumer(index, source));
                     GUN_MAP.get().invalidate();
-                    return c.getAmmo().toString();
+                    return AmmoIds.of(c);
                 }
             }
         } catch (Exception e) {
@@ -714,7 +715,7 @@ public final class VehicleWeapons {
             Entity source = supplier != null ? supplier : vehicle;
             vehicle.modifyGunData(seatIndex, weaponIndex, d -> d.changeAmmoConsumer(index, source));
             GUN_MAP.get().invalidate();
-            return consumers.get(index).getAmmo();
+            return AmmoIds.of(consumers.get(index));
         } catch (Exception e) {
             return null;
         }

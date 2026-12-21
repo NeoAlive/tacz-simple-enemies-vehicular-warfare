@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity;
@@ -28,6 +27,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import com.neoalive.tacz_sewv.TaczSewv;
+import com.neoalive.tacz_sewv.entity.ai.support.DroneControl;
 
 /**
  * Occupancy index of vehicle hull hitboxes for SEM infantry pathfinding and LOS.
@@ -175,10 +175,10 @@ public final class VehiclePathObstacles {
                     continue;
                 }
                 AABB box = OBB.getWorldAABB(obb).inflate(INFLATE, 0.0, INFLATE);
-                // Path: Collision / Body / wheels / engines — the volume infantry must walk around.
+                // Path: Body / wheels / engines — the volume infantry must walk around.
                 stamp(cache.pathCells, box, id);
                 pathStamped = true;
-                if (part == OBB.Part.BODY || part == OBB.Part.COLLISION) {
+                if (part == OBB.Part.BODY) {
                     stamp(cache.losCells, box, id);
                     losStamped = true;
                 }
@@ -212,7 +212,7 @@ public final class VehiclePathObstacles {
     private static boolean include(VehicleEntity hull) {
         if (!hull.isAlive()) return false;
         // Seatless recon / mortar footprints are noise next to where infantry must stand.
-        if (hull instanceof DroneEntity || hull instanceof MortarEntity || hull instanceof Type63Entity) {
+        if (DroneControl.isDrone(hull) || hull instanceof MortarEntity || hull instanceof Type63Entity) {
             return false;
         }
         return true;
@@ -245,8 +245,8 @@ public final class VehiclePathObstacles {
         // Path stamp includes wheels; LoS does not — a wheel-only cell must block path, not LoS.
         assert pathPartBlocks(OBB.Part.WHEEL_LEFT) : "wheels must block infantry path";
         assert !losPartBlocks(OBB.Part.WHEEL_LEFT) : "wheels must not occlude LoS";
-        assert pathPartBlocks(OBB.Part.COLLISION) : "collision must block path";
-        assert losPartBlocks(OBB.Part.COLLISION) : "collision must occlude LoS";
+        assert pathPartBlocks(OBB.Part.BODY) : "the body must block path";
+        assert losPartBlocks(OBB.Part.BODY) : "the body must occlude LoS";
         assert !pathPartBlocks(OBB.Part.TURRET) : "turret must not invent path walls";
         assert !losPartBlocks(OBB.Part.TURRET) : "turret must not occlude LoS";
     }
@@ -259,7 +259,7 @@ public final class VehiclePathObstacles {
 
     /** Whether {@link #stampHull}'s LoS filter accepts this part. */
     static boolean losPartBlocks(OBB.Part part) {
-        return part == OBB.Part.BODY || part == OBB.Part.COLLISION;
+        return part == OBB.Part.BODY;
     }
 
     private static final class Cache {

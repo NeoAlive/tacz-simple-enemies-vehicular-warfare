@@ -25,13 +25,9 @@ public final class GearChoice {
     static final double ENTER_RATIO = 0.85;
     static final double LEAVE_RATIO = 1.10;
 
-    // SBW trackEngine, read from the bytecode: per held tick deltaRot += s * 0.12 * min(hold, 10),
-    // then deltaRot *= max(0.76 - 0.1 * speed, 0.3), then yaw -= 8 * deltaRot degrees.
-    private static final double PIVOT_DECAY = 0.76;
-    private static final double PIVOT_YAW_GAIN_DEG = 8.0;
-    private static final int PIVOT_TABLE_TICKS = 200;
+    /** Ticks a tracked hull takes to swing up to its settled pivot rate. */
+    private static final double PIVOT_RAMP = 10.0;
 
-    private static final ConcurrentHashMap<Long, double[]> PIVOT_TABLES = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Long, Table> WHEEL_TABLES = new ConcurrentHashMap<>();
 
     public enum Gear { FORWARD, REVERSE }
@@ -42,6 +38,7 @@ public final class GearChoice {
      * @param vFwd      top speed ahead, blocks per tick; {@code vBack} astern; NaN = unknown
      * @param aFwd      acceleration from rest, blocks per tick squared; NaN or 0 = no ramp term
      * @param planSpeed wheeled only: the speed the turn tables are stepped at
+     * @param steeringSpeed wheeled: full lock curvature, 1/blocks; tracked: pivot rate, degrees per tick
      * @param latched   the hull is already reversing toward this destination
      * @param frontBias in [0, 1): fraction taken off the astern cost (keeping the bow to a threat)
      */
@@ -116,37 +113,13 @@ public final class GearChoice {
         return first[3] + second[3] + third[3];
     }
 
-    /** Ticks for a tracked hull pivoting in place through {@code angle} radians. */
-    public static double pivotTicks(double s, double angle) {
-        if (!(s > 0.0) || Double.isInfinite(s)) return Double.NaN;
+    /** Ticks for a tracked hull settling at {@code rate} degrees per tick to pivot {@code angle} radians. */
+    public static double pivotTicks(double rate, double angle) {
+        if (!(rate > 0.0) || Double.isInfinite(rate)) return Double.NaN;
         if (angle <= 0.0) return 0.0;
         double deg = StrictMath.toDegrees(angle);
-        double[] cum = PIVOT_TABLES.computeIfAbsent(Double.doubleToLongBits(s), k -> pivotTable(s));
-        int n = cum.length - 1;
-        if (deg <= cum[n]) {
-            for (int i = 1; i <= n; i++) {
-                if (cum[i] >= deg) return i - 1 + (deg - cum[i - 1]) / (cum[i] - cum[i - 1]);
-            }
-        }
-        double rate = cum[n] - cum[n - 1];
-        return rate > 1.0E-9 ? n + (deg - cum[n]) / rate : Double.NaN;
-    }
-
-    /** Settled pivot rate the model predicts, degrees per tick; for comparing against a measurement. */
-    public static double pivotSteadyDegPerTick(double s) {
-        if (!(s > 0.0) || Double.isInfinite(s)) return Double.NaN;
-        double[] cum = PIVOT_TABLES.computeIfAbsent(Double.doubleToLongBits(s), k -> pivotTable(s));
-        return cum[cum.length - 1] - cum[cum.length - 2];
-    }
-
-    private static double[] pivotTable(double s) {
-        double[] cum = new double[PIVOT_TABLE_TICKS + 1];
-        double rot = 0.0;
-        for (int k = 1; k <= PIVOT_TABLE_TICKS; k++) {
-            rot = (rot + s * 0.12 * Math.min(k, 10)) * PIVOT_DECAY;
-            cum[k] = cum[k - 1] + PIVOT_YAW_GAIN_DEG * rot;
-        }
-        return cum;
+        double ramped = rate * PIVOT_RAMP * 0.5;
+        return deg <= ramped ? StrictMath.sqrt(2.0 * deg * PIVOT_RAMP / rate) : PIVOT_RAMP + (deg - ramped) / rate;
     }
 
     private static Table wheelTable(Input in, Start start) {

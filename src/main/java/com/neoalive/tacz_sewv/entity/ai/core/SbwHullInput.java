@@ -1,10 +1,11 @@
 package com.neoalive.tacz_sewv.entity.ai.core;
 
+import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.world.entity.Entity;
 import org.joml.Vector3f;
 
-/** {@link HullInput} over an SBW hull: exactly the four setters the drive code always called. */
+/** {@link HullInput} over an SBW hull: the four key setters the drive code always called. */
 public final class SbwHullInput implements HullInput {
 
     private final VehicleEntity vehicle;
@@ -24,6 +25,12 @@ public final class SbwHullInput implements HullInput {
 
     @Override
     public void setInputs(boolean forward, boolean back, boolean left, boolean right) {
+        // Our steering is written for a rudder that inverts astern. SBW's tracks no longer do.
+        if (back && !forward && left != right
+                && HullFacts.engineType(this.vehicle) == EngineType.TRACK) {
+            left = !left;
+            right = !right;
+        }
         this.vehicle.setForwardInputDown(forward);
         this.vehicle.setBackInputDown(back);
         this.vehicle.setLeftInputDown(left);

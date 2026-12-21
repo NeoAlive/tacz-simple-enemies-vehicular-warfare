@@ -1,7 +1,7 @@
 package com.neoalive.tacz_sewv.mixin;
 
 import com.atsuishio.superbwarfare.entity.vehicle.ai.TowerAI;
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,13 +19,13 @@ import com.neoalive.tacz_sewv.entity.ai.support.TowerFriends;
 public abstract class MixinTowerFriendlyUnits {
 
     @Inject(method = "isHostile", at = @At("HEAD"), cancellable = true, require = 0)
-    private static void tacz_sewv$spareUnits(AutoAimableEntity tower, Entity target,
+    private static void tacz_sewv$spareUnits(VehicleEntity tower, Entity target,
             CallbackInfoReturnable<Boolean> cir) {
         if (TowerFriends.spares(tower, target)) cir.setReturnValue(false);
     }
 
     @Inject(method = "isHostileProjectile", at = @At("HEAD"), cancellable = true, require = 0)
-    private static void tacz_sewv$spareUnitProjectiles(AutoAimableEntity tower, Projectile projectile,
+    private static void tacz_sewv$spareUnitProjectiles(VehicleEntity tower, Projectile projectile,
             CallbackInfoReturnable<Boolean> cir) {
         if (TowerFriends.spares(tower, projectile.getOwner())) cir.setReturnValue(false);
     }

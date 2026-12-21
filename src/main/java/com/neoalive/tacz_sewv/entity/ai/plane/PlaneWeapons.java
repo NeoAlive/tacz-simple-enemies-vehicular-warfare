@@ -27,6 +27,7 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
 import com.neoalive.tacz_sewv.entity.ai.goal.DrivePlaneGoal;
 import com.neoalive.tacz_sewv.item.PlaneAttackMode;
+import com.neoalive.tacz_sewv.util.AmmoIds;
 import com.neoalive.tacz_sewv.util.WarnOnce;
 import com.neoalive.tacz_sewv.util.WorldVehicleClasses;
 import com.neoalive.tacz_sewv.util.WorldVehicleClasses.CueKind;
@@ -492,7 +493,7 @@ public final class PlaneWeapons {
         for (int c = 0; c < consumers.size(); c++) {
             AmmoConsumer consumer = consumers.get(c);
             if (consumer == null) continue;
-            String ammo = consumer.getAmmo();
+            String ammo = AmmoIds.of(consumer);
             if (!acceptFeed(raw, ammo)) continue;
             this.weapons.add(new Weapon(slot, classify(raw, ammo, missiles, bombs, rockets), raw, c, seat));
         }
@@ -533,7 +534,7 @@ public final class PlaneWeapons {
             GunData gun = VehicleWeapons.gunData(this.vehicle, seat, slot);
             if (gun == null) return null;
             AmmoConsumer consumer = gun.selectedAmmoConsumer();
-            return consumer == null ? null : consumer.getAmmo();
+            return consumer == null ? null : AmmoIds.of(consumer);
         } catch (Exception e) {
             return null; // the name alone still classifies most hulls
         }

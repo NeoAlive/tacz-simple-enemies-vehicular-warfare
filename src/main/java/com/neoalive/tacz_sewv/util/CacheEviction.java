@@ -1,6 +1,5 @@
 package com.neoalive.tacz_sewv.util;
 
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.event.TagsUpdatedEvent;
@@ -19,6 +18,7 @@ import com.neoalive.tacz_sewv.entity.ai.goal.BoardVehicleGoal;
 import com.neoalive.tacz_sewv.entity.ai.sensor.AwarenessCues;
 import com.neoalive.tacz_sewv.entity.ai.sensor.ContactBoard;
 import com.neoalive.tacz_sewv.entity.ai.sensor.HullLocalScan;
+import com.neoalive.tacz_sewv.entity.ai.support.DroneControl;
 import com.neoalive.tacz_sewv.entity.ai.support.DroneSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.ReviveClaims;
 import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
@@ -40,7 +40,7 @@ public final class CacheEviction {
         if (event.getLevel().isClientSide()) return;
         Entity entity = event.getEntity();
         int id = entity.getId();
-        if (entity instanceof DroneEntity drone) {
+        if (entity instanceof VehicleEntity drone && DroneControl.isDrone(drone)) {
             Entity.RemovalReason reason = drone.getRemovalReason();
             if (reason != null) {
                 DroneSupport.onAiDroneRemoved(drone, reason);

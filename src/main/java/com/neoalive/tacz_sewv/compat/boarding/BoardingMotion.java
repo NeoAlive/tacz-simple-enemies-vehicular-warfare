@@ -14,7 +14,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.fml.ModList;
-import org.joml.Vector4d;
+import org.joml.Vector3d;
 import org.slf4j.Logger;
 
 /**
@@ -156,7 +156,7 @@ public final class BoardingMotion {
     @Nullable
     private static Object portalFor(Api a, VehicleEntity hull, Entity rider, List<SeatInfo> seats, int seat, Vec3 start)
             throws ReflectiveOperationException {
-        Vec3 local = (Vec3) a.toLocal.invoke(null, hull, seatPosition(hull, seats.get(seat), rider));
+        Vec3 local = (Vec3) a.toLocal.invoke(null, hull, seatPosition(hull, seat, rider));
         return a.portalResolve.invoke(null, hull, seat, local, start);
     }
 
@@ -165,8 +165,7 @@ public final class BoardingMotion {
     private static Plan via(Api a, VehicleEntity hull, Entity rider, List<SeatInfo> seats, int target, int entry,
                             @Nullable Object forced, Vec3 start, AABB footprint) throws ReflectiveOperationException {
         if (a.doorFor.invoke(null, hull, entry) != null) return refuse("cab door seat " + entry);
-        SeatInfo entryInfo = seats.get(entry);
-        Vec3 entryWorld = seatPosition(hull, entryInfo, rider);
+        Vec3 entryWorld = seatPosition(hull, entry, rider);
         Object profile = a.profileOf.invoke(null, hull, entry, entryWorld.y - rider.getY());
         Vec3 end = (Vec3) a.toLocal.invoke(null, hull, standingPoint(rider, entryWorld, rider.getY()));
         Object portal = forced != null ? forced : a.portalResolve.invoke(null, hull, entry, end, start);
@@ -176,14 +175,14 @@ public final class BoardingMotion {
                     + (portal == null ? ", no portal" : ""));
         }
         if (entry != target) {
-            Vec3 targetWorld = seatPosition(hull, seats.get(target), rider);
+            Vec3 targetWorld = seatPosition(hull, target, rider);
             Vec3 targetEnd = (Vec3) a.toLocal.invoke(null, hull, standingPoint(rider, targetWorld, rider.getY()));
             motion = a.slide.invoke(motion, targetEnd);
         }
         Vec3 aim = portal != null ? (Vec3) a.portalAim.invoke(portal) : end;
         Vec3 approach = approach(a, portal, start, aim);
         return new Plan(motion, (String) a.profileAnimation.invoke(profile), ((Enum<?>) profile).name(),
-                (int) a.profileTicks.invoke(profile), start, aim, seats.get(target).getOrientation(), approach);
+                (int) a.profileTicks.invoke(profile), start, aim, seatYaw(hull, target), approach);
     }
 
     public static String lastRefusal() {
@@ -283,10 +282,16 @@ public final class BoardingMotion {
         return a.subtract(b).horizontalDistanceSqr() > 0.002 ? heading(a, b, fallback) : fallback;
     }
 
-    private static Vec3 seatPosition(VehicleEntity hull, SeatInfo info, Entity rider) {
-        Vec3 p = info.getPosition();
-        Vector4d w = hull.transformPosition(hull.getTransformFromString(info.transform), p.x, p.y, p.z);
+    private static Vec3 seatPosition(VehicleEntity hull, int seat, Entity rider) {
+        Vector3d w = hull.getSeatTransform(seat, 1.0F).getTranslation(new Vector3d());
         return new Vec3(w.x, w.y, w.z).add(0.0, VehicleConfig.getPassengerYOffset(rider.getType()), 0.0);
+    }
+
+    /** Which way the seat faces, relative to the hull. */
+    private static float seatYaw(VehicleEntity hull, int seat) {
+        Vector3d d = hull.getSeatTransform(seat, 1.0F).transformDirection(new Vector3d(0.0, 0.0, 1.0));
+        if (!d.isFinite() || d.x * d.x + d.z * d.z < 1.0E-6) return 0.0F;
+        return Mth.wrapDegrees((float) Math.toDegrees(Mth.atan2(-d.x, d.z)) - hull.getYRot());
     }
 
     /** The highest clear spot over the seat at or below {@code probeHeight}, for this rider's box. */

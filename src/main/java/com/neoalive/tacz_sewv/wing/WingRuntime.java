@@ -28,7 +28,7 @@ import com.neoalive.tacz_sewv.wing.physics.WingState;
  * procedure stack and terrain guard ({@link WingCore}), plus the bookkeeping that keeps our state
  * and the entity's agreeing ({@link HullStateBridge}, shared with the helicopter). Attached by the
  * plane drive goal while the hull is airborne in a mode the runtime flies, ticked from
- * {@code MixinWingEngine} inside the hull's own {@code travel()}, detached otherwise.
+ * {@code MixinVehicleFlightHook} inside the hull's own {@code travel()}, detached otherwise.
  *
  * <p>Per tick: reconcile with the entity, pick up guidance (or hold safe if it went stale), run six
  * sub-steps, publish the displacement, attitude and SBW's visual/engine fields back to the entity.
@@ -269,8 +269,7 @@ public final class WingRuntime {
 
     /** The hull's SBW {@code EnergyCostRate}; {@code computed()} is valid from the spawn tick. */
     private static double energyCostRate(VehicleEntity hull) {
-        var info = hull.computed().getEngineInfo();
-        return info != null && info.has("EnergyCostRate") ? info.get("EnergyCostRate").getAsDouble() : 1.0;
+        return com.neoalive.tacz_sewv.util.EngineData.number(hull, "EnergyCostRate", 1.0);
     }
 
     /** {@code planeCombatDebug}: what the stack is doing, in one line. */

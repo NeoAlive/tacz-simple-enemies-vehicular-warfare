@@ -1,8 +1,10 @@
 package com.neoalive.tacz_sewv.mixin;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
@@ -12,11 +14,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.neoalive.tacz_sewv.entity.ai.navigation.AiBlockRules;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundVehicleNodeEvaluator;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehiclePathObstacles;
 
 /**
- * Treats SuperbWarfare (and addon) vehicle hitboxes as blocked for SEM infantry pathfinding.
+ * Treats SuperbWarfare (and addon) vehicle hitboxes as blocked for SEM infantry pathfinding, and
+ * applies {@link AiBlockRules} to mod blocks. Units only: infected still path through membranes.
  *
  * <p>Vanilla only classifies blocks; SBW OBB hulls are invisible to that path. See
  * {@link VehiclePathObstacles}. Mounted crews exclude their own hull so a driver that
@@ -52,6 +56,9 @@ public abstract class MixinWalkNodeEvaluator extends NodeEvaluator {
         int w = Math.max(1, this.entityWidth);
         int h = Math.max(1, this.entityHeight);
         int d = Math.max(1, this.entityDepth);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        boolean solid = false;
+        boolean hazard = false;
         for (int ix = 0; ix < w; ix++) {
             for (int iy = 0; iy < h; iy++) {
                 for (int iz = 0; iz < d; iz++) {
@@ -59,8 +66,15 @@ public abstract class MixinWalkNodeEvaluator extends NodeEvaluator {
                         cir.setReturnValue(BlockPathTypes.BLOCKED);
                         return;
                     }
+                    BlockState state = level.getBlockState(pos.set(x + ix, y + iy, z + iz));
+                    solid |= state.is(AiBlockRules.Tags.SOLID);
+                    hazard |= state.is(AiBlockRules.Tags.HAZARD);
                 }
             }
         }
+        BlockState below = level.getBlockState(pos.set(x, y - 1, z));
+        BlockPathTypes ruled = AiBlockRules.onFoot(current, solid, below.is(AiBlockRules.Tags.SOLID),
+                hazard || below.is(AiBlockRules.Tags.HAZARD));
+        if (ruled != current) cir.setReturnValue(ruled);
     }
 }

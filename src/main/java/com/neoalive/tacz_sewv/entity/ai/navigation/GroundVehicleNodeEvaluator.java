@@ -588,9 +588,9 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
     @Override
     public BlockPathTypes getBlockPathType(BlockGetter level, int x, int y, int z) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
-        BlockPathTypes blockpathtypes = getBlockPathTypeRaw(level, pos);
+        BlockPathTypes blockpathtypes = rawType(level, pos);
         if (blockpathtypes == BlockPathTypes.OPEN && y >= level.getMinBuildHeight() + 1) {
-            BlockPathTypes below = getBlockPathTypeRaw(level, pos.set(x, y - 1, z));
+            BlockPathTypes below = rawType(level, pos.set(x, y - 1, z));
             blockpathtypes = below != BlockPathTypes.WALKABLE && below != BlockPathTypes.OPEN && below != BlockPathTypes.WATER && below != BlockPathTypes.LAVA ? BlockPathTypes.WALKABLE : BlockPathTypes.OPEN;
             if (below == BlockPathTypes.DAMAGE_FIRE) {
                 blockpathtypes = BlockPathTypes.DAMAGE_FIRE;
@@ -614,5 +614,9 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
             }
         }
         return blockpathtypes;
+    }
+
+    private static BlockPathTypes rawType(BlockGetter level, BlockPos pos) {
+        return level.getBlockState(pos).is(AiBlockRules.Tags.SOLID) ? BlockPathTypes.BLOCKED : getBlockPathTypeRaw(level, pos);
     }
 }

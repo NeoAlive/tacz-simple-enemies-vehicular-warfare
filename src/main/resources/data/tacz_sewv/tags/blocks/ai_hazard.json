@@ -1,0 +1,309 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "spore:fungal_clamp",
+      "required": false
+    },
+    {
+      "id": "spore:fang_lump",
+      "required": false
+    },
+    {
+      "id": "spore:exploding_lump",
+      "required": false
+    },
+    {
+      "id": "spore:bile_lump",
+      "required": false
+    },
+    {
+      "id": "spore:blomfung",
+      "required": false
+    },
+    {
+      "id": "spore:bloomfung2",
+      "required": false
+    },
+    {
+      "id": "spore:hand",
+      "required": false
+    },
+    {
+      "id": "spore:remains",
+      "required": false
+    },
+    {
+      "id": "spore:wall_remains",
+      "required": false
+    },
+    {
+      "id": "spore:frozen_remains",
+      "required": false
+    },
+    {
+      "id": "spore:acid",
+      "required": false
+    },
+    {
+      "id": "spore:tar",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:acid_puddle",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:acid_puddle_dormant",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:acidkelp",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:acidkelpmiddle",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:acidkelpdormant",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:artery_branches",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:biometal_barricade",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:blood_blister",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:bloodweed",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:bloodweedactive",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:bone_spikes",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:bonespikesactive",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:budding_hellscapes_teeth",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:buddinghellscapesteethactive",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:burrowed_converted_webbing",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:clamp",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:converted_webbing",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:converted_webbing_dormant",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:decomposition_cyst",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:decomposition_pustule",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:gazing_cyst",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:gazing_pustule",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:hellscapes_teeth",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:infestation",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:infestationactive",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:ingestion_node",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:leeching_roots",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:leeching_tendrils",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:leechingtendrilsactive",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:parasitic_webbing",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:parasitic_webbing_dormant",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:phayosteo_spike",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:phayrost_spikes",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:phayrost_spikes_dormant",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:stomach_acid",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:teeth_barricade",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:teeth_worms",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:thornweed",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:thornweedmiddle",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:thornweeddormant",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:thornweed_barricade",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:tumorous_cyst",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:tumorous_pustule",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:unstable_phayross",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:unstable_phayross_slab",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:veiny_cyst",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:plutite",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:plutite_bricks",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:plutitebrickslab",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:plutitebrickstairs",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:plutiteslab",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:plutitestairs",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:crackedplutitebricks",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:radioactive_plutite_bricks",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:dravite",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:dravite_bricks",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:dravitebrickslab",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:dravitebrickstairs",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:draviteslab",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:dravitestairs",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:crackeddravitebricks",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:radioactivedravitebricks",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:teething_mindshell",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:sludgy_mindshell",
+      "required": false
+    }
+  ]
+}

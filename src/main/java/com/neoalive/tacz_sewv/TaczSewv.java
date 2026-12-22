@@ -39,6 +39,7 @@ import com.neoalive.tacz_sewv.crew.NpcIdentity;
 import com.neoalive.tacz_sewv.crew.NpcNvg;
 import com.neoalive.tacz_sewv.crew.NpcSbwWeapon;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.ai.navigation.AiBlockRules;
 import com.neoalive.tacz_sewv.entity.ai.utility.UtilityWeights;
 import com.neoalive.tacz_sewv.fob.FobLifecycleEvents;
 import com.neoalive.tacz_sewv.fob.FobTickHandler;
@@ -301,6 +302,7 @@ public class TaczSewv {
             }
             // Prefer trench floors (TrenchPathTypes.TRENCH malus 0) over open ground.
             unit.setPathfindingMalus(BlockPathTypes.WALKABLE, TrenchPathTypes.OPEN_GROUND_MALUS);
+            unit.setPathfindingMalus(BlockPathTypes.DANGER_OTHER, AiBlockRules.HAZARD_MALUS);
             NpcSbwWeapon.issue(unit, event.loadedFromDisk());
             NpcArmor.issue(unit);
             CamoSupport.issue(unit);

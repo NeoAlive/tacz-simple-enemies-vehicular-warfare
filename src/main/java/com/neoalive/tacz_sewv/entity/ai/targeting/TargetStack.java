@@ -23,6 +23,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
+import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.compat.TripodCompat;
 import com.neoalive.tacz_sewv.compat.lv.LvCompat;
 import com.neoalive.tacz_sewv.config.SewvConfig;
@@ -102,10 +103,16 @@ public final class TargetStack {
      */
     public boolean excludes(LivingEntity e) {
         int lift = priorityLift.computeIfAbsent(e.getType(), t -> mostSpecific(priority, t));
-        int byType = excludedType.computeIfAbsent(e.getType(), t -> mostSpecific(excluded, t));
+        int byType = excludedType.computeIfAbsent(e.getType(),
+                t -> neverTarget(t) ? Integer.MAX_VALUE : mostSpecific(excluded, t));
         if (StackEntry.stillExcluded(byType, lift)) return true;
         return excludedGroup.containsKey(Group.HEAVY_CREATURE)
                 && StackEntry.stillExcluded(1, lift) && isHeavyCreature(e);
+    }
+
+    /** Effects registered as mobs. A tag and not a default row, so saved worlds are covered too. */
+    private static boolean neverTarget(EntityType<?> type) {
+        return type.is(TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation(TaczSewv.MODID, "never_target")));
     }
 
     /** Whether any faction may target this mob at all: the combatant index's soft-tier test. */

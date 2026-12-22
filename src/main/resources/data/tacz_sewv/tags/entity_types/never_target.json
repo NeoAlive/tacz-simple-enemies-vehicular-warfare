@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "phayriosisreborn:explosionacidsmall",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:explosionacidmedium",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:explosionparasiticsmall",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:explosionparasiticmedium",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:explosionradioactivesmall",
+      "required": false
+    },
+    {
+      "id": "phayriosisreborn:explosionradioactivemedium",
+      "required": false
+    }
+  ]
+}

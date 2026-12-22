@@ -70,6 +70,8 @@ final class CommanderFacts {
     /** How far from the platoon a known enemy still concerns him. */
     private static final double REACH = 192.0;
     private static final double CLUSTER = 12.0;
+    /** An ordinary monster further than this from every member is no concern of his. */
+    private static final double MONSTER_REACH = 32.0;
     private static final int TRENCH_REACH = 32;
     /** Armour checked against every member's weapons. More changes nothing he would do. */
     private static final int ARMOUR_CHECKED = 8;
@@ -158,6 +160,8 @@ final class CommanderFacts {
             double dist = body.position().distanceTo(this.centre);
             if (dist > REACH || !bodies.add(body)) continue;
             Group group = groupOf(e, body);
+            if (group == Group.MONSTER && this.members.stream()
+                    .noneMatch(m -> m.distanceToSqr(body) <= MONSTER_REACH * MONSTER_REACH)) continue;
             this.enemies.add(new Enemy(e, body, dist, group));
             add(signalOf(group), 1);
             if (body instanceof TowEntity || body == e && SmallArmsSupport.holdsAntiArmor(e)) antiTank++;

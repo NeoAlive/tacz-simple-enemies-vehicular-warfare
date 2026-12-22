@@ -74,6 +74,7 @@ public final class CommanderOrderSelfCheck {
                 .set(CommanderSignal.PLATOON_HURT, 0.3));
         leads(CommanderOrder.SUPPRESS, fight().set(CommanderSignal.ENEMY_INFANTRY, 5)
                 .set(CommanderSignal.MACHINE_GUNS, 3));
+        leads(CommanderOrder.SUPPRESS, fight().set(CommanderSignal.ENEMY_INFANTRY, 3));
         leads(CommanderOrder.FOCUS_FIRE, fight().set(CommanderSignal.ENEMY_ARMOUR, 1).set(CommanderSignal.ANTI_TANK, 2));
         leads(CommanderOrder.FOCUS_FIRE, fight().set(CommanderSignal.HEAVY_CREATURE, 1));
         leads(CommanderOrder.FALL_BACK, fight().set(CommanderSignal.ENEMY_ARMOUR, 2).set(CommanderSignal.OUTGUNNED, 1)
@@ -104,6 +105,7 @@ public final class CommanderOrderSelfCheck {
                 fight().set(CommanderSignal.LOW_AMMO, 1)) : "idle work in a fight";
         assert absent(CommanderOrder.SUPPRESS, fight().set(CommanderSignal.ENEMY_INFANTRY, 5)
                 .set(CommanderSignal.MACHINE_GUNS, 3).set(CommanderSignal.LOW_AMMO, 0.9)) : "suppresses without ammunition";
+        assert absent(CommanderOrder.SUPPRESS, fight().set(CommanderSignal.ENEMY_INFANTRY, 1)) : "suppresses one man";
         assert absent(CommanderOrder.HOLD_FIRE, fight().set(CommanderSignal.UNNOTICED, 1)
                 .set(CommanderSignal.ENEMY_FAR, 130).set(CommanderSignal.RECENTLY_ATTACKED, 10)) : "holds fire under fire";
         assert absent(CommanderOrder.ARTILLERY, fight().set(CommanderSignal.ENEMY_CLUSTERED, 5)

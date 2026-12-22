@@ -50,9 +50,9 @@
       "mod": { "recentlyAttacked": { "riskTolerance": -0.4 } }
     },
     "suppress": {
-      "level": "combat", "minScore": 45, "cooldown": 300, "seconds": 15, "minUnits": 2,
-      "enemyInfantry": 35, "contactLost": 20, "machineGuns": 30, "raiders": 20,
-      "enemyArmour": -25, "enemyFar": -10, "lowAmmo": -40, "vehicleLowAmmo": -15, "aggression": 10
+      "level": "combat", "minScore": 24, "cooldown": 600, "seconds": 15, "minUnits": 2,
+      "enemyInfantry": 50, "contactLost": 20, "machineGuns": 30, "raiders": 20,
+      "enemyArmour": -25, "enemyFar": -10, "lowAmmo": -60, "vehicleLowAmmo": -15, "aggression": 10
     },
     "focus_fire": {
       "level": "combat", "minScore": 50, "cooldown": 300, "seconds": 10,

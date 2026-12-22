@@ -763,16 +763,44 @@ public final class ModSounds {
     /** World-map Attack-this-unit confirm. */
     public static final RegistryObject<SoundEvent> ATTACK = register("attack");
 
+    public static final int COMBAT_FOLEY_RANGE = 26;
+
     /**
      * Melee shove, one per clip in push.animation.json: the hit lands on the clip's impact key and
      * the clip ends with it. Built by tools/push_audio/build_push.py; PUSH is the pistol clip.
      */
-    public static final RegistryObject<SoundEvent> PUSH = register("push");
-    public static final RegistryObject<SoundEvent> PUSH_RIFLE = register("push_rifle");
-    public static final RegistryObject<SoundEvent> PUSH_IDLE = register("push_idle");
-    public static final RegistryObject<SoundEvent> PUSH_MINIGUN = register("push_minigun");
+    public static final RegistryObject<SoundEvent> PUSH = registerCombatFoley("push");
+    public static final RegistryObject<SoundEvent> PUSH_RIFLE = registerCombatFoley("push_rifle");
+    public static final RegistryObject<SoundEvent> PUSH_IDLE = registerCombatFoley("push_idle");
+    public static final RegistryObject<SoundEvent> PUSH_MINIGUN = registerCombatFoley("push_minigun");
+
+    private static final Map<String, RegistryObject<SoundEvent>> ANIMATION_FOLEY = animationFoley();
+
+    private static Map<String, RegistryObject<SoundEvent>> animationFoley() {
+        Map<String, RegistryObject<SoundEvent>> sounds = new HashMap<>();
+        for (String clip : List.of(
+                "digging_in", "digging_mid", "digging_out", "trench_climb", "kneel_in",
+                "kneel_out", "prone_in", "prone_out", "run_rifle", "run_pistol",
+                "grenade_toss", "healing_in", "healing_mid", "healing_out", "drone_in",
+                "drone_out", "idle_pistol_in", "idle_pistol_out", "idle_rifle_1_in", "idle_rifle_1_out",
+                "idle_rifle_2_in", "idle_rifle_2_mid", "idle_rifle_2_out", "wall_cover_rifle_in", "wall_cover_rifle_out",
+                "wall_cover_pistol_in", "wall_cover_pistol_out", "downed_enter", "runway_spin")) {
+            String id = "animation." + clip;
+            sounds.put(clip, clip.equals("downed_enter") ? registerCombatFoley(id) : register(id));
+        }
+        return Map.copyOf(sounds);
+    }
+
+    public static SoundEvent animation(String clip) {
+        return ANIMATION_FOLEY.get(clip).get();
+    }
 
     private ModSounds() {}
+
+    private static RegistryObject<SoundEvent> registerCombatFoley(String name) {
+        ResourceLocation id = new ResourceLocation(TaczSewv.MODID, name);
+        return SOUNDS.register(name, () -> SoundEvent.createFixedRangeEvent(id, COMBAT_FOLEY_RANGE));
+    }
 
     private static RegistryObject<SoundEvent> register(String name) {
         ResourceLocation id = new ResourceLocation(TaczSewv.MODID, name);

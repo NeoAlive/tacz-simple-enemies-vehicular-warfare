@@ -14,6 +14,16 @@ public final class CoverHoldSelfCheck {
     }
 
     private static void wallCover() {
+        assert WallCoverRules.allowsCover(84, true);
+        assert !WallCoverRules.allowsCover(85, true);
+        assert WallCoverRules.allowsCover(14, false);
+        assert !WallCoverRules.allowsCover(15, false);
+        assert WallCoverRules.remembersThreat(99);
+        assert !WallCoverRules.remembersThreat(100);
+        assert !WallCoverRules.remembersThreat(-1);
+        assert WallCoverRules.facesThreat(1, 4);
+        assert !WallCoverRules.facesThreat(1, 5);
+        assert !WallCoverRules.facesThreat(-1, 1);
         assert WallCoverRules.linger(56, 56);
         assert !WallCoverRules.linger(57, 57);
         assert WallCoverRules.linger(90, 15);

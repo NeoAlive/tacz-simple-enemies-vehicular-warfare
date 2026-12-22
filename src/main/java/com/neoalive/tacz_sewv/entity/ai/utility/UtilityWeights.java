@@ -90,10 +90,10 @@ public final class UtilityWeights {
      * {@code clamp(1 + sum(k * axis), MOD_MIN, MOD_MAX)}, so an axis changes WHEN a crew breaks off or presses, not
      * only a constant lean. Flat arrays [signal * AXES + axis], all zero (no effect) unless a row names them.
      */
-    public static final String MOD_KEY = "mod";
-    public static final double MOD_MIN = 0.25;
-    public static final double MOD_MAX = 2.0;
-    private static final int AXES = Doctrine.Axis.VALUES.length;
+    public static final String MOD_KEY = WeightRow.MOD_KEY;
+    public static final double MOD_MIN = WeightRow.MOD_MIN;
+    public static final double MOD_MAX = WeightRow.MOD_MAX;
+    private static final int AXES = WeightRow.AXES;
 
     /** [action][signal * AXES + axis] */
     private final double[][] signalMods;
@@ -124,17 +124,7 @@ public final class UtilityWeights {
 
     /** The doctrine factor on one signal's weight; exactly 1 when the row has no mod for it. */
     static double modFactor(double[] mods, int signal, Doctrine doctrine) {
-        int base = signal * AXES;
-        double sum = 0.0;
-        boolean any = false;
-        for (int x = 0; x < AXES; x++) {
-            double k = mods[base + x];
-            if (k != 0.0) {
-                sum += k * doctrine.get(Doctrine.Axis.VALUES[x]);
-                any = true;
-            }
-        }
-        return any ? Mth.clamp(1.0 + sum, MOD_MIN, MOD_MAX) : 1.0;
+        return WeightRow.modFactor(mods, signal, doctrine);
     }
 
     /**
@@ -151,17 +141,8 @@ public final class UtilityWeights {
     /** Group-level play utility — same sum arithmetic as {@link #score}. */
     public double scorePlay(PlayId play, double[] signals, Doctrine doctrine) {
         int p = play.ordinal();
-        double total = 0.0;
-        double[] weights = this.playSignalWeights[p];
-        double[] mods = this.playSignalMods[p];
-        for (int s = 0; s < weights.length; s++) {
-            if (weights[s] != 0.0 && signals[s] != 0.0) total += weights[s] * modFactor(mods, s, doctrine) * signals[s];
-        }
-        double[] axes = this.playAxisWeights[p];
-        for (int x = 0; x < axes.length; x++) {
-            if (axes[x] != 0.0) total += axes[x] * doctrine.get(Doctrine.Axis.VALUES[x]);
-        }
-        return total;
+        return WeightRow.sum(this.playSignalWeights[p], this.playAxisWeights[p], this.playSignalMods[p], signals,
+                doctrine, -1);
     }
 
     /**
@@ -171,19 +152,8 @@ public final class UtilityWeights {
      * runs, and reading last second's value would make confidence quietly self-referential.
      */
     public double scoreConfidence(double[] signals, Doctrine doctrine) {
-        double total = 0.0;
-        for (int s = 0; s < this.confidenceSignals.length; s++) {
-            if (s == Signal.CONFIDENCE.ordinal()) continue;
-            if (this.confidenceSignals[s] != 0.0 && signals[s] != 0.0) {
-                total += this.confidenceSignals[s] * modFactor(this.confidenceMods, s, doctrine) * signals[s];
-            }
-        }
-        for (int x = 0; x < this.confidenceAxes.length; x++) {
-            if (this.confidenceAxes[x] != 0.0) {
-                total += this.confidenceAxes[x] * doctrine.get(Doctrine.Axis.VALUES[x]);
-            }
-        }
-        return total;
+        return WeightRow.sum(this.confidenceSignals, this.confidenceAxes, this.confidenceMods, signals, doctrine,
+                Signal.CONFIDENCE.ordinal());
     }
 
     /**
@@ -193,20 +163,7 @@ public final class UtilityWeights {
      */
     public double score(Action action, double[] signals, Doctrine doctrine) {
         int a = action.ordinal();
-        double total = 0.0;
-
-        double[] weights = this.signalWeights[a];
-        double[] mods = this.signalMods[a];
-        for (int s = 0; s < weights.length; s++) {
-            if (weights[s] != 0.0 && signals[s] != 0.0) total += weights[s] * modFactor(mods, s, doctrine) * signals[s];
-        }
-
-        double[] axes = this.axisWeights[a];
-        for (int x = 0; x < axes.length; x++) {
-            if (axes[x] != 0.0) total += axes[x] * doctrine.get(Doctrine.Axis.VALUES[x]);
-        }
-
-        return total;
+        return WeightRow.sum(this.signalWeights[a], this.axisWeights[a], this.signalMods[a], signals, doctrine, -1);
     }
 
     /**
@@ -408,95 +365,17 @@ public final class UtilityWeights {
         return count;
     }
 
-    /** Read one row — an action's modifiers, or the confidence row — into its weight arrays. */
+    /** Read one row, an action's modifiers or the confidence row, into its weight arrays. */
     private static int readRow(ResourceLocation source, String rowKey, JsonElement element,
                                double[] signals, double[] axes, double[] mods) {
-        JsonObject modifiers;
-        try {
-            modifiers = GsonHelper.convertToJsonObject(element, rowKey);
-        } catch (RuntimeException e) {
+        if (!element.isJsonObject()) {
             PackDataReload.warn("sewv/ai", source, rowKey + ": expected an object");
             return 0;
         }
-
-        // A file that names a row replaces that row wholesale, so a pack tuning "attack" gets
-        // exactly the attack it wrote rather than its numbers layered over ours.
-        java.util.Arrays.fill(signals, 0.0);
-        java.util.Arrays.fill(axes, 0.0);
-        java.util.Arrays.fill(mods, 0.0);
-
-        int count = 0;
-        for (Map.Entry<String, JsonElement> modifier : modifiers.entrySet()) {
-            String key = modifier.getKey();
-            if (MOD_KEY.equals(key)) {
-                count += readMods(source, rowKey, modifier.getValue(), mods);
-                continue;
-            }
-            double weight;
-            try {
-                weight = GsonHelper.convertToDouble(modifier.getValue(), key);
-            } catch (RuntimeException e) {
-                LOGGER.warn("[sewv] AI weights {}: '{}.{}' is not a number: ignored",
-                        source, rowKey, key);
-                continue;
-            }
-            // Bounded so one absurd number cannot make an action unbeatable and freeze the crew
-            // on it forever — the scores are meant to be comparable, not a lockout.
-            weight = Mth.clamp(weight, -1000.0, 1000.0);
-
+        return WeightRow.read("sewv/ai", source, rowKey, element.getAsJsonObject(), signals, axes, mods, key -> {
             Signal signal = Signal.byKey(key);
-            if (signal != null) {
-                signals[signal.ordinal()] = weight;
-                count++;
-                continue;
-            }
-            Doctrine.Axis axis = Doctrine.Axis.byKey(key);
-            if (axis != null) {
-                axes[axis.ordinal()] = weight;
-                count++;
-                continue;
-            }
-            PackDataReload.warn("sewv/ai", source, rowKey + "." + key + ": unknown signal or doctrine axis");
-        }
-        return count;
-    }
-
-    /** Read a row's {@code mod} block: {@code {"<signal>": {"<axis>": k}}}. Bad entries warn and are skipped. */
-    private static int readMods(ResourceLocation source, String rowKey, JsonElement element, double[] mods) {
-        JsonObject bySignal;
-        try {
-            bySignal = GsonHelper.convertToJsonObject(element, MOD_KEY);
-        } catch (RuntimeException e) {
-            LOGGER.warn("[sewv] AI weights {}: '{}.mod' is not an object: ignored", source, rowKey);
-            return 0;
-        }
-        int count = 0;
-        for (Map.Entry<String, JsonElement> sig : bySignal.entrySet()) {
-            Signal signal = Signal.byKey(sig.getKey());
-            if (signal == null || !sig.getValue().isJsonObject()) {
-                LOGGER.warn("[sewv] AI weights {}: '{}.mod.{}' is not a signal with an axis object: ignored",
-                        source, rowKey, sig.getKey());
-                continue;
-            }
-            for (Map.Entry<String, JsonElement> ax : sig.getValue().getAsJsonObject().entrySet()) {
-                Doctrine.Axis axis = Doctrine.Axis.byKey(ax.getKey());
-                double k;
-                try {
-                    k = GsonHelper.convertToDouble(ax.getValue(), ax.getKey());
-                } catch (RuntimeException e) {
-                    axis = null;
-                    k = 0.0;
-                }
-                if (axis == null) {
-                    LOGGER.warn("[sewv] AI weights {}: '{}.mod.{}.{}' is not a doctrine axis with a number: ignored",
-                            source, rowKey, sig.getKey(), ax.getKey());
-                    continue;
-                }
-                mods[signal.ordinal() * AXES + axis.ordinal()] = Mth.clamp(k, -2.0, 2.0);
-                count++;
-            }
-        }
-        return count;
+            return signal == null ? -1 : signal.ordinal();
+        }, key -> false);
     }
 
     /** True when two rows' mod blocks are identical. For the mirrored-action self-check. */

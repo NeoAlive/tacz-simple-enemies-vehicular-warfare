@@ -199,6 +199,7 @@ public class TaczSewv {
     @SubscribeEvent
     public void onAddReloadListener(AddReloadListenerEvent event) {
         event.addListener(new UtilityWeights.Loader());
+        event.addListener(new com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderOrderTable.Loader());
         event.addListener(new com.neoalive.tacz_sewv.skin.CamoData(event));
         event.addListener(new com.neoalive.tacz_sewv.util.DatapackVehiclePresets());
         // Helicopter airframe rows (physics rework); see com.neoalive.tacz_sewv.heli.data.HeliAirframes.

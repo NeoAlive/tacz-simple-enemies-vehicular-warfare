@@ -1,0 +1,106 @@
+{
+  "watch": {
+    "creepers": { "match": ["minecraft:creeper"], "radius": 24, "full": 3 },
+    "raiders": { "match": ["#minecraft:raiders"], "radius": 64, "full": 8 }
+  },
+  "orders": {
+    "patrol": {
+      "level": "routine", "minScore": 45, "cooldown": 1200, "seconds": 50, "radius": 48,
+      "quietTime": 25, "noContactTime": 25, "idleTime": 25,
+      "platoonHurt": -30, "lowAmmo": -25, "inContact": -100, "contactLost": -20, "initiative": 10
+    },
+    "search": {
+      "level": "routine", "minScore": 40, "cooldown": 900, "seconds": 50, "radius": 48,
+      "contactLost": 60, "recentlyAttacked": 5,
+      "platoonHurt": -35, "lowAmmo": -20, "outnumbered": -20, "outgunned": -30, "inContact": -70,
+      "aggression": 10, "initiative": 10
+    },
+    "scavenge": {
+      "level": "routine", "minScore": 45, "cooldown": 2400, "seconds": 90, "radius": 48,
+      "lowAmmo": 75, "quietTime": 20, "infantry": 5,
+      "recentlyAttacked": -40, "contactLost": -20, "inContact": -100
+    },
+    "dig_in": {
+      "level": "routine", "minScore": 50, "cooldown": 1200, "seconds": 120, "radius": 32,
+      "trenchNear": 40, "infantry": 10, "enemyArtillery": 30, "recentlyAttacked": 10, "outnumbered": 15,
+      "platoonHurt": 10, "atFob": 10, "night": 5,
+      "enemyClose": -20, "preservation": 10, "aggression": -10,
+      "mod": { "enemyArtillery": { "riskTolerance": -0.4 } }
+    },
+    "escort_armour": {
+      "level": "routine", "minScore": 45, "cooldown": 900, "seconds": 60, "minUnits": 1,
+      "movingVehicle": 40, "infantry": 20, "vehicles": 10, "enemyAntiTank": 15,
+      "platoonHurt": -15, "inContact": -30, "cohesion": 10
+    },
+    "form_up": {
+      "level": "routine", "minScore": 45, "cooldown": 1200, "seconds": 60, "minUnits": 3,
+      "spread": 45, "platoonSize": 15, "movingVehicle": 10, "quietTime": 5,
+      "recentlyAttacked": -20, "inContact": -60, "cohesion": 15
+    },
+    "mount_up": {
+      "level": "routine", "minScore": 45, "cooldown": 300, "seconds": 45,
+      "dismounted": 65, "quietTime": 25, "contactLost": -10,
+      "recentlyAttacked": -40, "inContact": -100
+    },
+    "take_cover": {
+      "level": "combat", "minScore": 50, "cooldown": 400, "seconds": 20, "radius": 24,
+      "recentlyAttacked": 35, "inOpen": 25, "platoonHurt": 15, "outnumbered": 15, "enemyArmour": 10,
+      "enemyArtillery": 10, "enemyClose": -10, "monsters": -20,
+      "preservation": 10, "riskTolerance": -10,
+      "mod": { "recentlyAttacked": { "riskTolerance": -0.4 } }
+    },
+    "suppress": {
+      "level": "combat", "minScore": 45, "cooldown": 300, "seconds": 15, "minUnits": 2,
+      "enemyInfantry": 35, "contactLost": 20, "machineGuns": 30, "raiders": 20,
+      "enemyArmour": -25, "enemyFar": -10, "lowAmmo": -40, "vehicleLowAmmo": -15, "aggression": 10
+    },
+    "focus_fire": {
+      "level": "combat", "minScore": 50, "cooldown": 300, "seconds": 20,
+      "inContact": 15, "enemyArmour": 30, "antiTank": 40, "heavyCreature": 50, "enemyAntiTank": 15,
+      "creepers": 40, "outgunned": -60, "lowAmmo": -10, "aggression": 5, "targetPriority": 5
+    },
+    "fall_back": {
+      "level": "combat", "minScore": 55, "cooldown": 600, "seconds": 30, "radius": 48,
+      "outgunned": 45, "platoonHurt": 30, "losses": 30, "outnumbered": 25, "worstHurt": 5, "vehiclesHurt": 15,
+      "enemyClosing": 10, "recentlyAttacked": 10,
+      "downed": -15, "noContactTime": -60, "preservation": 15, "riskTolerance": -10,
+      "mod": { "outnumbered": { "aggression": -0.5 }, "outgunned": { "preservation": 0.3 } }
+    },
+    "dismount": {
+      "level": "combat", "minScore": 50, "cooldown": 400,
+      "troopsAboard": 40, "enemyArmour": 40, "enemyAntiTank": 30, "inContact": 10,
+      "enemyHelicopter": -20, "enemyPlane": -20, "enemyFar": -20
+    },
+    "hold_fire": {
+      "level": "combat", "minScore": 60, "cooldown": 900, "seconds": 15,
+      "unnoticed": 40, "enemyFar": 40, "inContact": 5,
+      "recentlyAttacked": -100, "playerAttacked": -100, "enemyClose": -60, "monsters": -30, "enemyClosing": -20,
+      "aggression": -15, "initiative": -5
+    },
+    "artillery": {
+      "level": "full", "minScore": 60, "cooldown": 1200,
+      "artilleryReady": 30, "radio": 10, "enemyClustered": 40, "enemyStationary": 20, "enemyArtillery": 15,
+      "enemyInfantry": 5, "enemyClose": -70, "monsters": -20, "supportReliance": 15
+    },
+    "air_strike": {
+      "level": "full", "minScore": 60, "cooldown": 2400,
+      "airSupportReady": 30, "radio": 10, "outgunned": 45, "enemyArmour": 25, "enemyShip": 15,
+      "enemyClose": -50, "monsters": -20, "supportReliance": 15
+    },
+    "lay_mines": {
+      "level": "full", "minScore": 50, "cooldown": 2400,
+      "mines": 30, "engineers": 15, "enemyArmour": 25, "enemyLightArmour": 10, "atFob": 10, "trenchNear": 5,
+      "enemyClose": -60, "recentlyAttacked": -15, "preservation": 10
+    },
+    "sandbags": {
+      "level": "full", "minScore": 50, "cooldown": 1200,
+      "sandbags": 30, "engineers": 15, "enemyInfantry": 15, "recentlyAttacked": 10, "inOpen": 10, "atFob": 10,
+      "trenchNear": -20, "enemyClose": -40, "preservation": 10
+    },
+    "emplacement": {
+      "level": "full", "minScore": 50, "cooldown": 1200,
+      "emplacements": 40, "enemyArmour": 20, "enemyInfantry": 10, "enemyFar": 15, "enemyStationary": 10, "inOpen": 5,
+      "atFob": 5, "enemyClose": -60
+    }
+  }
+}

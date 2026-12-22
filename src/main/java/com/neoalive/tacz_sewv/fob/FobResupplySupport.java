@@ -305,6 +305,17 @@ public final class FobResupplySupport {
             this.stacks = stacks;
         }
 
+        /** Share of what it should carry that is missing, 0 to 1, or -1 when it uses no carried ammo. */
+        public double missing() {
+            if (!any()) return -1.0;
+            double sum = 0.0;
+            for (AmmoKind kind : this.eligible) {
+                int full = Math.max(1, kind.prototype().getMaxStackSize() * this.stacks);
+                sum += Math.max(0.0, 1.0 - countOf(this.pockets, kind) / (double) full);
+            }
+            return sum / this.eligible.size();
+        }
+
         public boolean any() {
             return !this.eligible.isEmpty() && this.pockets != null;
         }

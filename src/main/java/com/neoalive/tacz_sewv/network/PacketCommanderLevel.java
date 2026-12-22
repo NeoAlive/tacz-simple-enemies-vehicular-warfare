@@ -7,29 +7,36 @@ import java.util.function.Supplier;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.network.NetworkEvent;
 
 import com.neoalive.tacz_sewv.crew.OrderAuth;
+import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderEvents;
+import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLevel;
 import com.neoalive.tacz_sewv.entity.ai.command.platoon.PlatoonRegistry;
 import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 
-/** Switches whether the selected Commander(s) may dispatch auto-orders. */
-public class PacketToggleAutoOrders {
+/** Sets how much the selected Commander(s) may order on their own. */
+public class PacketCommanderLevel {
 
     private final List<Integer> unitIds;
+    private final CommanderLevel level;
 
-    public PacketToggleAutoOrders(List<Integer> unitIds) {
+    public PacketCommanderLevel(List<Integer> unitIds, CommanderLevel level) {
         this.unitIds = unitIds;
+        this.level = level;
     }
 
-    public PacketToggleAutoOrders(FriendlyByteBuf buf) {
+    public PacketCommanderLevel(FriendlyByteBuf buf) {
         this.unitIds = PacketLists.readUnitIds(buf);
+        this.level = buf.readEnum(CommanderLevel.class);
     }
 
     public void encode(FriendlyByteBuf buf) {
         buf.writeCollection(this.unitIds, FriendlyByteBuf::writeVarInt);
+        buf.writeEnum(this.level);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
@@ -41,16 +48,12 @@ public class PacketToggleAutoOrders {
             Set<PmcCommanderEntity> commanders = new LinkedHashSet<>();
             for (int unitId : this.unitIds) {
                 PmcCommanderEntity c = PlatoonRegistry.commanderOf(player.level().getEntity(unitId));
-                if (c != null && OrderAuth.check(sp, c, "PacketToggleAutoOrders")) commanders.add(c);
+                if (c != null && OrderAuth.check(sp, c, "PacketCommanderLevel")) commanders.add(c);
             }
-            // One switch for all of them: on if any is off.
-            boolean on = false;
-            for (PmcCommanderEntity c : commanders) on |= !c.autoOrdersEnabled();
-            for (PmcCommanderEntity c : commanders) c.setAutoOrdersEnabled(on);
-
-            String base = "message.tacz_sewv.platoon.auto_orders" + (commanders.isEmpty() ? "" : on ? ".on" : ".off");
-            NetworkHandler.orderFeedback(player, "auto_orders", base, commanders.size(),
-                    on ? ChatFormatting.GREEN : ChatFormatting.YELLOW);
+            for (PmcCommanderEntity c : commanders) CommanderEvents.setLevel(c, this.level);
+            NetworkHandler.orderFeedback(player, "auto_orders", "message.tacz_sewv.platoon.auto_orders", commanders.size(),
+                    this.level == CommanderLevel.OFF ? ChatFormatting.YELLOW : ChatFormatting.GREEN,
+                    Component.translatable("gui.tacz_sewv.wheel.scale.commander." + this.level.key));
         });
         ctx.get().setPacketHandled(true);
     }

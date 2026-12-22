@@ -1,9 +1,13 @@
 package com.neoalive.tacz_sewv.command.quick;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.ChatFormatting;
@@ -80,33 +84,45 @@ public final class QuickCoverHoldPipeline implements QuickCommandPipeline {
         Vec3 threat = new Vec3(t[0], t[1], t[2]);
         long holdTicks = this.holdSeconds * 20L;
 
+        int takers = order(level, issuer.getUUID(), foot, drivers, new Vec3(ax, anchor.getY(), az), threat, holdTicks);
+
+        Component hold = this.holdSeconds <= 0
+                ? Component.translatable("message.tacz_sewv.cover_hold.forever")
+                : Component.translatable("message.tacz_sewv.cover_hold.seconds", this.holdSeconds);
+        NetworkHandler.orderFeedback(issuer, "cover_hold", "message.tacz_sewv.cover_hold.ordered",
+                takers, ChatFormatting.GREEN, hold);
+    }
+
+    /**
+     * Sends everyone into cover around {@code at} against {@code threat}: men each find their own, hulls get a spot
+     * picked for them. Shared with the commander's order. {@code owner} null reports to nobody.
+     */
+    public static int order(ServerLevel level, @Nullable UUID owner, Collection<PmcUnitEntity> foot,
+                            Collection<PmcUnitEntity> drivers, Vec3 at, Vec3 threat, long holdTicks) {
         List<PmcUnitEntity> takers = new ArrayList<>(foot);
         takers.addAll(drivers);
         for (PmcUnitEntity pmc : takers) {
             OrderStandDown.clearForNewOrder(pmc, "CoverHold");
             OrderStandDown.toIdle(pmc);
         }
-        CoverHoldOrders.beginBatch(takers, issuer.getUUID());
+        CoverHoldOrders.beginBatch(takers, owner);
 
+        double len = Math.max(1.0E-4, Math.hypot(threat.x - at.x, threat.z - at.z));
+        double[] bearing = {(threat.x - at.x) / len, (threat.z - at.z) / len};
         int i = 0;
         for (PmcUnitEntity pmc : foot) {
-            double[] o = CoverHoldGeometry.spreadOrigin(ax, az, bearing, i++, foot.size());
+            double[] o = CoverHoldGeometry.spreadOrigin(at.x, at.z, bearing, i++, foot.size());
             CoverHoldOrders.write(pmc, null, o[0], o[1], threat, holdTicks, false, false);
         }
         List<Vec3> claimed = new ArrayList<>();
         for (PmcUnitEntity driver : drivers) {
             VehicleEntity hull = (VehicleEntity) driver.getVehicle();
-            Vec3 spot = CoverQuery.suggestHoldCover(level, hull, ax, az, threat.x, threat.z, claimed);
+            Vec3 spot = CoverQuery.suggestHoldCover(level, hull, at.x, at.z, threat.x, threat.z, claimed);
             boolean open = spot == null || !CoverQuery.isCovered(level, spot.x, spot.z, threat.x, threat.z);
-            if (spot == null) spot = new Vec3(ax, anchor.getY() + 1.0, az);
+            if (spot == null) spot = new Vec3(at.x, at.y + 1.0, at.z);
             claimed.add(spot);
-            CoverHoldOrders.write(driver, BlockPos.containing(spot), ax, az, threat, holdTicks, true, open);
+            CoverHoldOrders.write(driver, BlockPos.containing(spot), at.x, at.z, threat, holdTicks, true, open);
         }
-
-        Component hold = this.holdSeconds <= 0
-                ? Component.translatable("message.tacz_sewv.cover_hold.forever")
-                : Component.translatable("message.tacz_sewv.cover_hold.seconds", this.holdSeconds);
-        NetworkHandler.orderFeedback(issuer, "cover_hold", "message.tacz_sewv.cover_hold.ordered",
-                takers.size(), ChatFormatting.GREEN, hold);
+        return takers.size();
     }
 }

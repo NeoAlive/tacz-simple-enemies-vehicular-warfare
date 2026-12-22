@@ -312,6 +312,7 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.IntValue PLATOON_MAX_SLOTS;
     public static final ForgeConfigSpec.IntValue PLATOON_MIN_SIZE;
     public static final ForgeConfigSpec.DoubleValue COMMANDER_MELEE_MULTIPLIER;
+    public static final ForgeConfigSpec.BooleanValue COMMANDER_REPORTS;
     public static final ForgeConfigSpec.DoubleValue INFLUENCE_CELL_SIZE;
     public static final ForgeConfigSpec.IntValue INFLUENCE_MAX_CELLS;
     public static final ForgeConfigSpec.IntValue MIN_PLAY_TICKS;
@@ -1399,6 +1400,8 @@ public final class SewvConfig {
                 .defineInRange("platoonMaxSlots", 8, 2, 32);
         PLATOON_MIN_SIZE = builder.comment("An automatic platoon needs at least this many people. Platoons made with Join do not.")
                 .defineInRange("platoonMinSize", 2, 2, 8);
+        COMMANDER_REPORTS = builder.comment("Tell the owner in chat which order a commander gave on his own, and why.")
+                .define("commanderReports", true);
         COMMANDER_MELEE_MULTIPLIER = builder.comment("Damage of a PMC commander's melee shove, times a normal unit's. 1 turns the bonus off.")
                 .defineInRange("commanderMeleeMultiplier", 2.0, 1.0, 10.0);
         builder.pop();

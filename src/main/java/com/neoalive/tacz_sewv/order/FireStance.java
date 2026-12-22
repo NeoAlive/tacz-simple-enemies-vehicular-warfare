@@ -61,7 +61,10 @@ public final class FireStance {
     /** A player's Cease or Free Fire: the whole UNIT formation the unit belongs to, else the unit. Returns who changed. */
     public static List<PmcUnitEntity> order(PmcUnitEntity pmc, boolean hold) {
         List<PmcUnitEntity> units = FormationSubjects.formationOf(pmc);
-        for (PmcUnitEntity u : units) set(u, hold);
+        for (PmcUnitEntity u : units) {
+            com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLease.playerStance(u);
+            set(u, hold);
+        }
         return units;
     }
 

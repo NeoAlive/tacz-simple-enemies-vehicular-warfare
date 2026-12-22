@@ -55,7 +55,7 @@
       "enemyArmour": -25, "enemyFar": -10, "lowAmmo": -40, "vehicleLowAmmo": -15, "aggression": 10
     },
     "focus_fire": {
-      "level": "combat", "minScore": 50, "cooldown": 300, "seconds": 20,
+      "level": "combat", "minScore": 50, "cooldown": 300, "seconds": 10,
       "inContact": 15, "enemyArmour": 30, "antiTank": 40, "heavyCreature": 50, "enemyAntiTank": 15,
       "creepers": 40, "outgunned": -60, "lowAmmo": -10, "aggression": 5, "targetPriority": 5
     },

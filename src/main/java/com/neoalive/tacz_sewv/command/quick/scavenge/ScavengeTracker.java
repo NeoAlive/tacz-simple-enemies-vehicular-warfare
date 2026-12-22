@@ -90,8 +90,21 @@ public final class ScavengeTracker {
         }
     }
 
+    private static boolean leaveStockpile;
+
+    /** Starts a run that never draws on the issuer's own FOB stockpile: a commander's. */
+    public static void withoutStockpile(Runnable order) {
+        leaveStockpile = true;
+        try {
+            order.run();
+        } finally {
+            leaveStockpile = false;
+        }
+    }
+
     static Run newRun(ServerLevel level, ServerPlayer issuer, @Nullable net.minecraft.core.BlockPos ownStockpile) {
-        return new Run(issuer.getUUID(), ScavengeSources.Context.of(level, issuer.getUUID(), ownStockpile));
+        return new Run(issuer.getUUID(), ScavengeSources.Context.of(level, issuer.getUUID(),
+                leaveStockpile ? null : ownStockpile));
     }
 
     /** Adds the unit with its first source already chosen. */

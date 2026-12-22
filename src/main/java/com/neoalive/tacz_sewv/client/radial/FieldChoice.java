@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.client.radial;
 import java.util.List;
 import java.util.Locale;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -11,7 +12,9 @@ import net.minecraftforge.registries.ForgeRegistries;
 import com.neoalive.tacz_sewv.command.quick.QuickCommandRegistry;
 import com.neoalive.tacz_sewv.command.quick.QuickMinefieldPipeline;
 import com.neoalive.tacz_sewv.command.quick.QuickPlaneRolePipeline;
+import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLevel;
 import com.neoalive.tacz_sewv.entity.ai.support.mines.MinefieldPlanner;
+import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 import com.neoalive.tacz_sewv.item.PlaneAttackMode;
 import com.neoalive.tacz_sewv.item.PlaneRole;
 
@@ -30,6 +33,8 @@ public final class FieldChoice {
     private static PlaneRole planeRole = PlaneRole.AUTO;
     private static PlaneAttackMode airMode = PlaneAttackMode.AUTO;
 
+    private static CommanderLevel commanderLevel = CommanderLevel.ROUTINE;
+
     private FieldChoice() {}
 
     public static void setMinePool(List<String> ids) {
@@ -41,11 +46,16 @@ public final class FieldChoice {
         return QuickCommandRegistry.ID_QUICK_DEPLOY_EQUIPMENT.equals(pipelineId)
                 || QuickCommandRegistry.ID_QUICK_MINEFIELD.equals(pipelineId)
                 || QuickCommandRegistry.ID_PLANE_ROLE.equals(pipelineId)
+                || isCommanderLeaf(pipelineId)
                 || isAirLeaf(pipelineId);
     }
 
     public static boolean isAirLeaf(String pipelineId) {
         return QuickCommandRegistry.ID_SUPPORT_AIR.equals(pipelineId);
+    }
+
+    public static boolean isCommanderLeaf(String pipelineId) {
+        return QuickCommandRegistry.ID_PLATOON_AUTO_ORDERS.equals(pipelineId);
     }
 
     public static boolean isPlaneRoleLeaf(String pipelineId) {
@@ -64,6 +74,11 @@ public final class FieldChoice {
         }
         if (isPlaneRoleLeaf(pipelineId)) {
             planeRole = dir > 0 ? planeRole.next() : planeRole.previous();
+            return true;
+        }
+        if (isCommanderLeaf(pipelineId)) {
+            CommanderLevel[] all = CommanderLevel.values();
+            commanderLevel = all[Math.floorMod(commanderLevel.ordinal() + Integer.signum(dir), all.length)];
             return true;
         }
         if (isAirLeaf(pipelineId)) {
@@ -106,6 +121,7 @@ public final class FieldChoice {
         }
         if (isPlaneRoleLeaf(pipelineId)) return I18n.get(key, planeRoleName());
         if (isAirLeaf(pipelineId)) return I18n.get(key, airModeName());
+        if (isCommanderLeaf(pipelineId)) return I18n.get(key, commanderLevelName());
         return I18n.get(key, mineName());
     }
 
@@ -141,6 +157,39 @@ public final class FieldChoice {
         String widest = "";
         for (PlaneRole role : PlaneRole.values()) {
             String n = planeRoleName(role);
+            if (n.length() > widest.length()) widest = n;
+        }
+        return widest;
+    }
+
+    public static CommanderLevel commanderLevel() {
+        return commanderLevel;
+    }
+
+    /** The leaf opens on what the first commander among {@code units} is set to now. */
+    public static void readCommanderLevel(Iterable<Integer> units) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        for (int id : units) {
+            if (mc.level.getEntity(id) instanceof PmcCommanderEntity c) {
+                commanderLevel = c.commanderLevel();
+                return;
+            }
+        }
+    }
+
+    public static String commanderLevelName() {
+        return commanderLevelName(commanderLevel);
+    }
+
+    private static String commanderLevelName(CommanderLevel level) {
+        return I18n.get("gui.tacz_sewv.wheel.scale.commander." + level.key);
+    }
+
+    public static String widestCommanderLevelName() {
+        String widest = "";
+        for (CommanderLevel level : CommanderLevel.values()) {
+            String n = commanderLevelName(level);
             if (n.length() > widest.length()) widest = n;
         }
         return widest;

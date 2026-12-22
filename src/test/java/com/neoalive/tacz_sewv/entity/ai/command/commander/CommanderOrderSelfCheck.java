@@ -41,6 +41,7 @@ public final class CommanderOrderSelfCheck {
         levelsAndCooldowns();
         doctrine();
         picks();
+        reasons();
         packs(shipped);
         System.out.println("commander order self-check: OK");
     }
@@ -244,6 +245,13 @@ public final class CommanderOrderSelfCheck {
         assert !r.isEmpty() && r.get(0).order() == order : "wanted " + order + ", got " + r + ", its score "
                 + table.score(order, strengths(raw), Doctrine.NEUTRAL);
         WON.add(order);
+    }
+
+    private static void reasons() {
+        double[] seen = strengths(fight().set(CommanderSignal.IN_OPEN, 1).set(CommanderSignal.RECENTLY_ATTACKED, 0));
+        String why = table.reason(CommanderOrder.TAKE_COVER, seen, Doctrine.NEUTRAL);
+        assert why.equals("under_fire") : why;
+        assert table.reason(CommanderOrder.PATROL, new double[table.signalCount()], Doctrine.NEUTRAL).equals("position");
     }
 
     private static boolean absent(CommanderOrder order, Raw raw) {

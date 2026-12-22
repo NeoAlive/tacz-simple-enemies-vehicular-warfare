@@ -870,6 +870,8 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.PLATOON_MAX_SLOTS, SewvConfig.PLATOON_MAX_SLOTS::set);
         b.intRange(ConfigScope.SERVER, "platoon", "platoonMinSize", 2, 8,
                 SewvConfig.PLATOON_MIN_SIZE, SewvConfig.PLATOON_MIN_SIZE::set);
+        b.bool(ConfigScope.SERVER, "platoon", "commanderReports",
+                SewvConfig.COMMANDER_REPORTS, SewvConfig.COMMANDER_REPORTS::set);
         b.doubleRange(ConfigScope.SERVER, "platoon", "commanderMeleeMultiplier", 1.0, 10.0,
                 SewvConfig.COMMANDER_MELEE_MULTIPLIER, SewvConfig.COMMANDER_MELEE_MULTIPLIER::set);
     }

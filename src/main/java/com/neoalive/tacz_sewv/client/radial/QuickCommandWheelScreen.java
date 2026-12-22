@@ -34,6 +34,7 @@ import com.neoalive.tacz_sewv.client.MapMarkers;
 import com.neoalive.tacz_sewv.client.QuickCommandKeybind;
 import com.neoalive.tacz_sewv.client.TdtSelection;
 import com.neoalive.tacz_sewv.command.quick.QuickCommandRegistry;
+import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLevel;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationAnchorMode;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationComposition;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationShape;
@@ -49,11 +50,11 @@ import com.neoalive.tacz_sewv.item.SignalRelayItem;
 import com.neoalive.tacz_sewv.map.VehicleMarker;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketClearBoarding;
+import com.neoalive.tacz_sewv.network.PacketCommanderLevel;
 import com.neoalive.tacz_sewv.network.PacketExitPlatoon;
 import com.neoalive.tacz_sewv.network.PacketPatrolVehicle;
 import com.neoalive.tacz_sewv.network.PacketQuickCommand;
 import com.neoalive.tacz_sewv.network.PacketReachGuard;
-import com.neoalive.tacz_sewv.network.PacketToggleAutoOrders;
 import com.neoalive.tacz_sewv.network.PacketVehicleFormation;
 
 /**
@@ -205,6 +206,7 @@ public final class QuickCommandWheelScreen extends Screen {
     @Override
     protected void init() {
         RoleChoice.autoPick();
+        FieldChoice.readCommanderLevel(WheelScope.units(QuickCommandRegistry.ID_PLATOON_AUTO_ORDERS, null));
         disableCursor();
         this.menuAlpha = 0.0f;
     }
@@ -621,7 +623,7 @@ public final class QuickCommandWheelScreen extends Screen {
             case QuickCommandRegistry.ID_PLATOON_AUTO_ORDERS -> {
                 return BoardKeybind.withOwnedUnits(pmc -> pmc instanceof PmcCommanderEntity,
                         "message.tacz_sewv.platoon.auto_orders.none",
-                        (player, ids) -> NetworkHandler.CHANNEL.sendToServer(new PacketToggleAutoOrders(ids)));
+                        (player, ids) -> NetworkHandler.CHANNEL.sendToServer(new PacketCommanderLevel(ids, FieldChoice.commanderLevel())));
             }
             // Board the hull under the crosshair; with nothing aimed, Board auto-assigns nearby seats.
             case QuickCommandRegistry.ID_BOARD_PASSENGER -> {
@@ -1048,6 +1050,13 @@ public final class QuickCommandWheelScreen extends Screen {
                     FieldChoice.planeRoleName(), FieldChoice.widestPlaneRoleName(),
                     I18n.get("gui.tacz_sewv.wheel.scale.tag." + pipelineId),
                     role.ordinal() / (float) (PlaneRole.values().length - 1), role != PlaneRole.AUTO);
+        }
+        if (FieldChoice.isCommanderLeaf(pipelineId)) {
+            CommanderLevel level = FieldChoice.commanderLevel();
+            return new ScaleCardDraw.Card(I18n.get("gui.tacz_sewv.wheel.scale.commander"),
+                    FieldChoice.commanderLevelName(), FieldChoice.widestCommanderLevelName(),
+                    I18n.get("gui.tacz_sewv.wheel.scale.tag." + pipelineId),
+                    level.ordinal() / (float) (CommanderLevel.values().length - 1), level != CommanderLevel.OFF);
         }
         if (FieldChoice.isAirLeaf(pipelineId)) {
             PlaneAttackMode mode = FieldChoice.airMode();

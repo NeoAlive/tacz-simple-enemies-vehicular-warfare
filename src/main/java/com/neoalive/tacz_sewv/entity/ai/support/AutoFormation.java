@@ -121,6 +121,16 @@ public final class AutoFormation {
                 s != null ? s.enemy() : null, targetPos);
     }
 
+    /** One formation around the commander or an elected leader, with no group to keep it. Returns who is in it. */
+    public static List<PmcUnitEntity> formOnce(ServerPlayer owner, ServerLevel level, List<PmcUnitEntity> units) {
+        long group = -1L - level.getGameTime();
+        int followers = Math.max(1, FormationSubjects.holdersOf(units).size() - 1);
+        form(owner, level, group, units, AutoFormationRules.forEnemy(AutoFormationRules.Enemy.INFANTRY, followers), null, null);
+        STATE.remove(group);
+        return units.stream().filter(u -> ((com.neoalive.tacz_sewv.bridge.IFormationMember) u).sewv$getFormationGroup() != 0L
+                || ((com.neoalive.tacz_sewv.bridge.IFormationMember) u).sewv$getFormationLeads() != 0L).toList();
+    }
+
     private static void form(ServerPlayer owner, ServerLevel level, long group, List<PmcUnitEntity> units,
                              AutoFormationRules.Layout want, @Nullable AutoFormationRules.Enemy enemy,
                              @Nullable Vec3 lookAt) {

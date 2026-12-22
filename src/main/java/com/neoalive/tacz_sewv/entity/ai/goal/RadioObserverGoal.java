@@ -68,6 +68,9 @@ public class RadioObserverGoal extends Goal {
         LivingEntity target = this.unit.getTarget();
         if (target == null || !target.isAlive()) return false;
         if (this.unit.getOwnerUUID() == null) return false;
+        // At Full he calls fire himself, on purpose.
+        if (this.unit instanceof com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity c
+                && c.commanderLevel() == com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLevel.FULL) return false;
         return HandheldRadioItem.isCarriedBy(this.unit);
     }
 

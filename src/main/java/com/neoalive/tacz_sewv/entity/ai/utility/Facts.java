@@ -635,7 +635,7 @@ public final class Facts {
         this.altitude = Mth.clamp((pos.getY() - 100) / 100.0, 0.0, 1.0);
     }
 
-    private static Ground readGround(Level level, BlockPos pos) {
+    public static Ground readGround(Level level, BlockPos pos) {
         try {
             // A village outranks whatever biome it was built in: fighting between houses is an
             // urban problem wherever the trees are. Vanilla already answers this from its POI

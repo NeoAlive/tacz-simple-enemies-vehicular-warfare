@@ -48,7 +48,19 @@ public final class OrderReport {
 
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
 
+    private static boolean quiet;
+
     private OrderReport() {}
+
+    /** Runs an order without telling the player about it. For orders a commander gives in his name. */
+    public static void quietly(Runnable order) {
+        quiet = true;
+        try {
+            order.run();
+        } finally {
+            quiet = false;
+        }
+    }
 
     private static final class Pending {
         final List<Component> successes = new ArrayList<>(2);
@@ -65,12 +77,13 @@ public final class OrderReport {
      * client-side ack this replaces guessed the count instead of waiting for the server.
      */
     public static void okEach(Player player, String order, String base, ChatFormatting color) {
-        if (!(player instanceof ServerPlayer server)) return;
+        if (quiet || !(player instanceof ServerPlayer server)) return;
         pending(server).accepted.merge(order + "\u0000" + base + "\u0000" + color.name(), 1, Integer::sum);
     }
 
     /** An order took. Routed here from {@code NetworkHandler} so every existing call site joins the flush. */
     public static void ok(Player player, Component message) {
+        if (quiet) return;
         if (!(player instanceof ServerPlayer server)) {
             player.displayClientMessage(message, false);
             return;
@@ -87,7 +100,7 @@ public final class OrderReport {
      *                voiceline overhaul.
      */
     public static void fail(@Nullable Player player, OrderFailure why, @Nullable AbstractUnit speaker) {
-        if (!(player instanceof ServerPlayer server)) return;
+        if (quiet || !(player instanceof ServerPlayer server)) return;
 
         Pending p = pending(server);
         p.failures.merge(why, 1, Integer::sum);

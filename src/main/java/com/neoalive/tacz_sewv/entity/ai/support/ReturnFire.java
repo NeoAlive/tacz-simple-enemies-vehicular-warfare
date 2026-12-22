@@ -47,6 +47,7 @@ public final class ReturnFire {
 
     private static void note(PmcUnitEntity unit, @Nullable Entity attacker) {
         if (unit.level().isClientSide() || !(attacker instanceof LivingEntity) || attacker == unit) return;
+        com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderEvents.attacked(unit);
         long now = unit.level().getGameTime();
         if (LAST.size() > 512) LAST.values().removeIf(h -> now >= h.until());
         LAST.put(unit.getId(), new Hit(attacker.getId(), now + WINDOW_TICKS));

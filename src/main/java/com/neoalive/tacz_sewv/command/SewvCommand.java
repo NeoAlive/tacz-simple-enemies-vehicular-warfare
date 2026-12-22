@@ -197,6 +197,8 @@ public class SewvCommand {
                                 .executes(ctx -> debugPressure(ctx.getSource())))
                         .then(Commands.literal("gunnery")
                                 .executes(ctx -> debugGunnery(ctx.getSource())))
+                        .then(Commands.literal("commander")
+                                .executes(ctx -> debugCommander(ctx.getSource())))
                         .then(Commands.literal("flights")
                                 .executes(ctx -> debugFlights(ctx.getSource(), 60))
                                 .then(Commands.literal("off").executes(ctx -> debugFlights(ctx.getSource(), 0)))
@@ -1041,6 +1043,20 @@ public class SewvCommand {
         source.sendSuccess(() -> Component.literal(seconds > 0
                 ? "RU/US planes held in formation for " + seconds + " s" : "Formation hold released"), false);
         for (String line : com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.summary(level)) {
+            source.sendSuccess(() -> Component.literal(line), false);
+        }
+        return 1;
+    }
+
+    private static int debugCommander(CommandSourceStack source) {
+        var near = source.getLevel().getEntitiesOfClass(com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity.class,
+                net.minecraft.world.phys.AABB.ofSize(source.getPosition(), 128, 128, 128));
+        near.sort(java.util.Comparator.comparingDouble(c -> c.distanceToSqr(source.getPosition())));
+        if (near.isEmpty()) {
+            source.sendFailure(Component.literal("no commander within 64 blocks"));
+            return 0;
+        }
+        for (String line : com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderBrainGoal.describe(near.get(0))) {
             source.sendSuccess(() -> Component.literal(line), false);
         }
         return 1;

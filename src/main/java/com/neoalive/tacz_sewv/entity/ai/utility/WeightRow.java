@@ -42,8 +42,9 @@ public final class WeightRow {
         return sum(this.signals, this.axes, this.mods, values, doctrine, -1);
     }
 
-    public double weight(int signal) {
-        return this.signals[signal];
+    /** What one signal adds to the score. */
+    public double part(int signal, double value, Doctrine doctrine) {
+        return this.signals[signal] * modFactor(this.mods, signal, doctrine) * value;
     }
 
     /** For a table built in code rather than read. */

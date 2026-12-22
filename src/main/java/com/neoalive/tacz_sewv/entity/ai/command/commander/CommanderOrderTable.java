@@ -112,6 +112,22 @@ public final class CommanderOrderTable {
         return row == null ? 0.0 : row.weights().score(signals, doctrine);
     }
 
+    /** The reason key of the signal that counted most for this order. What he merely has at hand is no reason. */
+    public String reason(CommanderOrder order, double[] signals, Doctrine doctrine) {
+        Row row = this.rows.get(order);
+        String why = "position";
+        double most = 0.0;
+        for (int i = 1; row != null && i < signals.length; i++) {
+            double part = row.weights().part(i, signals[i], doctrine);
+            if (part <= most) continue;
+            String reason = i < CommanderSignal.VALUES.length ? CommanderSignal.VALUES[i].reason() : "creatures";
+            if (reason.equals("position")) continue;
+            most = part;
+            why = reason;
+        }
+        return why;
+    }
+
     /** The orders worth considering, best first. Costly checks then run in this order and only as far as needed. */
     public List<Scored> rank(double[] signals, Doctrine doctrine, CommanderLevel level,
                              Predicate<CommanderOrder> ready) {

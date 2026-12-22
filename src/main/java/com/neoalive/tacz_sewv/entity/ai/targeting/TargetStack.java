@@ -162,6 +162,13 @@ public final class TargetStack {
         };
     }
 
+    /** Whether one row names this living target or the hull it rides, groups included. */
+    public static boolean matches(StackEntry row, AbstractUnit observer, LivingEntity c) {
+        if (row.kind() == StackEntry.Kind.GROUP) return inGroup(observer, c, row.group());
+        Entity root = c.getRootVehicle();
+        return matches(row, c.getType(), true) || root != c && matches(row, root.getType(), false);
+    }
+
     // --- groups ----------------------------------------------------------------------------------
 
     public static boolean inGroup(AbstractUnit observer, LivingEntity c, Group g) {

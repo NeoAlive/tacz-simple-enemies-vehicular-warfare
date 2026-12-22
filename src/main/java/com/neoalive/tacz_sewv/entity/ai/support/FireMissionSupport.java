@@ -165,7 +165,15 @@ public final class FireMissionSupport {
     public static Call callFireMission(Level level, @Nullable CrewFacts.Faction faction,
                                        @Nullable UUID owner, Vec3 origin, double range,
                                        LivingEntity target, Set<Kind> kinds) {
+        return callFireMission(level, faction, owner, origin, range, target, kinds, crew -> true);
+    }
+
+    /** As above, for the crews {@code only} accepts. */
+    public static Call callFireMission(Level level, @Nullable CrewFacts.Faction faction,
+                                       @Nullable UUID owner, Vec3 origin, double range, LivingEntity target,
+                                       Set<Kind> kinds, java.util.function.Predicate<AbstractUnit> only) {
         List<SupportCrew> crews = supportInRange(level, faction, owner, origin, range, kinds);
+        crews.removeIf(crew -> !only.test(crew.unit));
         EnumSet<Kind> triggered = EnumSet.noneOf(Kind.class);
         for (SupportCrew support : crews) {
             AbstractUnit crew = support.unit;

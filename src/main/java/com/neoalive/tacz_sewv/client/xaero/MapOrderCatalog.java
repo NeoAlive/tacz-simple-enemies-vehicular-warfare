@@ -27,13 +27,13 @@ import com.neoalive.tacz_sewv.item.SignalRelayItem;
 import com.neoalive.tacz_sewv.map.VehicleMarker;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketBoardVehicle;
+import com.neoalive.tacz_sewv.network.PacketCommanderLevel;
 import com.neoalive.tacz_sewv.network.PacketEscort;
 import com.neoalive.tacz_sewv.network.PacketExitPlatoon;
 import com.neoalive.tacz_sewv.network.PacketHelicopterCommand;
 import com.neoalive.tacz_sewv.network.PacketQuickCommand;
 import com.neoalive.tacz_sewv.network.PacketRadioCommand;
 import com.neoalive.tacz_sewv.network.PacketRappelHelicopter;
-import com.neoalive.tacz_sewv.network.PacketToggleAutoOrders;
 import com.neoalive.tacz_sewv.network.PacketTowRecovery;
 
 /**
@@ -202,9 +202,11 @@ public final class MapOrderCatalog {
                 }),
                 leaf(QuickCommandRegistry.ID_PLATOON_EXIT, selectedCount > 0, null, c ->
                         NetworkHandler.CHANNEL.sendToServer(new PacketExitPlatoon(new ArrayList<>(MapMarkers.selected())))),
-                leaf(QuickCommandRegistry.ID_PLATOON_AUTO_ORDERS, selectedCount > 0, null, c ->
+                withChoice(leaf(QuickCommandRegistry.ID_PLATOON_AUTO_ORDERS, selectedCount > 0, null, c ->
                         NetworkHandler.CHANNEL.sendToServer(
-                                new PacketToggleAutoOrders(new ArrayList<>(MapMarkers.selected()))))));
+                                new PacketCommanderLevel(new ArrayList<>(MapMarkers.selected()),
+                                        FieldChoice.commanderLevel()))),
+                        stepper(QuickCommandRegistry.ID_PLATOON_AUTO_ORDERS, FieldChoice::commanderLevelName))));
         add(out, "formation", List.of(quick(QuickCommandRegistry.ID_AUTO_FORMATION, selectedCount, false)));
         add(out, "support", support());
         List<Entry> map = new ArrayList<>();

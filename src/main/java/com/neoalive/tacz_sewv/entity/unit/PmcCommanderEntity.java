@@ -27,6 +27,9 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.config.SewvConfig;
+import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderBrainGoal;
+import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLevel;
+import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderMemory;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
 import com.neoalive.tacz_sewv.entity.ai.support.ReturnFire;
@@ -46,14 +49,15 @@ public class PmcCommanderEntity extends PmcUnitEntity {
 
     private static final int SIDEARM_MAGAZINE = 15;
     private static final int DUMMY_AMMO_RESERVE = 9999;
-    private static final String AUTO_ORDERS_KEY = "SewvAutoOrders";
+    private static final String LEVEL_KEY = "SewvCommanderLevel";
+    /** An on/off switch until the levels came. On meant routine work. */
+    private static final String OLD_SWITCH_KEY = "SewvAutoOrders";
 
-    /**
-     * Whether {@code CommanderAutoOrderGoal} may act, switched from the wheel. Off by default. The save key is new
-     * on purpose: the old one was written as true for every commander.
-     */
-    private static final EntityDataAccessor<Boolean> AUTO_ORDERS_ENABLED =
-            SynchedEntityData.defineId(PmcCommanderEntity.class, EntityDataSerializers.BOOLEAN);
+    /** How much {@code CommanderBrainGoal} may do, a {@link CommanderLevel} ordinal set from the wheel. Off by default. */
+    private static final EntityDataAccessor<Byte> LEVEL =
+            SynchedEntityData.defineId(PmcCommanderEntity.class, EntityDataSerializers.BYTE);
+
+    public final CommanderMemory memory = new CommanderMemory();
 
     /** He fights only what is on top of him, or what just shot him. */
     public static final double TARGET_RANGE = 10.0;
@@ -71,7 +75,7 @@ public class PmcCommanderEntity extends PmcUnitEntity {
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
-        this.entityData.define(AUTO_ORDERS_ENABLED, false);
+        this.entityData.define(LEVEL, (byte) 0);
         this.entityData.define(DISPATCH, (byte) 0);
         this.entityData.define(DISPATCH_STARTED, -1L);
     }
@@ -79,13 +83,14 @@ public class PmcCommanderEntity extends PmcUnitEntity {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putBoolean(AUTO_ORDERS_KEY, this.entityData.get(AUTO_ORDERS_ENABLED));
+        tag.putByte(LEVEL_KEY, this.entityData.get(LEVEL));
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        this.entityData.set(AUTO_ORDERS_ENABLED, tag.getBoolean(AUTO_ORDERS_KEY));
+        this.entityData.set(LEVEL, tag.contains(LEVEL_KEY) ? tag.getByte(LEVEL_KEY)
+                : (byte) (tag.getBoolean(OLD_SWITCH_KEY) ? CommanderLevel.ROUTINE.ordinal() : 0));
     }
 
     public byte dispatchClip() {
@@ -135,12 +140,13 @@ public class PmcCommanderEntity extends PmcUnitEntity {
         super.tick();
     }
 
-    public boolean autoOrdersEnabled() {
-        return this.entityData.get(AUTO_ORDERS_ENABLED);
+    public CommanderLevel commanderLevel() {
+        CommanderLevel[] all = CommanderLevel.values();
+        return all[Math.max(0, Math.min(all.length - 1, this.entityData.get(LEVEL)))];
     }
 
-    public void setAutoOrdersEnabled(boolean enabled) {
-        this.entityData.set(AUTO_ORDERS_ENABLED, enabled);
+    public void setCommanderLevel(CommanderLevel level) {
+        this.entityData.set(LEVEL, (byte) level.ordinal());
     }
 
     /**
@@ -192,7 +198,7 @@ public class PmcCommanderEntity extends PmcUnitEntity {
     public void setupRoleGoals() {
         super.setupRoleGoals();
         fixFriendlyCatchAllTarget();
-        this.goalSelector.addGoal(3, new com.neoalive.tacz_sewv.entity.ai.command.platoon.CommanderAutoOrderGoal(this));
+        this.goalSelector.addGoal(3, new CommanderBrainGoal(this));
     }
 
     /**

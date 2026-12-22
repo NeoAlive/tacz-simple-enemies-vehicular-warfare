@@ -74,6 +74,7 @@ public final class QuickCancelPipeline implements QuickCommandPipeline {
     }
 
     private static void dismissToFreeFire(PmcUnitEntity pmc) {
+        com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLease.veto(pmc);
         PatrolSupport.clearSweepMembership(pmc, "QuickCancel");
         EntrenchSupport.clear(pmc);
         GuardSupport.clearReach(pmc);

@@ -10,6 +10,7 @@ import com.neoalive.tacz_sewv.bridge.IPathwayInfantry;
 import com.neoalive.tacz_sewv.bridge.ISweepInfantry;
 import com.neoalive.tacz_sewv.bridge.IVehicleBoarder;
 import com.neoalive.tacz_sewv.bridge.IVehiclePatrol;
+import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLease;
 import com.neoalive.tacz_sewv.fob.FobSupport;
 
 /**
@@ -27,6 +28,7 @@ public final class OrderStandDown {
      * order, so callers set their own.
      */
     public static void clearForNewOrder(PmcUnitEntity pmc, String reason) {
+        CommanderLease.clear(pmc);
         if (((IVehiclePatrol) pmc).sewv$getPatrolOrigin() != null
                 || ((IVehiclePatrol) pmc).sewv$hasSweepRect()
                 || ((ISweepInfantry) pmc).sewv$hasInfantrySweep()) {
@@ -88,6 +90,7 @@ public final class OrderStandDown {
     public static void clearAll(PmcUnitEntity pmc, String reason) {
         // A downed unit cannot stand on a slot or lead one.
         FormationSubjects.onDowned(pmc);
+        CommanderLease.clear(pmc);
         pmc.setTarget(null);
         SuppressOrders.clear(pmc);
         com.neoalive.tacz_sewv.fpas.SignalTasks.clear(pmc);
@@ -138,6 +141,7 @@ public final class OrderStandDown {
      * {@code MOVE_TO_POSITION} to the scramble point.
      */
     public static void clearForVehicleBail(PmcUnitEntity pmc) {
+        CommanderLease.clear(pmc);
         pmc.setTarget(null);
         SuppressOrders.clear(pmc);
         com.neoalive.tacz_sewv.fpas.SignalTasks.clear(pmc);

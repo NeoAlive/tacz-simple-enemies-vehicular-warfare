@@ -7,21 +7,19 @@ import net.nekoyuni.SimpleEnemyMod.entity.ai.orders.OrderType;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
+import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLease;
 import com.neoalive.tacz_sewv.order.FireStance;
-import com.neoalive.tacz_sewv.order.OrderBatch;
 
 /**
  * Cease Fire, Free Fire and Hold Position that lift themselves: a game-time deadline per kind in persistent NBT.
  * Cease and Free Fire end by flipping the {@link FireStance}; Hold hands the unit back idle if it is still holding.
- * A commander's automatic patrol or search (AUTO_TASK) ends only if the unit is still on that same task.
  */
 public final class TimedOrders {
 
     public enum Kind {
         CEASE_FIRE("sewv:timed_cease_fire"),
         FREE_FIRE("sewv:timed_free_fire"),
-        HOLD("sewv:timed_hold"),
-        AUTO_TASK("sewv:timed_auto_task");
+        HOLD("sewv:timed_hold");
 
         final String tag;
 
@@ -34,15 +32,7 @@ public final class TimedOrders {
     public static final int MAX_SECONDS = 120;
     public static final int STEP_SECONDS = 10;
 
-    private static final String TAG_AUTO_BATCH = "sewv:auto_task_batch";
-
     private TimedOrders() {}
-
-    /** Call right after the area task is set: its batch tells it apart from any order given later. */
-    public static void writeAutoTask(PmcUnitEntity pmc, int seconds) {
-        write(pmc, Kind.AUTO_TASK, seconds);
-        pmc.getPersistentData().putLong(TAG_AUTO_BATCH, OrderBatch.of(pmc));
-    }
 
     public static void write(PmcUnitEntity pmc, Kind kind, int seconds) {
         pmc.getPersistentData().putLong(kind.tag, pmc.level().getGameTime() + seconds * 20L);
@@ -70,9 +60,6 @@ public final class TimedOrders {
             case HOLD -> {
                 if (pmc.getOrder() == OrderType.HOLD_POSITION) OrderStandDown.toIdle(pmc);
             }
-            case AUTO_TASK -> {
-                if (pmc.getPersistentData().getLong(TAG_AUTO_BATCH) == OrderBatch.of(pmc)) PatrolSupport.clear(pmc);
-            }
         }
     }
 
@@ -90,6 +77,7 @@ public final class TimedOrders {
         public boolean canUse() {
             if (this.unit.level().isClientSide) return false;
             FireStance.migrate(this.unit);
+            CommanderLease.tick(this.unit);
             for (Kind k : Kind.values()) {
                 if (has(this.unit, k)) expireIfDue(this.unit, k);
             }

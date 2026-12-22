@@ -269,6 +269,7 @@ public class PacketPatrolVehicle {
                     || ((IFormationMember) pmc).sewv$getFormationDirection() != null
                     || ((IFormationMember) pmc).sewv$getFormationLeads() != 0L;
             if (had) {
+                com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLease.veto(pmc);
                 OrderStandDown.clearForNewOrder(pmc, "PacketPatrolVehicle.dismiss");
                 // Dismiss is a stand-down, like Cancel: it ends a formation, and a leader takes its with it.
                 FormationSubjects.release(pmc);

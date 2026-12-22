@@ -238,6 +238,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         if (!((Object) this instanceof PmcUnitEntity pmc) || pmc.level().isClientSide()) return;
         if (pmc.getTarget() != target) return; // HEAD veto cancelled it
         AutoFormation.onContact(pmc, target);
+        com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderEvents.contact(pmc);
     }
 
     // setTarget is a vanilla Mob method SEM overrides, so the target is remapped

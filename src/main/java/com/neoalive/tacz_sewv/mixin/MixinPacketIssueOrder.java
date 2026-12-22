@@ -128,6 +128,7 @@ public abstract class MixinPacketIssueOrder {
             ci.cancel();
             return;
         }
+        com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLease.clear(pmc);
         com.neoalive.tacz_sewv.order.OrderBatch.stamp(pmc);
 
         // Cleared for any ordered unit, mounted or not: an area task only means anything to a

@@ -113,7 +113,7 @@ public class NetworkHandler {
     //     older server reads the new value as an unknown command and parks the order on the pilot,
     //     which is a silent wrong answer rather than a parse error — exactly what this gate is for.
     // 52: PacketOwnedVehicles carries platoon colour + commander flag.
-    // 53: PacketExitPlatoon; PacketToggleAutoOrders (TDT Platoon category).
+    // 53: PacketExitPlatoon; PacketCommanderLevel (TDT Platoon category).
     // 54: PacketJoinPlatoon (TDT Platoon category).
     // 55: PacketClearBoarding ("board my vehicle" keybind).
     // 56: team_base PMC Owner (kind/value) + online player list on open packet.
@@ -184,7 +184,8 @@ public class NetworkHandler {
     // 136: runway traffic request and snapshot.
     // 137: Neo Arms ship helipad panel, PacketOpenShipHelipadGui (S->C) and PacketShipHelipadAction (C->S).
     // 141: vehicle role tags TANK/TECHNICAL/MORTAR/SPECIAL, map kinds CARRIER/TECHNICAL, CueKind TANK/TECHNICAL/MORTAR.
-    private static final String PROTOCOL_VERSION = "141";
+    // 142: PacketCommanderLevel replaces the auto orders toggle.
+    private static final String PROTOCOL_VERSION = "142";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),
@@ -477,10 +478,10 @@ public class NetworkHandler {
         );
         CHANNEL.registerMessage(
                 nextId(),
-                PacketToggleAutoOrders.class,
-                PacketToggleAutoOrders::encode,
-                PacketToggleAutoOrders::new,
-                PacketToggleAutoOrders::handle
+                PacketCommanderLevel.class,
+                PacketCommanderLevel::encode,
+                PacketCommanderLevel::new,
+                PacketCommanderLevel::handle
         );
         CHANNEL.registerMessage(
                 nextId(),

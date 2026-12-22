@@ -125,6 +125,26 @@ public enum CommanderSignal {
         this.full = full;
     }
 
+    /** The short reason he gives when this is what tipped it. */
+    public String reason() {
+        return switch (this) {
+            case ENEMY_INFANTRY, ENEMY_CLUSTERED, ENEMY_STATIONARY, ENEMY_CLOSE, ENEMY_FAR, ENEMY_CLOSING, ENEMY_ON_FLANK,
+                    IN_CONTACT -> "enemy";
+            case ENEMY_LIGHT_ARMOUR, ENEMY_ARMOUR, ENEMY_ANTI_TANK, ENEMY_ARTILLERY, ENEMY_SHIP -> "armour";
+            case ENEMY_HELICOPTER, ENEMY_PLANE, NO_AIR_DEFENCE -> "aircraft";
+            case MONSTERS, HEAVY_CREATURE -> "creatures";
+            case UNNOTICED -> "unnoticed";
+            case OUTNUMBERED, OUTGUNNED -> "outmatched";
+            case PLATOON_HURT, WORST_HURT, DOWNED, LOSSES, VEHICLES_HURT, VEHICLE_DISABLED -> "losses";
+            case LOW_AMMO, VEHICLE_LOW_AMMO, VEHICLE_LOW_ENERGY -> "supplies";
+            case RECENTLY_ATTACKED, PLAYER_ATTACKED -> "under_fire";
+            case CONTACT_LOST -> "contact_lost";
+            case QUIET_TIME, NO_CONTACT_TIME, IDLE_TIME, SINCE_ORDER, DISMOUNTED -> "quiet";
+            case SPREAD -> "spread";
+            default -> "position";
+        };
+    }
+
     @Nullable
     public static CommanderSignal byKey(String key) {
         for (CommanderSignal s : VALUES) {

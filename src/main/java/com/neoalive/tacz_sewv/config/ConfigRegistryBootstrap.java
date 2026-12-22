@@ -512,8 +512,8 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.AI_FIRE_COOLDOWN_TICKS, SewvConfig.AI_FIRE_COOLDOWN_TICKS::set);
         b.intRange(ConfigScope.SERVER, "crew_ai", "aiFireHesitationTicks", 0, 200,
                 SewvConfig.AI_FIRE_HESITATION_TICKS, SewvConfig.AI_FIRE_HESITATION_TICKS::set);
-        b.multilineIds(ConfigScope.SERVER, "crew_ai", "heavyMobNamespaces",
-                SewvConfig.HEAVY_MOB_NAMESPACES, SewvConfig.HEAVY_MOB_NAMESPACES::set);
+        b.multilineIds(ConfigScope.SERVER, "crew_ai", "cannonFirstMobNamespaces",
+                SewvConfig.CANNON_FIRST_MOB_NAMESPACES, SewvConfig.CANNON_FIRST_MOB_NAMESPACES::set);
         b.bool(ConfigScope.SERVER, "crew_ai", "scoredWeaponSelection",
                 SewvConfig.SCORED_WEAPON_SELECTION, SewvConfig.SCORED_WEAPON_SELECTION::set);
         b.doubleRange(ConfigScope.SERVER, "crew_ai", "targetStackMaxFactor", 1.0, 16.0,

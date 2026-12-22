@@ -16,7 +16,10 @@ import org.slf4j.Logger;
  * which moves each old value under its new path; the correction then keeps it. A key is moved only
  * when the new path is absent, so an install that already has the new key is never overwritten.
  *
- * <p>Add a line here for every renamed key; never reuse an old path for a different setting.
+ * <p>{@code crew_ai.heavyMobNamespaces} is left out on purpose: its old default marked every Spore and
+ * Phayriosis mob heavy, and carrying it over would keep that in every existing toml.
+ *
+ * <p>Add a line here for every other renamed key; never reuse an old path for a different setting.
  */
 public final class ConfigKeyMigration {
 

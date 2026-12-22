@@ -108,7 +108,7 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.BooleanValue WEB_LOGOS_ENABLED;
 
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> NVG_ELIGIBLE_ITEMS;
-    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> HEAVY_MOB_NAMESPACES;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> CANNON_FIRST_MOB_NAMESPACES;
     public static final ForgeConfigSpec.BooleanValue SCORED_WEAPON_SELECTION;
     public static final ForgeConfigSpec.DoubleValue TARGET_STACK_MAX_FACTOR;
     public static final ForgeConfigSpec.IntValue STACK_RECHECK_TICKS;
@@ -845,10 +845,11 @@ public final class SewvConfig {
                         "Pause before an AI ground/ship/emplacement crew fires on a newly acquired target, in game ticks.",
                         "Helicopters, planes and artillery are exempt. 0 disables.")
                 .defineInRange("aiFireHesitationTicks", 12, 0, 200);
-        HEAVY_MOB_NAMESPACES = builder.comment(
+        CANNON_FIRST_MOB_NAMESPACES = builder.comment(
                         "Mods whose mobs are never left to a crew's machine gun (mod ids). Crews open on them with",
-                        "the main gun. Other mobs go to the MG only when their health behind armour is low.")
-                .defineList("heavyMobNamespaces", List.of("phayriosisreborn", "spore"),
+                        "the main gun. Other mobs go to the MG only when their health behind armour is low.",
+                        "Empty by default: that health test already sorts Spore and Phayriosis mobs.")
+                .defineListAllowEmpty("cannonFirstMobNamespaces", List.of(),
                         o -> o instanceof String str && !str.isBlank());
         SCORED_WEAPON_SELECTION = builder.comment(
                         "Crews pick weapon and shell by the fire command: the coax for troops, a round that",

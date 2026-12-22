@@ -60,7 +60,7 @@ public final class MobToughness {
     static boolean isHeavyByNamespace(LivingEntity mob) {
         List<? extends String> source;
         try {
-            source = SewvConfig.HEAVY_MOB_NAMESPACES.get();
+            source = SewvConfig.CANNON_FIRST_MOB_NAMESPACES.get();
         } catch (Throwable unbaked) {
             return false;
         }

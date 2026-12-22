@@ -14,6 +14,9 @@
     "MixinClaymoreFriendlyFilter",
     "MixinTowerFriendlyUnits",
     "MixinForgeConfigSpec",
+    "MixinForgeConfigValue",
+    "MixinGameRules",
+    "MixinGameRuleCommand",
     "MixinUnitFactionTags",
     "MixinUnitVoicelines",
     "MixinVehicleVoicelines",
@@ -21,6 +24,7 @@
     "MixinVehicleShotSteer",
     "MixinVehicleAiEngine",
     "MixinVehicleEasyDamage",
+    "MixinVehicleTripodHeatRay",
     "AccessorPacketIssueOrder",
     "AccessorSinglePoolElement",
     "AccessorTemplateStructurePiece",
@@ -79,6 +83,7 @@
     "MixinRangedGunAttackGoal",
     "MixinSemRifleEasy",
     "MixinSemCoverEasy",
+    "MixinTacticalCoverFinder",
     "MixinMoveToAttackRangeGoal",
     "MixinSemOnFootTacticalGoals",
     "MixinTacticalManagerGoal",
@@ -115,7 +120,8 @@
     "client.MixinParachuteRenderer",
     "client.MixinTextureBrightnessHandler",
     "client.MixinSmartTextureBrightener",
-    "client.MixinMouseHandler"
+    "client.MixinMouseHandler",
+    "client.MixinCommandSuggestions"
   ],
   "server": [],
   "injectors": {

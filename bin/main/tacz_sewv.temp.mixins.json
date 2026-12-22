@@ -7,8 +7,7 @@
   "refmap": "tacz_sewv.refmap.json",
   "mixins": [],
   "client": [
-    "MixinTacz120Render",
-    "MixinSemMuzzleFlashGuard"
+    "MixinTacz120Render"
   ],
   "server": [],
   "injectors": {

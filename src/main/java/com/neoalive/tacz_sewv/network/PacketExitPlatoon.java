@@ -1,6 +1,8 @@
 package com.neoalive.tacz_sewv.network;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import net.minecraft.ChatFormatting;
@@ -12,12 +14,12 @@ import net.minecraftforge.network.NetworkEvent;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.crew.OrderAuth;
-import com.neoalive.tacz_sewv.entity.ai.command.platoon.Platoon;
 import com.neoalive.tacz_sewv.entity.ai.command.platoon.PlatoonRegistry;
+import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 import com.neoalive.tacz_sewv.order.OrderFailure;
 import com.neoalive.tacz_sewv.order.OrderReport;
 
-/** TDT "Platoon" category — Exit Platoon: the selected unit(s) leave their platoon manually. */
+/** Exit Platoon: the units leave, and stay out until joined again. */
 public class PacketExitPlatoon {
 
     private final List<Integer> unitIds;
@@ -39,6 +41,7 @@ public class PacketExitPlatoon {
             Player player = ctx.get().getSender();
             if (!(player instanceof ServerPlayer sp)) return;
 
+            Set<Entity> done = new HashSet<>();
             int ordered = 0;
             for (int unitId : this.unitIds) {
                 Entity e = player.level().getEntity(unitId);
@@ -50,14 +53,17 @@ public class PacketExitPlatoon {
                     OrderReport.fail(sp, OrderFailure.NOT_OWNED);
                     continue;
                 }
-                Platoon platoon = PlatoonRegistry.platoonOf(sp.serverLevel(), unitId);
-                if (platoon == null) {
+                // A hull leaves whole, so its other crewmen are already out. A commander answers for himself.
+                boolean commander = pmc instanceof PmcCommanderEntity;
+                if (!commander && !done.add(pmc.getRootVehicle())) continue;
+                if (!PlatoonRegistry.exit(sp.serverLevel(), pmc)) {
                     OrderReport.fail(sp, OrderFailure.NOT_IN_PLATOON, pmc);
                     continue;
                 }
-                PlatoonRegistry.exitPlatoon(sp.serverLevel(), unitId);
                 ordered++;
             }
+
+            PlatoonRegistry.refresh(sp.serverLevel());
 
             NetworkHandler.orderFeedback(player, "platoon_exit", "message.tacz_sewv.platoon.exit", ordered, ChatFormatting.YELLOW);
         });

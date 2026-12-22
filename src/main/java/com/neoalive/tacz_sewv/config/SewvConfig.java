@@ -309,7 +309,7 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.DoubleValue COMMAND_MARGIN;
     public static final ForgeConfigSpec.BooleanValue PLATOON_ENABLED;
     public static final ForgeConfigSpec.DoubleValue PLATOON_COHESION_RADIUS;
-    public static final ForgeConfigSpec.IntValue PLATOON_MAX_SIZE;
+    public static final ForgeConfigSpec.IntValue PLATOON_MAX_SLOTS;
     public static final ForgeConfigSpec.IntValue PLATOON_MIN_SIZE;
     public static final ForgeConfigSpec.DoubleValue INFLUENCE_CELL_SIZE;
     public static final ForgeConfigSpec.IntValue INFLUENCE_MAX_CELLS;
@@ -1388,14 +1388,15 @@ public final class SewvConfig {
 
         builder.push("platoon");
         PLATOON_ENABLED = builder.comment(
-                        "PMC platoon formation around commanders (auto-scan + manual join).",
-                        "When false, whole-level platoon scans stop; join packets refuse cleanly.")
+                        "PMC platoons around commanders, picked up automatically or made with the Join order.",
+                        "When false, platoons are off. Joined units are remembered and come back when it is on again.")
                 .define("platoonEnabled", true);
-        PLATOON_COHESION_RADIUS = builder.comment("Platoons try to stay within this many blocks of each other, unless tasked into a doctrine play.")
+        PLATOON_COHESION_RADIUS = builder.comment("Idle platoon members stay within this many blocks of their commander. Helicopters get four times this. Planes are not held.")
                 .defineInRange("platoonCohesionRadius", 30.0, 8.0, 128.0);
-        PLATOON_MAX_SIZE = builder.comment("Max members in one platoon. A platoon is either PMC infantry or ground-vehicle crews, never both.")
-                .defineInRange("platoonMaxSize", 4, 2, 12);
-        PLATOON_MIN_SIZE = builder.comment("A platoon disbands once membership drops below this.")
+        // Renamed from platoonMaxSize without a migration on purpose: it counted something else.
+        PLATOON_MAX_SLOTS = builder.comment("Slots in one platoon, the commander included. A man on foot is one slot, a vehicle with its whole crew is one slot.")
+                .defineInRange("platoonMaxSlots", 8, 2, 32);
+        PLATOON_MIN_SIZE = builder.comment("An automatic platoon needs at least this many people. Platoons made with Join do not.")
                 .defineInRange("platoonMinSize", 2, 2, 8);
         builder.pop();
 

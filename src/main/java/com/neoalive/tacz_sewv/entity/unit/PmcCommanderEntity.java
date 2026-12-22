@@ -41,8 +41,12 @@ public class PmcCommanderEntity extends PmcUnitEntity {
 
     private static final int SIDEARM_MAGAZINE = 15;
     private static final int DUMMY_AMMO_RESERVE = 9999;
+    private static final String AUTO_ORDERS_KEY = "SewvAutoOrders";
 
-    /** TDT "Platoon" category toggle — whether {@code CommanderAutoOrderGoal} may act at all. */
+    /**
+     * Whether {@code CommanderAutoOrderGoal} may act, switched from the wheel. Off by default. The save key is new
+     * on purpose: the old one was written as true for every commander.
+     */
     private static final EntityDataAccessor<Boolean> AUTO_ORDERS_ENABLED =
             SynchedEntityData.defineId(PmcCommanderEntity.class, EntityDataSerializers.BOOLEAN);
 
@@ -53,21 +57,19 @@ public class PmcCommanderEntity extends PmcUnitEntity {
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
-        this.entityData.define(AUTO_ORDERS_ENABLED, true);
+        this.entityData.define(AUTO_ORDERS_ENABLED, false);
     }
 
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putBoolean("SewvAutoOrdersEnabled", this.entityData.get(AUTO_ORDERS_ENABLED));
+        tag.putBoolean(AUTO_ORDERS_KEY, this.entityData.get(AUTO_ORDERS_ENABLED));
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        if (tag.contains("SewvAutoOrdersEnabled")) {
-            this.entityData.set(AUTO_ORDERS_ENABLED, tag.getBoolean("SewvAutoOrdersEnabled"));
-        }
+        this.entityData.set(AUTO_ORDERS_ENABLED, tag.getBoolean(AUTO_ORDERS_KEY));
     }
 
     public boolean autoOrdersEnabled() {

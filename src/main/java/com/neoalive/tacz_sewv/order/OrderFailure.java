@@ -76,5 +76,9 @@ public enum OrderFailure {
     NO_PLATOON_HERE,
     MUST_BE_ON_FOOT,
     MUST_BE_MOUNTED,
-    PLATOON_FULL;
+    PLATOON_FULL,
+    /** Each commander leads his own platoon and never joins another. */
+    OTHER_COMMANDER,
+    /** A boat cannot join a Land platoon, and so on. */
+    WRONG_DOMAIN;
 }

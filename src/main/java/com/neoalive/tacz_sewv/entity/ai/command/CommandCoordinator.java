@@ -34,6 +34,7 @@ import com.neoalive.tacz_sewv.config.EasyTuning;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.crew.CrewFacts;
 import com.neoalive.tacz_sewv.debug.SewvDiag;
+import com.neoalive.tacz_sewv.entity.ai.command.platoon.PlatoonRegistry;
 import com.neoalive.tacz_sewv.entity.ai.cover.CoverQuery;
 import com.neoalive.tacz_sewv.entity.ai.formation.DrivableGround;
 import com.neoalive.tacz_sewv.entity.ai.formation.FormationTemplates;
@@ -900,14 +901,15 @@ public final class CommandCoordinator {
     }
 
     /**
-     * A live, Facts-ready {@link PmcCommanderEntity} in the group wins election outright.
+     * The driver of a hull carrying a {@link PmcCommanderEntity} wins election outright. Members are drivers,
+     * and a commander rides in the back, so his hull is what is looked at.
      * Checked ahead of ordinary fitness scoring; an unready Commander
      * simply defers to the next scan rather than forcing an election.
      */
     @Nullable
     private static Integer resolveCommanderEntity(ServerLevel level, BattleGroup group) {
         for (int memberId : group.memberIds()) {
-            if (!(level.getEntity(memberId) instanceof PmcCommanderEntity)) continue;
+            if (PlatoonRegistry.commanderOf(level.getEntity(memberId)) == null) continue;
             Facts facts = Facts.of(memberId);
             if (facts != null && facts.ready()) return memberId;
         }

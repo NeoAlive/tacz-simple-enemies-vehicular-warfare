@@ -27,6 +27,7 @@ import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.entity.ai.command.Assignment;
 import com.neoalive.tacz_sewv.entity.ai.command.CrewAssignment;
 import com.neoalive.tacz_sewv.entity.ai.command.TaskedDestination;
+import com.neoalive.tacz_sewv.entity.ai.command.platoon.PlatoonCohesion;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.StalemateBreaker;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleDriver;
@@ -482,6 +483,11 @@ public class DriveVehicleGoal extends Goal {
         // entirely — which is how a crew ordered home ended up drifting back toward the fight.
         if (VehicleTargeting.holdsOrderedMove(this.unit)) {
             driveTo(standing);
+            return;
+        }
+        BlockPos rally = platoonRally(idlePlan());
+        if (rally != null) {
+            driveTo(rally);
             return;
         }
         if (idlePlan() == Action.IDLE_TRAVEL && marchTick()) return;
@@ -1501,6 +1507,8 @@ public class DriveVehicleGoal extends Goal {
             return VehicleTargeting.resolveDestination(this.unit, this.vehicle, this.allyAssist);
         }
         Action plan = idlePlan();
+        BlockPos rally = platoonRally(plan);
+        if (rally != null) return rally;
         if (plan == Action.SEARCH_LAST_KNOWN) {
             BlockPos seen = this.brain.facts().memory.lastEnemyPos;
             if (seen != null) return seen;
@@ -1518,6 +1526,13 @@ public class DriveVehicleGoal extends Goal {
         }
         BlockPos standing = VehicleTargeting.resolveDestination(this.unit, this.vehicle, this.allyAssist);
         return standing != null ? standing : idleTaskPos();
+    }
+
+    /** Back to the platoon commander, ahead of the idle plans but not of a hunt for a lost contact. */
+    @javax.annotation.Nullable
+    private BlockPos platoonRally(Action plan) {
+        if (plan == Action.SEARCH_LAST_KNOWN || plan == Action.SUPPRESS) return null;
+        return this.unit instanceof PmcUnitEntity pmc ? PlatoonCohesion.rally(pmc, this.vehicle) : null;
     }
 
     /**

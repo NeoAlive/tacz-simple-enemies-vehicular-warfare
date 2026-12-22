@@ -35,6 +35,7 @@ import com.neoalive.tacz_sewv.compat.OpenPacCompat;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.diplomacy.DiplomacyData;
+import com.neoalive.tacz_sewv.entity.ai.command.platoon.PlatoonCohesion;
 import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
 import com.neoalive.tacz_sewv.entity.ai.support.ArtillerySupport;
 import com.neoalive.tacz_sewv.entity.ai.support.EntrenchSupport;
@@ -209,6 +210,9 @@ public final class VehicleTargeting {
                 if (pmc.getTarget() != null) {
                     return pmc.getTarget().blockPosition();
                 }
+                // Strayed from its platoon commander: back to him before anything idle.
+                BlockPos rally = PlatoonCohesion.rally(pmc, vehicle);
+                if (rally != null) return rally;
                 // Free-firing with nothing to shoot — reinforce an allied crew in combat, and failing
                 // that idle about. FREE_FIRE is the only order that idles: every other one is a
                 // positional instruction the player expects to be obeyed exactly. Cooldown-gated —

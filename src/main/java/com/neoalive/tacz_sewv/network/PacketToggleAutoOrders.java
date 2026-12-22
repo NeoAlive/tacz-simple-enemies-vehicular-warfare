@@ -1,21 +1,21 @@
 package com.neoalive.tacz_sewv.network;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.network.NetworkEvent;
 
 import com.neoalive.tacz_sewv.crew.OrderAuth;
+import com.neoalive.tacz_sewv.entity.ai.command.platoon.PlatoonRegistry;
 import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
-import com.neoalive.tacz_sewv.order.OrderFailure;
-import com.neoalive.tacz_sewv.order.OrderReport;
 
-/** TDT "Platoon" category — flips whether the selected Commander(s) may dispatch auto-orders. */
+/** Switches whether the selected Commander(s) may dispatch auto-orders. */
 public class PacketToggleAutoOrders {
 
     private final List<Integer> unitIds;
@@ -37,22 +37,20 @@ public class PacketToggleAutoOrders {
             Player player = ctx.get().getSender();
             if (!(player instanceof ServerPlayer sp)) return;
 
-            int ordered = 0;
+            // A commander is named directly or by the hull he rides. The rest of the selection is ignored.
+            Set<PmcCommanderEntity> commanders = new LinkedHashSet<>();
             for (int unitId : this.unitIds) {
-                Entity e = player.level().getEntity(unitId);
-                if (!(e instanceof PmcCommanderEntity commander)) {
-                    OrderReport.fail(sp, OrderFailure.NOT_COMMANDER);
-                    continue;
-                }
-                if (!OrderAuth.check(sp, commander, "PacketToggleAutoOrders")) {
-                    OrderReport.fail(sp, OrderFailure.NOT_OWNED);
-                    continue;
-                }
-                commander.setAutoOrdersEnabled(!commander.autoOrdersEnabled());
-                ordered++;
+                PmcCommanderEntity c = PlatoonRegistry.commanderOf(player.level().getEntity(unitId));
+                if (c != null && OrderAuth.check(sp, c, "PacketToggleAutoOrders")) commanders.add(c);
             }
+            // One switch for all of them: on if any is off.
+            boolean on = false;
+            for (PmcCommanderEntity c : commanders) on |= !c.autoOrdersEnabled();
+            for (PmcCommanderEntity c : commanders) c.setAutoOrdersEnabled(on);
 
-            NetworkHandler.orderFeedback(player, "auto_orders", "message.tacz_sewv.platoon.auto_orders", ordered, ChatFormatting.YELLOW);
+            String base = "message.tacz_sewv.platoon.auto_orders" + (commanders.isEmpty() ? "" : on ? ".on" : ".off");
+            NetworkHandler.orderFeedback(player, "auto_orders", base, commanders.size(),
+                    on ? ChatFormatting.GREEN : ChatFormatting.YELLOW);
         });
         ctx.get().setPacketHandled(true);
     }

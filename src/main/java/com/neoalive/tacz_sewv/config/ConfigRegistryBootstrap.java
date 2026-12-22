@@ -866,8 +866,8 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.PLATOON_ENABLED, SewvConfig.PLATOON_ENABLED::set);
         b.doubleRange(ConfigScope.SERVER, "platoon", "platoonCohesionRadius", 8.0, 128.0,
                 SewvConfig.PLATOON_COHESION_RADIUS, SewvConfig.PLATOON_COHESION_RADIUS::set);
-        b.intRange(ConfigScope.SERVER, "platoon", "platoonMaxSize", 2, 12,
-                SewvConfig.PLATOON_MAX_SIZE, SewvConfig.PLATOON_MAX_SIZE::set);
+        b.intRange(ConfigScope.SERVER, "platoon", "platoonMaxSlots", 2, 32,
+                SewvConfig.PLATOON_MAX_SLOTS, SewvConfig.PLATOON_MAX_SLOTS::set);
         b.intRange(ConfigScope.SERVER, "platoon", "platoonMinSize", 2, 8,
                 SewvConfig.PLATOON_MIN_SIZE, SewvConfig.PLATOON_MIN_SIZE::set);
     }

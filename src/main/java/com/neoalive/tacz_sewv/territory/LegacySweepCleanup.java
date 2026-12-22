@@ -28,11 +28,7 @@ import com.neoalive.tacz_sewv.notify.NotificationKind;
  * refusing targets outside it. This clears them as each unit loads in (its NBT is already read at that point),
  * mirroring how {@code TerritoryManager.onJoin} drops a stale post, and tells the owner once.
  *
- * <p><b>Known consequence, deliberate:</b> AI-commander search &amp; destroy shares the infantry sweep tags
- * ({@code CommanderOrderDispatch}), so one that is live when its unit unloads is cleared on reload too. It cannot be
- * told apart at join: the commander's bookkeeping is keyed by network id, and a reloaded unit is a new entity with a
- * new id. That order is a 50 s one that its own timer would have ended anyway, and the commander re-issues it. Every
- * clear is logged server-side (PMC uuid, owner uuid, mode) so a report of AI-commander sweeps dying can be traced.
+ * <p>Every clear is logged server-side (PMC uuid, owner uuid, mode).
  *
  * <p>The toast is best-effort; the state change is not. It is held in memory only, so an owner who is offline across a
  * server restart never sees it, but their units are cleared all the same.

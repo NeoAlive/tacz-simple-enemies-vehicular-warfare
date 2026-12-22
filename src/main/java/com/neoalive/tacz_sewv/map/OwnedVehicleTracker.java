@@ -332,7 +332,7 @@ public final class OwnedVehicleTracker {
                         healthFrac(hull), energyFrac(hull),
                         FactionColors.wireTint(level.getServer(), CrewFacts.pmcOwner(hull)),
                         GuardSupport.has(hull),
-                        platoonColorOf(level, driver.getId()), crew instanceof PmcCommanderEntity));
+                        platoonColorOf(level, driver.getId()), PlatoonRegistry.commanderOf(hull) != null));
                 continue;
             }
 
@@ -409,7 +409,7 @@ public final class OwnedVehicleTracker {
         String invasionTeam = orderUnit != null ? invasionTeamOf(orderUnit) : null;
         List<String> enemies = orderUnit != null ? InvasionHostility.enemiesOf(orderUnit) : List.of();
         boolean friendly = orderUnit == null || VehicleTargeting.isFactionFriendly(orderUnit);
-        boolean commander = orderUnit instanceof PmcCommanderEntity;
+        boolean commander = PlatoonRegistry.commanderOf(hull) != null;
         int platoonColor = orderUnit != null ? platoonColorOf(level, orderUnit.getId()) : 0;
 
         candidates.add(new Candidate(

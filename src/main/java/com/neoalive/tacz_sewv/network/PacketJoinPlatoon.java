@@ -1,6 +1,8 @@
 package com.neoalive.tacz_sewv.network;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import net.minecraft.ChatFormatting;
@@ -17,10 +19,8 @@ import com.neoalive.tacz_sewv.order.OrderFailure;
 import com.neoalive.tacz_sewv.order.OrderReport;
 
 /**
- * TDT "Platoon" category — Join Platoon: the selected unit(s) ask to join the platoon led by
- * {@code commanderId}, the entity the player aimed at. Each unit is validated independently
- * (ownership, on-foot/mounted match to the platoon's type, capacity) so a mixed selection reports
- * exactly which ones did not take and why.
+ * Join Platoon: the units, each with its whole hull, join the commander {@code commanderId} names. That is the
+ * commander himself or the hull he rides. Each unit is judged on its own ({@link PlatoonRegistry#join}).
  */
 public class PacketJoinPlatoon {
 
@@ -47,6 +47,8 @@ public class PacketJoinPlatoon {
             Player player = ctx.get().getSender();
             if (!(player instanceof ServerPlayer sp)) return;
 
+            Entity aimed = player.level().getEntity(this.commanderId);
+            Set<Entity> done = new HashSet<>();
             int ordered = 0;
             for (int unitId : this.unitIds) {
                 Entity e = player.level().getEntity(unitId);
@@ -58,19 +60,19 @@ public class PacketJoinPlatoon {
                     OrderReport.fail(sp, OrderFailure.NOT_OWNED);
                     continue;
                 }
-
-                PlatoonRegistry.JoinResult result = PlatoonRegistry.joinPlatoon(sp.serverLevel(), this.commanderId, unitId);
-                switch (result) {
+                // A hull joins whole: one answer for its crew.
+                if (!done.add(pmc.getRootVehicle())) continue;
+                switch (PlatoonRegistry.join(sp.serverLevel(), aimed, pmc)) {
                     case OK -> ordered++;
                     case ALREADY_IN -> OrderReport.fail(sp, OrderFailure.ALREADY_IN_PLATOON, pmc);
-                    case NOT_A_UNIT -> OrderReport.fail(sp, OrderFailure.NOT_A_UNIT);
                     case NOT_OWNED -> OrderReport.fail(sp, OrderFailure.NOT_OWNED);
                     case NO_PLATOON -> OrderReport.fail(sp, OrderFailure.NO_PLATOON_HERE);
-                    case MUST_BE_ON_FOOT -> OrderReport.fail(sp, OrderFailure.MUST_BE_ON_FOOT, pmc);
-                    case MUST_BE_MOUNTED -> OrderReport.fail(sp, OrderFailure.MUST_BE_MOUNTED, pmc);
+                    case OTHER_COMMANDER -> OrderReport.fail(sp, OrderFailure.OTHER_COMMANDER, pmc);
+                    case WRONG_DOMAIN -> OrderReport.fail(sp, OrderFailure.WRONG_DOMAIN, pmc);
                     case FULL -> OrderReport.fail(sp, OrderFailure.PLATOON_FULL, pmc);
                 }
             }
+            PlatoonRegistry.refresh(sp.serverLevel());
 
             NetworkHandler.orderFeedback(player, "platoon_join", "message.tacz_sewv.platoon.join", ordered, ChatFormatting.GREEN);
         });

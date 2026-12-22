@@ -191,8 +191,8 @@ public final class MapOrderCatalog {
                     List<Integer> units = new ArrayList<>(MapMarkers.selected());
                     MarkerPick.arm("message.tacz_sewv.map.pick.commander",
                             m -> m.allegiance() == VehicleMarker.Allegiance.OWN
-                                    && m.kind() == VehicleMarker.Kind.INFANTRY_COMMANDER, false,
-                            (m, at) -> NetworkHandler.CHANNEL.sendToServer(new PacketJoinPlatoon(units, m.driverId())));
+                                    && m.isCommanderUnit(), false,
+                            (m, at) -> NetworkHandler.CHANNEL.sendToServer(new PacketJoinPlatoon(units, m.vehicleId())));
                 }),
                 leaf(QuickCommandRegistry.ID_PLATOON_EXIT, selectedCount > 0, null, c ->
                         NetworkHandler.CHANNEL.sendToServer(new PacketExitPlatoon(new ArrayList<>(MapMarkers.selected())))),

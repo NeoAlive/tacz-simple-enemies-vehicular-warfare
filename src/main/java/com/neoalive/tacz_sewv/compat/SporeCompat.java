@@ -1,6 +1,5 @@
 package com.neoalive.tacz_sewv.compat;
 
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.fml.ModList;
 
 /**
@@ -32,29 +31,13 @@ public final class SporeCompat {
     }
 
     /**
-     * {@link SoftEnemyTargeting.Tier#PRIME} for the hive/lab-tier categories ({@code organoid},
-     * {@code experiments} — "important targets that define a gameplay"), {@link
-     * SoftEnemyTargeting.Tier#MINOR} for the base {@code infected} category (a slight nudge
-     * above vanilla {@code MONSTER}), {@link SoftEnemyTargeting.Tier#NONE} otherwise.
-     */
-    public static SoftEnemyTargeting.Tier tierOf(LivingEntity target) {
-        if (!present()) return SoftEnemyTargeting.Tier.NONE;
-        String category = target.getType().getCategory().getName();
-        if (CATEGORY_ORGANOID.equals(category) || CATEGORY_EXPERIMENTS.equals(category)) {
-            return SoftEnemyTargeting.Tier.PRIME;
-        }
-        if (CATEGORY_INFECTED.equals(category)) return SoftEnemyTargeting.Tier.MINOR;
-        return SoftEnemyTargeting.Tier.NONE;
-    }
-
-    /**
      * Whether {@link com.neoalive.tacz_sewv.util.WorldTargetPriority} should allow
      * {@code categoryName} by default on a fresh per-faction list, same as vanilla
      * {@code monster}. Without this, {@code infected}/{@code organoid}/{@code experiments}
      * would sit in the default EXCLUDE set (that file's default is "monster allowed, everything
      * else excluded"), and {@link com.neoalive.tacz_sewv.entity.ai.goal.StackTargetGoal}
      * would never get a chance to run — {@code categoryAllowed} rejects the target before the
-     * tier scorer ever sees it. This only changes what a NEW per-faction list defaults to; a
+     * priority stack ranks it. This only changes what a NEW per-faction list defaults to; a
      * server that already customised its list via {@code /sewv targetpriority} is untouched.
      */
     public static boolean defaultAllowsCategory(String categoryName) {

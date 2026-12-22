@@ -72,7 +72,7 @@ public class WorldTargetPriority extends SavedData {
      * default as any other unknown category, and every SEWV unit would refuse to engage Spore's
      * mobs at all until an admin manually opted them in via {@code /sewv targetingAllow}, which
      * would leave {@link com.neoalive.tacz_sewv.entity.ai.goal.StackTargetGoal}'s
-     * tier priority with nothing it could ever legally pick.
+     * ranking with nothing it could ever legally pick.
      */
     private static boolean isDefaultAllowed(String name) {
         return ALLOWED_DEFAULT.equals(name) || SporeCompat.defaultAllowsCategory(name);

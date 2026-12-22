@@ -51,7 +51,7 @@ import com.neoalive.tacz_sewv.util.LoadedClip;
  *       units acquired tripods fine but no fire gate ever opened. Rounds still hit the shield,
  *       which is how it is meant to be drained;</li>
  *   <li>RU/US keep {@link #standoff()} blocks (horizontal) from any tripod;</li>
- *   <li>a tripod is the top target tier ({@link SoftEnemyTargeting.Tier#APEX});</li>
+ *   <li>a tripod is a heavy creature and has its own row at the top of the default target stack;</li>
  *   <li>hulls pass through the shield, AI units on foot only outward ({@link #passesShield});</li>
  *   <li>a gun that cannot reach the body still fires when its line meets a raised shield ({@link #shieldInLine});</li>
  *   <li>SBW's homing missiles aim at the body, not under it ({@link #homingY});</li>

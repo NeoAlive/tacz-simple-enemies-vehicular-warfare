@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 
 import com.neoalive.tacz_sewv.bridge.IHelicopterPilot;
 import com.neoalive.tacz_sewv.client.MapMarkers;
+import com.neoalive.tacz_sewv.client.PlatoonJoin;
 import com.neoalive.tacz_sewv.client.radial.FieldChoice;
 import com.neoalive.tacz_sewv.client.radial.OrderQueueClient;
 import com.neoalive.tacz_sewv.client.radial.OrderScales;
@@ -29,7 +30,6 @@ import com.neoalive.tacz_sewv.network.PacketBoardVehicle;
 import com.neoalive.tacz_sewv.network.PacketEscort;
 import com.neoalive.tacz_sewv.network.PacketExitPlatoon;
 import com.neoalive.tacz_sewv.network.PacketHelicopterCommand;
-import com.neoalive.tacz_sewv.network.PacketJoinPlatoon;
 import com.neoalive.tacz_sewv.network.PacketQuickCommand;
 import com.neoalive.tacz_sewv.network.PacketRadioCommand;
 import com.neoalive.tacz_sewv.network.PacketRappelHelicopter;
@@ -189,10 +189,16 @@ public final class MapOrderCatalog {
         add(out, "platoon", List.of(
                 leaf(QuickCommandRegistry.ID_PLATOON_JOIN, selectedCount > 0, null, c -> {
                     List<Integer> units = new ArrayList<>(MapMarkers.selected());
-                    MarkerPick.arm("message.tacz_sewv.map.pick.commander",
-                            m -> m.allegiance() == VehicleMarker.Allegiance.OWN
-                                    && m.isCommanderUnit(), false,
-                            (m, at) -> NetworkHandler.CHANNEL.sendToServer(new PacketJoinPlatoon(units, m.vehicleId())));
+                    PlatoonJoin.Leader obvious = PlatoonJoin.obvious(units);
+                    if (obvious != null) {
+                        PlatoonJoin.send(units, obvious);
+                        return;
+                    }
+                    // His icon may sit under others, so the click takes the commander nearest to it.
+                    MarkerPick.arm("message.tacz_sewv.map.pick.commander", m -> false, true, (m, at) -> {
+                        PlatoonJoin.Leader near = PlatoonJoin.nearest(at.getX(), at.getZ());
+                        if (near != null) PlatoonJoin.send(units, near);
+                    });
                 }),
                 leaf(QuickCommandRegistry.ID_PLATOON_EXIT, selectedCount > 0, null, c ->
                         NetworkHandler.CHANNEL.sendToServer(new PacketExitPlatoon(new ArrayList<>(MapMarkers.selected())))),

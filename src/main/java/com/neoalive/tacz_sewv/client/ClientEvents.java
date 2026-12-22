@@ -32,13 +32,10 @@ import com.neoalive.tacz_sewv.client.radial.WheelScope;
 import com.neoalive.tacz_sewv.client.skin.CamoClient;
 import com.neoalive.tacz_sewv.client.skin.VehicleSkinClient;
 import com.neoalive.tacz_sewv.entity.ai.support.TowRecoverySupport;
-import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 import com.neoalive.tacz_sewv.init.ModItems;
 import com.neoalive.tacz_sewv.item.RadioSettings;
-import com.neoalive.tacz_sewv.map.VehicleMarker;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketEscort;
-import com.neoalive.tacz_sewv.network.PacketJoinPlatoon;
 import com.neoalive.tacz_sewv.network.PacketRadioCommand;
 import com.neoalive.tacz_sewv.network.PacketSetGuardPosition;
 import com.neoalive.tacz_sewv.network.PacketTowRecovery;
@@ -50,7 +47,6 @@ public class ClientEvents {
 
     /** Reach for picking the vehicle to escort — SEM's own selection raytrace distance. */
     private static final double ESCORT_PICK_RANGE = 50.0;
-    private static final double COMMANDER_PICK_DEGREES = 6.0;
     /** Live Selection / escort entity pick — same as SEM commander reach. */
     private static final double LIVE_PICK_RANGE = 50.0;
     /**
@@ -60,6 +56,8 @@ public class ClientEvents {
     public static final double BLOCK_PICK_RANGE = 128.0;
     /** Re-show the selection prompt this often (goal-agnostic client ticks) so it doesn't fade mid-mode. */
     private static final int PROMPT_REFRESH_TICKS = 40;
+    /** The join prompt names whoever the crosshair is nearest to, so it follows the view. */
+    private static final int JOIN_PROMPT_TICKS = 4;
 
     // Escort selection mode: after the player picks Escort in the TDT, the next in-world left-click
     // designates the vehicle and a right-click cancels. The units to order are captured up front
@@ -163,9 +161,8 @@ public class ClientEvents {
     }
 
     /**
-     * Arm Join Platoon selection mode (wheel Join Platoon, which then closes). The next left-click on an owned Commander sends the selected units to join its
-     * platoon; the server re-validates ownership, type match and capacity per unit and reports
-     * whichever ones did not take.
+     * Join Platoon from the wheel. With an obvious commander ({@link PlatoonJoin#obvious}) it is sent at once.
+     * Otherwise a left click picks the one nearest the crosshair, at any distance, and the prompt names him.
      */
     public static boolean armJoinPlatoon() {
         clearTow();
@@ -175,6 +172,15 @@ public class ClientEvents {
         List<Integer> units = snapshotOwnedUnits();
         if (units.isEmpty()) {
             hint("message.tacz_sewv.platoon.no_units");
+            return false;
+        }
+        PlatoonJoin.Leader obvious = PlatoonJoin.obvious(units);
+        if (obvious != null) {
+            PlatoonJoin.send(units, obvious);
+            return true;
+        }
+        if (PlatoonJoin.known().isEmpty()) {
+            hint("message.tacz_sewv.platoon.join.no_commander");
             return false;
         }
         pendingJoinPlatoon = true;
@@ -355,7 +361,8 @@ public class ClientEvents {
             } else if (pendingGuard) {
                 hint("message.tacz_sewv.guard.select");
             } else if (pendingJoinPlatoon) {
-                hint("message.tacz_sewv.platoon.join.select");
+                promptCooldown = JOIN_PROMPT_TICKS;
+                hintJoin(mc.player);
             }
         }
     }
@@ -415,46 +422,13 @@ public class ClientEvents {
 
     private static void joinPlatoonClick(Minecraft mc) {
         if (mc.player == null) return;
-        int commander = pickCommander(mc.player);
-        if (commander != MapMarkers.NO_DRIVER) {
-            NetworkHandler.CHANNEL.sendToServer(new PacketJoinPlatoon(pendingJoinPlatoonUnits, commander));
+        PlatoonJoin.Leader leader = PlatoonJoin.aimed(mc.player);
+        if (leader != null) {
+            PlatoonJoin.send(pendingJoinPlatoonUnits, leader);
             clearJoinPlatoon();
         } else {
             hint("message.tacz_sewv.platoon.join.no_commander");
         }
-    }
-
-    /**
-     * The owned commander the player looks at, at any distance: the one under the crosshair, else the one nearest
-     * to it within {@link #COMMANDER_PICK_DEGREES}. Those too far for the client to track come from the server's
-     * unit sync. The id may be the hull he rides, which the server resolves. {@code NO_DRIVER} for none.
-     */
-    private static int pickCommander(Player player) {
-        Vec3 eye = player.getEyePosition(1.0F);
-        Vec3 look = player.getViewVector(1.0F);
-        int best = MapMarkers.NO_DRIVER;
-        double closest = Double.MAX_VALUE;
-        double widest = Math.cos(Math.toRadians(COMMANDER_PICK_DEGREES));
-        for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
-            if (!(entity instanceof PmcCommanderEntity commander) || !commander.isOwnedBy(player)) continue;
-            AABB bb = entity.getRootVehicle().getBoundingBox().inflate(entity.getPickRadius());
-            Optional<Vec3> hit = bb.clip(eye, eye.add(look.scale(eye.distanceTo(bb.getCenter()) + bb.getSize())));
-            if (hit.isPresent() && eye.distanceTo(hit.get()) < closest) {
-                closest = eye.distanceTo(hit.get());
-                best = entity.getId();
-            }
-        }
-        if (best != MapMarkers.NO_DRIVER) return best;
-        for (VehicleMarker m : MapMarkers.markers()) {
-            if (m.allegiance() != VehicleMarker.Allegiance.OWN || !m.isCommanderUnit()
-                    || !m.dimension().equals(player.level().dimension())) continue;
-            double facing = new Vec3(m.x(), m.y() + 1.0D, m.z()).subtract(eye).normalize().dot(look);
-            if (facing > widest) {
-                widest = facing;
-                best = m.vehicleId();
-            }
-        }
-        return best;
     }
 
     private static void liveSelectClick(Minecraft mc) {
@@ -656,6 +630,16 @@ public class ClientEvents {
         if (player != null) {
             player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.GRAY), true);
         }
+    }
+
+    private static void hintJoin(Player player) {
+        PlatoonJoin.Leader leader = PlatoonJoin.aimed(player);
+        if (leader == null) {
+            hint("message.tacz_sewv.platoon.join.no_commander");
+            return;
+        }
+        player.displayClientMessage(Component.translatable("message.tacz_sewv.platoon.join.select", leader.name(),
+                Math.round(leader.pos().distanceTo(player.position()))).withStyle(ChatFormatting.GRAY), true);
     }
 
     private static void hintLive() {

@@ -2454,6 +2454,8 @@
   "config.tacz_sewv.platoonMaxSlots.tooltip": "Lugares num pelotão, incluindo o comandante. Um homem a pé ocupa um lugar, um veículo com toda a tripulação ocupa um lugar.",
   "config.tacz_sewv.platoonMinSize": "Tamanho mín. do pelotão",
   "config.tacz_sewv.platoonMinSize.tooltip": "Um pelotão automático precisa de pelo menos este número de pessoas. Os formados com Entrar, não.",
+  "config.tacz_sewv.commanderMeleeMultiplier": "Multiplicador corpo a corpo do comandante",
+  "config.tacz_sewv.commanderMeleeMultiplier.tooltip": "Dano do empurrão corpo a corpo de um comandante PMC, em múltiplo de uma unidade normal. 1 desliga o bónus.",
   "config.tacz_sewv.playSwitchMargin": "Margem de troca de plano",
   "config.tacz_sewv.playSwitchMargin.tooltip": "Quanto melhor tem de pontuar um novo plano de batalha para substituir o atual.",
   "config.tacz_sewv.pmcDownedBleedTicks": "Ticks de sangramento do PMC caído",

@@ -2454,6 +2454,8 @@
   "config.tacz_sewv.platoonMaxSlots.tooltip": "Miejsca w jednym plutonie, razem z dowódcą. Żołnierz pieszo to jedno miejsce, pojazd z całą załogą to jedno miejsce.",
   "config.tacz_sewv.platoonMinSize": "Min. wielkość plutonu",
   "config.tacz_sewv.platoonMinSize.tooltip": "Automatyczny pluton potrzebuje co najmniej tylu osób. Plutony tworzone przez dołączanie nie.",
+  "config.tacz_sewv.commanderMeleeMultiplier": "Mnożnik walki wręcz dowódcy",
+  "config.tacz_sewv.commanderMeleeMultiplier.tooltip": "Obrażenia pchnięcia wręcz dowódcy PMC, jako wielokrotność zwykłej jednostki. 1 wyłącza premię.",
   "config.tacz_sewv.playSwitchMargin": "Margines zmiany zagrania",
   "config.tacz_sewv.playSwitchMargin.tooltip": "O ile lepszy musi wypaść nowy plan bitwy, żeby zastąpił obecny.",
   "config.tacz_sewv.pmcDownedBleedTicks": "Ticki wykrwawiania leżącego PMC",

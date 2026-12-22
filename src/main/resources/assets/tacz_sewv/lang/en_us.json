@@ -2454,6 +2454,8 @@
   "config.tacz_sewv.platoonMaxSlots.tooltip": "Slots in one platoon, the commander included. A man on foot is one slot, a vehicle with its whole crew is one slot.",
   "config.tacz_sewv.platoonMinSize": "Platoon Min Size",
   "config.tacz_sewv.platoonMinSize.tooltip": "An automatic platoon needs at least this many people. Platoons made with Join do not.",
+  "config.tacz_sewv.commanderMeleeMultiplier": "Commander Melee Multiplier",
+  "config.tacz_sewv.commanderMeleeMultiplier.tooltip": "Damage of a PMC commander's melee shove, times a normal unit's. 1 turns the bonus off.",
   "config.tacz_sewv.playSwitchMargin": "Play Switch Margin",
   "config.tacz_sewv.playSwitchMargin.tooltip": "How much better a new battle plan must score to replace the current one.",
   "config.tacz_sewv.pmcDownedBleedTicks": "PMC Downed Bleed Ticks",

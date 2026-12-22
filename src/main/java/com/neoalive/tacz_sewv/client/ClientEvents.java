@@ -25,7 +25,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.nekoyuni.SimpleEnemyMod.client.util.CommanderRayTrace;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
-import org.jetbrains.annotations.Nullable;
 
 import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.client.invasion.InvasionHudClient;
@@ -36,6 +35,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.TowRecoverySupport;
 import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 import com.neoalive.tacz_sewv.init.ModItems;
 import com.neoalive.tacz_sewv.item.RadioSettings;
+import com.neoalive.tacz_sewv.map.VehicleMarker;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketEscort;
 import com.neoalive.tacz_sewv.network.PacketJoinPlatoon;
@@ -50,6 +50,7 @@ public class ClientEvents {
 
     /** Reach for picking the vehicle to escort — SEM's own selection raytrace distance. */
     private static final double ESCORT_PICK_RANGE = 50.0;
+    private static final double COMMANDER_PICK_DEGREES = 6.0;
     /** Live Selection / escort entity pick — same as SEM commander reach. */
     private static final double LIVE_PICK_RANGE = 50.0;
     /**
@@ -414,34 +415,43 @@ public class ClientEvents {
 
     private static void joinPlatoonClick(Minecraft mc) {
         if (mc.player == null) return;
-        Entity target = rayTraceCommander(mc.player, ESCORT_PICK_RANGE);
-        if (target instanceof PmcCommanderEntity commander) {
-            NetworkHandler.CHANNEL.sendToServer(new PacketJoinPlatoon(pendingJoinPlatoonUnits, commander.getId()));
+        int commander = pickCommander(mc.player);
+        if (commander != MapMarkers.NO_DRIVER) {
+            NetworkHandler.CHANNEL.sendToServer(new PacketJoinPlatoon(pendingJoinPlatoonUnits, commander));
             clearJoinPlatoon();
         } else {
             hint("message.tacz_sewv.platoon.join.no_commander");
         }
     }
 
-    /** SEM's own {@code CommanderRayTrace} deliberately skips PMCs, so joining needs its own pick. */
-    @Nullable
-    private static Entity rayTraceCommander(Player player, double distance) {
+    /**
+     * The owned commander the player looks at, at any distance: the one under the crosshair, else the one nearest
+     * to it within {@link #COMMANDER_PICK_DEGREES}. Those too far for the client to track come from the server's
+     * unit sync. The id may be the hull he rides, which the server resolves. {@code NO_DRIVER} for none.
+     */
+    private static int pickCommander(Player player) {
         Vec3 eye = player.getEyePosition(1.0F);
         Vec3 look = player.getViewVector(1.0F);
-        Vec3 reach = eye.add(look.scale(distance));
-        AABB box = player.getBoundingBox().expandTowards(look.scale(distance)).inflate(1.0D);
-
-        Entity best = null;
-        double closest = distance;
-        for (Entity entity : player.level().getEntities(player, box)) {
+        int best = MapMarkers.NO_DRIVER;
+        double closest = Double.MAX_VALUE;
+        double widest = Math.cos(Math.toRadians(COMMANDER_PICK_DEGREES));
+        for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
             if (!(entity instanceof PmcCommanderEntity commander) || !commander.isOwnedBy(player)) continue;
-            AABB bb = entity.getBoundingBox().inflate(entity.getPickRadius());
-            Optional<Vec3> hit = bb.clip(eye, reach);
-            if (hit.isEmpty()) continue;
-            double dist = eye.distanceTo(hit.get());
-            if (dist < closest) {
-                best = entity;
-                closest = dist;
+            AABB bb = entity.getRootVehicle().getBoundingBox().inflate(entity.getPickRadius());
+            Optional<Vec3> hit = bb.clip(eye, eye.add(look.scale(eye.distanceTo(bb.getCenter()) + bb.getSize())));
+            if (hit.isPresent() && eye.distanceTo(hit.get()) < closest) {
+                closest = eye.distanceTo(hit.get());
+                best = entity.getId();
+            }
+        }
+        if (best != MapMarkers.NO_DRIVER) return best;
+        for (VehicleMarker m : MapMarkers.markers()) {
+            if (m.allegiance() != VehicleMarker.Allegiance.OWN || !m.isCommanderUnit()
+                    || !m.dimension().equals(player.level().dimension())) continue;
+            double facing = new Vec3(m.x(), m.y() + 1.0D, m.z()).subtract(eye).normalize().dot(look);
+            if (facing > widest) {
+                widest = facing;
+                best = m.vehicleId();
             }
         }
         return best;

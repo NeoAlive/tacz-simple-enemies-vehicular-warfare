@@ -27,7 +27,9 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
+import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 import com.neoalive.tacz_sewv.init.ModSounds;
 
 /**
@@ -118,8 +120,10 @@ public final class PushSupport {
 
     private static void strike(AbstractUnit unit) {
         List<LivingEntity> hits = targets(unit);
+        float damage = unit instanceof PmcCommanderEntity
+                ? DAMAGE * SewvConfig.COMMANDER_MELEE_MULTIPLIER.get().floatValue() : DAMAGE;
         for (LivingEntity target : hits) {
-            target.hurt(unit.damageSources().mobAttack(unit), DAMAGE);
+            target.hurt(unit.damageSources().mobAttack(unit), damage);
             target.knockback(KNOCKBACK, unit.getX() - target.getX(), unit.getZ() - target.getZ());
         }
         if (!hits.isEmpty()) ShakeClientMessage.Companion.sendToNearbyPlayers(unit, 8.0, 5.8, 2.08);

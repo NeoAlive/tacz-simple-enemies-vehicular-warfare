@@ -2454,6 +2454,8 @@
   "config.tacz_sewv.platoonMaxSlots.tooltip": "一个排的名额，含指挥官。步行的一人占一个名额，载具连同全部乘员占一个名额。",
   "config.tacz_sewv.platoonMinSize": "排最小规模",
   "config.tacz_sewv.platoonMinSize.tooltip": "自动编成的排至少需要这么多人。通过加入组成的排不需要。",
+  "config.tacz_sewv.commanderMeleeMultiplier": "指挥官近战倍率",
+  "config.tacz_sewv.commanderMeleeMultiplier.tooltip": "PMC 指挥官近战推击的伤害，为普通单位的倍数。1 表示关闭加成。",
   "config.tacz_sewv.playSwitchMargin": "打法切换余量",
   "config.tacz_sewv.playSwitchMargin.tooltip": "新战斗方案必须好出多少，才会替换当前方案。",
   "config.tacz_sewv.pmcDownedBleedTicks": "PMC 倒地失血刻数",

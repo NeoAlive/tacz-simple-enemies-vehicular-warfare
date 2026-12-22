@@ -2454,6 +2454,8 @@
   "config.tacz_sewv.platoonMaxSlots.tooltip": "Plätze in einem Zug, der Kommandant eingeschlossen. Ein Mann zu Fuß ist ein Platz, ein Fahrzeug mit ganzer Besatzung ist ein Platz.",
   "config.tacz_sewv.platoonMinSize": "Minimale Zugstärke",
   "config.tacz_sewv.platoonMinSize.tooltip": "Ein automatischer Zug braucht mindestens so viele Leute. Mit Beitreten gebildete Züge nicht.",
+  "config.tacz_sewv.commanderMeleeMultiplier": "Nahkampf-Multiplikator des Kommandanten",
+  "config.tacz_sewv.commanderMeleeMultiplier.tooltip": "Schaden des Nahkampfstoßes eines PMC-Kommandanten, als Vielfaches einer normalen Einheit. 1 schaltet den Bonus aus.",
   "config.tacz_sewv.playSwitchMargin": "Spielzug-Wechselmarge",
   "config.tacz_sewv.playSwitchMargin.tooltip": "Wie viel besser ein neuer Gefechtsplan abschneiden muss, um den aktuellen zu ersetzen.",
   "config.tacz_sewv.pmcDownedBleedTicks": "Ticks Ausbluten PMC",

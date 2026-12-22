@@ -9,6 +9,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import com.neoalive.tacz_sewv.bridge.IPathwayInfantry;
 import com.neoalive.tacz_sewv.bridge.ISweepInfantry;
 import com.neoalive.tacz_sewv.bridge.ITerritoryPost;
+import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 import com.neoalive.tacz_sewv.fob.FobSupport;
 import com.neoalive.tacz_sewv.invasion.CaptureOrderSupport;
 
@@ -53,6 +54,7 @@ public final class FollowLeash {
         if (!(mob instanceof PmcUnitEntity pmc)) return false;
         if (PmcDownedSupport.isDowned(pmc)) return false;
         if (pmc.getVehicle() != null) return false; // mounted: driven by the vehicle AI, not these goals
+        if (pmc instanceof PmcCommanderEntity commander && commander.returningFire()) return true;
         // Cover and Hold: fight from the cover, never chase off it.
         if (CoverHoldOrders.has(pmc)) return true;
         // Territory post: a definitive answer, decided BEFORE the order switch below — the post takes the

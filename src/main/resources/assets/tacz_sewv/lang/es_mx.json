@@ -2454,6 +2454,8 @@
   "config.tacz_sewv.platoonMaxSlots.tooltip": "Plazas en una sección, incluido el comandante. Un hombre a pie ocupa una plaza, un vehículo con toda su tripulación ocupa una plaza.",
   "config.tacz_sewv.platoonMinSize": "Tamaño mínimo de la sección",
   "config.tacz_sewv.platoonMinSize.tooltip": "Una sección automática necesita al menos esta cantidad de personas. Las formadas con Unirse, no.",
+  "config.tacz_sewv.commanderMeleeMultiplier": "Multiplicador cuerpo a cuerpo del comandante",
+  "config.tacz_sewv.commanderMeleeMultiplier.tooltip": "Daño del empujón cuerpo a cuerpo de un comandante PMC, en múltiplo de una unidad normal. 1 desactiva la bonificación.",
   "config.tacz_sewv.playSwitchMargin": "Margen de cambio de jugada",
   "config.tacz_sewv.playSwitchMargin.tooltip": "Cuánto mejor debe puntuar un nuevo plan de batalla para sustituir al actual.",
   "config.tacz_sewv.pmcDownedBleedTicks": "Ticks de desangrado del PMC abatido",

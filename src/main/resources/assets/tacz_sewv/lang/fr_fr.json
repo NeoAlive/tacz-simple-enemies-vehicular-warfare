@@ -2454,6 +2454,8 @@
   "config.tacz_sewv.platoonMaxSlots.tooltip": "Places dans un peloton, commandant compris. Un homme à pied compte pour une place, un véhicule avec tout son équipage aussi.",
   "config.tacz_sewv.platoonMinSize": "Taille min. du peloton",
   "config.tacz_sewv.platoonMinSize.tooltip": "Un peloton automatique demande au moins ce nombre de personnes. Pas ceux formés avec Rejoindre.",
+  "config.tacz_sewv.commanderMeleeMultiplier": "Multiplicateur de mêlée du commandant",
+  "config.tacz_sewv.commanderMeleeMultiplier.tooltip": "Dégâts de la poussée au corps à corps d'un commandant PMC, en multiple d'une unité normale. 1 désactive le bonus.",
   "config.tacz_sewv.playSwitchMargin": "Marge de changement de plan",
   "config.tacz_sewv.playSwitchMargin.tooltip": "De combien un nouveau plan de bataille doit mieux scorer pour remplacer le plan actuel.",
   "config.tacz_sewv.pmcDownedBleedTicks": "Ticks de saignement PMC à terre",

@@ -31,6 +31,7 @@ import com.neoalive.tacz_sewv.entity.ai.sensor.ContactSight;
 import com.neoalive.tacz_sewv.entity.ai.sensor.HullLocalScan;
 import com.neoalive.tacz_sewv.entity.ai.sensor.VehicleScanBand;
 import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.ReturnFire;
 import com.neoalive.tacz_sewv.entity.ai.support.TowSupport;
 import com.neoalive.tacz_sewv.entity.ai.suppression.HullPressure;
 import com.neoalive.tacz_sewv.entity.ai.targeting.AssignedTargets;
@@ -630,7 +631,8 @@ boolean inRun = DriveHelicopterGoal.inFiringRun(v);
         // the lock, quiet never settles, and Sweep & Advance never claims.
         if (this.unit instanceof PmcUnitEntity pmc
                 && PatrolSupport.holdsCourseThroughContact(pmc)
-                && !PatrolSupport.isInsideAreaTask(pmc, e)) {
+                && !PatrolSupport.isInsideAreaTask(pmc, e)
+                && !ReturnFire.at(pmc, e)) {
             return false;
         }
         // Honour SEM's per-faction friendly flag before the explicit Player branch below would

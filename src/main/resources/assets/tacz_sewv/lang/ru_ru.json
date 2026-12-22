@@ -2454,6 +2454,8 @@
   "config.tacz_sewv.platoonMaxSlots.tooltip": "Места в одном взводе, включая командира. Пеший боец занимает одно место, машина со всем экипажем тоже одно.",
   "config.tacz_sewv.platoonMinSize": "Минимальный размер взвода",
   "config.tacz_sewv.platoonMinSize.tooltip": "Автоматическому взводу нужно не меньше стольких бойцов. Взводам, собранным приказом, не нужно.",
+  "config.tacz_sewv.commanderMeleeMultiplier": "Множитель ближнего боя командира",
+  "config.tacz_sewv.commanderMeleeMultiplier.tooltip": "Урон толчка командира PMC в ближнем бою относительно обычного бойца. 1 отключает бонус.",
   "config.tacz_sewv.playSwitchMargin": "Порог смены плана",
   "config.tacz_sewv.playSwitchMargin.tooltip": "Насколько лучше должен набрать новый план боя, чтобы сменить текущий.",
   "config.tacz_sewv.pmcDownedBleedTicks": "Тики кровопотери сбитого PMC",

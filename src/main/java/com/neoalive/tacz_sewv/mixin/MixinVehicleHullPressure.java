@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.neoalive.tacz_sewv.bridge.IHullPressure;
 import com.neoalive.tacz_sewv.config.EasyMode;
+import com.neoalive.tacz_sewv.entity.ai.support.ReturnFire;
 import com.neoalive.tacz_sewv.entity.ai.suppression.HullPressure;
 import com.neoalive.tacz_sewv.entity.ai.suppression.SuppressionBus;
 
@@ -79,10 +80,12 @@ public abstract class MixinVehicleHullPressure implements IHullPressure {
     @Inject(method = "hurt", at = @At("HEAD"), require = 0)
     private void tacz_sewv$notePressure(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         VehicleEntity hull = (VehicleEntity) (Object) this;
-        if (hull.level().isClientSide() || !SuppressionBus.enabled()) return;
+        if (hull.level().isClientSide()) return;
         Entity attacker = source.getEntity();
         if (attacker == null && !source.is(DamageTypeTags.IS_EXPLOSION)) return;
         if (attacker != null && attacker.getRootVehicle() == hull) return;
+        ReturnFire.onHullHit(hull, attacker);
+        if (!SuppressionBus.enabled()) return;
         float add = HullPressure.hitAmount(amount, hull.getMaxHealth()) * EasyMode.suppressionScale(hull);
         HullPressure.add(hull, add, hull.level().getGameTime());
         // A hit that hurts names its shooter (the living gunner, who is who the turret locks), so the crew can

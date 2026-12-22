@@ -106,6 +106,7 @@ public class TaczSewv {
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.entity.ai.core.ObbHitIndex.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.util.SmokeVision.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.entity.ai.support.UnitLod.class);
+        MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.entity.ai.support.ReturnFire.class);
         if (com.neoalive.tacz_sewv.compat.TripodCompat.present()) {
             MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.compat.TripodCompat.Events.class);
         }

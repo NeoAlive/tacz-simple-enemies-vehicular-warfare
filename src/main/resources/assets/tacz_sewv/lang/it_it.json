@@ -2454,6 +2454,8 @@
   "config.tacz_sewv.platoonMaxSlots.tooltip": "Posti in un plotone, comandante incluso. Un uomo a piedi occupa un posto, un veicolo con tutto l'equipaggio occupa un posto.",
   "config.tacz_sewv.platoonMinSize": "Dimensione minima plotone",
   "config.tacz_sewv.platoonMinSize.tooltip": "Un plotone automatico richiede almeno questo numero di persone. Quelli formati con Unisci no.",
+  "config.tacz_sewv.commanderMeleeMultiplier": "Moltiplicatore corpo a corpo comandante",
+  "config.tacz_sewv.commanderMeleeMultiplier.tooltip": "Danno della spinta corpo a corpo di un comandante PMC, in multipli di un'unità normale. 1 disattiva il bonus.",
   "config.tacz_sewv.playSwitchMargin": "Margine cambio manovra",
   "config.tacz_sewv.playSwitchMargin.tooltip": "Di quanto un nuovo piano di battaglia deve risultare migliore per sostituire quello attuale.",
   "config.tacz_sewv.pmcDownedBleedTicks": "Tick dissanguamento PMC a terra",

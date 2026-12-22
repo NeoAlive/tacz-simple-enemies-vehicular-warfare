@@ -29,6 +29,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
+import com.neoalive.tacz_sewv.entity.ai.support.ReturnFire;
 
 /**
  * PMC Commander: a debug/egg-spawn-only PMC variant with its own look, a pistol-only loadout, and
@@ -54,7 +55,7 @@ public class PmcCommanderEntity extends PmcUnitEntity {
     private static final EntityDataAccessor<Boolean> AUTO_ORDERS_ENABLED =
             SynchedEntityData.defineId(PmcCommanderEntity.class, EntityDataSerializers.BOOLEAN);
 
-    /** He fights only what is on top of him. */
+    /** He fights only what is on top of him, or what just shot him. */
     public static final double TARGET_RANGE = 10.0;
 
     /** Order gesture playing over his idle: 0 none, 1 pointing, 2 radio. */
@@ -106,19 +107,29 @@ public class PmcCommanderEntity extends PmcUnitEntity {
         return this.distanceToSqr(target) <= TARGET_RANGE * TARGET_RANGE;
     }
 
+    private boolean engages(LivingEntity target) {
+        return inTargetRange(target) || ReturnFire.at(this, target);
+    }
+
+    /** Shooting back at something outside his reach: he does it from where he stands. */
+    public boolean returningFire() {
+        LivingEntity target = this.getTarget();
+        return target != null && !inTargetRange(target);
+    }
+
     @Override
     public boolean canAttack(LivingEntity target) {
-        return super.canAttack(target) && inTargetRange(target);
+        return super.canAttack(target) && engages(target);
     }
 
     @Override
     public void setTarget(@Nullable LivingEntity target) {
-        if (target == null || inTargetRange(target)) super.setTarget(target);
+        if (target == null || engages(target)) super.setTarget(target);
     }
 
     @Override
     public void tick() {
-        if (!this.level().isClientSide && this.getTarget() != null && !inTargetRange(this.getTarget())) {
+        if (!this.level().isClientSide && this.getTarget() != null && !engages(this.getTarget())) {
             setTarget(null);
         }
         super.tick();

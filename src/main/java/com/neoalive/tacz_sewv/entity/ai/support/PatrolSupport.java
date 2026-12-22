@@ -344,7 +344,7 @@ public final class PatrolSupport {
         IVehiclePatrol task = (IVehiclePatrol) pmc;
         if (task.sewv$getPatrolOrigin() == null) return false;
         if (task.sewv$getPatrolMode() == IVehiclePatrol.MODE_CRUISE) return false;
-        return !isInsideAreaTask(pmc, target) && !ReturnFire.at(pmc, target);
+        return !isInsideAreaTask(pmc, target) && !ReturnFire.pastLimits(pmc, target);
     }
 
     public static void clear(PmcUnitEntity pmc) {

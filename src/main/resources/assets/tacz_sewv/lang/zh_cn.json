@@ -1708,6 +1708,8 @@
   "gui.tacz_sewv.target_stack.tip.group.troops": "徒步的敌方士兵。",
   "gui.tacz_sewv.target_stack.group.players": "玩家",
   "gui.tacz_sewv.target_stack.tip.group.players": "敌方玩家，徒步或在载具中。",
+  "gui.tacz_sewv.target_stack.group.commander_attacker": "攻击指挥官者",
+  "gui.tacz_sewv.target_stack.tip.group.commander_attacker": "过去 30 秒内伤害过本排指挥官的目标及其同车乘员。仅限 PMC 排。",
   "message.tacz_sewv.target_stack.saved": "已为此世界保存目标优先级。",
   "message.tacz_sewv.target_stack.edit_stale": "此目标优先级编辑器已过期。请重新打开后再试。",
   "gui.tacz_sewv.config.title": "Combined Arms 设置",

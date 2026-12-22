@@ -133,8 +133,9 @@ final class CommanderPlans {
         return IGun.getIGunOrNull(m.getMainHandItem()) != null && !SupportRole.isSupportPmc(m) && !FireStance.held(m);
     }
 
-    private double radius(double fallback) {
-        return this.spec.radius() > 0 ? this.spec.radius() : fallback;
+    private double radius(double fallback, boolean foot) {
+        double r = this.spec.radius() > 0 ? this.spec.radius() : fallback;
+        return !foot ? r : this.spec.footRadius() > 0 ? this.spec.footRadius() : r * 0.5;
     }
 
     private int seconds(int fallback) {
@@ -171,11 +172,11 @@ final class CommanderPlans {
         Vec3 last = this.f.commander.memory.lastContact;
         if (search && last != null && last.distanceTo(this.f.centre) < 128) origin = BlockPos.containing(last);
         BlockPos at = origin;
-        // Units on an area task refuse targets outside it, so it is never small.
-        int radius = (int) Math.max(32, radius(48));
         return new Plan(units, seconds(50), () -> {
             ready(units);
             for (int i = 0; i < units.size(); i++) {
+                // Units on an area task refuse targets outside it, so it is never small.
+                int radius = (int) Math.max(32, radius(48, units.get(i).getVehicle() == null));
                 if (search) {
                     PatrolSupport.beginSearch(units.get(i), at, radius, i, units.size());
                 } else {
@@ -340,7 +341,8 @@ final class CommanderPlans {
         double dx = this.f.centre.x - threat.x;
         double dz = this.f.centre.z - threat.z;
         double len = Math.max(1.0E-3, Math.hypot(dx, dz));
-        double back = radius(48);
+        // With hulls along, everybody goes as far as they do.
+        double back = radius(48, units.stream().allMatch(u -> u.getVehicle() == null));
         double bx = dx / len;
         double bz = dz / len;
         double x = this.f.centre.x + bx * back;

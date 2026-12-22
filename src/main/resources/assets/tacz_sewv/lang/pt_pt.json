@@ -1708,6 +1708,8 @@
   "gui.tacz_sewv.target_stack.tip.group.troops": "Soldados inimigos a pé.",
   "gui.tacz_sewv.target_stack.group.players": "Jogadores",
   "gui.tacz_sewv.target_stack.tip.group.players": "Jogadores inimigos, a pé ou num veículo.",
+  "gui.tacz_sewv.target_stack.group.commander_attacker": "Agressores do comandante",
+  "gui.tacz_sewv.target_stack.tip.group.commander_attacker": "Quem feriu o comandante do pelotão nos últimos 30 segundos, e o resto da sua tripulação. Só pelotões PMC.",
   "message.tacz_sewv.target_stack.saved": "Prioridade de alvos guardada para este mundo.",
   "message.tacz_sewv.target_stack.edit_stale": "O editor de prioridades de alvos está desatualizado. Volta a abri-lo e tenta novamente.",
   "gui.tacz_sewv.config.title": "Definições do Combined Arms",

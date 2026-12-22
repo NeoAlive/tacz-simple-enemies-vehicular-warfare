@@ -1708,6 +1708,8 @@
   "gui.tacz_sewv.target_stack.tip.group.troops": "Wrodzy żołnierze pieszo.",
   "gui.tacz_sewv.target_stack.group.players": "Gracze",
   "gui.tacz_sewv.target_stack.tip.group.players": "Wrodzy gracze, pieszo lub w pojeździe.",
+  "gui.tacz_sewv.target_stack.group.commander_attacker": "Napastnicy dowódcy",
+  "gui.tacz_sewv.target_stack.tip.group.commander_attacker": "Każdy, kto zranił dowódcę plutonu w ostatnich 30 sekundach, oraz reszta jego załogi. Tylko plutony PMC.",
   "message.tacz_sewv.target_stack.saved": "Zapisano priorytet celów dla tego świata.",
   "message.tacz_sewv.target_stack.edit_stale": "Edytor priorytetów celów jest nieaktualny. Otwórz go ponownie i spróbuj jeszcze raz.",
   "gui.tacz_sewv.config.title": "Ustawienia Combined Arms",

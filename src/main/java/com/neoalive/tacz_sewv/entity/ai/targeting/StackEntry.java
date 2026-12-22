@@ -27,7 +27,9 @@ public record StackEntry(Kind kind, String value) {
         AIRCRAFT("aircraft", false),
         HEAVY_CREATURE("heavy_creature", true),
         TROOPS("troops", false),
-        PLAYERS("players", false);
+        PLAYERS("players", false),
+        /** Whoever hurt the commander of the observer's platoon. PMC only. */
+        COMMANDER_ATTACKER("commander_attacker", false);
 
         public final String key;
         /** May sit in Excluded: only groups that describe plain mobs. */

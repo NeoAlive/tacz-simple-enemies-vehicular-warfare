@@ -33,6 +33,7 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.core.gunnery.PenetrationCard;
 import com.neoalive.tacz_sewv.entity.ai.core.gunnery.SeatLoadout;
 import com.neoalive.tacz_sewv.entity.ai.core.gunnery.TargetClass;
+import com.neoalive.tacz_sewv.entity.ai.support.ReturnFire;
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
 import com.neoalive.tacz_sewv.entity.ai.targeting.StackEntry.Group;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
@@ -172,6 +173,7 @@ public final class TargetStack {
     // --- groups ----------------------------------------------------------------------------------
 
     public static boolean inGroup(AbstractUnit observer, LivingEntity c, Group g) {
+        if (g == Group.COMMANDER_ATTACKER) return ReturnFire.hurtCommander(observer, c);
         Entity root = c.getRootVehicle();
         if (root instanceof VehicleEntity hull) {
             return switch (g) {

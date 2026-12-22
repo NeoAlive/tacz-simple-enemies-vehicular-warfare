@@ -1708,6 +1708,8 @@
   "gui.tacz_sewv.target_stack.tip.group.troops": "Вражеские солдаты пешком.",
   "gui.tacz_sewv.target_stack.group.players": "Игроки",
   "gui.tacz_sewv.target_stack.tip.group.players": "Вражеские игроки, пешком или в технике.",
+  "gui.tacz_sewv.target_stack.group.commander_attacker": "Напавшие на командира",
+  "gui.tacz_sewv.target_stack.tip.group.commander_attacker": "Все, кто ранил командира взвода за последние 30 секунд, и остальной их экипаж. Только взводы PMC.",
   "message.tacz_sewv.target_stack.saved": "Приоритет целей сохранён для этого мира.",
   "message.tacz_sewv.target_stack.edit_stale": "Редактор приоритетов целей устарел. Откройте его заново и повторите попытку.",
   "gui.tacz_sewv.config.title": "Настройки Combined Arms",

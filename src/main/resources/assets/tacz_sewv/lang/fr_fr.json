@@ -1708,6 +1708,8 @@
   "gui.tacz_sewv.target_stack.tip.group.troops": "Soldats ennemis à pied.",
   "gui.tacz_sewv.target_stack.group.players": "Joueurs",
   "gui.tacz_sewv.target_stack.tip.group.players": "Joueurs ennemis, à pied ou en véhicule.",
+  "gui.tacz_sewv.target_stack.group.commander_attacker": "Agresseurs du commandant",
+  "gui.tacz_sewv.target_stack.tip.group.commander_attacker": "Quiconque a blessé le commandant du peloton dans les 30 dernières secondes, et le reste de son équipage. Pelotons PMC uniquement.",
   "message.tacz_sewv.target_stack.saved": "Priorité des cibles enregistrée pour ce monde.",
   "message.tacz_sewv.target_stack.edit_stale": "Cet éditeur de priorité des cibles est obsolète. Rouvre-le et réessaie.",
   "gui.tacz_sewv.config.title": "Réglages de Combined Arms",

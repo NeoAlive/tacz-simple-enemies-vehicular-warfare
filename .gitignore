@@ -77,6 +77,7 @@ libmods/
 
 # Local SEM checkout used for inspection / builds
 simpleenemymod/
+!src/main/resources/data/simpleenemymod/
 
 # Average-modpack jars for ./gradlew runModded (synced from Prism via syncModpack)
 modpack/

@@ -5,12 +5,12 @@
   },
   "orders": {
     "patrol": {
-      "level": "routine", "minScore": 45, "cooldown": 1200, "seconds": 50, "radius": 48,
+      "level": "routine", "minScore": 45, "cooldown": 1200, "seconds": 50, "radius": 48, "footRadius": 32,
       "quietTime": 25, "noContactTime": 25, "idleTime": 25,
       "platoonHurt": -30, "lowAmmo": -25, "inContact": -100, "contactLost": -20, "initiative": 10
     },
     "search": {
-      "level": "routine", "minScore": 40, "cooldown": 900, "seconds": 50, "radius": 48,
+      "level": "routine", "minScore": 40, "cooldown": 900, "seconds": 50, "radius": 48, "footRadius": 32,
       "contactLost": 60, "recentlyAttacked": 5,
       "platoonHurt": -35, "lowAmmo": -20, "outnumbered": -20, "outgunned": -30, "inContact": -70,
       "aggression": 10, "initiative": 10
@@ -60,7 +60,7 @@
       "creepers": 40, "outgunned": -60, "lowAmmo": -10, "aggression": 5, "targetPriority": 5
     },
     "fall_back": {
-      "level": "combat", "minScore": 55, "cooldown": 600, "seconds": 30, "radius": 48,
+      "level": "combat", "minScore": 55, "cooldown": 600, "seconds": 30, "radius": 48, "footRadius": 24,
       "outgunned": 45, "platoonHurt": 30, "losses": 30, "outnumbered": 25, "worstHurt": 5, "vehiclesHurt": 15,
       "enemyClosing": 10, "recentlyAttacked": 10,
       "downed": -15, "noContactTime": -60, "preservation": 15, "riskTolerance": -10,

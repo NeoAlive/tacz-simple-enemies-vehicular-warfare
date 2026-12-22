@@ -33,6 +33,10 @@ public class WorldTargetStack extends SavedData {
     private static final String DATA_NAME = "tacz_sewv_target_stack";
     private static final String LEGACY_NAME = "tacz_sewv_target_priority";
     public static final int MAX_ROWS = 256;
+    private static final String VERSION_KEY = "version";
+    /** 2 added {@link #COMMANDER_ROW}. */
+    private static final int VERSION = 2;
+    private static final String COMMANDER_ROW = "group:commander_attacker";
 
     /** One faction's stack. Lists are the stored text rows, in order. */
     public record Stack(List<String> priority, List<String> excluded) {
@@ -44,6 +48,7 @@ public class WorldTargetStack extends SavedData {
 
     /** The shipped Priority order; it carries the old soft-enemy tier order. */
     public static final List<String> DEFAULT_PRIORITY = List.of(
+            COMMANDER_ROW,
             "@xx_tripod_invasion",
             "cat:organoid", "cat:experiments",
             "group:hard_armour", "group:light_armour", "group:unarmoured_vehicle", "group:emplacements",
@@ -78,14 +83,19 @@ public class WorldTargetStack extends SavedData {
             String key = f.name().toLowerCase(Locale.ROOT);
             if (!nbt.contains(key, Tag.TAG_COMPOUND)) continue;
             CompoundTag tag = nbt.getCompound(key);
-            data.stacks.put(f, new Stack(read(tag.getList("priority", Tag.TAG_STRING)),
-                    read(tag.getList("excluded", Tag.TAG_STRING))));
+            List<String> priority = read(tag.getList("priority", Tag.TAG_STRING));
+            // Once, so a player who takes the row out keeps it out.
+            if (f == TankFaction.PMC && nbt.getInt(VERSION_KEY) < 2 && !priority.contains(COMMANDER_ROW)) {
+                priority.add(0, COMMANDER_ROW);
+            }
+            data.stacks.put(f, new Stack(priority, read(tag.getList("excluded", Tag.TAG_STRING))));
         }
         return data;
     }
 
     @Override
     public CompoundTag save(CompoundTag nbt) {
+        nbt.putInt(VERSION_KEY, VERSION);
         for (TankFaction f : TankFaction.values()) {
             CompoundTag tag = new CompoundTag();
             Stack s = stacks.get(f);

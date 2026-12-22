@@ -23,6 +23,7 @@ public final class TargetStackSelfCheck {
         exclusionLift();
         migration();
         inheritance();
+        commanderRow();
         weight();
         ordering();
         focus();
@@ -107,6 +108,17 @@ public final class TargetStackSelfCheck {
         } finally {
             com.neoalive.tacz_sewv.util.GlobalTargeting.clear();
         }
+    }
+
+    private static void commanderRow() {
+        var pmc = com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction.PMC;
+        var old = new WorldTargetStack();
+        old.set(pmc, List.of("cat:monster"), List.of(), id -> false);
+        var tag = old.save(new net.minecraft.nbt.CompoundTag());
+        check(WorldTargetStack.load(tag).of(pmc).priority().equals(List.of("cat:monster")), "a removed row stays out");
+        tag.remove("version");
+        check(WorldTargetStack.load(tag).of(pmc).priority().equals(List.of("group:commander_attacker", "cat:monster")),
+                "an older world gets the commander row on top");
     }
 
     private static void weight() {

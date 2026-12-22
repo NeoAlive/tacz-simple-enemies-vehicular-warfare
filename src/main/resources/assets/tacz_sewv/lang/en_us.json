@@ -1708,6 +1708,8 @@
   "gui.tacz_sewv.target_stack.tip.group.troops": "Enemy soldiers on foot.",
   "gui.tacz_sewv.target_stack.group.players": "Players",
   "gui.tacz_sewv.target_stack.tip.group.players": "Enemy players, on foot or in a vehicle.",
+  "gui.tacz_sewv.target_stack.group.commander_attacker": "Commander's attackers",
+  "gui.tacz_sewv.target_stack.tip.group.commander_attacker": "Anyone who hurt this platoon's commander in the last 30 seconds, and the rest of his crew. PMC platoons only.",
   "message.tacz_sewv.target_stack.saved": "Target priority saved for this world.",
   "message.tacz_sewv.target_stack.edit_stale": "This target priority editor is out of date. Reopen it and try again.",
   "gui.tacz_sewv.config.title": "Combined Arms Settings",

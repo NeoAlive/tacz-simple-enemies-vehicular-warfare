@@ -1708,6 +1708,8 @@
   "gui.tacz_sewv.target_stack.tip.group.troops": "Feindliche Soldaten zu Fuß.",
   "gui.tacz_sewv.target_stack.group.players": "Spieler",
   "gui.tacz_sewv.target_stack.tip.group.players": "Feindliche Spieler, zu Fuß oder im Fahrzeug.",
+  "gui.tacz_sewv.target_stack.group.commander_attacker": "Angreifer des Kommandeurs",
+  "gui.tacz_sewv.target_stack.tip.group.commander_attacker": "Wer den Kommandeur dieses Zugs in den letzten 30 Sekunden verletzt hat, samt seiner Besatzung. Nur PMC-Züge.",
   "message.tacz_sewv.target_stack.saved": "Zielpriorität für diese Welt gespeichert.",
   "message.tacz_sewv.target_stack.edit_stale": "Dieser Editor für Zielprioritäten ist nicht mehr aktuell. Öffne ihn erneut und versuche es noch einmal.",
   "gui.tacz_sewv.config.title": "Combined Arms Einstellungen",

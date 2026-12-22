@@ -632,7 +632,7 @@ boolean inRun = DriveHelicopterGoal.inFiringRun(v);
         if (this.unit instanceof PmcUnitEntity pmc
                 && PatrolSupport.holdsCourseThroughContact(pmc)
                 && !PatrolSupport.isInsideAreaTask(pmc, e)
-                && !ReturnFire.at(pmc, e)) {
+                && !ReturnFire.pastLimits(pmc, e)) {
             return false;
         }
         // Honour SEM's per-faction friendly flag before the explicit Player branch below would

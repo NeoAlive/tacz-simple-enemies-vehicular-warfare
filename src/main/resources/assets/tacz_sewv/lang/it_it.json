@@ -1708,6 +1708,8 @@
   "gui.tacz_sewv.target_stack.tip.group.troops": "Soldati nemici a piedi.",
   "gui.tacz_sewv.target_stack.group.players": "Giocatori",
   "gui.tacz_sewv.target_stack.tip.group.players": "Giocatori nemici, a piedi o su un veicolo.",
+  "gui.tacz_sewv.target_stack.group.commander_attacker": "Chi attacca il comandante",
+  "gui.tacz_sewv.target_stack.tip.group.commander_attacker": "Chi ha ferito il comandante del plotone negli ultimi 30 secondi, e il resto del suo equipaggio. Solo plotoni PMC.",
   "message.tacz_sewv.target_stack.saved": "Priorità bersagli salvata per questo mondo.",
   "message.tacz_sewv.target_stack.edit_stale": "Questa schermata delle priorità dei bersagli non è aggiornata. Riaprila e riprova.",
   "gui.tacz_sewv.config.title": "Impostazioni Combined Arms",

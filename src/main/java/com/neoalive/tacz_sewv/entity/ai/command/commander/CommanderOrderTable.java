@@ -45,7 +45,7 @@ public final class CommanderOrderTable {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String TABLE = "sewv/commander";
     private static final Set<String> SPEC_KEYS =
-            Set.of("level", "minScore", "cooldown", "seconds", "minUnits", "radius");
+            Set.of("level", "minScore", "cooldown", "seconds", "minUnits", "radius", "footRadius");
     private static final double MAX_WATCH_RADIUS = 256.0;
 
     private static volatile CommanderOrderTable active = fallback();
@@ -64,8 +64,9 @@ public final class CommanderOrderTable {
     /** A count of anything that matches within {@code radius}, as one more signal. */
     public record Watch(String name, List<StackEntry> match, double radius, Scale scale) {}
 
-    /** An order's own numbers. {@code cooldown} is ticks per commander, {@code radius} blocks. 0 leaves it to the order. */
-    public record Spec(CommanderLevel level, double minScore, int cooldown, int seconds, int minUnits, double radius) {}
+    /** An order's own numbers. {@code cooldown} is ticks per commander, {@code radius} blocks, {@code footRadius} the same for men on foot. 0 leaves it to the order. */
+    public record Spec(CommanderLevel level, double minScore, int cooldown, int seconds, int minUnits, double radius,
+                       double footRadius) {}
 
     private record Row(Spec spec, WeightRow weights) {}
 
@@ -175,7 +176,7 @@ public final class CommanderOrderTable {
                 .with(CommanderSignal.IDLE_TIME.ordinal(), 30.0)
                 .with(CommanderSignal.IN_CONTACT.ordinal(), -100.0);
         Map<CommanderOrder, Row> rows = new EnumMap<>(CommanderOrder.class);
-        rows.put(CommanderOrder.PATROL, new Row(new Spec(CommanderLevel.ROUTINE, 40.0, 600, 50, 1, 48.0), patrol));
+        rows.put(CommanderOrder.PATROL, new Row(new Spec(CommanderLevel.ROUTINE, 40.0, 600, 50, 1, 48.0, 32.0), patrol));
         return new CommanderOrderTable(scales, List.of(), rows);
     }
 
@@ -320,7 +321,8 @@ public final class CommanderOrderTable {
                 (int) Mth.clamp(number(e, at, "cooldown", 600.0), 20.0, 72000.0),
                 (int) Mth.clamp(number(e, at, "seconds", 0.0), 0.0, 600.0),
                 (int) Mth.clamp(number(e, at, "minUnits", 1.0), 1.0, 32.0),
-                Mth.clamp(number(e, at, "radius", 0.0), 0.0, 256.0));
+                Mth.clamp(number(e, at, "radius", 0.0), 0.0, 256.0),
+                Mth.clamp(number(e, at, "footRadius", 0.0), 0.0, 256.0));
     }
 
     private static double number(Entry e, String at, String key, double fallback) {

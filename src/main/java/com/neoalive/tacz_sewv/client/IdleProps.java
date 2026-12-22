@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -17,18 +18,21 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.client.fpas.BedrockClip;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
+import com.neoalive.tacz_sewv.init.ModItems;
 import com.neoalive.tacz_sewv.init.ModParticles;
 
 /**
@@ -52,6 +56,8 @@ public final class IdleProps {
     private static final float DRAG_FROM = 0.75F, DRAG_TO = 1.3F;
     private static final int ASH = 3;
     private static final int WHITE = 0xFFFFFFFF;
+    /** How far a worn vest pushes the slung rifle off the chest, in blocks. */
+    private static final float VEST_DEPTH = 1.1F / 16.0F;
 
     private IdleProps() {}
 
@@ -71,7 +77,11 @@ public final class IdleProps {
             root.translateAndRotate(stack);
             unitPart.translateAndRotate(stack);
             ItemStack gun = unit.getMainHandItem();
-            if (!gun.isEmpty()) drawGun(unit, stack, buffer, light, clip, s, kind == IdleAnim.PISTOL ? "sidearm" : "rifle", gun);
+            if (!gun.isEmpty() && !IdleAnim.commander(kind)) drawGun(unit, stack, buffer, light, clip, s, kind == IdleAnim.PISTOL ? "sidearm" : "rifle", gun);
+            IdlePose.Layer order = IdlePose.dispatch(unit, partial);
+            if (order != null && order.weight() > 0.5F && visible(order.clip(), "radio", order.seconds())) {
+                drawRadio(unit, stack, buffer, light, order);
+            }
             if (kind == IdleAnim.RIFLE_SMOKE) {
                 float t = unit.tickCount + partial + unit.getId() * 7.31F;
                 if (visible(clip, "cigarette", s)) {
@@ -82,6 +92,7 @@ public final class IdleProps {
         } finally {
             stack.popPose();
         }
+        if (IdleAnim.commander(kind)) commanderGun(root, unit, stack, buffer, light, layers, layer);
         if (kind == IdleAnim.RIFLE_SMOKE) particles(root, unit, clip, s, partial);
     }
 
@@ -132,6 +143,85 @@ public final class IdleProps {
             stack.scale(1.0F, -1.0F, -1.0F);
             Minecraft.getInstance().getItemRenderer().renderStatic(unit, gun, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
                     false, stack, buffer, unit.level(), light, OverlayTexture.NO_OVERLAY, unit.getId());
+        } finally {
+            stack.popPose();
+        }
+    }
+
+    /** The clip's gun, carried by the torso as posed, and faded to and from SEM's own gun with the arms. */
+    private static void commanderGun(ModelPart root, AbstractUnit unit, PoseStack stack, MultiBufferSource buffer,
+                                     int light, List<IdlePose.Layer> layers, IdlePose.Layer layer) {
+        ItemStack gun = unit.getMainHandItem();
+        if (gun.isEmpty()) return;
+        ModelPart unitPart = root.getChild("unit"), body = unitPart.getChild("body"), arm = unitPart.getChild("rightArm");
+
+        PoseStack inClip = new PoseStack();
+        PartPose posed = body.storePose();
+        UnitStancePose.bone(body, layer.clip(), "body", layer.seconds(), 1.0F, 1.0F);
+        body.translateAndRotate(inClip);
+        body.loadPose(posed);
+
+        PoseStack track = new PoseStack();
+        root.translateAndRotate(track);
+        unitPart.translateAndRotate(track);
+        body.translateAndRotate(track);
+        track.mulPoseMatrix(inClip.last().pose().invert(new Matrix4f()));
+        String bone = IdleAnim.clip(unit) == IdleAnim.COMMANDER_PISTOL ? "sidearm" : "rifle";
+        if ("rifle".equals(bone) && !unit.getItemBySlot(EquipmentSlot.CHEST).isEmpty()) {
+            track.translate(0.0F, 0.0F, -VEST_DEPTH * slung(unit, layer));
+        }
+        if (!onTrack(track, layer.clip(), bone, layer.seconds())) return;
+        track.mulPose(Axis.XP.rotationDegrees(-90));
+        track.mulPose(Axis.YP.rotationDegrees(-180));
+        track.mulPose(Axis.XP.rotationDegrees(-90));
+        Matrix4f to = track.last().pose();
+
+        float loose = 1.0F;
+        for (IdlePose.Layer l : layers) loose *= 1.0F - l.weight();
+        Matrix4f from = to;
+        if (loose > 0.0F && arm.hasChild("rightHandAnchor")) {
+            // GunLayerRenderer's transform, which leaves the root out.
+            PoseStack sem = new PoseStack();
+            unitPart.translateAndRotate(sem);
+            arm.translateAndRotate(sem);
+            arm.getChild("rightHandAnchor").translateAndRotate(sem);
+            boolean combat = unit.isInCombat();
+            sem.translate(0.0D, combat ? 0.1D : 0.35D, combat ? 0.28D : 0.13D);
+            sem.mulPose(Axis.YP.rotationDegrees(-180));
+            sem.mulPose(Axis.XP.rotationDegrees(combat ? -95 : -90));
+            from = sem.last().pose();
+        }
+        Vector3f at = to.getTranslation(new Vector3f()).lerp(from.getTranslation(new Vector3f()), loose);
+        Quaternionf turn = to.getNormalizedRotation(new Quaternionf())
+                .slerp(from.getNormalizedRotation(new Quaternionf()), loose);
+
+        stack.pushPose();
+        stack.translate(at.x, at.y, at.z);
+        stack.mulPose(turn);
+        stack.scale(1.0F, -1.0F, -1.0F);
+        Minecraft.getInstance().getItemRenderer().renderStatic(unit, gun, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
+                false, stack, buffer, unit.level(), light, OverlayTexture.NO_OVERLAY, unit.getId());
+        stack.popPose();
+    }
+
+    /** 1 with the rifle on the chest, ramped through the in and out clips. */
+    private static float slung(AbstractUnit unit, IdlePose.Layer layer) {
+        IdlePose.Clips c = IdlePose.clips(IdleAnim.clip(unit));
+        if (c == null || layer.clip() == c.mid()) return 1.0F;
+        float done = layer.seconds() / layer.clip().length();
+        return IdlePose.smooth(layer.clip() == c.in() ? done : 1.0F - done);
+    }
+
+    private static void drawRadio(AbstractUnit unit, PoseStack stack, MultiBufferSource buffer, int light,
+                                  IdlePose.Layer order) {
+        stack.pushPose();
+        try {
+            if (!onTrack(stack, order.clip(), "radio", order.seconds())) return;
+            // The item model is authored in Blockbench axes: x and y flip into model space.
+            stack.mulPose(Axis.ZP.rotationDegrees(180));
+            stack.scale(0.5F, 0.5F, 0.5F);
+            Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(ModItems.HANDHELD_RADIO.get()),
+                    ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY, stack, buffer, unit.level(), unit.getId());
         } finally {
             stack.popPose();
         }

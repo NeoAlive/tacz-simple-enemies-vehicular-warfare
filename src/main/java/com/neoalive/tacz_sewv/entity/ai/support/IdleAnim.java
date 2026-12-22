@@ -1,5 +1,6 @@
 package com.neoalive.tacz_sewv.entity.ai.support;
 
+import com.atsuishio.superbwarfare.item.curio.ParachuteItem;
 import com.tacz.guns.api.item.IGun;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -10,11 +11,13 @@ import net.minecraft.world.item.ItemStack;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
+import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 
 /**
  * Calm on-foot idles (holstered pistol, rifle held low, slung rifle with a cigarette). The server
  * owns the timeline in four synced fields; {@code IdlePose} and {@code IdleProps} replay it.
- * Tick lengths must match {@code animations/idle.animation.json}.
+ * Tick lengths must match {@code animations/idle.animation.json} and
+ * {@code animations/commander.animation.json}.
  */
 public final class IdleAnim {
     public static final EntityDataAccessor<Byte> CLIP =
@@ -26,12 +29,17 @@ public final class IdleAnim {
     public static final EntityDataAccessor<Byte> EXIT =
             SynchedEntityData.defineId(AbstractUnit.class, EntityDataSerializers.BYTE);
 
-    public static final byte NONE = 0, PISTOL = 1, RIFLE_LOW = 2, RIFLE_SMOKE = 3;
+    public static final byte NONE = 0, PISTOL = 1, RIFLE_LOW = 2, RIFLE_SMOKE = 3,
+            COMMANDER_PISTOL = 4, COMMANDER_RIFLE = 5;
+    /** The commander's clip lengths. Compile time constants, so the self check needs no registries. */
+    public static final int PISTOL_IN = 22, PISTOL_OUT = 18, RIFLE_IN = 24, RIFLE_OUT = 20;
     public static final byte EXIT_NONE = 0, EXIT_CALM = 1, EXIT_FAST = 2, EXIT_REVERSE = 3;
     /** Ticks the pose keeps fading back to SEM's after the exit clip ends. */
     public static final int TAIL_TICKS = 4;
     public static final int MID_TICKS = 80;
 
+    /** Quiet ticks before the commander puts his hands back. */
+    private static final int COMMANDER_REST = 20;
     private static final String NEXT_TRY = "sewv:idle_next";
     private static final String TOUCHED = "sewv:idle_touch";
 
@@ -49,6 +57,8 @@ public final class IdleAnim {
             case PISTOL -> "idle_pistol";
             case RIFLE_LOW -> "idle_rifle_1";
             case RIFLE_SMOKE -> "idle_rifle_2";
+            case COMMANDER_PISTOL -> "commander_idle_pistol";
+            case COMMANDER_RIFLE -> "commander_idle_rifle";
             default -> null;
         };
     }
@@ -57,6 +67,8 @@ public final class IdleAnim {
         return switch (clip) {
             case PISTOL -> 24;
             case RIFLE_LOW -> 20;
+            case COMMANDER_PISTOL -> PISTOL_IN;
+            case COMMANDER_RIFLE -> RIFLE_IN;
             default -> 118;
         };
     }
@@ -65,6 +77,8 @@ public final class IdleAnim {
         return switch (clip) {
             case PISTOL -> 16;
             case RIFLE_LOW -> 15;
+            case COMMANDER_PISTOL -> PISTOL_OUT;
+            case COMMANDER_RIFLE -> RIFLE_OUT;
             default -> 40;
         };
     }
@@ -74,12 +88,25 @@ public final class IdleAnim {
         return switch (clip) {
             case PISTOL -> 14;
             case RIFLE_LOW -> 20;
+            case COMMANDER_PISTOL, COMMANDER_RIFLE -> 12;
             default -> 36;
         };
     }
 
     public static byte clip(Entity unit) {
         return unit instanceof AbstractUnit u ? u.getEntityData().get(CLIP) : NONE;
+    }
+
+    /** The commander's standing pose, hands behind his back. It also plays while he walks. */
+    public static boolean commander(byte clip) {
+        return clip == COMMANDER_PISTOL || clip == COMMANDER_RIFLE;
+    }
+
+    /** The commander keeps his pose over steps and drops, everyone else needs both feet down. */
+    public static boolean grounded(AbstractUnit unit) {
+        if (!(unit instanceof PmcCommanderEntity)) return UnitStance.footed(unit);
+        return !unit.isInWaterOrBubble() && !unit.isSwimming() && !unit.isFallFlying()
+                && !RappelSupport.sliding(unit) && !ParachuteItem.isParachuteOpen(unit);
     }
 
     public static boolean playing(Entity unit) {
@@ -120,7 +147,7 @@ public final class IdleAnim {
 
     /** On foot, standing, nothing else posing the body, and a TaCZ gun SEM draws normally. */
     public static boolean eligible(AbstractUnit unit) {
-        if (!unit.isAlive() || unit.isPassenger() || !UnitStance.footed(unit) || unit.isSprinting()) {
+        if (!unit.isAlive() || unit.isPassenger() || !grounded(unit) || unit.isSprinting()) {
             return false;
         }
         if (unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return false;
@@ -189,19 +216,34 @@ public final class IdleAnim {
         d.set(STOPPED, now);
     }
 
+    /** Always on unless he holds a target. A target costs him the sped up out clip before he can fire. */
+    private static void driveCommander(AbstractUnit unit, byte clip) {
+        long now = unit.level().getGameTime();
+        boolean busy = unit.getTarget() != null || TacticalRun.of(unit).urgent() || !eligible(unit);
+        if (busy) unit.getPersistentData().putLong(NEXT_TRY, now + COMMANDER_REST);
+        byte want = pistol(unit.getMainHandItem()) ? COMMANDER_PISTOL : COMMANDER_RIFLE;
+        if (clip == NONE) {
+            if (!busy && now >= nextTry(unit)) start(unit, want);
+        } else if (busy || clip != want) {
+            stop(unit, true);
+        }
+    }
+
     /** Server tick: clears a finished exit, and exits any idle whose goal stopped driving it. */
     public static void tick(AbstractUnit unit) {
         if (unit.level().isClientSide) return;
         SynchedEntityData d = unit.getEntityData();
         byte clip = d.get(CLIP);
+        if (unit instanceof PmcCommanderEntity) driveCommander(unit, clip);
         if (clip == NONE) return;
-        if (!UnitStance.footed(unit)) {
+        if (!grounded(unit)) {
             abort(unit);
             return;
         }
         long now = unit.level().getGameTime();
         long stopped = d.get(STOPPED);
         if (stopped < 0) {
+            if (commander(clip)) return;
             long touched = unit.getPersistentData().getLong(TOUCHED);
             if (now - touched > 10 || !eligible(unit)) stop(unit, true);
             return;
@@ -212,7 +254,7 @@ public final class IdleAnim {
             d.set(STARTED, -1L);
             d.set(STOPPED, -1L);
             d.set(EXIT, EXIT_NONE);
-            int rest = calm ? 60 + unit.getRandom().nextInt(100) : 100;
+            int rest = commander(clip) ? COMMANDER_REST : calm ? 60 + unit.getRandom().nextInt(100) : 100;
             unit.getPersistentData().putLong(NEXT_TRY, now + rest);
         }
     }

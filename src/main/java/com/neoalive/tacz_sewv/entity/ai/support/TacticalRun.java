@@ -106,6 +106,7 @@ public final class TacticalRun {
         return unit.isAlive() && !unit.isPassenger() && UnitStance.state(unit) == UnitStance.STANDING
                 && !unit.isInWaterOrBubble() && !unit.isFallFlying() && !DroneControl.isLocked(unit)
                 && !UnitHolster.isThrowingGrenade(unit) && !UnitHolster.hideHeldItems(unit)
-                && unit.getEntityData().get(PushSupport.CLIP) == PushSupport.NONE;
+                && unit.getEntityData().get(PushSupport.CLIP) == PushSupport.NONE
+                && !IdleAnim.commander(IdleAnim.clip(unit));
     }
 }

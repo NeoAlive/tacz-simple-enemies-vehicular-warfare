@@ -13,7 +13,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.client.fpas.BedrockClip;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
-import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
+import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 
 /**
  * Replays the server's idle timeline. Every in clip starts on SEM's calm low stance, so it fades in
@@ -42,16 +42,49 @@ public final class IdlePose {
 
     public static boolean active(Entity entity) {
         return entity instanceof AbstractUnit unit && !unit.isPassenger() && !unit.isDeadOrDying()
-                && UnitStance.footed(unit)
+                && IdleAnim.grounded(unit)
                 && clips(IdleAnim.clip(unit)) != null
                 && !com.neoalive.tacz_sewv.compat.ia.IaClientCompat.drawingActor(unit);
     }
 
     public static void apply(ModelPart root, AbstractUnit unit, float ageInTicks) {
         if (!active(unit)) return;
-        for (Layer l : layers(unit, ageInTicks - (float) Math.floor(ageInTicks))) {
+        float partial = ageInTicks - (float) Math.floor(ageInTicks);
+        if (IdleAnim.commander(IdleAnim.clip(unit))) {
+            commander(root, unit, partial);
+            return;
+        }
+        for (Layer l : layers(unit, partial)) {
             if (l.weight() > 0.0F) UnitStancePose.blend(root, l.clip(), l.seconds(), l.weight());
         }
+    }
+
+    /** SEM keeps the walk cycle and the look, the clip owns the rest. */
+    private static void commander(ModelPart root, AbstractUnit unit, float partial) {
+        float legs = 1.0F - Mth.clamp((unit.walkAnimation.speed(partial) - 0.05F) * 4.0F, 0.0F, 1.0F);
+        Layer order = dispatch(unit, partial);
+        float rest = order == null ? 1.0F : 1.0F - order.weight();
+        for (Layer l : layers(unit, partial)) {
+            UnitStancePose.overlay(root, l.clip(), l.seconds(), l.weight(), l.weight() * legs, l.weight() * rest);
+        }
+        if (order != null) {
+            UnitStancePose.overlay(root, order.clip(), order.seconds(), order.weight(), 0.0F, order.weight());
+        }
+    }
+
+    /** The order gesture running over the commander's idle. An exit cuts it short. */
+    @Nullable
+    static Layer dispatch(AbstractUnit unit, float partial) {
+        if (!(unit instanceof PmcCommanderEntity commander)) return null;
+        BedrockClip clip = UnitStancePose.clip("commander_dispatch_" + commander.dispatchClip());
+        if (clip == null) return null;
+        long now = unit.level().getGameTime();
+        float t = now - commander.dispatchStarted() + partial;
+        float left = clip.length() * 20.0F - t;
+        if (t < 0.0F || left <= 0.0F) return null;
+        long stopped = unit.getEntityData().get(IdleAnim.STOPPED);
+        float cut = stopped < 0 ? 0.0F : smooth((now - stopped + partial) / BLEND_TICKS);
+        return new Layer(clip, t / 20.0F, smooth(t / BLEND_TICKS) * smooth(left / BLEND_TICKS) * (1.0F - cut));
     }
 
     /** Pose layers in apply order. */

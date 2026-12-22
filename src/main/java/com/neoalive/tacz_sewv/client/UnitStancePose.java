@@ -45,6 +45,8 @@ public final class UnitStancePose {
             new ResourceLocation(TaczSewv.MODID, "animations/wall_cover.animation.json");
     private static final ResourceLocation TRENCH_CLIMB =
             new ResourceLocation(TaczSewv.MODID, "animations/trench_climb.animation.json");
+    private static final ResourceLocation COMMANDER =
+            new ResourceLocation(TaczSewv.MODID, "animations/commander.animation.json");
     private static final String[] BONES = {
             "fakeRoot", "unit", "head", "body", "rightArm", "leftArm", "rightLeg", "leftLeg"};
 
@@ -100,6 +102,18 @@ public final class UnitStancePose {
         apply(root, clip, seconds, weight, true, weight);
     }
 
+    /** Upper body from the clip, {@code legs} of the lower body, and the head added to SEM's look. */
+    static void overlay(ModelPart root, BedrockClip clip, float seconds, float weight, float legs, float head) {
+        ModelPart unit = root.getChild("unit");
+        bone(unit, clip, "unit", seconds, legs, legs);
+        bone(unit.getChild("rightLeg"), clip, "rightLeg", seconds, legs, legs);
+        bone(unit.getChild("leftLeg"), clip, "leftLeg", seconds, legs, legs);
+        bone(unit.getChild("body"), clip, "body", seconds, weight, weight);
+        bone(unit.getChild("rightArm"), clip, "rightArm", seconds, weight, weight);
+        bone(unit.getChild("leftArm"), clip, "leftArm", seconds, weight, weight);
+        bone(unit.getChild("head"), clip, "head", seconds, 0.0F, head);
+    }
+
     private static void apply(ModelPart fakeRoot, BedrockClip clip, float seconds, float weight,
                               boolean fullBody, float scale) {
         if (clip == null) return;
@@ -107,31 +121,35 @@ public final class UnitStancePose {
         for (String bone : BONES) {
             ModelPart part = resolve(fakeRoot, unit, bone);
             if (part == null) continue;
-            float[] rot = clip.sample(bone, BedrockClip.Channel.ROTATION, seconds);
-            float[] pos = clip.sample(bone, BedrockClip.Channel.POSITION, seconds);
-            if (!fullBody && rot == null && pos == null) continue;
             boolean arm = "rightArm".equals(bone) || "leftArm".equals(bone);
-            if (fullBody || (arm && weight > 0.0F)) {
-                float x = part.xRot, y = part.yRot, z = part.zRot;
-                float px = part.x, py = part.y, pz = part.z;
-                part.resetPose();
-                part.xRot = Mth.lerp(weight, x, part.xRot);
-                part.yRot = Mth.lerp(weight, y, part.yRot);
-                part.zRot = Mth.lerp(weight, z, part.zRot);
-                part.x = Mth.lerp(weight, px, part.x);
-                part.y = Mth.lerp(weight, py, part.y);
-                part.z = Mth.lerp(weight, pz, part.z);
-            }
-            if (rot != null) {
-                part.xRot += rot[0] * Mth.DEG_TO_RAD * scale;
-                part.yRot += rot[1] * Mth.DEG_TO_RAD * scale;
-                part.zRot += rot[2] * Mth.DEG_TO_RAD * scale;
-            }
-            if (pos != null) {
-                part.x += pos[0] * scale;
-                part.y -= pos[1] * scale;
-                part.z += pos[2] * scale;
-            }
+            bone(part, clip, bone, seconds, fullBody || arm ? weight : 0.0F, scale);
+        }
+    }
+
+    /** Pulls a part to its bind by {@code bind}, then adds the clip's keys by {@code scale}. */
+    static void bone(ModelPart part, BedrockClip clip, String bone, float seconds, float bind, float scale) {
+        float[] rot = clip.sample(bone, BedrockClip.Channel.ROTATION, seconds);
+        float[] pos = clip.sample(bone, BedrockClip.Channel.POSITION, seconds);
+        if (bind > 0.0F) {
+            float x = part.xRot, y = part.yRot, z = part.zRot;
+            float px = part.x, py = part.y, pz = part.z;
+            part.resetPose();
+            part.xRot = Mth.lerp(bind, x, part.xRot);
+            part.yRot = Mth.lerp(bind, y, part.yRot);
+            part.zRot = Mth.lerp(bind, z, part.zRot);
+            part.x = Mth.lerp(bind, px, part.x);
+            part.y = Mth.lerp(bind, py, part.y);
+            part.z = Mth.lerp(bind, pz, part.z);
+        }
+        if (rot != null) {
+            part.xRot += rot[0] * Mth.DEG_TO_RAD * scale;
+            part.yRot += rot[1] * Mth.DEG_TO_RAD * scale;
+            part.zRot += rot[2] * Mth.DEG_TO_RAD * scale;
+        }
+        if (pos != null) {
+            part.x += pos[0] * scale;
+            part.y -= pos[1] * scale;
+            part.z += pos[2] * scale;
         }
     }
 
@@ -166,6 +184,7 @@ public final class UnitStancePose {
             result.putAll(read(manager, HEALING));
             result.putAll(read(manager, RUN));
             result.putAll(read(manager, IDLE));
+            result.putAll(read(manager, COMMANDER));
             result.putAll(read(manager, DIGGING));
             result.putAll(read(manager, TRENCH_CLIMB));
             result.putAll(read(manager, WALL_COVER));

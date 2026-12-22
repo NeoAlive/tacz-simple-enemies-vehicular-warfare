@@ -23,6 +23,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.VehicleCrew;
 import com.neoalive.tacz_sewv.entity.ai.targeting.AssignedTargets;
 import com.neoalive.tacz_sewv.entity.ai.targeting.TargetRanker;
 import com.neoalive.tacz_sewv.entity.ai.targeting.TargetStack;
+import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 
 /**
  * The priority stack for a unit on foot. Priority 1, TARGET: above SEM's nearest-first scans,
@@ -168,6 +169,7 @@ public class StackTargetGoal extends Goal {
     }
 
     private double scanRadius() {
+        if (this.unit instanceof PmcCommanderEntity) return PmcCommanderEntity.TARGET_RANGE;
         return EasyMode.scanRadius(this.unit, this.unit.getAttributeValue(Attributes.FOLLOW_RANGE));
     }
 

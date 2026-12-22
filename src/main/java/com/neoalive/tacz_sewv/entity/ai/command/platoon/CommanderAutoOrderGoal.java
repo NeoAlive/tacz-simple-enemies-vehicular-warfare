@@ -55,7 +55,7 @@ public class CommanderAutoOrderGoal extends Goal {
             this.nextRoll = now + MIN_ROLL_TICKS + this.commander.getRandom().nextInt(ROLL_JITTER_TICKS);
         }
         if (due && this.commander.level() instanceof ServerLevel level) {
-            dispatch(level, this.commander.getRandom().nextBoolean());
+            if (dispatch(level, this.commander.getRandom().nextBoolean()) > 0) this.commander.playDispatch();
         }
     }
 

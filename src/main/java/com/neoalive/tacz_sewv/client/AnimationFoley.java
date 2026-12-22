@@ -136,7 +136,12 @@ public final class AnimationFoley {
     private static Phase idle(AbstractUnit unit, long now) {
         var data = unit.getEntityData();
         byte clip = IdleAnim.clip(unit);
-        String prefix = IdleAnim.prefix(clip);
+        // The commander's draw and holster share the plain idle sounds.
+        String prefix = switch (clip) {
+            case IdleAnim.COMMANDER_PISTOL -> "idle_pistol";
+            case IdleAnim.COMMANDER_RIFLE -> "idle_rifle_1";
+            default -> IdleAnim.prefix(clip);
+        };
         long start = data.get(IdleAnim.STARTED);
         long stop = data.get(IdleAnim.STOPPED);
         if (stop >= 0) {

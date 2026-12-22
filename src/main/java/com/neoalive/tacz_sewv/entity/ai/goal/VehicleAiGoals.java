@@ -5,6 +5,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import com.neoalive.tacz_sewv.compat.TripodCompat;
 import com.neoalive.tacz_sewv.compat.lv.LvCompat;
 import com.neoalive.tacz_sewv.compat.lv.LvGoals;
+import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 
 /**
  * Shared goal wiring for any unit that can crew a weapon it doesn't own — vehicles,
@@ -89,8 +90,11 @@ public final class VehicleAiGoals {
         unit.goalSelector.addGoal(2, new IdleCrewGoal(unit));
         // Calm on-foot idles. Priority 6 is under every SEM combat and order goal and over its stroll,
         // patrol and look goals; the flagless twin covers units whose MOVE a higher goal keeps.
-        unit.goalSelector.addGoal(6, new IdleAnimGoal(unit, true));
-        unit.goalSelector.addGoal(6, new IdleAnimGoal(unit, false));
+        // The commander has his own standing idle, driven by IdleAnim.tick.
+        if (!(unit instanceof PmcCommanderEntity)) {
+            unit.goalSelector.addGoal(6, new IdleAnimGoal(unit, true));
+            unit.goalSelector.addGoal(6, new IdleAnimGoal(unit, false));
+        }
         // Priority 2: while mounted this owns the TARGET flag over SEM's short
         // vanilla scans (also priority 2+, but strictly less reach), while SEM's
         // HurtByTargetGoal at priority 1 still preempts for retaliation.

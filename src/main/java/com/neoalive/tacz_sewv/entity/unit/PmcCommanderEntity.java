@@ -3,6 +3,8 @@ package com.neoalive.tacz_sewv.entity.unit;
 import java.lang.reflect.Field;
 import java.util.List;
 
+import javax.annotation.Nullable;
+
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
 import com.tacz.guns.api.item.gun.FireMode;
@@ -13,6 +15,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
@@ -25,6 +28,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
 
 /**
  * PMC Commander: a debug/egg-spawn-only PMC variant with its own look, a pistol-only loadout, and
@@ -50,6 +54,15 @@ public class PmcCommanderEntity extends PmcUnitEntity {
     private static final EntityDataAccessor<Boolean> AUTO_ORDERS_ENABLED =
             SynchedEntityData.defineId(PmcCommanderEntity.class, EntityDataSerializers.BOOLEAN);
 
+    /** He fights only what is on top of him. */
+    public static final double TARGET_RANGE = 10.0;
+
+    /** Order gesture playing over his idle: 0 none, 1 pointing, 2 radio. */
+    private static final EntityDataAccessor<Byte> DISPATCH =
+            SynchedEntityData.defineId(PmcCommanderEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Long> DISPATCH_STARTED =
+            SynchedEntityData.defineId(PmcCommanderEntity.class, EntityDataSerializers.LONG);
+
     public PmcCommanderEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
     }
@@ -58,6 +71,8 @@ public class PmcCommanderEntity extends PmcUnitEntity {
     protected void defineSynchedData() {
         super.defineSynchedData();
         this.entityData.define(AUTO_ORDERS_ENABLED, false);
+        this.entityData.define(DISPATCH, (byte) 0);
+        this.entityData.define(DISPATCH_STARTED, -1L);
     }
 
     @Override
@@ -70,6 +85,43 @@ public class PmcCommanderEntity extends PmcUnitEntity {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         this.entityData.set(AUTO_ORDERS_ENABLED, tag.getBoolean(AUTO_ORDERS_KEY));
+    }
+
+    public byte dispatchClip() {
+        return this.entityData.get(DISPATCH);
+    }
+
+    public long dispatchStarted() {
+        return this.entityData.get(DISPATCH_STARTED);
+    }
+
+    /** A coin flip between the two order gestures. Needs his hands free, so only over the idle. */
+    public void playDispatch() {
+        if (!IdleAnim.playing(this) || IdleAnim.exiting(this)) return;
+        this.entityData.set(DISPATCH, (byte) (this.random.nextBoolean() ? 1 : 2));
+        this.entityData.set(DISPATCH_STARTED, this.level().getGameTime());
+    }
+
+    private boolean inTargetRange(LivingEntity target) {
+        return this.distanceToSqr(target) <= TARGET_RANGE * TARGET_RANGE;
+    }
+
+    @Override
+    public boolean canAttack(LivingEntity target) {
+        return super.canAttack(target) && inTargetRange(target);
+    }
+
+    @Override
+    public void setTarget(@Nullable LivingEntity target) {
+        if (target == null || inTargetRange(target)) super.setTarget(target);
+    }
+
+    @Override
+    public void tick() {
+        if (!this.level().isClientSide && this.getTarget() != null && !inTargetRange(this.getTarget())) {
+            setTarget(null);
+        }
+        super.tick();
     }
 
     public boolean autoOrdersEnabled() {

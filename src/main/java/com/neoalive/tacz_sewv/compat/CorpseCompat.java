@@ -86,6 +86,7 @@ public final class CorpseCompat {
         if (!isLoaded() || !SewvConfig.UNIT_CORPSE_COMPAT.get()) return;
         if (event.isCanceled()) return;
         if (!(event.getEntity() instanceof AbstractUnit unit)) return;
+        if (unit.isRemoved()) return; // turned into an infected: no drops event will claim the snapshot
         if (unit.level().isClientSide) return;
         if (!(unit instanceof PmcUnitEntity) || !SewvConfig.UNIT_CORPSE_PMC.get()) return;
 

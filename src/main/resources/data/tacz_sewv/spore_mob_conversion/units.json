@@ -1,0 +1,12 @@
+{
+  "simpleenemymod:ruunit": "spore:inf_human",
+  "simpleenemymod:usunit": "spore:inf_human",
+  "simpleenemymod:pmcunit": "spore:inf_human",
+  "tacz_sewv:ru_medic": "spore:inf_human",
+  "tacz_sewv:us_medic": "spore:inf_human",
+  "tacz_sewv:ru_engineer": "spore:inf_human",
+  "tacz_sewv:us_engineer": "spore:inf_human",
+  "tacz_sewv:ru_combat_engineer": "spore:inf_human",
+  "tacz_sewv:us_combat_engineer": "spore:inf_human",
+  "tacz_sewv:pmc_commander": "spore:inf_human"
+}

@@ -1,6 +1,20 @@
 package com.neoalive.tacz_sewv.compat;
 
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.items.IItemHandlerModifiable;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
+
+import com.neoalive.tacz_sewv.TaczSewv;
+import com.neoalive.tacz_sewv.util.UnitCorpseLoot;
 
 /**
  * Softcompat gate for Spore's three custom {@code MobCategory} instances, built by
@@ -15,7 +29,11 @@ import net.minecraftforge.fml.ModList;
  * {@code ModList} check to stay safe — if Spore isn't loaded, nothing in the world ever carries
  * these category names — but the check is kept anyway as the same self-documenting early-out
  * every other compat class in this package uses.
+ *
+ * <p>Units that die with Mycelium turn into infected through Spore's own datapack table
+ * ({@code data/tacz_sewv/spore_mob_conversion/units.json}); {@link #onDeath} only saves the gear.
  */
+@Mod.EventBusSubscriber(modid = TaczSewv.MODID)
 public final class SporeCompat {
 
     public static final String MODID = "spore";
@@ -23,6 +41,8 @@ public final class SporeCompat {
     private static final String CATEGORY_ORGANOID = "organoid";
     private static final String CATEGORY_EXPERIMENTS = "experiments";
     private static final String CATEGORY_INFECTED = "infected";
+
+    private static final ResourceLocation MYCELIUM = new ResourceLocation(MODID, "mycelium_ef");
 
     private SporeCompat() {}
 
@@ -45,5 +65,25 @@ public final class SporeCompat {
         return CATEGORY_ORGANOID.equals(categoryName)
                 || CATEGORY_EXPERIMENTS.equals(categoryName)
                 || CATEGORY_INFECTED.equals(categoryName);
+    }
+
+    /**
+     * Spore converts at NORMAL and discards the unit inside this event, so its pockets would never
+     * drop. HIGH runs before that and after {@code PmcDownedSupport} (HIGHEST), whose cancel keeps a
+     * PMC that only goes down out of both this and the conversion.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onDeath(LivingDeathEvent event) {
+        if (!present() || !(event.getEntity() instanceof PmcUnitEntity pmc) || pmc.level().isClientSide) return;
+        MobEffect mycelium = ForgeRegistries.MOB_EFFECTS.getValue(MYCELIUM);
+        if (mycelium == null || !pmc.hasEffect(mycelium)) return;
+        pmc.syncEquipmentToInventory();
+        if (!(pmc.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null)
+                instanceof IItemHandlerModifiable pockets)) return;
+        for (int i = 0; i < pockets.getSlots(); i++) {
+            ItemStack stack = UnitCorpseLoot.sanitizeLootStack(pockets.getStackInSlot(i));
+            pockets.setStackInSlot(i, ItemStack.EMPTY);
+            if (!stack.isEmpty()) pmc.spawnAtLocation(stack);
+        }
     }
 }

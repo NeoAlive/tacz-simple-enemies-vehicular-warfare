@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
+import com.neoalive.tacz_sewv.util.LoadedTerrain;
 
 @Mixin(value = TacticalCoverFinder.class, remap = false)
 public abstract class MixinTacticalCoverFinder {
@@ -44,7 +45,7 @@ public abstract class MixinTacticalCoverFinder {
         int range = Math.min(3, radius);
         int pathChecks = 0;
         for (BlockPos pos : BlockPos.withinManhattan(feet, range, 1, range)) {
-            if (pos.distManhattan(feet) > range || !level.hasChunkAt(pos)) continue;
+            if (pos.distManhattan(feet) > range || !LoadedTerrain.loadedAt(level, pos)) continue;
             Vec3 eye = Vec3.atBottomCenterOf(pos).add(0, eyeHeight, 0);
             if (WallCover.findCoverWall(level, pos, eye, threatEye) == null
                     || !isCandidateStandable(unit, pos) || isOccupiedByUnit(unit, pos)) continue;

@@ -21,6 +21,8 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.RUunitEntity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.USunitEntity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.util.SoldierState;
 
+import com.neoalive.tacz_sewv.util.LoadedTerrain;
+
 public final class WallCover {
     public static final int IN = WallCoverRules.IN;
     public static final int OUT = 7;
@@ -252,7 +254,7 @@ public final class WallCover {
 
     private static boolean solidWall(Level level, BlockPos wall) {
         BlockPos upper = wall.above();
-        return level.hasChunkAt(wall) && level.getBlockState(wall).isCollisionShapeFullBlock(level, wall)
+        return LoadedTerrain.loadedAt(level, wall) && level.getBlockState(wall).isCollisionShapeFullBlock(level, wall)
                 && level.getBlockState(upper).isCollisionShapeFullBlock(level, upper);
     }
 

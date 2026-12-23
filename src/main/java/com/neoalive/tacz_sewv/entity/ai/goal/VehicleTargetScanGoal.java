@@ -24,6 +24,7 @@ import com.neoalive.tacz_sewv.debug.SewvDiag;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
+import com.neoalive.tacz_sewv.entity.ai.core.gunnery.GunReach;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneRoleFilter;
 import com.neoalive.tacz_sewv.entity.ai.sensor.AwarenessCues;
 import com.neoalive.tacz_sewv.entity.ai.sensor.ContactBoard;
@@ -562,7 +563,7 @@ boolean inRun = DriveHelicopterGoal.inFiringRun(v);
             if (!isValidTarget(v, e)) continue;
             double distSq = horizontalDistSq(v, e);
             if (distSq > radiusSq) continue;
-            if (!includeClose && distSq < VehicleMinRangeGoal.MIN_ENGAGE_DISTANCE_SQ) continue;
+            if (!includeClose && GunReach.tooClose(v, this.unit, e)) continue;
             out.add(e);
         }
 
@@ -584,7 +585,7 @@ boolean inRun = DriveHelicopterGoal.inFiringRun(v);
                 if (!isValidTarget(v, e)) continue;
                 double distSq = horizontalDistSq(v, e);
                 if (distSq > wideSq) continue;
-                if (!includeClose && distSq < VehicleMinRangeGoal.MIN_ENGAGE_DISTANCE_SQ) continue;
+                if (!includeClose && GunReach.tooClose(v, this.unit, e)) continue;
                 out.add(e);
             }
         }

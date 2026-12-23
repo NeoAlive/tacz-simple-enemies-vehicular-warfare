@@ -35,6 +35,7 @@ public final class FireCommandSelfCheck {
         lightArmour();
         cone();
         idle();
+        GunReachSelfCheck.main(args);
         System.out.println("fire command self-check: OK");
     }
 

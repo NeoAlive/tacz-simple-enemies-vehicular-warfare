@@ -285,7 +285,7 @@ public final class VehicleWeapons {
         com.neoalive.tacz_sewv.entity.ai.core.gunnery.FireCommand.Pick pick = null;
         int mg = slot[WEAPON_MG];
         boolean mgOnly = mg >= 0 && vehicle instanceof com.neoalive.tacz_sewv.bridge.IAiFireTracker tracker
-                && tracker.tacz_sewv$targetNearFriend(target)
+                && (tracker.tacz_sewv$targetNearFriend(target) || besideUs(vehicle, seatIndex, mg, target))
                 && hasUsableAmmo(vehicle, seatIndex, mg, null);
         if (!mgOnly && com.neoalive.tacz_sewv.config.SewvConfig.SCORED_WEAPON_SELECTION.get()) {
             pick = com.neoalive.tacz_sewv.entity.ai.core.gunnery.SeatWeaponPicker
@@ -343,6 +343,13 @@ public final class VehicleWeapons {
             else if (previous != chosen && role == WEAPON_SPECIAL) CrewRadio.onMissileSelected(vehicle);
         }
         return new WeaponSelection(role, switchedAmmo);
+    }
+
+    /** On foot right against our own hull, where the machine gun still bears: no shell this close. */
+    private static boolean besideUs(VehicleEntity vehicle, int seat, int mg, LivingEntity target) {
+        return target.getVehicle() == null
+                && com.neoalive.tacz_sewv.entity.ai.core.gunnery.GunReach.near(vehicle, target)
+                && com.neoalive.tacz_sewv.entity.ai.core.gunnery.GunReach.reaches(vehicle, seat, mg, target);
     }
 
     /** The physical slot filling {@code role} (WEAPON_CANNON / _MG / _SPECIAL) on this seat, or -1. */
@@ -635,7 +642,7 @@ public final class VehicleWeapons {
      * choice is skipped in favor of the next candidate on the table when this reads false,
      * rather than the crew staying parked on a dry slot.
      */
-    private static boolean hasUsableAmmo(VehicleEntity vehicle, int seatIndex, int weaponIndex,
+    public static boolean hasUsableAmmo(VehicleEntity vehicle, int seatIndex, int weaponIndex,
                                          @javax.annotation.Nullable String[] preferences) {
         try {
             GunData gun = gunData(vehicle, seatIndex, weaponIndex);
@@ -646,6 +653,8 @@ public final class VehicleWeapons {
             Entity supplier = vehicle.getAmmoSupplier();
             Entity source = supplier != null ? supplier : vehicle;
             if (preferences == null) {
+                // A consumer counts items only: a chambered gun or a creative box reads as zero there.
+                if (gun.hasEnoughAmmoToShoot(source) || gun.countBackupAmmo(source) > 0) return true;
                 for (AmmoConsumer c : consumers) {
                     if (c != null && c.count(gun, source) > 0) return true;
                 }

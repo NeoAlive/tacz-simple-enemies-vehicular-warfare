@@ -753,6 +753,15 @@ tasks.register('selfCheckCover', JavaExec) {
     jvmArgs '-ea'
 }
 
+tasks.register('selfCheckFootCover', JavaExec) {
+    group = 'verification'
+    description = 'Runs the infantry cover scoring and timing self-check.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.output
+    mainClass = 'com.neoalive.tacz_sewv.entity.ai.cover.FootCoverSelfCheck'
+    jvmArgs '-ea'
+}
+
 tasks.register('selfCheckBallistics', JavaExec) {
     group = 'verification'
     description = 'Runs the TaCZ-to-SBW ballistic translation self-check.'
@@ -1064,7 +1073,7 @@ tasks.register('selfCheckLang', JavaExec) {
 tasks.register('selfCheck') {
     group = 'verification'
     description = 'Runs all headless AI self-checks.'
-    dependsOn 'selfCheckDoctrine', 'selfCheckArmor', 'selfCheckArtillery', 'selfCheckReducedCharge', 'selfCheckShieldRay', 'selfCheckTripodDurability', 'selfCheckCamo', 'selfCheckLoadout', 'selfCheckGlobalPools', 'selfCheckVehiclePacks', 'selfCheckMiscPacks', 'selfCheckUtility', 'selfCheckEasyMode', 'selfCheckRadial', 'selfCheckSignal', 'selfCheckCoverHold', 'selfCheckWeapons', 'selfCheckGunnery', 'selfCheckTargetStack', 'selfCheckMobToughness', 'selfCheckBlockRules', 'selfCheckGrouping', 'selfCheckPlatoon', 'selfCheckCommander', 'selfCheckElection', 'selfCheckInfluence', 'selfCheckPlay', 'selfCheckFormation', 'selfCheckAutoFormation', 'selfCheckPlayerFormation', 'selfCheckInfantryFormation', 'selfCheckMarch', 'selfCheckSeam', 'selfCheckHeli', 'selfCheckHeliArmament', 'selfCheckPlane', 'selfCheckContactBoard', 'selfCheckWideScan', 'selfCheckPathBudget', 'selfCheckLofCache', 'selfCheckChunkTickets', 'selfCheckUnitLod', 'selfCheckTaskedDestination', 'selfCheckDismount', 'selfCheckMinefield', 'selfCheckTactics', 'selfCheckCues', 'selfCheckSuppression', 'selfCheckAcquisition', 'selfCheckEngineGates', 'selfCheckSounds', 'selfCheckRadioQueue', 'selfCheckTalk', 'selfCheckCrewSkins', 'selfCheckAirport', 'selfCheckGround', 'selfCheckManeuver', 'selfCheckStraighten', 'selfCheckFormationSubject', 'selfCheckOrca', 'selfCheckShipHelm', 'selfCheckSmoke', 'selfCheckCover', 'selfCheckBattlePosition', 'selfCheckBallistics', 'selfCheckIdle', 'selfCheckInvasion', 'selfCheckConfig', 'selfCheckPathway', 'selfCheckStructures', 'selfCheckTerritory', 'selfCheckDiplomacy', 'selfCheckVehicleAccess', 'selfCheckLv', 'selfCheckIa', 'selfCheckFcp', 'selfCheckRadioDsp', 'selfCheckMinimap', 'selfCheckWaypointDrag', 'selfCheckRibbon', 'selfCheckVehicleClientLod', 'selfCheckTaczCube', 'selfCheckTaczBone', 'selfCheckRenderCompat', 'selfCheckScavenge', 'selfCheckLang', 'selfCheckLoadedTerrain', 'selfCheckEventSpots', 'selfCheckEventMarks', 'selfCheckSpawnBag', 'selfCheckVoice', 'selfCheckVehicleTags', 'selfCheckVehicleRoles', 'selfCheckSpawnSuggestions'
+    dependsOn 'selfCheckDoctrine', 'selfCheckArmor', 'selfCheckArtillery', 'selfCheckReducedCharge', 'selfCheckShieldRay', 'selfCheckTripodDurability', 'selfCheckCamo', 'selfCheckLoadout', 'selfCheckGlobalPools', 'selfCheckVehiclePacks', 'selfCheckMiscPacks', 'selfCheckUtility', 'selfCheckEasyMode', 'selfCheckRadial', 'selfCheckSignal', 'selfCheckCoverHold', 'selfCheckWeapons', 'selfCheckGunnery', 'selfCheckTargetStack', 'selfCheckMobToughness', 'selfCheckBlockRules', 'selfCheckGrouping', 'selfCheckPlatoon', 'selfCheckCommander', 'selfCheckElection', 'selfCheckInfluence', 'selfCheckPlay', 'selfCheckFormation', 'selfCheckAutoFormation', 'selfCheckPlayerFormation', 'selfCheckInfantryFormation', 'selfCheckMarch', 'selfCheckSeam', 'selfCheckHeli', 'selfCheckHeliArmament', 'selfCheckPlane', 'selfCheckContactBoard', 'selfCheckWideScan', 'selfCheckPathBudget', 'selfCheckLofCache', 'selfCheckChunkTickets', 'selfCheckUnitLod', 'selfCheckTaskedDestination', 'selfCheckDismount', 'selfCheckMinefield', 'selfCheckTactics', 'selfCheckCues', 'selfCheckSuppression', 'selfCheckAcquisition', 'selfCheckEngineGates', 'selfCheckSounds', 'selfCheckRadioQueue', 'selfCheckTalk', 'selfCheckCrewSkins', 'selfCheckAirport', 'selfCheckGround', 'selfCheckManeuver', 'selfCheckStraighten', 'selfCheckFormationSubject', 'selfCheckOrca', 'selfCheckShipHelm', 'selfCheckSmoke', 'selfCheckCover', 'selfCheckFootCover', 'selfCheckBattlePosition', 'selfCheckBallistics', 'selfCheckIdle', 'selfCheckInvasion', 'selfCheckConfig', 'selfCheckPathway', 'selfCheckStructures', 'selfCheckTerritory', 'selfCheckDiplomacy', 'selfCheckVehicleAccess', 'selfCheckLv', 'selfCheckIa', 'selfCheckFcp', 'selfCheckRadioDsp', 'selfCheckMinimap', 'selfCheckWaypointDrag', 'selfCheckRibbon', 'selfCheckVehicleClientLod', 'selfCheckTaczCube', 'selfCheckTaczBone', 'selfCheckRenderCompat', 'selfCheckScavenge', 'selfCheckLang', 'selfCheckLoadedTerrain', 'selfCheckEventSpots', 'selfCheckEventMarks', 'selfCheckSpawnBag', 'selfCheckVoice', 'selfCheckVehicleTags', 'selfCheckVehicleRoles', 'selfCheckSpawnSuggestions'
 }
 
 mixin {

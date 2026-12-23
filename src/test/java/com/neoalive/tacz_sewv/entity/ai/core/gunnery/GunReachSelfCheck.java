@@ -1,5 +1,7 @@
 package com.neoalive.tacz_sewv.entity.ai.core.gunnery;
 
+import com.neoalive.tacz_sewv.entity.ai.support.BreakContact;
+
 /** Close-in gun geometry with the numbers of the shipped hulls. */
 public final class GunReachSelfCheck {
 
@@ -16,6 +18,13 @@ public final class GunReachSelfCheck {
         assert !GunReach.bears(4.0, 0.0, 6.0, -10, 20) : "a target inside the barrel cannot be shot";
         // Something on the roof.
         assert !GunReach.bears(1.5, 3.0, 1.0, -5, 20) : "above the elevation stop";
+        // Breaking contact: away from it, or whichever end is open.
+        assert BreakContact.gear(0.0, true, true) == 1 : "ahead from one at the side";
+        assert BreakContact.gear(4.0, true, true) == -1 : "astern from one at the bow";
+        assert BreakContact.gear(-4.0, true, true) == 1 : "ahead from one at the stern";
+        assert BreakContact.gear(0.0, false, true) == -1 : "astern when ahead is blocked";
+        assert BreakContact.gear(4.0, true, false) == 1 : "through it when the stern is blocked";
+        assert BreakContact.gear(0.0, false, false) == 0 : "boxed in stays put";
         System.out.println("gun reach self-check: OK");
     }
 }

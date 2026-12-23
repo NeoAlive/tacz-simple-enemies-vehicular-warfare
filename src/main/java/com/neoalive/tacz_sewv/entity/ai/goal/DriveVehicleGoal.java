@@ -44,6 +44,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.AirLod;
 import com.neoalive.tacz_sewv.entity.ai.support.ArtillerySupport;
 import com.neoalive.tacz_sewv.entity.ai.support.AutoDismount;
 import com.neoalive.tacz_sewv.entity.ai.support.BailOutSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.BreakContact;
 import com.neoalive.tacz_sewv.entity.ai.support.CarrierRecall;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.DismountSequence;
@@ -150,6 +151,8 @@ public class DriveVehicleGoal extends Goal {
     private final DismountSequence dismount = new DismountSequence();
     /** Ground carrier: picks the squad back up once the dismount's target is gone. */
     private final CarrierRecall recall = new CarrierRecall();
+    /** Runs from a hostile pressed too close for any gun aboard. */
+    private final BreakContact breakContact = new BreakContact();
     /** The running dismount was a player's Quick Unload: its riders stand down when they are out. */
     private boolean orderedUnload;
     /** Target that started the running dismount sequence. */
@@ -216,6 +219,7 @@ public class DriveVehicleGoal extends Goal {
         if (this.recall.pending(this.unit, v)) return true;
         if (UnloadOrders.pending(v)) return true;
         if (carrierWantsDismount()) return true;
+        if (this.breakContact.pending(this.unit, v)) return true;
         return getTargetPos() != null; // only drive if there's somewhere to go
     }
 
@@ -238,6 +242,7 @@ public class DriveVehicleGoal extends Goal {
                         || CoverHoldOrders.has(this.unit)
                         || UnloadOrders.pending(this.vehicle)
                         || carrierWantsDismount()
+                        || this.breakContact.pending(this.unit, this.vehicle)
                         || getTargetPos() != null);
     }
 
@@ -261,6 +266,7 @@ public class DriveVehicleGoal extends Goal {
         this.dismountOrigin = null;
         this.orderedUnload = false;
         this.recall.onGoalStop(this.unit.level());
+        this.breakContact.clear();
         this.driver.stop();
         this.vehicle.setDecoyInputDown(false);
         this.vehicle = null;
@@ -372,6 +378,15 @@ public class DriveVehicleGoal extends Goal {
         if (orderedSuppressTick()) return;
         // Cover and Hold: drive to the ordered cover and stay on it (see CoverHoldOrders).
         if (coverHoldTick(target)) return;
+        if (this.breakContact.pending(this.unit, this.vehicle)
+                && this.breakContact.run(this.vehicle, this.driver)) {
+            this.vehicle.setDecoyInputDown(false);
+            if (target != null) {
+                selectWeaponForTarget(this.vehicle.getSeatIndex(this.unit), target);
+                fireAssistIfSpecial(target);
+            }
+            return;
+        }
 
         // HOLD has no destination, so the goal is awake only to unload. Parking keeps that
         // wake from dropping a holding hull into fightTick.

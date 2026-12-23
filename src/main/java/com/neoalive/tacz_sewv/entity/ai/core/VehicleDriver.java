@@ -735,6 +735,26 @@ public final class VehicleDriver {
         this.input.setInputs(false, false, angle > 0, angle < 0);
     }
 
+    /** The bow's bearing on the ground. */
+    public Vec3 facing() {
+        Vector3f fwd = this.input.forwardDirection();
+        return new Vec3(fwd.x, 0, fwd.z).normalize();
+    }
+
+    /** Full throttle along the hull's own axis, no route. False, and stopped, when that way is blocked. */
+    public boolean runStraight(boolean ahead) {
+        if (repairLocked()) { stop(); return true; }
+        if (checkSubmergedFailsafe()) return true;
+        clearRecovery();
+        forgetPath();
+        if (headingBlocked(ahead ? facing() : facing().scale(-1.0))) {
+            stop();
+            return false;
+        }
+        this.input.setInputs(ahead, !ahead, false, false);
+        return true;
+    }
+
     /** Release every steering input. An instruction to hold, not the absence of one. */
     public void stop() {
         this.input.setInputs(false, false, false, false);

@@ -13,7 +13,7 @@ import com.atsuishio.superbwarfare.data.vehicle.VehicleData;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo;
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
-import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity;
+import com.atsuishio.superbwarfare.init.ModEntities;
 import com.google.gson.JsonElement;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -112,10 +112,14 @@ public final class VehicleIndex {
             }
         }
         // Only seatless types can be a tube; probing every type would construct the whole pack.
-        boolean tube = seats.isEmpty() && isTube(level, type);
-        int mask = VehicleTags.hullClass(driveOf(engine), seats.size(), armed, buoyancy(data), tube);
+        // Type 63: no seats and no engine type, but it shoots flat, so it is a TOW pool mount.
+        boolean type63 = type == ModEntities.TYPE_63.get();
+        boolean tube = !type63 && seats.isEmpty() && isTube(level, type);
+        int mask = type63
+                ? Tag.EMPLACEMENT.bit()
+                : VehicleTags.hullClass(driveOf(engine), seats.size(), armed, buoyancy(data), tube);
         if (mask == 0) return 0;
-        if (!armed && !tube) mask |= Tag.UNARMED.bit();
+        if (!armed && !tube && !type63) mask |= Tag.UNARMED.bit();
         HullFacts.Roles roles = HullFacts.rolesOf(id, engine, seats, level);
         if (roles.ifv()) mask |= Tag.IFV.bit();
         if (roles.carrier() != HullFacts.CarrierKind.NONE) mask |= Tag.CARRIER.bit();
@@ -158,7 +162,7 @@ public final class VehicleIndex {
             Entity probe = null;
             try {
                 probe = t.create(level);
-                return probe instanceof MortarEntity || probe instanceof Type63Entity;
+                return probe instanceof MortarEntity;
             } catch (Throwable ignored) {
                 return false;
             } finally {

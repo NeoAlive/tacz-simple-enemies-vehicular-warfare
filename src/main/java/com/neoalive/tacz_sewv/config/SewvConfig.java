@@ -666,10 +666,10 @@ public final class SewvConfig {
         LOW_CHANCE_MORTAR_SHELL = builder.comment("Less common mortar shell type for spawned crews (item id).")
                 .define("lowChanceMortarShell", "superbwarfare:mortar_shell_wp", SewvConfig::isValidResourceId);
         HIGH_CHANCE_TYPE63_ROCKET = builder.comment(
-                        "Usual rocket for MLRS emplacements in the mortar pool (e.g. Type-63; item id).")
+                        "Usual rocket for MLRS emplacements in the TOW pool (e.g. Type-63; item id).")
                 .define("highChanceType63Rocket", "superbwarfare:medium_rocket_he", SewvConfig::isValidResourceId);
         LOW_CHANCE_TYPE63_ROCKET = builder.comment(
-                        "Less common rocket for MLRS emplacements in the mortar pool (item id).")
+                        "Less common rocket for MLRS emplacements in the TOW pool (item id).")
                 .define("lowChanceType63Rocket", "superbwarfare:medium_rocket_ap", SewvConfig::isValidResourceId);
         DERELICT_EVENTS_ENABLED = builder.comment("Allow wrecked vehicles with a few survivors nearby.").define("derelictEventsEnabled", true);
         DERELICT_BASE_CHANCE = builder.comment("Relative weight of a derelict among world events (only the ratio to the other base chances matters).",
@@ -1658,7 +1658,7 @@ public final class SewvConfig {
         MORTAR_FIRE_COOLDOWN_TICKS = builder.comment("Minimum wait between mortar shots, in game ticks (20 = 1 second).")
                 .defineInRange("mortarFireCooldownTicks", 60, 1, 1200);
         TYPE63_FIRE_COOLDOWN_TICKS = builder.comment(
-                        "Minimum wait between MLRS rocket shots (mortar-pool Type-63), in game ticks (SBW uses 10).")
+                        "Minimum wait between MLRS rocket shots (Type-63), in game ticks (SBW uses 10).")
                 .defineInRange("type63FireCooldownTicks", 10, 1, 1200);
         MORTAR_DISPERSION_RADIUS = builder.comment("How far (blocks) mortar shots may land off the aim point.")
                 .defineInRange("mortarDispersionRadius", 3, 0, 16);

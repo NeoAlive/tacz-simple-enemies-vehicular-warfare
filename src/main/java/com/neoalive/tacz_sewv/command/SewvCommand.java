@@ -1351,9 +1351,10 @@ public class SewvCommand {
 
     // Same optional-arg shape as vehicleSpawn: pool id and/or position.
     //   /sewv spawn ru mortar                              random from mortar pool
-    //   /sewv spawn ru mortar superbwarfare:type_63        that id at the source
+    //   /sewv spawn ru mortar superbwarfare:mortar         that id at the source
     //   /sewv spawn ru mortar <x y z>                      random at coordinates
-    //   /sewv spawn ru mortar <x y z> superbwarfare:tow    (tow pool likewise)
+    //   /sewv spawn ru mortar <x y z> superbwarfare:mortar
+    //   /sewv spawn ru tow superbwarfare:type_63           tow pool likewise
     // A mortar spawned this way has no fire mission — it shoots what its crew can see, the
     // same as one a player ordered a unit onto. The mortar_shelling event is what hands out
     // standing missions.

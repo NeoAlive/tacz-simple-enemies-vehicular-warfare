@@ -48,6 +48,7 @@ public final class VehicleRoleSelfCheck {
         check(VehicleRoleCatalog.of("neartharmory:m_777") == null, "incomplete m777 stays off the catalog");
         check(VehicleRoleCatalog.of("dragonrise_reforge:cyborg_tank") == null, "joke hull stays off the catalog");
         check(VehicleRoleCatalog.of("fcp:himars").special(), "himars needs a handler");
+        check(VehicleRoleCatalog.of("superbwarfare:type_63").special(), "type 63 is special");
         check(VehicleRoleCatalog.of("fcp:toyota_hilux_mortar").role() == Role.MORTAR, "hilux mortar");
     }
 

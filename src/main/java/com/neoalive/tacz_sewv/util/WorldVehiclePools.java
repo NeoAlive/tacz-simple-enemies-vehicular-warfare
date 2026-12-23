@@ -41,12 +41,11 @@ public class WorldVehiclePools extends SavedData {
     private static final List<String> DEFAULT_RU_PLANES = List.of("superbwarfare:kv_16");
     private static final List<String> DEFAULT_US_PLANES = List.of("superbwarfare:a_10a");
     private static final List<String> DEFAULT_PMC_PLANES = List.of("superbwarfare:a_10a");
-    /** Fixed AT launchers; kornet/ags resolve only when VVP is loaded. */
+    /** Direct fire emplacements; kornet/ags resolve only when VVP is loaded. */
     private static final List<String> DEFAULT_TOW = List.of(
-            "superbwarfare:tow", "vvp:kornet", "vvp:ags_30");
-    /** Indirect-fire emplacements (tube mortar and MLRS). */
-    private static final List<String> DEFAULT_MORTAR = List.of(
-            "superbwarfare:mortar", "superbwarfare:type_63");
+            "superbwarfare:tow", "superbwarfare:type_63", "vvp:kornet", "vvp:ags_30");
+    /** Indirect fire emplacements. */
+    private static final List<String> DEFAULT_MORTAR = List.of("superbwarfare:mortar");
     /** Hand grenades for on-foot AI throws (item ids, not entity types). */
     private static final List<String> DEFAULT_GRENADES = List.of(
             "superbwarfare:hand_grenade",

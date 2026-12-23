@@ -136,8 +136,8 @@ public final class VehiclePackPresets {
                 .put(TankFaction.RU, Category.ROTOR, ns, "mi_28")
                 .put(TankFaction.RU, Category.PLANE, ns, "j_16")
                 .put(TankFaction.RU, Category.SURFACE, ns, "speedboat")
-                .put(TankFaction.RU, Category.TOW, ns, "hpj_11")
-                .put(TankFaction.RU, Category.MORTAR, ns, "mortar", "type_63")
+                .put(TankFaction.RU, Category.TOW, ns, "hpj_11", "type_63")
+                .put(TankFaction.RU, Category.MORTAR, ns, "mortar")
                 .put(TankFaction.US, Category.GROUND, ns, "m_1a_2", "bradley", "lav_150", "lav_25", "lav_ad",
                         "fh_77bw", "truck")
                 .put(TankFaction.US, Category.ROTOR, ns, "ah_6")
@@ -150,8 +150,8 @@ public final class VehiclePackPresets {
                 .put(TankFaction.PMC, Category.ROTOR, ns, "ah_6")
                 .put(TankFaction.PMC, Category.PLANE, ns, "a_10a")
                 .put(TankFaction.PMC, Category.SURFACE, ns, "speedboat")
-                .put(TankFaction.PMC, Category.TOW, ns, "tow")
-                .put(TankFaction.PMC, Category.MORTAR, ns, "mortar", "type_63")
+                .put(TankFaction.PMC, Category.TOW, ns, "tow", "type_63")
+                .put(TankFaction.PMC, Category.MORTAR, ns, "mortar")
                 .freeze();
     }
 

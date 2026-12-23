@@ -383,6 +383,7 @@ public final class VehicleRoleCatalog {
         put("superbwarfare:sodayo_pick_up_tow", k, n);
         put("superbwarfare:t_90a", t, n);
         put("superbwarfare:truck", c, n);
+        put("superbwarfare:type_63", r, Handler.ROCKET_SALVO);
         put("superbwarfare:yx_100", t, n);
         put("superbwarfare:ztz_99a", t, n);
     }

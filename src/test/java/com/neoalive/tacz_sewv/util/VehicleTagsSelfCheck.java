@@ -28,7 +28,6 @@ public final class VehicleTagsSelfCheck {
         check("tow", Drive.FIXED, 1, true, 0, false, EnumSet.of(Category.TOW));
         check("mk_42", Drive.FIXED, 1, true, 0, false, EnumSet.of(Category.TOW));
         check("mortar", Drive.FIXED, 0, false, 0, true, EnumSet.of(Category.MORTAR));
-        check("type_63", null, 0, false, 0, true, EnumSet.of(Category.MORTAR));
         check("laser_tower", Drive.FIXED, 0, false, 0, false, EnumSet.noneOf(Category.class));
         check("air_sheep", Drive.OTHER, 2, false, 0.1, false, EnumSet.noneOf(Category.class));
 

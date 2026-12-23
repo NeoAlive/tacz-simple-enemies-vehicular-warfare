@@ -72,7 +72,7 @@ public final class TankSpawner {
             return WorldVehiclePools.get(level).effectiveList(this, WorldVehiclePools.Category.TOW);
         }
 
-        /** Indirect-fire emplacements (tube mortar, Type-63 MLRS, …). */
+        /** Indirect-fire emplacements (tube mortar, …). */
         public List<? extends String> mortarPool(ServerLevel level) {
             return WorldVehiclePools.get(level).effectiveList(this, WorldVehiclePools.Category.MORTAR);
         }

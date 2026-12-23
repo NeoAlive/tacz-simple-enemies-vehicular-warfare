@@ -58,8 +58,8 @@ public final class VehicleTags {
     }
 
     /**
-     * The hull class bits. {@code tube} is a seatless indirect fire weapon by class (SBW mortar,
-     * Type 63), which the mortar pool accepts whatever its engine data says. 0 = unknown.
+     * The hull class bits. {@code tube} is a seatless indirect fire weapon by class (SBW mortar),
+     * which the mortar pool accepts whatever its engine data says. 0 = unknown.
      */
     public static int hullClass(Drive drive, int seats, boolean armedSeat, double buoyancy, boolean tube) {
         if (tube) return Tag.TUBE.bit();

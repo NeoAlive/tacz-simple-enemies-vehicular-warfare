@@ -1925,6 +1925,8 @@
   "config.tacz_sewv.aiFireHesitationTicks.tooltip": "Pausa antes de que la tripulación de un tanque, una barca o un emplazamiento dispare a un objetivo recién adquirido (20 = 1 segundo). Helicópteros, aviones y artillería quedan fuera. 0 desactiva.",
   "config.tacz_sewv.cannonFirstMobNamespaces": "Mods de mobs pesados",
   "config.tacz_sewv.cannonFirstMobNamespaces.tooltip": "Mods cuyos mobs una tripulación nunca deja a su ametralladora (ids de mod, uno por línea). El cañón principal abre fuego contra ellos. Los demás mobs solo van a la ametralladora si su salud tras el blindaje es baja.",
+  "config.tacz_sewv.infectedDamageVehicles": "Los infectados dañan vehículos",
+  "config.tacz_sewv.infectedDamageVehicles.tooltip": "Los mobs de Spore y Phayriosis dañan los vehículos cuerpo a cuerpo, como cualquier otro mob. Desactívalo para que los vehículos sean inmunes. La gamerule canMobsDamageVehicles lo desactiva para todos los mobs.",
   "config.tacz_sewv.scoredWeaponSelection": "Orden de fuego",
   "config.tacz_sewv.scoredWeaponSelection.tooltip": "Las tripulaciones usan el arma pensada para el objetivo: la coaxial contra infantería, un proyectil perforante contra blindados, HE contra blindados ligeros y criaturas resistentes. El proyectil cargado se mantiene mientras sirva para el objetivo. Desactivado restaura las antiguas tablas fijas.",
   "config.tacz_sewv.targetStackMaxFactor": "Peso de la prioridad de objetivos",

@@ -109,6 +109,7 @@ public final class SewvConfig {
 
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> NVG_ELIGIBLE_ITEMS;
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> CANNON_FIRST_MOB_NAMESPACES;
+    public static final ForgeConfigSpec.BooleanValue INFECTED_DAMAGE_VEHICLES;
     public static final ForgeConfigSpec.BooleanValue SCORED_WEAPON_SELECTION;
     public static final ForgeConfigSpec.DoubleValue TARGET_STACK_MAX_FACTOR;
     public static final ForgeConfigSpec.IntValue STACK_RECHECK_TICKS;
@@ -851,6 +852,10 @@ public final class SewvConfig {
                         "Empty by default: that health test already sorts Spore and Phayriosis mobs.")
                 .defineListAllowEmpty("cannonFirstMobNamespaces", List.of(),
                         o -> o instanceof String str && !str.isBlank());
+        INFECTED_DAMAGE_VEHICLES = builder.comment(
+                        "Spore and Phayriosis mobs hurt vehicles in melee, like any other mob. Off = hulls shrug them off.",
+                        "The canMobsDamageVehicles gamerule turns it off for every mob.")
+                .define("infectedDamageVehicles", true);
         SCORED_WEAPON_SELECTION = builder.comment(
                         "Crews pick weapon and shell by the fire command: the coax for troops, a round that",
                         "penetrates for armour, and the loaded round stays while it suits the target.",

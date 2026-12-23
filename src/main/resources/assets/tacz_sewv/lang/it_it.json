@@ -1925,6 +1925,8 @@
   "config.tacz_sewv.aiFireHesitationTicks.tooltip": "Pausa prima che l'equipaggio di un carro, una barca o una postazione spari su un bersaglio appena acquisito (20 = 1 secondo). Elicotteri, aerei e artiglieria sono esclusi. 0 disattiva.",
   "config.tacz_sewv.cannonFirstMobNamespaces": "Mod di mob pesanti",
   "config.tacz_sewv.cannonFirstMobNamespaces.tooltip": "Mod i cui mob un equipaggio non lascia mai alla mitragliatrice (id delle mod, uno per riga). Il cannone principale apre il fuoco su di loro. Gli altri mob vanno alla mitragliatrice solo se la loro salute dietro l'armatura è bassa.",
+  "config.tacz_sewv.infectedDamageVehicles": "Infetti Danneggiano i Veicoli",
+  "config.tacz_sewv.infectedDamageVehicles.tooltip": "I mob di Spore e Phayriosis danneggiano i veicoli in mischia, come ogni altro mob. Disattiva per rendere i mezzi immuni. La gamerule canMobsDamageVehicles lo disattiva per tutti i mob.",
   "config.tacz_sewv.scoredWeaponSelection": "Comando di tiro",
   "config.tacz_sewv.scoredWeaponSelection.tooltip": "Gli equipaggi usano l'arma adatta al bersaglio: la coassiale per la fanteria, un colpo perforante per i corazzati, l'HE per i mezzi leggeri e le creature resistenti. Il colpo già camerato resta finché è adatto al bersaglio. Disattivato ripristina le vecchie tabelle fisse.",
   "config.tacz_sewv.targetStackMaxFactor": "Peso priorità bersagli",

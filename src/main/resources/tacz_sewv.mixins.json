@@ -24,6 +24,7 @@
     "MixinVehicleShotSteer",
     "MixinVehicleAiEngine",
     "MixinVehicleEasyDamage",
+    "MixinVehicleMobMelee",
     "MixinVehicleTripodHeatRay",
     "AccessorPacketIssueOrder",
     "AccessorSinglePoolElement",

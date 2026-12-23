@@ -1,0 +1,19 @@
+{
+  "values": [
+    "minecraft:mob_attack",
+    "minecraft:mob_attack_no_aggro",
+    { "id": "spore:infected_damage1", "required": false },
+    { "id": "spore:infected_damage2", "required": false },
+    { "id": "spore:infected_damage3", "required": false },
+    { "id": "spore:calamity_damage1", "required": false },
+    { "id": "spore:calamity_damage2", "required": false },
+    { "id": "spore:calamity_damage3", "required": false },
+    { "id": "spore:infected_witch_damage", "required": false },
+    { "id": "spore:griefer_damage", "required": false },
+    { "id": "spore:knight_damage", "required": false },
+    { "id": "spore:braiomil_damage", "required": false },
+    { "id": "spore:leaper_damage", "required": false },
+    { "id": "spore:slasher_damage", "required": false },
+    { "id": "spore:slasher_piercing_damage", "required": false }
+  ]
+}

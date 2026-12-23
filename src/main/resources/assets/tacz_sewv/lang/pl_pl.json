@@ -1925,6 +1925,8 @@
   "config.tacz_sewv.aiFireHesitationTicks.tooltip": "Pauza, zanim załoga czołgu, łodzi albo stanowiska strzeli do świeżo złapanego celu (20 = 1 sekunda). Śmigłowce, samoloty i artyleria są wyjęte. 0 wyłącza.",
   "config.tacz_sewv.cannonFirstMobNamespaces": "Mody z ciężkimi mobami",
   "config.tacz_sewv.cannonFirstMobNamespaces.tooltip": "Mody, których mobów załoga nigdy nie zostawia karabinowi maszynowemu (id modów, po jednym w wierszu). Działo główne otwiera do nich ogień. Pozostałe moby trafiają do karabinu tylko wtedy, gdy ich zdrowie za pancerzem jest niskie.",
+  "config.tacz_sewv.infectedDamageVehicles": "Zainfekowani uszkadzają pojazdy",
+  "config.tacz_sewv.infectedDamageVehicles.tooltip": "Moby ze Spore i Phayriosis uszkadzają pojazdy wręcz, jak każdy inny mob. Wyłącz, aby pojazdy były na nie odporne. Gamerule canMobsDamageVehicles wyłącza to dla wszystkich mobów.",
   "config.tacz_sewv.scoredWeaponSelection": "Komenda ogniowa",
   "config.tacz_sewv.scoredWeaponSelection.tooltip": "Załogi używają broni przeznaczonej dla celu: sprzężonego karabinu na piechotę, pocisku przeciwpancernego na pancerz, HE na lekkie pojazdy i wytrzymałe stwory. Załadowany pocisk zostaje, dopóki pasuje do celu. Wyłączone przywraca stare stałe tabele.",
   "config.tacz_sewv.targetStackMaxFactor": "Waga priorytetu celów",

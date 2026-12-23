@@ -183,7 +183,7 @@ public class TaczSewv {
     // redirects the same call and reports it from FcpCompat.
     if (ModList.get().isLoaded("doggiesnewvehicle")) {
         LOGGER.warn("[sewv] Doggie's New Vehicle owns SBW's vehicle damage hook - TaCZ ballistic "
-                + "translation and mob melee damage against vehicles are inactive on this install.");
+                + "translation against vehicles is inactive on this install.");
     }
     LOGGER.info("SEM<->SW vehicle bridge loading");
     }

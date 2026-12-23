@@ -73,7 +73,7 @@ public final class FcpCompat {
         if (supported()) {
             LOGGER.info("Frontline Combat Pack soft-compat active");
             LOGGER.warn("[sewv] Frontline Combat Pack owns SBW's vehicle damage hook - TaCZ ballistic "
-                    + "translation and mob melee damage against vehicles are inactive on this install.");
+                    + "translation against vehicles is inactive on this install.");
         } else {
             LOGGER.error("[sewv] Frontline Combat Pack older than {} is not supported; FCP compat is off.",
                     MIN_VERSION);

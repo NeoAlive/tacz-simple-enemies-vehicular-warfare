@@ -57,7 +57,15 @@ import com.neoalive.tacz_sewv.order.AttackOrderRestore;
  * — every goal that fights, chases or drives at something reads getTarget().
  */
 @Mixin(AbstractUnit.class)
-public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation, ILodUnit, TacticalRun.Holder, WallCover.Holder {
+public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation, ILodUnit, TacticalRun.Holder, WallCover.Holder, UnitStance.Holder {
+
+    @Unique
+    private final UnitStance tacz_sewv$stance = new UnitStance();
+
+    @Override
+    public UnitStance sewv$stance() {
+        return tacz_sewv$stance;
+    }
 
     @Unique
     private final WallCover tacz_sewv$cover = new WallCover();

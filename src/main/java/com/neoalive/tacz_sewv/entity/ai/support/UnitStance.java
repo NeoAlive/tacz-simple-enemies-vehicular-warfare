@@ -1,11 +1,7 @@
 package com.neoalive.tacz_sewv.entity.ai.support;
 
-import java.util.Map;
-import java.util.WeakHashMap;
-
 import javax.annotation.Nullable;
 
-import com.atsuishio.superbwarfare.item.curio.ParachuteItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -56,17 +52,24 @@ public final class UnitStance {
     private static final int COOLDOWN_MAX = 100;
     private static final int STAND_WAIT_MIN = 20;
     private static final int STAND_WAIT_MAX = 60;
-    private static final Map<AbstractUnit, Commit> COMMITS = new WeakHashMap<>();
-    private static final Map<AbstractUnit, Integer> BODY = new WeakHashMap<>();
 
-    private UnitStance() {}
+    private Commit commit;
+    private int body = -1;
+
+    public interface Holder {
+        UnitStance sewv$stance();
+    }
+
+    private static UnitStance of(AbstractUnit unit) {
+        return ((Holder) unit).sewv$stance();
+    }
 
     /** Both sides. The box follows the synced pose, and a turn while down updates the shift. */
     public static void applyBody(AbstractUnit unit) {
         int key = bodyKey(unit);
-        Integer prev = BODY.get(unit);
-        if (prev == null || prev != key) {
-            BODY.put(unit, key);
+        UnitStance own = of(unit);
+        if (own.body != key) {
+            own.body = key;
             unit.refreshDimensions();
             return;
         }
@@ -79,13 +82,14 @@ public final class UnitStance {
     public static void tick(AbstractUnit unit) {
         if (unit.level().isClientSide()) return;
         long now = unit.level().getGameTime();
+        UnitStance own = of(unit);
         if (!footed(unit)) {
-            COMMITS.remove(unit);
+            own.commit = null;
             if (state(unit) != STANDING) begin(unit, STANDING, now);
             return;
         }
         if (TacticalRun.of(unit).urgent() || TacticalRun.active(unit)) {
-            COMMITS.remove(unit);
+            own.commit = null;
             if (state(unit) != STANDING) begin(unit, STANDING, now);
             return;
         }
@@ -101,17 +105,17 @@ public final class UnitStance {
         }
 
         if (!eligible(unit)) {
-            COMMITS.remove(unit);
+            own.commit = null;
             beginExit(unit, now);
             return;
         }
 
-        Commit commit = COMMITS.get(unit);
+        Commit commit = own.commit;
         if (state == KNEEL || state == PRONE) {
             if (commit == null) {
                 commit = new Commit();
                 commit.holdUntil = now + between(unit, HOLD_MIN, HOLD_MAX);
-                COMMITS.put(unit, commit);
+                own.commit = commit;
             }
             if (now >= commit.holdUntil) {
                 beginExit(unit, now);
@@ -132,7 +136,7 @@ public final class UnitStance {
         Kind chosen = choose(distance, sample);
         if (commit == null) {
             commit = new Commit();
-            COMMITS.put(unit, commit);
+            own.commit = commit;
         }
         if (chosen == Kind.STAND) {
             commit.cooldownUntil = now + between(unit, STAND_WAIT_MIN, STAND_WAIT_MAX);
@@ -155,13 +159,12 @@ public final class UnitStance {
         return unit instanceof RUunitEntity || unit instanceof USunitEntity;
     }
 
-    /** Standing on dry ground. Air, a rope, an open canopy, and water all refuse a pose. */
+    /** Standing on dry ground. Air, a rope and water refuse a pose. A canopy closes on the ground. */
     public static boolean footed(LivingEntity unit) {
         if (!unit.onGround() || unit.isInWaterOrBubble() || unit.isSwimming() || unit.isFallFlying()) {
             return false;
         }
-        if (RappelSupport.sliding(unit)) return false;
-        return !ParachuteItem.isParachuteOpen(unit);
+        return !RappelSupport.sliding(unit);
     }
 
     /** Entrenched, or standing in a trench, foxhole, emplacement or sandbag cell. */
@@ -242,13 +245,13 @@ public final class UnitStance {
 
     public static void setAuto(PmcUnitEntity pmc, boolean enabled) {
         pmc.getPersistentData().putBoolean(TAG_AUTO, enabled);
-        if (!enabled) COMMITS.remove(pmc);
+        if (!enabled) of(pmc).commit = null;
     }
 
     /** Null keeps the type box. A seat stays standing even if the pose byte has not caught up. */
     @Nullable
     public static EntityDimensions dimensions(AbstractUnit unit, EntityDimensions standing) {
-        if (unit.getVehicle() != null || !footed(unit)) return null;
+        if (state(unit) == STANDING || unit.getVehicle() != null || !footed(unit)) return null;
         float scale = switch (kind(unit)) {
             case KNEEL -> 0.65F;
             case PRONE -> 0.30F;
@@ -277,7 +280,7 @@ public final class UnitStance {
     }
 
     private static double lead(AbstractUnit unit) {
-        if (unit.getVehicle() != null || !footed(unit)) return 0.0;
+        if (state(unit) == STANDING || unit.getVehicle() != null || !footed(unit)) return 0.0;
         return switch (kind(unit)) {
             case KNEEL -> 0.15;
             case PRONE -> 0.35;
@@ -286,7 +289,7 @@ public final class UnitStance {
     }
 
     private static int bodyKey(AbstractUnit unit) {
-        if (unit.getVehicle() != null || !footed(unit)) return 0;
+        if (state(unit) == STANDING || unit.getVehicle() != null || !footed(unit)) return 0;
         return switch (kind(unit)) {
             case KNEEL -> 2;
             case PRONE -> 3;

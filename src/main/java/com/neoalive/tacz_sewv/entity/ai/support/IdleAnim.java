@@ -106,7 +106,7 @@ public final class IdleAnim {
     public static boolean grounded(AbstractUnit unit) {
         if (!(unit instanceof PmcCommanderEntity)) return UnitStance.footed(unit);
         return !unit.isInWaterOrBubble() && !unit.isSwimming() && !unit.isFallFlying()
-                && !RappelSupport.sliding(unit) && !ParachuteItem.isParachuteOpen(unit);
+                && !RappelSupport.sliding(unit) && (unit.onGround() || !ParachuteItem.isParachuteOpen(unit));
     }
 
     public static boolean playing(Entity unit) {

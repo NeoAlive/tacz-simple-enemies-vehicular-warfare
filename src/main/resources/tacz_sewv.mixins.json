@@ -62,6 +62,7 @@
     "MixinSoundToolAwareness",
     "MixinVehicleTurretNaN",
     "MixinNpcHullYaw",
+    "MixinVehiclePortAim",
     "MixinVehicleTurretLockConsume",
     "MixinRunwayMotion",
     "MixinRunwayCollision",

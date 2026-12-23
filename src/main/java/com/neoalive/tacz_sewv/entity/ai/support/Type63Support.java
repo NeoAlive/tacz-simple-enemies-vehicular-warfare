@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import com.neoalive.tacz_sewv.bridge.IIssuedAmmo;
 import com.neoalive.tacz_sewv.bridge.IMortarCrew;
 import com.neoalive.tacz_sewv.config.SewvConfig;
+import com.neoalive.tacz_sewv.spawn.EmplacementSpawner;
 
 /**
  * Type-63 MLRS logic — same stand-beside claim shape as {@link MortarSupport}, different
@@ -56,6 +57,7 @@ public final class Type63Support {
 
     public static void claim(AbstractUnit unit, Type63Entity launcher) {
         ((IMortarCrew) unit).sewv$setMortarTargetId(launcher.getId());
+        EmplacementSpawner.issue(unit, launcher);
     }
 
     public static void releaseClaim(Entity unit) {

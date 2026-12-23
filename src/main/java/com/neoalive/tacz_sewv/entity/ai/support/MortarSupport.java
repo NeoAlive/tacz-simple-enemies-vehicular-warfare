@@ -19,6 +19,7 @@ import com.neoalive.tacz_sewv.bridge.IIssuedAmmo;
 import com.neoalive.tacz_sewv.bridge.IMortarCrew;
 import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.config.SewvConfig;
+import com.neoalive.tacz_sewv.spawn.EmplacementSpawner;
 
 /**
  * Mortar logic shared by {@link ManMortarGoal} and
@@ -76,6 +77,7 @@ public final class MortarSupport {
 
     public static void claim(AbstractUnit unit, MortarEntity mortar) {
         ((IMortarCrew) unit).sewv$setMortarTargetId(mortar.getId());
+        EmplacementSpawner.issue(unit, mortar);
     }
 
     public static void releaseClaim(Entity unit) {

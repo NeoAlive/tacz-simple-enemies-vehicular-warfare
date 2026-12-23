@@ -8,7 +8,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * An unlimited supply of one ammunition item, issued to a crew at spawn.
+ * An unlimited supply of one ammunition item, issued to a crew at spawn or when it claims a tube.
  *
  * <p>This exists because <b>RU/US units have no inventory to put ammo in</b>. SEM's
  * {@code UnitInventoryHandler} is built from a {@code PmcUnitEntity} and exposed only by

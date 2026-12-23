@@ -17,6 +17,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.RUunitEntity;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.USunitEntity;
 
 import com.neoalive.tacz_sewv.block.EmplacementSupport;
 import com.neoalive.tacz_sewv.bridge.IIssuedAmmo;
@@ -177,6 +179,8 @@ public final class TowSupport {
     }
 
     private static boolean hasIssuedAmmo(GunData gun, AbstractUnit unit) {
+        // RU/US have no pockets, and one that boarded an abandoned launcher was never issued any.
+        if (unit instanceof RUunitEntity || unit instanceof USunitEntity) return true;
         if (!(unit instanceof IIssuedAmmo crew)) return false;
         Item issued = crew.sewv$getIssuedAmmo();
         if (issued == null) return false;

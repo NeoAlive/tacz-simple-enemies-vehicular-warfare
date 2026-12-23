@@ -29,6 +29,7 @@ import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import org.slf4j.Logger;
 
 import com.neoalive.tacz_sewv.bridge.FireMission;
@@ -49,9 +50,9 @@ import com.neoalive.tacz_sewv.zone.SpawnZones;
  * "creative ammo box in slot 0" does nothing for them; and the two crew types cannot even be
  * armed the same way — see {@link #supply}. Every crew leaves here able to fire.
  *
- * <p>This is also the only way an RU/US crew can ever end up on one. PMC units are ordered
- * onto a tube with the board key over the network bridge; RU/US units have no order queue
- * for such an order to arrive through, so the claim is made here, at spawn.
+ * <p>PMC units are ordered onto a tube with the board key over the network bridge; RU/US units
+ * have no order queue, so the claim is made here at spawn, or by the unit itself when it finds
+ * an abandoned tube or a trench emplacement.
  */
 public final class EmplacementSpawner {
 
@@ -255,12 +256,24 @@ public final class EmplacementSpawner {
      */
     private static void supply(AbstractUnit crew, TankSpawner.TankFaction faction,
                                VehicleEntity weapon, RandomSource random) {
-        Item ammo = ammoFor(weapon, random);
         if (faction == TankSpawner.TankFaction.PMC) {
-            fillInventory(crew, ammo);
-        } else if (crew instanceof IIssuedAmmo issued) {
-            issued.sewv$setIssuedAmmo(ammo);
+            fillInventory(crew, ammoFor(weapon, random));
+        } else {
+            issue(crew, weapon);
         }
+    }
+
+    /**
+     * Gives an RU/US crew its unlimited supply for {@code weapon}. Also called on every mortar and
+     * Type-63 claim, since a crew that takes an abandoned tube never passes through this spawner.
+     * Rounds that already fit are kept, so a crew sticks to one shell type. No-op for a PMC.
+     */
+    public static void issue(AbstractUnit crew, VehicleEntity weapon) {
+        if (crew instanceof PmcUnitEntity || !(crew instanceof IIssuedAmmo issued)) return;
+        Item held = issued.sewv$getIssuedAmmo();
+        if (weapon instanceof MortarEntity && held instanceof MortarShellItem) return;
+        if (weapon instanceof Type63Entity && held instanceof MediumRocketItem) return;
+        issued.sewv$setIssuedAmmo(ammoFor(weapon, crew.getRandom()));
     }
 
     /** What a crew of this weapon shoots. */

@@ -180,8 +180,13 @@ public final class WallCover {
                     || unit.getDeltaMovement().horizontalDistanceSqr() > 0.0025)) return;
             Vec3 threat = automatic ? recentThreat(unit, now) : null;
             if (automatic && threat == null && !(holding && feet.equals(unit.getCoverBlock()))) return;
+            if (automatic && !allowsAutomatic(unit)) return;
             Direction wall = findCoverWall(unit.level(), feet, unit.getEyePosition(), threat);
-            if (wall == null || (automatic && !allowsAutomatic(unit)) || !claim(unit, feet)) return;
+            if (wall == null) {
+                if (automatic) retryAt = now + 5;
+                return;
+            }
+            if (!claim(unit, feet)) return;
             data.set(WALL, wall);
             data.set(SPOT, feet);
             data.set(STOP, -1L);

@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.neoalive.tacz_sewv.entity.ai.navigation.NavBudget;
 import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 import com.neoalive.tacz_sewv.util.LoadedTerrain;
 
@@ -51,7 +52,7 @@ public abstract class MixinTacticalCoverFinder {
                     || !isCandidateStandable(unit, pos) || isOccupiedByUnit(unit, pos)) continue;
             if (!pos.equals(feet)) {
                 if (pathChecks++ == 3) break;
-                Path path = unit.getNavigation().createPath(pos, 0);
+                Path path = NavBudget.createPath(unit, pos, 0);
                 if (path == null || !path.canReach()) continue;
             }
             cir.setReturnValue(CoverSearchResult.cover(pos.immutable(), 0, "nearby_wall"));

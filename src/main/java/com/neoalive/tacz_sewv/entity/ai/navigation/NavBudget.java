@@ -1,9 +1,11 @@
 package com.neoalive.tacz_sewv.entity.ai.navigation;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.level.pathfinder.Path;
 
 /**
  * Infantry {@code moveTo} with a node budget sized to the trip.
@@ -44,6 +46,16 @@ public final class NavBudget {
         nav.setMaxVisitedNodesMultiplier(multiplier(Math.sqrt(dx * dx + dy * dy + dz * dz), followRange(mob)));
         try {
             return nav.moveTo(x, y, z, speed);
+        } finally {
+            nav.resetMaxVisitedNodesMultiplier();
+        }
+    }
+
+    public static Path createPath(Mob mob, BlockPos pos, int accuracy) {
+        PathNavigation nav = mob.getNavigation();
+        nav.setMaxVisitedNodesMultiplier(multiplier(Math.sqrt(mob.blockPosition().distSqr(pos)), followRange(mob)));
+        try {
+            return nav.createPath(pos, accuracy);
         } finally {
             nav.resetMaxVisitedNodesMultiplier();
         }

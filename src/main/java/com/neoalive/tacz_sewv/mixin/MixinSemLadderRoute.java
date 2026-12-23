@@ -7,6 +7,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.neoalive.tacz_sewv.util.LoadedTerrain;
+
 /**
  * SEM's ladder fallback reads blocks with {@code Level.getBlockState} across the box between the
  * unit and its destination (+24 margin), and every SEM move goes through it first. A destination
@@ -34,8 +36,8 @@ public abstract class MixinSemLadderRoute {
         int minZ = (int) Math.floor(Math.min(mob.getZ(), target.z)) - SEARCH_MARGIN;
         int maxX = (int) Math.ceil(Math.max(mob.getX(), target.x)) + SEARCH_MARGIN;
         int maxZ = (int) Math.ceil(Math.max(mob.getZ(), target.z)) + SEARCH_MARGIN;
-        // ponytail: one hasChunk per chunk in the box (stops at the first miss); fine at ordinary
+        // ponytail: one lookup per chunk in the box (stops at the first miss); fine at ordinary
         // order distances, cache per target if a profile ever shows it.
-        if (!mob.level().hasChunksAt(minX, minZ, maxX, maxZ)) cir.setReturnValue(false);
+        if (!LoadedTerrain.loadedBox(mob.level(), minX, minZ, maxX, maxZ)) cir.setReturnValue(false);
     }
 }

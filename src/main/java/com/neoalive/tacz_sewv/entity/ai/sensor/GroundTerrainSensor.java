@@ -34,6 +34,7 @@ import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehicleOrca;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehiclePeerSpacing;
 import com.neoalive.tacz_sewv.entity.ai.utility.TacticalPosture;
+import com.neoalive.tacz_sewv.util.LoadedTerrain;
 
 /**
  * Terrain sensing for a ground hull: context maps over the same 7-slot fan the old
@@ -783,7 +784,7 @@ public final class GroundTerrainSensor extends TerrainSensor {
         double radius = this.dims.pivotRadius() + 2 * margin;
         int pad = Mth.ceil(radius) + this.gradeHalfSpan + 1;
         BlockPos center = BlockPos.containing(x, this.vehicle.getY(), z);
-        if (!level.hasChunksAt(center.offset(-pad, 0, -pad), center.offset(pad, 0, pad))) {
+        if (!LoadedTerrain.loadedBox(level, center.getX() - pad, center.getZ() - pad, center.getX() + pad, center.getZ() + pad)) {
             if (rejection != null) rejection.accept("unloaded_chunks center=" + center + " pad=" + pad);
             return false;
         }

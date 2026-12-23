@@ -42,6 +42,16 @@ public final class LoadedTerrain {
         return loaded(level, SectionPos.blockToSectionCoord(blockX), SectionPos.blockToSectionCoord(blockZ));
     }
 
+    /** Every chunk the block box touches. */
+    public static boolean loadedBox(Level level, int minX, int minZ, int maxX, int maxZ) {
+        for (int cx = SectionPos.blockToSectionCoord(minX); cx <= SectionPos.blockToSectionCoord(maxX); cx++) {
+            for (int cz = SectionPos.blockToSectionCoord(minZ); cz <= SectionPos.blockToSectionCoord(maxZ); cz++) {
+                if (!loaded(level, cx, cz)) return false;
+            }
+        }
+        return true;
+    }
+
     public static boolean loadedAt(Level level, BlockPos pos) {
         return loadedAt(level, pos.getX(), pos.getZ());
     }

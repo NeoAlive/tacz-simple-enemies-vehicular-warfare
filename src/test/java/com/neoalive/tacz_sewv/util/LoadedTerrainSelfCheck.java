@@ -16,7 +16,7 @@ import java.util.stream.Stream;
  */
 public final class LoadedTerrainSelfCheck {
 
-    private static final Pattern BANNED = Pattern.compile("\\.hasChunk(?:At)?\\(");
+    private static final Pattern BANNED = Pattern.compile("\\.hasChunk(?:s?At)?\\(");
 
     public static void main(String[] args) throws IOException {
         Path root = Path.of("src/main/java");

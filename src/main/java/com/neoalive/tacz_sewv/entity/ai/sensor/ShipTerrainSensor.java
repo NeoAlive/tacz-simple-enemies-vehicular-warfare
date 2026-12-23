@@ -31,6 +31,8 @@ import com.neoalive.tacz_sewv.util.LoadedTerrain;
 public final class ShipTerrainSensor {
 
     private static final double PEER_CLEARANCE = 0.6;
+    /** A helm stamps itself once per replan, so this has to outlast ShipHelm.REPLAN_TICKS. */
+    private static final int HELM_FRESH_TICKS = 4;
     private static final WeakHashMap<Entity, Long> ACTIVE_HELMS = new WeakHashMap<>();
 
     private record Peer(int id, double x, double z, double vx, double vz, double radius, double halfBeam, double yawRate,
@@ -91,7 +93,7 @@ public final class ShipTerrainSensor {
             double pz = entity.getZ() - ship.getZ();
             double radius = footprint.halfBeam() + peerShape.halfBeam() + PEER_CLEARANCE;
             VehicleOrca.HalfPlane preference = null;
-            if (entity == root && tick - ACTIVE_HELMS.getOrDefault(root, tick - 3) <= 2
+            if (entity == root && tick - ACTIVE_HELMS.getOrDefault(root, tick - HELM_FRESH_TICKS - 1) <= HELM_FRESH_TICKS
                     && !stationary && px * px + pz * pz > radius * radius) {
                 preference = VehicleOrca.halfPlane(px, pz, velocity.x, velocity.z, v.x, v.z,
                         radius, horizon, 0.06);

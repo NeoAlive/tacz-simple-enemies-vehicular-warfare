@@ -40,6 +40,8 @@ public final class ShipHelm {
 
     private static final int DRIVE_COMMIT_TICKS = 24;
     private static final int HOLD_COMMIT_TICKS = 5;
+    /** The rollout is the costly part. Must stay under both commit times. */
+    private static final int REPLAN_TICKS = 3;
 
     private static final int PATH_RECALC_COOLDOWN = 20;
     private static final int PATH_FAIL_COOLDOWN = 60;
@@ -71,6 +73,8 @@ public final class ShipHelm {
     private BlockPos routeTarget;
 
     private ShipMotion.Control lastControl = ShipMotion.Control.COAST;
+    private long planTick = Long.MIN_VALUE;
+    private boolean planHold;
 
     private Vec3 lastStuckPos;
     private float lastStuckYaw;
@@ -133,12 +137,21 @@ public final class ShipHelm {
         if (this.sbw != null && NeoArmsShipAccess.isStaticMode(this.sbw)) {
             this.sensor.clear();
             this.input.release();
+            this.planTick = Long.MIN_VALUE;
             return;
         }
 
+        long now = this.vehicle.level().getGameTime();
+        if (this.planTick != Long.MIN_VALUE && this.planHold == hold
+                && now >= this.planTick && now < this.planTick + REPLAN_TICKS) {
+            applyControl(now);
+            return;
+        }
+        this.planTick = now;
+        this.planHold = hold;
+
         ShipMotion motion = ShipMotion.of(this.vehicle);
         ShipMotion.State start = motion.observe(this.vehicle);
-        long now = this.vehicle.level().getGameTime();
         double drift = motion.driftDistance(start);
         ShipFootprint footprint = ShipFootprint.of(this.vehicle);
         int horizon = Mth.clamp((int) Math.ceil(34 + footprint.radius() * 0.35 + drift), 34, 64);
@@ -190,8 +203,7 @@ public final class ShipHelm {
         }
         if (longestClear == 0) best = ShipMotion.Control.COAST;
         this.lastControl = best;
-        int gear = best.gearAt(now);
-        this.input.setInputs(gear > 0, gear < 0, best.rudder() > 0, best.rudder() < 0);
+        int gear = applyControl(now);
         if (avoid && now % 20 == 0 && SewvDiag.shipPathingVerbose()
                 && this.vehicle.level() instanceof ServerLevel level) {
             this.sensor.showFootprint(level);
@@ -200,6 +212,12 @@ public final class ShipHelm {
                     this.vehicle.getId(), longestClear, horizon, gear, best.rudder(),
                     footprint.halfBeam() * 2, footprint.bow(), footprint.stern());
         }
+    }
+
+    private int applyControl(long now) {
+        int gear = this.lastControl.gearAt(now);
+        this.input.setInputs(gear > 0, gear < 0, this.lastControl.rudder() > 0, this.lastControl.rudder() < 0);
+        return gear;
     }
 
     private void drawTrajectory(ServerLevel level, ShipMotion motion, ShipMotion.State state,
@@ -351,6 +369,7 @@ public final class ShipHelm {
         this.stuckTicks = 0;
         this.lastStuckPos = null;
         this.lastControl = ShipMotion.Control.COAST;
+        this.planTick = Long.MIN_VALUE;
         this.sensor.clear();
     }
 }

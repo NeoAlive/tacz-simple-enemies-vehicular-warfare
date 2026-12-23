@@ -8,6 +8,7 @@ import java.util.Map;
 
 import javax.annotation.Nullable;
 
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
@@ -15,6 +16,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
 import com.neoalive.tacz_sewv.client.MapMarkers;
+import com.neoalive.tacz_sewv.client.QuickCommandKeybind;
 import com.neoalive.tacz_sewv.client.map.RibbonLayout;
 import com.neoalive.tacz_sewv.client.map.VehicleMarkerPainter;
 import com.neoalive.tacz_sewv.map.MarkerOrder;
@@ -126,9 +128,10 @@ public final class UnitRibbon {
         int stack = 3 * BTN_H + 2;
         height = Math.max(PAD + stack + PAD, PAD + laneRows * LANE_H + 1 + ICON + 3 + PAD);
         btnW = 0;
-        for (String k : new String[]{"all", "view", "none"}) {
-            btnW = Math.max(btnW, font.width(I18n.get("gui.tacz_sewv.map.ribbon." + k)) + 8);
-        }
+        String[] labels = {label("all", QuickCommandKeybind.MAP_SELECT_ALL),
+                label("view", QuickCommandKeybind.MAP_SELECT_VIEW),
+                label("none", QuickCommandKeybind.MAP_SELECT_NONE)};
+        for (String label : labels) btnW = Math.max(btnW, font.width(label) + 8);
         int avail = Math.max(btnW + 60, sw - right - left);
         int chrome = PAD + btnW + 4 + PAD;
         int want = chrome + contentWidth();
@@ -142,8 +145,6 @@ public final class UnitRibbon {
 
         int bx = x0 + PAD;
         int by = y0 + (height - (3 * BTN_H + 2)) / 2;
-        String[] labels = {I18n.get("gui.tacz_sewv.map.ribbon.all"), I18n.get("gui.tacz_sewv.map.ribbon.view"),
-                I18n.get("gui.tacz_sewv.map.ribbon.none")};
         for (int i = 0; i < 3; i++) {
             int cy = by + i * (BTN_H + 1);
             XaeroTheme.chip(g, font, bx, cy, btnW, BTN_H, labels[i], inBox(mx, my, bx, cy, btnW, BTN_H), false);
@@ -213,18 +214,7 @@ public final class UnitRibbon {
         for (int i = 0; i < 3; i++) {
             int cy = by + i * (BTN_H + 1);
             if (!inBox(mx, my, bx, cy, btnW, BTN_H)) continue;
-            if (i == 2) {
-                MapMarkers.clearSelection();
-                return true;
-            }
-            if (!shift) MapMarkers.clearSelection();
-            if (i == 0) {
-                for (VehicleMarker m : MapMarkers.markers()) {
-                    if (own(m) && dim.equals(m.dimension())) MapMarkers.addSelected(m);
-                }
-            } else {
-                for (RibbonLayout.Unit u : layout.units()) select(u, true);
-            }
+            press(i, shift, dim);
             return true;
         }
         if (overflow) {
@@ -265,6 +255,45 @@ public final class UnitRibbon {
             }
         }
         return true;
+    }
+
+    /** A hotkey for one of the three buttons. False when the ribbon is not on screen. */
+    public static boolean keyPressed(int keyCode, int scanCode, boolean shift, ResourceKey<Level> dim) {
+        if (!shown) return false;
+        KeyMapping[] keys = {QuickCommandKeybind.MAP_SELECT_ALL, QuickCommandKeybind.MAP_SELECT_VIEW,
+                QuickCommandKeybind.MAP_SELECT_NONE};
+        for (int i = 0; i < keys.length; i++) {
+            if (keys[i].matches(keyCode, scanCode)) {
+                press(i, shift, dim);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean shown() {
+        return shown;
+    }
+
+    /** 0 All, 1 View, 2 None. */
+    private static void press(int button, boolean shift, ResourceKey<Level> dim) {
+        if (button == 2) {
+            MapMarkers.clearSelection();
+            return;
+        }
+        if (!shift) MapMarkers.clearSelection();
+        if (button == 0) {
+            for (VehicleMarker m : MapMarkers.markers()) {
+                if (own(m) && dim.equals(m.dimension())) MapMarkers.addSelected(m);
+            }
+        } else {
+            for (RibbonLayout.Unit u : layout.units()) select(u, true);
+        }
+    }
+
+    private static String label(String name, KeyMapping key) {
+        String text = I18n.get("gui.tacz_sewv.map.ribbon." + name);
+        return key.isUnbound() ? text : text + " [" + key.getTranslatedKeyMessage().getString() + "]";
     }
 
     public static boolean mouseScrolled(double mx, double my, double delta) {

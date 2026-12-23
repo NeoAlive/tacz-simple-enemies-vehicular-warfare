@@ -173,7 +173,7 @@ public final class FireMissionSupport {
                                        @Nullable UUID owner, Vec3 origin, double range, LivingEntity target,
                                        Set<Kind> kinds, java.util.function.Predicate<AbstractUnit> only) {
         List<SupportCrew> crews = supportInRange(level, faction, owner, origin, range, kinds);
-        crews.removeIf(crew -> !only.test(crew.unit));
+        crews.removeIf(crew -> !only.test(crew.unit) || com.neoalive.tacz_sewv.fob.FobSupport.beyondBuffer(crew.unit, target));
         EnumSet<Kind> triggered = EnumSet.noneOf(Kind.class);
         for (SupportCrew support : crews) {
             AbstractUnit crew = support.unit;
@@ -225,6 +225,7 @@ public final class FireMissionSupport {
                                         int delaySeconds, PlaneAttackMode planeMode) {
         Set<Kind> kinds = frequency.kinds();
         List<SupportCrew> crews = supportInRange(level, CrewFacts.Faction.PMC, owner, origin, range, kinds);
+        if (entityTarget != null) crews.removeIf(crew -> com.neoalive.tacz_sewv.fob.FobSupport.beyondBuffer(crew.unit, entityTarget));
         if (crews.isEmpty()) return new Call(0, EnumSet.noneOf(Kind.class));
 
         // The ordnance choice rides with the target designation and is stamped on every aircraft

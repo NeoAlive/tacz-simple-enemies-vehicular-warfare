@@ -213,10 +213,10 @@ public final class ThreatEvaluator {
         return aim instanceof PmcUnitEntity pmc && fob.owner.equals(pmc.getOwnerUUID());
     }
 
-    /** Inside the master area only, which is as far as the garrison fights. */
+    /** Inside the buffer, which is as far as the garrison fights during an alarm. */
     @Nullable
     public static LivingEntity nearestHostile(ServerLevel level, FobInstance fob, BlockPos from) {
-        AABB scan = fob.cachedMasterAabb;
+        AABB scan = fob.cachedBufferAabb != null ? fob.cachedBufferAabb : fob.cachedMasterAabb;
         if (scan == null) return null;
         AbstractUnit perspective = FobSupport.ownerPerspectiveAny(level, fob.owner);
         if (perspective == null) return null;

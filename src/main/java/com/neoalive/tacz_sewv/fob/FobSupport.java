@@ -165,34 +165,54 @@ public final class FobSupport {
     }
 
     public static boolean blocksOrders(PmcUnitEntity pmc) {
-        FobInstance fob = fobForEntity(pmc, pmc.level());
-        return fob != null && fob.fobCommandActive && fob.assignedLiving.contains(pmc.getUUID());
+        return stationedAt(pmc) != null;
     }
 
-    /** The unit is stationed under FOB command and this is outside the master area. Height does not count. */
+    /** Outside the ground a stationed unit fights on: the master area, or the whole buffer during an alarm. */
     public static boolean outsideBase(AbstractUnit unit, Entity e) {
-        if (!(unit instanceof PmcUnitEntity pmc) || !isStamped(pmc) || !blocksOrders(pmc)) return false;
-        BlockPos post = stampPos(pmc);
-        double half = masterSize() / 2.0;
-        return Math.abs(e.getX() - post.getX() - 0.5) > half || Math.abs(e.getZ() - post.getZ() - 0.5) > half;
+        FobInstance fob = stationedAt(unit);
+        return fob != null && outside(fob, e, fob.scrambleActive ? bufferSize() : masterSize());
     }
 
-    /** A stationed unit only fights inside the master area, unless it was hit from outside or ordered onto the target. */
+    /** Past the buffer a stationed unit has no targets at all, whoever shoots or calls. */
+    public static boolean beyondBuffer(AbstractUnit unit, Entity e) {
+        FobInstance fob = stationedAt(unit);
+        return fob != null && outside(fob, e, bufferSize());
+    }
+
+    /** Inside the buffer with no alarm, only a target that hit the unit or that it was ordered onto. */
     public static boolean refusesTarget(AbstractUnit unit, LivingEntity target) {
         if (!outsideBase(unit, target)) return false;
+        if (beyondBuffer(unit, target)) return true;
         PmcUnitEntity pmc = (PmcUnitEntity) unit;
         if (pmc.getOrder() == OrderType.ATTACK_THAT_TARGET && pmc.getAttackTargetId() == target.getId()) return false;
         return !ReturnFire.pastLimits(pmc, target);
     }
 
-    /** Lets go of targets that left the base, whichever goal took them. */
+    /** The FOB whose command the unit is under, or null. */
+    @Nullable
+    private static FobInstance stationedAt(AbstractUnit unit) {
+        if (!(unit instanceof PmcUnitEntity pmc)) return null;
+        FobInstance fob = fobForEntity(pmc, pmc.level());
+        return fob != null && fob.fobCommandActive && fob.assignedLiving.contains(pmc.getUUID()) ? fob : null;
+    }
+
+    /** Horizontal only, like the areas themselves. */
+    private static boolean outside(FobInstance fob, Entity e, int size) {
+        return Math.abs(e.getX() - fob.commandPos.getX() - 0.5) > size / 2.0
+                || Math.abs(e.getZ() - fob.commandPos.getZ() - 0.5) > size / 2.0;
+    }
+
+    /** Lets go of targets that left the ground, and of attack orders onto one, whoever gave them. */
     static void dropOutsideTargets(ServerLevel level, FobInstance fob) {
         if (!fob.fobCommandActive) return;
         for (UUID id : fob.assignedLiving) {
-            if (level.getEntity(id) instanceof PmcUnitEntity pmc && pmc.getTarget() != null
-                    && refusesTarget(pmc, pmc.getTarget())) {
-                pmc.setTarget(null);
+            if (!(level.getEntity(id) instanceof PmcUnitEntity pmc)) continue;
+            if (pmc.getOrder() == OrderType.ATTACK_THAT_TARGET
+                    && level.getEntity(pmc.getAttackTargetId()) instanceof LivingEntity ordered && beyondBuffer(pmc, ordered)) {
+                OrderStandDown.toIdle(pmc);
             }
+            if (pmc.getTarget() != null && refusesTarget(pmc, pmc.getTarget())) pmc.setTarget(null);
         }
     }
 

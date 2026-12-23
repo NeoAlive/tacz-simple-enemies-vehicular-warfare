@@ -54,6 +54,7 @@ public final class AssignedTargets {
         LivingEntity attacker = unit.getLastHurtByMob();
         return attacker != null && attacker != unit.getTarget() && attacker.isAlive()
                 && unit.tickCount - unit.getLastHurtByMobTimestamp() <= HullPressure.RETALIATE_WINDOW
-                && !com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting.isNonHostile(unit, attacker);
+                && !com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting.isNonHostile(unit, attacker)
+                && !com.neoalive.tacz_sewv.fob.FobSupport.refusesTarget(unit, attacker);
     }
 }

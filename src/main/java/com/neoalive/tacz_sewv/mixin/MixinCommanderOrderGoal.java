@@ -1,5 +1,6 @@
 package com.neoalive.tacz_sewv.mixin;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
@@ -14,9 +15,11 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.neoalive.tacz_sewv.bridge.IFormationMember;
+import com.neoalive.tacz_sewv.entity.ai.navigation.NavBudget;
 import com.neoalive.tacz_sewv.entity.ai.support.FollowLeash;
 import com.neoalive.tacz_sewv.entity.ai.support.VehicleFormation;
 import com.neoalive.tacz_sewv.fob.FobSupport;
@@ -72,6 +75,25 @@ public abstract class MixinCommanderOrderGoal {
     @Inject(method = {"canUse", "canContinueToUse"}, at = @At("HEAD"), cancellable = true)
     private void tacz_sewv$yieldToFob(CallbackInfoReturnable<Boolean> cir) {
         if (this.mob instanceof PmcUnitEntity pmc && FobSupport.ignoresSemOrder(pmc)) cir.setReturnValue(false);
+    }
+
+    /**
+     * SEM files everyone but the index 0 man behind him after a move. That slot is outside the arrival circle of
+     * {@code MoveToPositionGoal}, which walked the man straight back, for as long as the order stood. Same for a
+     * formation slot against the clicked point. Arrived is arrived.
+     */
+    @Inject(method = "performMoveToPosition", at = @At("HEAD"), cancellable = true, remap = false)
+    private void tacz_sewv$stayWhereMoveEnded(CallbackInfo ci) {
+        if (!(this.mob instanceof PmcUnitEntity pmc) || pmc.isPassenger()) return;
+        boolean formed = ((IFormationMember) pmc).sewv$getFormationDirection() != null;
+        if (!formed && pmc.getFormationIndex() == 0) return;
+        ci.cancel();
+        // Entrench and the like ask for a little closer than the arrival circle.
+        Vec3 dest = pmc.getMoveToTarget();
+        if (!formed && dest != null && !dest.equals(Vec3.ZERO) && pmc.tickCount % 10 < 2
+                && pmc.getNavigation().isDone() && pmc.distanceToSqr(dest) > 2.0D) {
+            pmc.getNavigation().moveTo(NavBudget.createPath(pmc, BlockPos.containing(dest), 0), 1.0D);
+        }
     }
 
     @Inject(method = "calculateClassicFormationTarget", at = @At("HEAD"), cancellable = true, remap = false)

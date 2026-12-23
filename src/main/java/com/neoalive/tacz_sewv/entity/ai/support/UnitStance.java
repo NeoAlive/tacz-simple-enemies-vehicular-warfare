@@ -1,5 +1,7 @@
 package com.neoalive.tacz_sewv.entity.ai.support;
 
+import java.util.UUID;
+
 import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
@@ -9,13 +11,20 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.nekoyuni.SimpleEnemyMod.entity.ai.goals.TacticalManeuverGoal;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.RUunitEntity;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.USunitEntity;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.util.SoldierState;
 
 import com.neoalive.tacz_sewv.block.EmplacementBlock;
 import com.neoalive.tacz_sewv.block.TrenchNetworks;
@@ -54,6 +63,11 @@ public final class UnitStance {
     private static final int COOLDOWN_MAX = 100;
     private static final int STAND_WAIT_MIN = 20;
     private static final int STAND_WAIT_MAX = 60;
+
+    /** Holds a unit in place while it is down or getting up. Its path survives, so it walks once it stands. */
+    private static final AttributeModifier ROOT = new AttributeModifier(
+            UUID.fromString("5b1f0c6e-9a34-4f0d-8c55-2e7d41b9a603"), "sewv_stance_root",
+            -1.0D, AttributeModifier.Operation.MULTIPLY_TOTAL);
 
     private Commit commit;
     /** A goal owns the pose while set, and the unit may still walk. Null is automatic. */
@@ -94,15 +108,42 @@ public final class UnitStance {
 
     public static void tick(AbstractUnit unit) {
         if (unit.level().isClientSide()) return;
-        long now = unit.level().getGameTime();
         UnitStance own = of(unit);
+        boolean moving = moving(unit);
+        own.step(unit, moving);
+        root(unit, state(unit) != STANDING && (own.ordered == null || moving));
+    }
+
+    private static void root(AbstractUnit unit, boolean hold) {
+        AttributeInstance speed = unit.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed == null || hold == (speed.getModifier(ROOT.getId()) != null)) return;
+        if (hold) speed.addTransientModifier(ROOT);
+        else speed.removeModifier(ROOT.getId());
+    }
+
+    /**
+     * On its way somewhere. A path that ends in the unit's own column is a goal asking again after arrival, and
+     * SEM's combat sidestep is only filler: the unit drops it to take a stance.
+     */
+    private static boolean moving(AbstractUnit unit) {
+        Path path = unit.getNavigation().getPath();
+        if (path == null || path.isDone()) return false;
+        Node end = path.getEndNode();
+        if (end == null || end.x == unit.getBlockX() && end.z == unit.getBlockZ()) return false;
+        return unit.getSoldierState() != SoldierState.ENGAGE || unit.goalSelector.getRunningGoals()
+                .noneMatch(goal -> goal.getGoal() instanceof TacticalManeuverGoal);
+    }
+
+    private void step(AbstractUnit unit, boolean moving) {
+        long now = unit.level().getGameTime();
+        UnitStance own = this;
         if (!footed(unit)) {
             own.commit = null;
             if (state(unit) != STANDING) begin(unit, STANDING, now);
             return;
         }
         if (TacticalRun.of(unit).urgent() || TacticalRun.active(unit)) {
-            own.commit = null;
+            own.settle(now);
             if (state(unit) != STANDING) begin(unit, STANDING, now);
             return;
         }
@@ -110,7 +151,7 @@ public final class UnitStance {
 
         byte state = state(unit);
         if (state != STANDING) {
-            if (own.ordered == null) unit.getNavigation().stop();
+            if (own.ordered == null && !moving) unit.getNavigation().stop();
             // Drop SEM's hurt-anim trigger so it cannot fire once the unit stands back up.
             if (unit.getEntityData().get(AbstractUnit.DAMAGE_ANIMATION_TICKS) > 0) {
                 unit.getEntityData().set(AbstractUnit.DAMAGE_ANIMATION_TICKS, 0);
@@ -120,6 +161,20 @@ public final class UnitStance {
         if (!eligible(unit)) {
             own.commit = null;
             beginExit(unit, now);
+            return;
+        }
+
+        if (moving) {
+            own.settle(now);
+            // Halfway down turns round at the same height instead of finishing the drop first.
+            long down = now - started(unit);
+            if (state(unit) == KNEEL_IN) {
+                begin(unit, KNEEL_OUT, now - KNEEL_OUT_TICKS * (KNEEL_IN_TICKS - down) / KNEEL_IN_TICKS);
+            } else if (state(unit) == PRONE_IN) {
+                begin(unit, PRONE_OUT, now - PRONE_OUT_TICKS * (PRONE_IN_TICKS - down) / PRONE_IN_TICKS);
+            } else {
+                beginExit(unit, now);
+            }
             return;
         }
 
@@ -163,6 +218,7 @@ public final class UnitStance {
             commit.cooldownUntil = now + between(unit, STAND_WAIT_MIN, STAND_WAIT_MAX);
             return;
         }
+        unit.getNavigation().stop();
         begin(unit, chosen == Kind.KNEEL ? KNEEL_IN : PRONE_IN, now);
         int entry = chosen == Kind.KNEEL ? KNEEL_IN_TICKS : PRONE_IN_TICKS;
         commit.holdUntil = now + entry + between(unit, HOLD_MIN, HOLD_MAX);
@@ -235,6 +291,13 @@ public final class UnitStance {
         byte state = state(unit);
         if (state == KNEEL) begin(unit, KNEEL_OUT, now);
         else if (state == PRONE) begin(unit, PRONE_OUT, now);
+    }
+
+    /** No new stance for a moment after a walk, so the gap between two legs does not read as a halt. */
+    private void settle(long now) {
+        long until = Math.max(now + STAND_WAIT_MIN, this.commit == null ? 0 : this.commit.cooldownUntil);
+        this.commit = new Commit();
+        this.commit.cooldownUntil = until;
     }
 
     private static void begin(AbstractUnit unit, byte state, long now) {

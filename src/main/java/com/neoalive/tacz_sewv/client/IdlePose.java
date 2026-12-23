@@ -42,6 +42,7 @@ public final class IdlePose {
 
     public static boolean active(Entity entity) {
         return entity instanceof AbstractUnit unit && !unit.isPassenger() && !unit.isDeadOrDying()
+                && IdleAnim.playing(unit)
                 && IdleAnim.grounded(unit)
                 && clips(IdleAnim.clip(unit)) != null
                 && !com.neoalive.tacz_sewv.compat.ia.IaClientCompat.drawingActor(unit);

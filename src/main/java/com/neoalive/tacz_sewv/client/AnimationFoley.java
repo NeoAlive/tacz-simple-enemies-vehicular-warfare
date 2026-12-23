@@ -47,8 +47,13 @@ public final class AnimationFoley {
         Minecraft mc = Minecraft.getInstance();
         if (!(event.getEntity() instanceof AbstractUnit unit) || unit.level() != mc.level) return;
 
-        Phase phase = phase(unit);
         Playback previous = PLAYING.get(unit);
+        if ((previous == null || previous.voice() == null) && (mc.getCameraEntity() == null
+                || unit.distanceToSqr(mc.getCameraEntity()) >= ModSounds.COMBAT_FOLEY_RANGE * ModSounds.COMBAT_FOLEY_RANGE)) {
+            if (previous != null) PLAYING.remove(unit);
+            return;
+        }
+        Phase phase = phase(unit);
         if (previous != null) {
             Phase old = previous.phase();
             if (phase != null && old.name().equals(phase.name()) && old.start() == phase.start()) return;

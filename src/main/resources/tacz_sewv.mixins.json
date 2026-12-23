@@ -89,6 +89,7 @@
     "MixinTacticalManagerGoal",
     "MixinCommanderOrderGoal",
     "MixinSemLadderRoute",
+    "MixinSemSuppressionLog",
     "MixinLivingEntityLos",
     "MixinWalkNodeEvaluator",
     "MixinDroneKamikaze",

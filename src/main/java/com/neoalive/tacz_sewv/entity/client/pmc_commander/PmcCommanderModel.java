@@ -13,7 +13,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.client.util.UnitModelDefinitions;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
-import com.neoalive.tacz_sewv.client.DownedUnitPose;
+import com.neoalive.tacz_sewv.client.DownedPose;
 
 /**
  * A fresh top-level model, not a {@code PmcUnitModel} subclass — that renderer's {@code model}
@@ -67,10 +67,7 @@ public class PmcCommanderModel<T extends Entity> extends HierarchicalModel<T> im
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
         this.root().getAllParts().forEach(ModelPart::resetPose);
 
-        if (entity instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) {
-            DownedUnitPose.applyToUnit(this.fakeRoot, ageInTicks);
-            return;
-        }
+        if (DownedPose.replace(this.fakeRoot, entity, ageInTicks)) return;
 
         if (!(entity instanceof AbstractUnit unitEntity)) {
             return;

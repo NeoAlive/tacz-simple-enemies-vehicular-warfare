@@ -3,6 +3,8 @@ package com.neoalive.tacz_sewv.bridge;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 
+import com.neoalive.tacz_sewv.entity.ai.support.DownedClips;
+
 /**
  * Downed (bleeding out, not dead) state for a PMC unit — this mod's own mechanic, and it never
  * touches PlayerReviveMod's own API. That mod's {@code IBleeding} capability is attached only to
@@ -18,18 +20,17 @@ import net.minecraft.world.entity.Entity;
  * flag reset to {@code false}. The deadline is an absolute game time, not a countdown, so it
  * survives save/load meaning the same moment — same shape as {@code bridge/FireMission}'s deadline.
  *
- * <p>{@code sewv$isDowned}/{@code sewv$setDowned}/{@code sewv$downedDeadline} are the durable,
- * server-authoritative state and are untouched by rendering. {@code sewv$isDownedSynced} /
- * {@code sewv$setDownedSynced} are a separate, deliberately abstract (not default) pair — like
- * {@code IMedicTreat} — backed by a {@code SynchedEntityData} flag in {@code MixinPmcUnitEntity},
- * because persistent NBT is never replicated to the client. {@code DownedGoal} keeps the two in
- * sync every tick, which is also what makes the synced flag correct again after a reload without
- * needing a save/load hook of its own.
+ * <p>{@code sewv$isDowned}, {@code sewv$setDowned} and {@code sewv$downedDeadline} are the durable,
+ * server side state. The clip and its two times are what the client replays, held in
+ * {@code SynchedEntityData} by {@code MixinPmcUnitEntity}. The clip and its start are also in NBT, and
+ * {@code DownedGoal} puts them back after a reload.
  */
 public interface IPmcDowned {
 
     String TAG_DOWNED = "sewv_pmc_downed";
     String TAG_DOWNED_DEADLINE = "sewv_pmc_downed_deadline";
+    String TAG_DOWNED_CLIP = "sewv_pmc_downed_clip";
+    String TAG_DOWNED_AT = "sewv_pmc_downed_at";
 
     default boolean sewv$isDowned() {
         return ((Entity) this).getPersistentData().getBoolean(TAG_DOWNED);
@@ -46,8 +47,35 @@ public interface IPmcDowned {
         return ((Entity) this).getPersistentData().getLong(TAG_DOWNED_DEADLINE);
     }
 
-    /** Client-visible mirror of {@link #sewv$isDowned()} — read this from rendering code, not that. */
-    boolean sewv$isDownedSynced();
+    /**
+     * What anyone looking at the unit sees: true from the fall until it is back on its feet, so it
+     * outlasts {@link #sewv$isDowned()} by the get up clip.
+     */
+    default boolean sewv$isDownedSynced() {
+        return DownedClips.active(sewv$downedClip(), sewv$risenAt(), ((Entity) this).level().getGameTime());
+    }
 
-    void sewv$setDownedSynced(boolean downed);
+    byte sewv$downedClip();
+
+    long sewv$downedAt();
+
+    /** Game time of the revive, or -1 while down. */
+    long sewv$risenAt();
+
+    void sewv$setDownedClip(byte clip, long downedAt, long risenAt);
+
+    /** Starts a fall, and remembers it for a reload. */
+    default void sewv$fall(byte clip, long at) {
+        CompoundTag tag = ((Entity) this).getPersistentData();
+        tag.putByte(TAG_DOWNED_CLIP, clip);
+        tag.putLong(TAG_DOWNED_AT, at);
+        sewv$setDownedClip(clip, at, -1L);
+    }
+
+    /** Puts a saved fall back. A save from before the clips were numbered lies on its back. */
+    default void sewv$restoreFall() {
+        if (sewv$downedClip() != DownedClips.NONE && sewv$risenAt() < 0) return;
+        CompoundTag tag = ((Entity) this).getPersistentData();
+        sewv$setDownedClip((byte) Math.max(1, tag.getByte(TAG_DOWNED_CLIP)), tag.getLong(TAG_DOWNED_AT), -1L);
+    }
 }

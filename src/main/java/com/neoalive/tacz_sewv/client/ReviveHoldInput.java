@@ -51,7 +51,7 @@ public final class ReviveHoldInput {
             Entity looking = mc.crosshairPickEntity;
             if (looking instanceof PmcUnitEntity pmc
                     && pmc instanceof IPmcDowned downed
-                    && downed.sewv$isDownedSynced()) {
+                    && downed.sewv$isDownedSynced() && downed.sewv$risenAt() < 0) {
                 targetId = pmc.getId();
             }
         }

@@ -84,7 +84,11 @@ public abstract class MixinPmcUnitEntity
     @Unique
     private static final EntityDataAccessor<Boolean> tacz_sewv$TREATING;
     @Unique
-    private static final EntityDataAccessor<Boolean> tacz_sewv$DOWNED;
+    private static final EntityDataAccessor<Byte> tacz_sewv$DOWNED;
+    @Unique
+    private static final EntityDataAccessor<Long> tacz_sewv$DOWNED_AT;
+    @Unique
+    private static final EntityDataAccessor<Long> tacz_sewv$RISEN_AT;
 
     static {
         // Parent AbstractUnit extensions (MANNING_MORTAR) must already own their ids before
@@ -93,7 +97,9 @@ public abstract class MixinPmcUnitEntity
             throw new ExceptionInInitializerError("UnitHolster.MANNING_MORTAR");
         }
         tacz_sewv$TREATING = SynchedEntityData.defineId(PmcUnitEntity.class, EntityDataSerializers.BOOLEAN);
-        tacz_sewv$DOWNED = SynchedEntityData.defineId(PmcUnitEntity.class, EntityDataSerializers.BOOLEAN);
+        tacz_sewv$DOWNED = SynchedEntityData.defineId(PmcUnitEntity.class, EntityDataSerializers.BYTE);
+        tacz_sewv$DOWNED_AT = SynchedEntityData.defineId(PmcUnitEntity.class, EntityDataSerializers.LONG);
+        tacz_sewv$RISEN_AT = SynchedEntityData.defineId(PmcUnitEntity.class, EntityDataSerializers.LONG);
     }
 
     // Territory post, cached: -1 = not read yet, 0 = none, 1 = posted. The persistent NBT stays the
@@ -225,19 +231,34 @@ public abstract class MixinPmcUnitEntity
     }
 
     @Override
-    public boolean sewv$isDownedSynced() {
+    public byte sewv$downedClip() {
         return ((Entity) (Object) this).getEntityData().get(tacz_sewv$DOWNED);
     }
 
     @Override
-    public void sewv$setDownedSynced(boolean downed) {
-        ((Entity) (Object) this).getEntityData().set(tacz_sewv$DOWNED, downed);
+    public long sewv$downedAt() {
+        return ((Entity) (Object) this).getEntityData().get(tacz_sewv$DOWNED_AT);
+    }
+
+    @Override
+    public long sewv$risenAt() {
+        return ((Entity) (Object) this).getEntityData().get(tacz_sewv$RISEN_AT);
+    }
+
+    @Override
+    public void sewv$setDownedClip(byte clip, long downedAt, long risenAt) {
+        SynchedEntityData data = ((Entity) (Object) this).getEntityData();
+        data.set(tacz_sewv$DOWNED, clip);
+        data.set(tacz_sewv$DOWNED_AT, downedAt);
+        data.set(tacz_sewv$RISEN_AT, risenAt);
     }
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
     private void tacz_sewv$defineTreating(CallbackInfo ci) {
         ((Entity) (Object) this).getEntityData().define(tacz_sewv$TREATING, false);
-        ((Entity) (Object) this).getEntityData().define(tacz_sewv$DOWNED, false);
+        ((Entity) (Object) this).getEntityData().define(tacz_sewv$DOWNED, (byte) 0);
+        ((Entity) (Object) this).getEntityData().define(tacz_sewv$DOWNED_AT, -1L);
+        ((Entity) (Object) this).getEntityData().define(tacz_sewv$RISEN_AT, -1L);
     }
 
     /**

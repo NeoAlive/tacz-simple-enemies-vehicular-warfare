@@ -70,8 +70,8 @@ import com.neoalive.tacz_sewv.notify.HudNotify;
  * needed here anyway: SEM's {@code PmcUnitModel} never reads vanilla {@code Pose} at all (its
  * {@code setupAnim} picks purely from its own walk/idle/hurt/death {@code AnimationState}s). The
  * actual downed pose is a client-side bone override ({@code MixinPmcDownedPose} /
- * {@code DownedUnitPose}, keyed off {@link IPmcDowned#sewv$isDownedSynced}) — this class only flips
- * that synced flag alongside the durable {@link IPmcDowned#sewv$setDowned} state.
+ * {@code DownedPose}, keyed off {@link IPmcDowned#sewv$isDownedSynced}). This class picks the clip and
+ * stamps the fall and the revive alongside the durable {@link IPmcDowned#sewv$setDowned} state.
  */
 @Mod.EventBusSubscriber(modid = TaczSewv.MODID)
 public final class PmcDownedSupport {
@@ -93,7 +93,8 @@ public final class PmcDownedSupport {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onDeath(LivingDeathEvent event) {
-        if (!(event.getEntity() instanceof PmcUnitEntity pmc)) return;
+        // The client fires this too, and does not know the unit was already down.
+        if (!(event.getEntity() instanceof PmcUnitEntity pmc) || pmc.level().isClientSide()) return;
         if (!(pmc instanceof IPmcDowned downed)) return;
         if (!SewvConfig.PMC_DOWNED_ENABLED.get()) return;
         // Optional dependency: see the class doc for why this bundles under PlayerReviveMod's
@@ -104,7 +105,9 @@ public final class PmcDownedSupport {
 
         event.setCanceled(true);
         downed.sewv$setDowned(true, pmc.level().getGameTime() + SewvConfig.PMC_DOWNED_BLEED_TICKS.get());
-        downed.sewv$setDownedSynced(true);
+        boolean prone = UnitStance.kind(pmc) == UnitStance.Kind.PRONE;
+        downed.sewv$fall(prone ? DownedClips.FACE_DOWN : (byte) (1 + pmc.getRandom().nextInt(DownedClips.COUNT)),
+                pmc.level().getGameTime() - (prone ? DownedClips.PRONE_SKIP : 0));
         pmc.setHealth((float) Math.max(1.0, SewvConfig.PMC_DOWNED_HEALTH.get()));
         OrderStandDown.clearAll(pmc, "PmcDownedSupport.onDeath");
         pmc.level().playSound(null, pmc, ModSounds.animation("downed_enter"), SoundSource.NEUTRAL, 1, 1);
@@ -171,7 +174,8 @@ public final class PmcDownedSupport {
     public static void revive(PmcUnitEntity pmc) {
         if (!(pmc instanceof IPmcDowned downed) || !downed.sewv$isDowned()) return;
         downed.sewv$setDowned(false, 0L);
-        downed.sewv$setDownedSynced(false);
+        downed.sewv$setDownedClip(downed.sewv$downedClip(), downed.sewv$downedAt(), pmc.level().getGameTime());
+        pmc.level().playSound(null, pmc, ModSounds.animation("prone_out"), SoundSource.NEUTRAL, 1, 1);
         pmc.setHealth((float) Math.min(pmc.getMaxHealth(), SewvConfig.PMC_DOWNED_REVIVE_HEALTH.get()));
     }
 }

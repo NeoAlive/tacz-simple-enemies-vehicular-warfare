@@ -60,6 +60,12 @@ public class SmallArmsLayer<T extends LivingEntity, M extends EntityModel<T>> ex
             TrenchPose.renderShovel(digModel.root(), digger, poseStack, buffer, packedLight, partialTicks);
             return;
         }
+        if (entity instanceof AbstractUnit unit && DownedPose.active(unit)) {
+            if (this.getParentModel() instanceof HierarchicalModel<?> downedModel) {
+                DownedPose.renderGun(downedModel.root(), unit, poseStack, buffer, packedLight, partialTicks);
+            }
+            return;
+        }
         if (UnitHolster.hideHeldItems(entity) && !UnitHolster.isThrowingGrenade(entity)) return;
 
         if (entity instanceof AbstractUnit unit && WallCover.active(unit)

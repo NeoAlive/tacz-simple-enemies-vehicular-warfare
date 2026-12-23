@@ -26,11 +26,8 @@ import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
  * {@code PmcDownedSupport.onDeath} sees it again — and because {@code isDowned} is still {@code true}
  * at that point, its own guard lets this second death proceed instead of re-cancelling it.
  *
- * <p>Also reasserts {@link IPmcDowned#sewv$setDownedSynced} every tick. That flag (not the durable
- * {@code sewv$isDowned}) is what the render-side bone-pose mixin reads, and — unlike the durable
- * NBT state — it is <b>not</b> restored across a chunk reload on its own (synced entity data is
- * live-runtime-only), so reasserting it here each tick is what makes it correct again the moment
- * this goal resumes, with no save/load hook of its own needed.
+ * <p>Also puts the synced clip back after a chunk reload, and keeps a revived unit still until its get
+ * up clip is over.
  */
 public class DownedGoal extends Goal {
 
@@ -43,7 +40,7 @@ public class DownedGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return this.unit instanceof IPmcDowned downed && downed.sewv$isDowned();
+        return this.unit instanceof IPmcDowned downed && (downed.sewv$isDowned() || downed.sewv$isDownedSynced());
     }
 
     @Override
@@ -66,7 +63,8 @@ public class DownedGoal extends Goal {
         this.unit.setTarget(null);
         this.unit.getNavigation().stop();
         if (!(this.unit instanceof IPmcDowned downed)) return;
-        downed.sewv$setDownedSynced(true);
+        if (!downed.sewv$isDowned()) return;
+        downed.sewv$restoreFall();
         if (this.unit.level().getGameTime() >= downed.sewv$downedDeadline()) {
             this.unit.kill();
         }

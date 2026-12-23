@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
+import com.neoalive.tacz_sewv.client.DownedPose;
 import com.neoalive.tacz_sewv.client.DronePose;
 import com.neoalive.tacz_sewv.client.GrenadeTossPose;
 import com.neoalive.tacz_sewv.client.HealingPose;
@@ -70,7 +71,7 @@ public abstract class MixinUnitModelSeatPose {
         Entity entity = this.tacz_sewv$animEntity;
         if (entity instanceof AbstractUnit unit
                 && state == unit.hurtAnimationState
-                && (UnitStance.kind(unit) != UnitStance.Kind.STAND || DronePose.active(unit)
+                && (UnitStance.kind(unit) != UnitStance.Kind.STAND || DownedPose.active(unit) || DronePose.active(unit)
                     || MedicControl.playingHeal(unit) || IdlePose.active(unit) || TrenchAnim.busy(unit) || WallCover.active(unit))) {
             return false;
         }
@@ -113,6 +114,7 @@ public abstract class MixinUnitModelSeatPose {
                 }
             }
             UnitStancePose.run(root, soldier, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+            DownedPose.apply(root, soldier, ageInTicks);
             DronePose.apply(root, soldier, ageInTicks);
             HealingPose.apply(root, soldier, ageInTicks, netHeadYaw);
             TrenchPose.apply(root, soldier, ageInTicks);

@@ -11,6 +11,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import com.neoalive.tacz_sewv.client.fpas.BedrockClip;
+import com.neoalive.tacz_sewv.entity.ai.support.DownedClips;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleClips;
 import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
@@ -51,6 +52,10 @@ public final class PushPoseSelfCheck {
         try (Reader r = new InputStreamReader(Objects.requireNonNull(PushPoseSelfCheck.class.getResourceAsStream(
                 "/assets/tacz_sewv/animations/idle.animation.json")), StandardCharsets.UTF_8)) {
             checkIdles(BedrockClip.parse(r));
+        }
+        try (Reader r = new InputStreamReader(Objects.requireNonNull(PushPoseSelfCheck.class.getResourceAsStream(
+                "/assets/tacz_sewv/animations/downed.animation.json")), StandardCharsets.UTF_8)) {
+            checkDowned(BedrockClip.parse(r));
         }
 
         Map<String, BedrockClip> clips;
@@ -215,6 +220,47 @@ public final class PushPoseSelfCheck {
         }
     }
 
+    /** The falls start and the get ups end on the calm stance, the loops close, and the gun lies still. */
+    private static void checkDowned(Map<String, BedrockClip> clips) {
+        BedrockClip first = clips.get("downed_1_in");
+        for (byte i = 1; i <= DownedClips.COUNT; i++) {
+            String name = DownedClips.prefix(i);
+            BedrockClip in = Objects.requireNonNull(clips.get(name + "_in"), name);
+            BedrockClip mid = Objects.requireNonNull(clips.get(name + "_mid"), name);
+            BedrockClip out = Objects.requireNonNull(clips.get(name + "_out"), name);
+            assert near(in.length() * 20, DownedClips.IN, 0.001F) : name;
+            assert near(out.length() * 20, DownedClips.OUT, 0.001F) : name;
+            checkMeets(name + " start", in, 0, first, 0);
+            checkMeets(name + " in", in, in.length(), mid, 0);
+            checkMeets(name + " loop", mid, mid.length(), mid, 0);
+            checkMeets(name + " out", mid, 0, out, 0);
+            checkMeets(name + " end", out, out.length(), first, 0);
+            // Breathing lifts the hips, and the gun has to give exactly that back.
+            for (float t = 0; t < mid.length(); t += 0.25F) {
+                float lift = moved(mid, "unit", BedrockClip.Channel.POSITION, t);
+                for (String bone : new String[]{"unit", "rifle", "sidearm"}) {
+                    assert near(moved(mid, bone, BedrockClip.Channel.ROTATION, t), 0, 0.05F) : name + " " + bone;
+                    assert near(moved(mid, bone, BedrockClip.Channel.POSITION, t), lift, 0.1F) : name + " " + bone;
+                }
+            }
+        }
+        for (String bone : new String[]{"unit", "body", "head", "rightLeg", "leftLeg"}) {
+            for (float v : Objects.requireNonNullElse(first.sample(bone, BedrockClip.Channel.ROTATION, 0), new float[3])) {
+                assert near(v, 0, 0.05F) : bone + " " + v;
+            }
+        }
+        assert !DownedClips.active(DownedClips.NONE, -1, 100);
+        assert DownedClips.active((byte) 1, -1, 100) && DownedClips.active((byte) 1, 100, 100);
+        assert !DownedClips.active((byte) 1, 100, 100 + DownedClips.OUT + DownedClips.TAIL);
+    }
+
+    private static float moved(BedrockClip clip, String bone, BedrockClip.Channel channel, float seconds) {
+        float[] a = Objects.requireNonNull(clip.sample(bone, channel, 0), bone);
+        float[] b = clip.sample(bone, channel, seconds);
+        return (float) Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])
+                + (a[2] - b[2]) * (a[2] - b[2]));
+    }
+
     /** Tick constants match the clips, and every clip meets the hands behind the back pose. */
     private static void checkCommander(Map<String, BedrockClip> clips) {
         for (String name : new String[]{"commander_idle_pistol", "commander_idle_rifle"}) {
@@ -257,12 +303,22 @@ public final class PushPoseSelfCheck {
         return arm.invert().transformPosition(new Vector3f(g[0], -g[1], g[2]));
     }
 
+    private static Matrix4f turn(float[] r) {
+        float d = (float) (Math.PI / 180);
+        return new Matrix4f().rotateZYX(r[2] * d, r[1] * d, r[0] * d);
+    }
+
     private static void checkMeets(String name, BedrockClip a, float ta, BedrockClip b, float tb) {
         for (String bone : new String[]{"unit", "body", "head", "rightArm", "leftArm", "rightLeg", "leftLeg", "sidearm", "rifle", "canteen"}) {
             for (BedrockClip.Channel channel : new BedrockClip.Channel[]{
                     BedrockClip.Channel.ROTATION, BedrockClip.Channel.POSITION}) {
                 float[] x = a.sample(bone, channel, ta), y = b.sample(bone, channel, tb);
                 if (x == null || y == null) continue;
+                // Guns are never blended, so two spellings of one orientation meet.
+                if (channel == BedrockClip.Channel.ROTATION && (bone.equals("rifle") || bone.equals("sidearm"))) {
+                    assert turn(x).equals(turn(y), 0.002F) : name + " " + bone;
+                    continue;
+                }
                 for (int i = 0; i < 3; i++) {
                     float d = Math.abs(x[i] - y[i]) % 360;
                     assert Math.min(d, 360 - d) < 0.05F : name + " " + bone + " " + channel + " " + d;

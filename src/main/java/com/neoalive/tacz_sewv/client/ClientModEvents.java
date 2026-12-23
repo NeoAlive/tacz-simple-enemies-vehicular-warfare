@@ -101,7 +101,6 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(new SandbagSeatPose.Loader());
-        event.registerReloadListener(new DownedUnitPose.Loader());
         event.registerReloadListener(new PushPose.Loader());
         event.registerReloadListener(new UnitStancePose.Loader());
         event.registerReloadListener(new GrenadeTossPose.Loader());

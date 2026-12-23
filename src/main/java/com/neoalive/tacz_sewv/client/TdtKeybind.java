@@ -75,6 +75,9 @@ public final class TdtKeybind {
             event.register(QuickCommandKeybind.SELECT_NONE);
             event.register(QuickCommandKeybind.LIVE_SELECT);
             event.register(QuickCommandKeybind.MAP_ORDER_QUEUE);
+            event.register(QuickCommandKeybind.MAP_SELECT_ALL);
+            event.register(QuickCommandKeybind.MAP_SELECT_VIEW);
+            event.register(QuickCommandKeybind.MAP_SELECT_NONE);
         }
     }
 

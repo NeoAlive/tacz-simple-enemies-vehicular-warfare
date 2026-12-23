@@ -62,6 +62,16 @@ public final class QuickCommandKeybind {
             "key." + TaczSewv.MODID + ".map_order_queue",
             KeyConflictContext.GUI, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_BACKSLASH, CATEGORY);
 
+    /** World Map unit ribbon: All, View, None. Shift adds to the selection. */
+    public static final KeyMapping MAP_SELECT_ALL = mapKey("map_select_all", GLFW.GLFW_KEY_A);
+    public static final KeyMapping MAP_SELECT_VIEW = mapKey("map_select_view", GLFW.GLFW_KEY_V);
+    public static final KeyMapping MAP_SELECT_NONE = mapKey("map_select_none", GLFW.GLFW_KEY_N);
+
+    private static KeyMapping mapKey(String name, int key) {
+        return new KeyMapping("key." + TaczSewv.MODID + "." + name,
+                KeyConflictContext.GUI, InputConstants.Type.KEYSYM, key, CATEGORY);
+    }
+
     private static boolean wasDown;
 
     private QuickCommandKeybind() {}

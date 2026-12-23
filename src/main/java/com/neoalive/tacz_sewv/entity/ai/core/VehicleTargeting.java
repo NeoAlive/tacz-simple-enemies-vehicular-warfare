@@ -1108,17 +1108,23 @@ public final class VehicleTargeting {
      * window). Per candidate: faction test + inflated AABB clip — no raycasts.
      */
     public static boolean alliedInLineOfFire(AbstractUnit shooter, Entity self, Vec3 from, Vec3 to) {
+        return alliedInLineOfFire(shooter, self, from, to, FRIENDLY_FIRE_MARGIN);
+    }
+
+    /** @param hullMargin clearance kept off friendly hulls; friends on foot always get the full margin */
+    public static boolean alliedInLineOfFire(AbstractUnit shooter, Entity self, Vec3 from, Vec3 to,
+                                             double hullMargin) {
         AABB corridor = new AABB(from, to).inflate(FRIENDLY_FIRE_MARGIN);
         for (VehicleEntity v : self.level().getEntitiesOfClass(VehicleEntity.class, corridor,
                 veh -> veh != self && !veh.isWreck())) {
             if (!isAlliedVehicle(shooter, v)) continue;
-            if (v.getBoundingBox().inflate(FRIENDLY_FIRE_MARGIN).clip(from, to).isPresent()) {
+            if (v.getBoundingBox().inflate(hullMargin).clip(from, to).isPresent()) {
                 return true;
             }
         }
         // Limitless Vehicles hulls are not VehicleEntity; the facade answers false when LV is absent.
         if (com.neoalive.tacz_sewv.compat.lv.LvCompat.alliedHullInCorridor(shooter, self, corridor, from, to,
-                FRIENDLY_FIRE_MARGIN)) {
+                hullMargin)) {
             return true;
         }
         LivingEntity target = shooter.getTarget();
@@ -1134,12 +1140,31 @@ public final class VehicleTargeting {
         return false;
     }
 
+    /** Farthest a hull's centre can be from something still beside it. */
+    private static final double HULL_SIDE_REACH = 8.0;
+    private static final double HULL_SIDE_GAP = 2.0;
+
+    /** True when {@code point} is right beside another hull crewed by the shooter's side, whatever the angle. */
+    public static boolean againstFriendlyHull(AbstractUnit shooter, Entity self, Vec3 point) {
+        for (VehicleEntity v : self.level().getEntitiesOfClass(VehicleEntity.class,
+                new AABB(point, point).inflate(HULL_SIDE_REACH), veh -> veh != self && !veh.isWreck())) {
+            double reach = com.neoalive.tacz_sewv.entity.ai.navigation.HullDims.of(v).halfLength() + HULL_SIDE_GAP;
+            if (v.position().distanceToSqr(point) <= reach * reach && isAlliedVehicle(shooter, v)) return true;
+        }
+        return false;
+    }
+
     /**
      * True when a protected Player or PMC sits within {@code radius} of {@code point} —
      * the danger-close hold for splash weapons. Radius {@code <= 0} disables the check.
      * Does not treat the shooter's current enemy target as protected.
      */
     public static boolean friendlyNearPoint(AbstractUnit shooter, Vec3 point, double radius) {
+        return friendlyNearPoint(shooter, point, radius, false);
+    }
+
+    /** @param inTheOpen ignore friends riding a hull, whose armour stops anything without a blast */
+    public static boolean friendlyNearPoint(AbstractUnit shooter, Vec3 point, double radius, boolean inTheOpen) {
         if (radius <= 0.0) return false;
         double r2 = radius * radius;
         AABB box = new AABB(point, point).inflate(radius);
@@ -1147,6 +1172,8 @@ public final class VehicleTargeting {
         for (LivingEntity e : shooter.level().getEntitiesOfClass(LivingEntity.class, box,
                 living -> living.isAlive() && living != shooter && living != target)) {
             if (e.distanceToSqr(point) > r2) continue;
+            if (inTheOpen && (e.getVehicle() instanceof VehicleEntity
+                    || com.neoalive.tacz_sewv.compat.lv.LvCompat.isLvHull(e.getVehicle()))) continue;
             if (isSplashProtected(shooter, e)) return true;
         }
         return false;

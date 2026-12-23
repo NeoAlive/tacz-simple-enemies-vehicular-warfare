@@ -283,11 +283,17 @@ public final class VehicleWeapons {
         String[] ammo = null; // null = this pick doesn't load a shell (special/MG)
         int ammoIndex = -1; // fire command: the consumer to switch to, -1 = leave it
         com.neoalive.tacz_sewv.entity.ai.core.gunnery.FireCommand.Pick pick = null;
-        if (com.neoalive.tacz_sewv.config.SewvConfig.SCORED_WEAPON_SELECTION.get()) {
+        int mg = slot[WEAPON_MG];
+        boolean mgOnly = mg >= 0 && vehicle instanceof com.neoalive.tacz_sewv.bridge.IAiFireTracker tracker
+                && tracker.tacz_sewv$targetNearFriend(target)
+                && hasUsableAmmo(vehicle, seatIndex, mg, null);
+        if (!mgOnly && com.neoalive.tacz_sewv.config.SewvConfig.SCORED_WEAPON_SELECTION.get()) {
             pick = com.neoalive.tacz_sewv.entity.ai.core.gunnery.SeatWeaponPicker
                     .decide(vehicle, seatIndex, target, shooter).pick();
         }
-        if (pick != null) {
+        if (mgOnly) {
+            chosen = mg;
+        } else if (pick != null) {
             chosen = pick.option().round().slot();
             if (pick.ammoChange()) ammoIndex = pick.option().round().consumerIndex();
         } else if (special >= 0 && specialReady(vehicle, seatIndex, special)

@@ -61,4 +61,7 @@ public interface IAiFireTracker {
      */
     boolean tacz_sewv$lineOfFireBlockedCached(net.minecraft.world.entity.LivingEntity living,
                                                net.minecraft.world.entity.LivingEntity target);
+
+    /** The gate lately found this target beside a friend, so only a machine gun may answer it. */
+    boolean tacz_sewv$targetNearFriend(net.minecraft.world.entity.LivingEntity target);
 }

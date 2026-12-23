@@ -63,6 +63,12 @@ public final class VehiclePathObstacles {
     /** Half-block samples along a LOS ray — enough to not skip a 1-block cell. */
     private static final double SAMPLE_PER_BLOCK = 2.0;
 
+    /**
+     * Cells this close to the target never occlude it. Stamps are whole blocks plus {@link #INFLATE}, so
+     * they reach up to 1.35 past the real side, and a mob pressed on a hull stood inside them.
+     */
+    private static final double TARGET_CLEARANCE = 1.5;
+
     private static final Map<ServerLevel, Cache> CACHES = new IdentityHashMap<>();
 
     private VehiclePathObstacles() {}
@@ -117,6 +123,7 @@ public final class VehiclePathObstacles {
         double inv = 1.0 / steps;
         for (int i = 1; i < steps; i++) {
             double t = i * inv;
+            if (dist * (1.0 - t) < TARGET_CLEARANCE) break;
             int x = Mth.floor(from.x + dx * t);
             int y = Mth.floor(from.y + dy * t);
             int z = Mth.floor(from.z + dz * t);
@@ -241,6 +248,11 @@ public final class VehiclePathObstacles {
         Vec3 hug = new Vec3(4.4, 64.5, 11.5);
         Vec3 away = new Vec3(-4.5, 64.5, 11.5);
         assert !occludesRay(cells, hug, away, -1, -1) : "hugging a wreck looking away must not self-block";
+
+        // A mob pressed on the west side is open from the west and still hidden from the east.
+        Vec3 clung = new Vec3(4.2, 64.5, 11.5);
+        assert !occludesRay(cells, west, clung, -1, -1) : "a mob pressed on the near side is in the open";
+        assert occludesRay(cells, east, clung, -1, -1) : "the hull still hides what is behind it";
 
         // Path stamp includes wheels; LoS does not — a wheel-only cell must block path, not LoS.
         assert pathPartBlocks(OBB.Part.WHEEL_LEFT) : "wheels must block infantry path";

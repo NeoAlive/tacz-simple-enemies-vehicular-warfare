@@ -28,6 +28,9 @@ public final class LineOfFireCache {
     private int[] shooter;
     private int[] target;
     private boolean[] blocked;
+    // Last time a seat was refused a target for standing beside a friend.
+    private int[] nearTarget;
+    private long[] nearUntil;
 
     public int lookup(int seat, int shooterId, int targetId, long now, int ttl) {
         if (this.tick == null || seat < 0 || seat >= SLOTS) return MISS;
@@ -49,5 +52,26 @@ public final class LineOfFireCache {
         this.shooter[seat] = shooterId;
         this.target[seat] = targetId;
         this.blocked[seat] = isBlocked;
+    }
+
+    /** This seat's target stands beside a friend until {@code until}: machine gun only. */
+    public void markNearFriend(int seat, int targetId, long until) {
+        if (seat < 0 || seat >= SLOTS) return;
+        if (this.nearTarget == null) {
+            this.nearTarget = new int[SLOTS];
+            this.nearUntil = new long[SLOTS];
+            java.util.Arrays.fill(this.nearUntil, Long.MIN_VALUE);
+        }
+        this.nearTarget[seat] = targetId;
+        this.nearUntil[seat] = until;
+    }
+
+    /** Any seat's mark counts: a busy gunner can keep the others from ever reaching their own check. */
+    public boolean nearFriend(int targetId, long now) {
+        if (this.nearTarget == null) return false;
+        for (int seat = 0; seat < SLOTS; seat++) {
+            if (this.nearTarget[seat] == targetId && now < this.nearUntil[seat]) return true;
+        }
+        return false;
     }
 }

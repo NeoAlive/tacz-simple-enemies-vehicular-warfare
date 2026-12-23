@@ -29,6 +29,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.LineOfFireCache;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
 import com.neoalive.tacz_sewv.entity.ai.goal.DrivePlaneGoal;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehiclePathObstacles;
 import com.neoalive.tacz_sewv.entity.ai.sensor.Acquisition;
@@ -164,7 +165,9 @@ public abstract class MixinVehicleFireCooldown implements IAiFireTracker {
             losCacheTicks = 8;
         }
         int seat = self.getSeatIndex(living);
-        int cached = this.tacz_sewv$lofCache.lookup(seat, living.getId(), target.getId(), now, losCacheTicks);
+        // The verdict differs per weapon beside a friend, so a slot change must not reuse it.
+        int key = seat < 0 ? target.getId() : target.getId() ^ (self.getWeaponIndex(seat) << 27);
+        int cached = this.tacz_sewv$lofCache.lookup(seat, living.getId(), key, now, losCacheTicks);
         if (cached != LineOfFireCache.MISS) return cached == LineOfFireCache.HIT_BLOCKED;
 
         // SBW asks canShoot before it checks the seat has a gun, so a weaponless rear seat
@@ -172,7 +175,7 @@ public abstract class MixinVehicleFireCooldown implements IAiFireTracker {
         // (getGunData(seat) is null), so skip the raycasts and let SBW say no.
         boolean blocked = (seat < 0 || self.hasWeapon(seat))
                 && tacz_sewv$lineOfFireBlocked(self, living, target);
-        this.tacz_sewv$lofCache.store(seat, living.getId(), target.getId(), now, blocked);
+        this.tacz_sewv$lofCache.store(seat, living.getId(), key, now, blocked);
         return blocked;
     }
 
@@ -187,8 +190,43 @@ public abstract class MixinVehicleFireCooldown implements IAiFireTracker {
         return tacz_sewv$cachedLineOfFire(self, living, target, self.level().getGameTime());
     }
 
+    @Override
+    public boolean tacz_sewv$targetNearFriend(LivingEntity target) {
+        return this.tacz_sewv$lofCache.nearFriend(target.getId(), target.level().getGameTime());
+    }
+
+    // Outlasts a weapon switch check, and every fresh verdict beside the friend renews it.
     @Unique
-    private static boolean tacz_sewv$lineOfFireBlocked(
+    private static final int TACZ_SEWV$NEAR_FRIEND_TICKS = 100;
+
+    /**
+     * Friends on the line or close to the target. A machine gun has no blast, so against something on
+     * foot it only minds a hull it would really shoot through and friends outside one. That is what
+     * lets a neighbour clear mobs off a friendly hull.
+     */
+    @Unique
+    private boolean tacz_sewv$friendsInDanger(
+            VehicleEntity self, AbstractUnit unit, LivingEntity target, Vec3 from, Vec3 to) {
+        double radius = SewvConfig.FRIENDLY_FIRE_VEHICLE_RADIUS.get();
+        boolean onFoot = target.getVehicle() == null;
+        if (!VehicleTargeting.alliedInLineOfFire(unit, self, from, to)
+                && !VehicleTargeting.friendlyNearPoint(unit, to, radius)
+                && !(onFoot && VehicleTargeting.againstFriendlyHull(unit, self, to))) {
+            return false;
+        }
+        if (!onFoot) return true;
+        int seat = self.getSeatIndex(unit);
+        this.tacz_sewv$lofCache.markNearFriend(seat, target.getId(),
+                self.level().getGameTime() + TACZ_SEWV$NEAR_FRIEND_TICKS);
+        if (VehicleWeapons.roleOfCurrentWeapon(self, seat) != VehicleWeapons.WEAPON_MG) return true;
+        // Stop at the near face: a mob pressed on a hull has its centre almost inside the hull's box.
+        Vec3 face = to.subtract(to.subtract(from).normalize().scale(target.getBbWidth() * 0.5));
+        return VehicleTargeting.alliedInLineOfFire(unit, self, from, face, 0.0)
+                || VehicleTargeting.friendlyNearPoint(unit, to, radius, true);
+    }
+
+    @Unique
+    private boolean tacz_sewv$lineOfFireBlocked(
             VehicleEntity self, LivingEntity living, LivingEntity target) {
         Vec3 from = self.getShootPos(living, 1f);            // muzzle
         Vec3 to = target.getBoundingBox().getCenter();       // target center
@@ -215,19 +253,10 @@ public abstract class MixinVehicleFireCooldown implements IAiFireTracker {
                         self.getId(), VehiclePathObstacles.rideId(target))) {
             return true;
         }
-        // Hold fire if a friendly hull or on-foot unit is in the way — prevents the crew
-        // shelling an ally that has driven/walked between it and its target (living is
-        // always an AbstractUnit here; the caller gated on it). Extra 1-block margin
-        // beyond the occupancy voxels, for near-grazes and shell blast.
+        // Hold fire if a friendly hull or on-foot unit is in the way, or the target is danger
+        // close to the owning player or a friendly PMC (radius 0 disables that half).
         if (living instanceof AbstractUnit unit
-                && VehicleTargeting.alliedInLineOfFire(unit, self, from, to)) {
-            return true;
-        }
-        // Danger-close: enemy next to the owning player / a friendly PMC (TOWs and
-        // other splashy vehicle weapons). Radius 0 disables.
-        if (living instanceof AbstractUnit unit
-                && VehicleTargeting.friendlyNearPoint(
-                        unit, to, SewvConfig.FRIENDLY_FIRE_VEHICLE_RADIUS.get())) {
+                && tacz_sewv$friendsInDanger(self, unit, target, from, to)) {
             return true;
         }
         if (EasyMode.vehicleTargetRequireLos()

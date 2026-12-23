@@ -12,6 +12,7 @@ public final class LineOfFireCacheSelfCheck {
         ttl();
         identityKeys();
         outOfRange();
+        nearFriend();
         System.out.println("LineOfFireCacheSelfCheck OK");
     }
 
@@ -52,5 +53,15 @@ public final class LineOfFireCacheSelfCheck {
         c.store(LineOfFireCache.SLOTS, 10, 99, 100, true);
         assert c.lookup(-1, 10, 99, 100, 8) == LineOfFireCache.MISS : "unseated shooter is uncached";
         assert c.lookup(LineOfFireCache.SLOTS, 10, 99, 100, 8) == LineOfFireCache.MISS;
+    }
+
+    private static void nearFriend() {
+        LineOfFireCache c = new LineOfFireCache();
+        assert !c.nearFriend(99, 100) : "nothing marked yet";
+        c.markNearFriend(1, 99, 140);
+        assert c.nearFriend(99, 139) && !c.nearFriend(99, 140) : "lasts until its deadline";
+        assert !c.nearFriend(98, 120) : "another target is not covered";
+        c.markNearFriend(-1, 97, 140);
+        assert !c.nearFriend(97, 120) : "an unseated shooter marks nothing";
     }
 }

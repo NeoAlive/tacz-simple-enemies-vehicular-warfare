@@ -88,7 +88,6 @@ public final class CacheEviction {
         com.neoalive.tacz_sewv.compat.ia.IaCompat.clear();
         DroneSupport.clearOwnedCache();
         PreferredPathwayData.clearCatalogCache();
-        com.neoalive.tacz_sewv.entity.ai.support.CoverHoldSearch.clearAll();
         com.neoalive.tacz_sewv.compat.CorpseCompat.clearAll();
         WarnOnce.clear();
     }

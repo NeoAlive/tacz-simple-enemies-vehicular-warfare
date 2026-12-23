@@ -42,7 +42,7 @@ import com.neoalive.tacz_sewv.order.OrderReport;
  * hold leaves it.
  *
  * <p>A hull's spot is picked here, where the batch is known and hulls can be kept apart. A unit on
- * foot searches from its goal instead, because SEM allows only a few cover searches per tick.
+ * foot searches from its goal instead, because only a few cover searches run per tick.
  */
 public final class QuickCoverHoldPipeline implements QuickCommandPipeline {
 

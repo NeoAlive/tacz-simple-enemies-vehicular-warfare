@@ -21,7 +21,7 @@ import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.order.OrderReport;
 
 /**
- * The player's Cover and Hold order: reach the cover each side defines for itself (SEM's finder on
+ * The player's Cover and Hold order: reach the cover each side defines for itself ({@code FootCover} on
  * foot, {@code CoverQuery} for a hull), then stay there for a set time or until another order.
  *
  * <p>Persisted in the taker's {@code getPersistentData()}: a forever hold must survive a reload, and
@@ -38,7 +38,7 @@ public final class CoverHoldOrders {
     /** Hold times the wheel offers, seconds; 0 is forever. */
     public static final int MAX_HOLD_SECONDS = 120;
     public static final int HOLD_STEP_SECONDS = 10;
-    /** SEM's cover search radius for the order. */
+    /** Cover search radius for the order. */
     public static final int FOOT_SEARCH_RADIUS = 12;
 
     private static final String SPOT = "Spot";

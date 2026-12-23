@@ -19,6 +19,7 @@ import com.neoalive.tacz_sewv.config.EasyTuning;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.FollowLeash;
 import com.neoalive.tacz_sewv.entity.ai.support.VehicleCrew;
+import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 
 /**
  * SEM's tactical manager forces {@code SEEK_COVER} / flanks on every new contact. Under
@@ -42,6 +43,12 @@ public abstract class MixinTacticalManagerGoal {
 
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void tacz_sewv$honourOrderedMove(CallbackInfo ci) {
+        // CoverFightGoal keeps the state, the last seen time and the decision context while it runs.
+        if (WallCover.of(this.unit).fighting) {
+            this.unit.releaseMovementLock();
+            ci.cancel();
+            return;
+        }
         if (this.unit.getVehicle() == null && CoverHoldOrders.has(this.unit)) {
             tacz_sewv$coverHoldState();
             ci.cancel();
@@ -63,9 +70,8 @@ public abstract class MixinTacticalManagerGoal {
 
     /**
      * Cover and Hold owns the state while its order stands. SEM would otherwise time HOLD_COVER out
-     * into a flank, or reset it to IDLE the moment there is no target. Holding with a target out of
-     * sight is HOLD_COVER, so SEM's peek works from the cover block; in sight it is ENGAGE, and the
-     * MOVE goals that would act on that are kept out by the order.
+     * into a flank, or reset it to IDLE the moment there is no target. This only runs between fights and
+     * where the spot is no cover from the target, CoverFightGoal has the state otherwise.
      */
     @Unique
     private void tacz_sewv$coverHoldState() {

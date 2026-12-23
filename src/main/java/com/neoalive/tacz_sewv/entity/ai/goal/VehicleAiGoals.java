@@ -81,8 +81,10 @@ public final class VehicleAiGoals {
         // Invasion infantry walking to (and holding) its capture objective. Priority 1 MOVE, gates
         // on the invasion SPAWN tag first, so it is one NBT read for every other unit.
         unit.goalSelector.addGoal(1, new InvasionObjectiveGoal(unit));
-        // On-foot grenade throw (LOOK). Below AT launchers; holsters the rifle for the toss.
-        unit.goalSelector.addGoal(2, new GrenadeThrowGoal(unit));
+        // On-foot grenade throw (MOVE and LOOK). At 1 so it can interrupt the cover goal below.
+        unit.goalSelector.addGoal(1, new GrenadeThrowGoal(unit));
+        // Infantry cover, in place of SEM's SeekCoverGoal and PeekFromCoverGoal.
+        unit.goalSelector.addGoal(2, new CoverFightGoal(unit));
         // Priority 2: the turret sweep and radio chatter of a crew with nothing to fight. Claims no
         // flags and only runs while the unit holds no target, so it yields to everything above by
         // simply not being applicable. The idle DRIVING half is not here — it is a destination

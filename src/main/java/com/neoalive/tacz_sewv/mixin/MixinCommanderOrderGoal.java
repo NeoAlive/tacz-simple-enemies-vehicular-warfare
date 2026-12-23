@@ -54,7 +54,7 @@ public abstract class MixinCommanderOrderGoal {
      * on-foot PMC under a positional order) makes the goal behave exactly as it would with no
      * target at all: it keeps following / holding / forming. The unit still aims and fires
      * through SEM's RangedGunAttackGoal (LOOK flag, no movement) and still takes local cover
-     * through SeekCoverGoal (priority 2, ~13 blocks); it simply no longer runs across the map,
+     * through CoverFightGoal (priority 2, 5 blocks); it simply no longer runs across the map,
      * because the long advance is gone (see {@link MixinMoveToAttackRangeGoal}). Everything else
      * gets the real target, so non-leashed units — and SEM's own squads — are untouched.
      */

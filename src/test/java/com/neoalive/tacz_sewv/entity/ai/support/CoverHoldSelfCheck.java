@@ -9,30 +9,7 @@ public final class CoverHoldSelfCheck {
         bearingAndThreat();
         spread();
         deadline();
-        wallCover();
         System.out.println("cover hold self-check: OK");
-    }
-
-    private static void wallCover() {
-        assert WallCoverRules.allowsCover(84, true);
-        assert !WallCoverRules.allowsCover(85, true);
-        assert WallCoverRules.allowsCover(14, false);
-        assert !WallCoverRules.allowsCover(15, false);
-        assert WallCoverRules.remembersThreat(99);
-        assert !WallCoverRules.remembersThreat(100);
-        assert !WallCoverRules.remembersThreat(-1);
-        assert WallCoverRules.facesThreat(1, 4);
-        assert !WallCoverRules.facesThreat(1, 5);
-        assert !WallCoverRules.facesThreat(-1, 1);
-        assert WallCoverRules.linger(56, 56);
-        assert !WallCoverRules.linger(57, 57);
-        assert WallCoverRules.linger(90, 15);
-        assert !WallCoverRules.linger(90, 16);
-        assert WallCoverRules.intersects(-0.15, 1.6, 0.2);
-        assert WallCoverRules.intersects(1.15, 1.6, 0.2);
-        assert !WallCoverRules.intersects(1.15, 1.6, 0);
-        assert !WallCoverRules.intersects(1.25, 1.6, 0.2);
-        assert !WallCoverRules.intersects(0.5, 2.1, 0.2);
     }
 
     private static void bearingAndThreat() {

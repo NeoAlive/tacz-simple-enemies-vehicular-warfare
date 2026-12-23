@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.neoalive.tacz_sewv.entity.ai.goal.CoverFightGoal;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.FollowLeash;
 import com.neoalive.tacz_sewv.entity.ai.support.VehicleCrew;
@@ -24,7 +25,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.VehicleCrew;
  * <ul>
  *   <li>crewing an SBW hull — drive / mortar / bail own locomotion;</li>
  *   <li>{@link FollowLeash#ownsMove} — FOLLOW/FORM/sweep glue, or MOVE still en route;
- *       HOLD and arrived MOVE still take local cover.</li>
+ *       HOLD and arrived MOVE still take local cover, through {@link CoverFightGoal}.</li>
  * </ul>
  * Seatless mortar crews are on foot beside the tube and are left alone unless sticks-to-leader.
  */
@@ -51,13 +52,13 @@ public abstract class MixinSemOnFootTacticalGoals {
     }
 
     /**
-     * A Cover and Hold order has already picked the cover (SEM's own finder, from the order), so SEM may
-     * not go looking for another or flank off it. The one SEM goal it keeps is the peek, once holding.
+     * Cover is {@link CoverFightGoal}'s job, so SEM's own seek and peek never run. A Cover and Hold order
+     * also keeps SEM from flanking off the ground it was given.
      */
     @Unique
     private boolean tacz_sewv$blocked() {
+        if ((Object) this instanceof SeekCoverGoal || (Object) this instanceof PeekFromCoverGoal) return true;
         if (VehicleCrew.suppressOnFootAi(this.unit) || FollowLeash.ownsMove(this.unit)) return true;
-        if (this.unit.getVehicle() != null || !CoverHoldOrders.has(this.unit)) return false;
-        return !((Object) this instanceof PeekFromCoverGoal && CoverHoldOrders.holding(this.unit));
+        return this.unit.getVehicle() == null && CoverHoldOrders.has(this.unit);
     }
 }

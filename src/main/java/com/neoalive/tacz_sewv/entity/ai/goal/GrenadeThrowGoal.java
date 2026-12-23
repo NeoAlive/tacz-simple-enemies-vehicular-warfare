@@ -14,6 +14,7 @@ import com.neoalive.tacz_sewv.bridge.IPmcDowned;
 import com.neoalive.tacz_sewv.entity.ai.support.GrenadeSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.MedicControl;
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.SuppressOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 
@@ -24,7 +25,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
  * <p>Claims MOVE and LOOK, so the unit stands still for the whole toss, and
  * {@code MixinRangedGunAttackGoal} keeps the rifle silent while {@link UnitHolster#THROWING_GRENADE}
  * is set. The rifle stays in hand. The grenade is only taken from the unit at the release, so an
- * aborted toss spends nothing. Priority 2, below {@link AtWeaponGoal}.
+ * aborted toss spends nothing. Priority 1, so a man fighting from cover ({@link CoverFightGoal}) can throw.
  */
 public class GrenadeThrowGoal extends Goal {
 
@@ -46,6 +47,7 @@ public class GrenadeThrowGoal extends Goal {
         if (this.unit.getVehicle() instanceof VehicleEntity) return false;
         if (this.unit.isPassenger()) return false;
         if (UnitStance.inTrench(this.unit)) return false;
+        if (SuppressOrders.preemptsRifle(this.unit)) return false;
         if (MedicControl.isTreating(this.unit)) return false;
         if (this.unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return false;
         LivingEntity target = this.unit.getTarget();

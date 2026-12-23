@@ -33,6 +33,10 @@ public final class IdlePose {
     static Clips clips(byte clip) {
         String prefix = IdleAnim.prefix(clip);
         if (prefix == null) return null;
+        if (IdleAnim.camp(clip)) {
+            BedrockClip loop = UnitStancePose.clip(prefix);
+            return loop == null || loop.length() <= 0.0F ? null : new Clips(loop, loop, loop);
+        }
         BedrockClip in = UnitStancePose.clip(prefix + "_in");
         BedrockClip mid = UnitStancePose.clip(prefix + "_mid");
         BedrockClip out = UnitStancePose.clip(prefix + "_out");
@@ -98,6 +102,12 @@ public final class IdlePose {
         long started = d.get(IdleAnim.STARTED);
         long stopped = d.get(IdleAnim.STOPPED);
         float elapsed = Math.max(0.0F, now - started + partial);
+        if (IdleAnim.camp(d.get(IdleAnim.CLIP))) {
+            float gone = stopped < 0 ? 0.0F : smooth((now - stopped + partial) / IdleAnim.exitTicks(unit));
+            out.add(new Layer(c.mid(), elapsed / 20.0F % c.mid().length(),
+                    smooth(elapsed / IdleAnim.CAMP_FADE) * (1.0F - gone)));
+            return out;
+        }
         float fadeIn = smooth(elapsed / BLEND_TICKS);
         if (stopped < 0) {
             out.add(phase(c, elapsed, fadeIn));

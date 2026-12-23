@@ -43,6 +43,9 @@ import com.neoalive.tacz_sewv.init.ModParticles;
  */
 public final class IdleProps {
     private static final ResourceLocation TEXTURE = new ResourceLocation(TaczSewv.MODID, "textures/entity/idle_props.png");
+    private static final ResourceLocation SNORE = new ResourceLocation(TaczSewv.MODID, "textures/entity/zzz.png");
+    private static final int SNORE_FRAMES = 4, SNORE_FRAME_TICKS = 12;
+    private static final float SNORE_HALF = 0.2F;
     private static final Map<AbstractUnit, Long> LAST_PARTICLE_TICK = new WeakHashMap<>();
 
     // Atlas tiles (4x4 px each in a 16x16 sheet).
@@ -77,12 +80,14 @@ public final class IdleProps {
             root.translateAndRotate(stack);
             unitPart.translateAndRotate(stack);
             ItemStack gun = unit.getMainHandItem();
-            if (!gun.isEmpty() && !IdleAnim.commander(kind)) drawGun(unit, stack, buffer, light, clip, s, kind == IdleAnim.PISTOL ? "sidearm" : "rifle", gun);
+            if (!gun.isEmpty() && !IdleAnim.commander(kind)) drawGun(unit, stack, buffer, light, clip, s,
+                    kind == IdleAnim.PISTOL || IdleAnim.camp(kind) && IdleAnim.pistol(gun) ? "sidearm" : "rifle", gun);
             IdlePose.Layer order = IdlePose.dispatch(unit, partial);
             if (order != null && order.weight() > 0.5F && visible(order.clip(), "radio", order.seconds())) {
                 drawRadio(unit, stack, buffer, light, order);
             }
-            if (kind == IdleAnim.RIFLE_SMOKE) {
+            if (IdleAnim.sleeping(kind)) drawSnore(stack, buffer, clip, s, unit.tickCount + partial + unit.getId() * 7.31F);
+            if (smoking(kind)) {
                 float t = unit.tickCount + partial + unit.getId() * 7.31F;
                 if (visible(clip, "cigarette", s)) {
                     drawCigarette(stack, buffer, light, clip, s, lit(clip, s), glow(clip, s, t));
@@ -93,7 +98,16 @@ public final class IdleProps {
             stack.popPose();
         }
         if (IdleAnim.commander(kind)) commanderGun(root, unit, stack, buffer, light, layers, layer);
-        if (kind == IdleAnim.RIFLE_SMOKE) particles(root, unit, clip, s, partial);
+        if (smoking(kind)) particles(root, unit, clip, s, partial);
+    }
+
+    private static boolean smoking(byte kind) {
+        return kind == IdleAnim.RIFLE_SMOKE || kind == IdleAnim.CAMP_SMOKE;
+    }
+
+    /** The looping smoke, standing or at the campfire. Both keep one beat. */
+    private static boolean smokeLoop(BedrockClip clip) {
+        return clip == UnitStancePose.clip("idle_rifle_2_mid") || clip == UnitStancePose.clip("camp_smoke");
     }
 
     private static boolean lit(BedrockClip clip, float s) {
@@ -108,7 +122,7 @@ public final class IdleProps {
 
     /** Cigarette at the lips with the lungs pulling: the lighting and each drag. */
     private static boolean drawing(BedrockClip clip, float s) {
-        if (clip == UnitStancePose.clip("idle_rifle_2_mid")) return s >= DRAG_FROM && s <= DRAG_TO;
+        if (smokeLoop(clip)) return s >= DRAG_FROM && s <= DRAG_TO;
         if (clip == UnitStancePose.clip("idle_rifle_2_in")) return (s >= LIT_AT && s <= 4.3F) || (s >= 5.05F && s <= 5.2F);
         return false;
     }
@@ -251,6 +265,20 @@ public final class IdleProps {
         }
     }
 
+    /** A strip of Z frames on a quad that faces the camera, over the sleeper's head. */
+    private static void drawSnore(PoseStack stack, MultiBufferSource buffer, BedrockClip clip, float s, float t) {
+        float[] p = clip.sample("zzz", BedrockClip.Channel.POSITION, s);
+        if (p == null) return;
+        Vector3f at = new Matrix4f(stack.last().pose())
+                .transformPosition(p[0] / 16.0F, -p[1] / 16.0F, p[2] / 16.0F, new Vector3f());
+        // Render space already holds the camera turn, so an unrotated quad faces the viewer.
+        Matrix4f m = new Matrix4f().translation(at);
+        float v = Mth.floor(t / SNORE_FRAME_TICKS) % SNORE_FRAMES / (float) SNORE_FRAMES;
+        quad(buffer.getBuffer(RenderType.entityTranslucentEmissive(SNORE)), m, new Matrix3f(), LightTexture.FULL_BRIGHT,
+                WHITE, 0.0F, v, 1.0F, v + 1.0F / SNORE_FRAMES, 0, 0, 1,
+                -SNORE_HALF, SNORE_HALF * 2, 0, SNORE_HALF, SNORE_HALF * 2, 0, SNORE_HALF, 0, 0, -SNORE_HALF, 0, 0);
+    }
+
     private static void drawLighter(PoseStack stack, MultiBufferSource buffer, int light, BedrockClip clip, float s,
                                     boolean flame, float t) {
         stack.pushPose();
@@ -313,7 +341,7 @@ public final class IdleProps {
 
         RandomSource rnd = unit.getRandom();
         boolean inClip = clip == UnitStancePose.clip("idle_rifle_2_in");
-        boolean midClip = clip == UnitStancePose.clip("idle_rifle_2_mid");
+        boolean midClip = smokeLoop(clip);
         boolean outClip = clip == UnitStancePose.clip("idle_rifle_2_out");
         boolean cig = visible(clip, "cigarette", s);
         if (cig && lit(clip, s)) {

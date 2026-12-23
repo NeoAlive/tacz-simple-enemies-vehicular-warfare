@@ -28,7 +28,7 @@ import com.neoalive.tacz_sewv.fob.ThreatEvaluator;
  * <p>Like {@link SeekAbandonedVehicleGoal} this <b>writes orders and nothing else</b> — it claims
  * no flags and always answers {@code canUse() == false}, doing its work inside the evaluation.
  * The earlier version held MOVE+TARGET at priority 0 and then never navigated, which parked the
- * whole garrison: SEM's chase goal and {@link FobPatrolGoal} could not acquire MOVE, and the only
+ * whole garrison: SEM's chase goal and {@link FobCampGoal} could not acquire MOVE, and the only
  * units that looked like they were doing anything were the ones already shooting from where they
  * stood. Boarding itself is {@link BoardVehicleGoal}'s job and always was.
  *

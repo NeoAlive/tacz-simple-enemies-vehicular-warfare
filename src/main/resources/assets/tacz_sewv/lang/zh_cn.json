@@ -2851,6 +2851,8 @@
   "block.tacz_sewv.quarters_bench": "营房工作台",
   "block.tacz_sewv.parking_field": "停车场",
   "block.tacz_sewv.stockpile_ammo": "弹药库",
+  "block.tacz_sewv.fob_campfire": "FOB 营火",
+  "block.tacz_sewv.fob_slab": "FOB 台板",
   "block.tacz_sewv.helipad": "停机坪",
   "gui.tacz_sewv.helipad.title": "停机坪",
   "gui.tacz_sewv.helipad.clearance": "净空状态：",

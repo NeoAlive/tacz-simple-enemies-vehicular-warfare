@@ -2851,6 +2851,8 @@
   "block.tacz_sewv.quarters_bench": "Stół kwatery",
   "block.tacz_sewv.parking_field": "Pole parkingowe",
   "block.tacz_sewv.stockpile_ammo": "Skład amunicji",
+  "block.tacz_sewv.fob_campfire": "Ognisko FOB",
+  "block.tacz_sewv.fob_slab": "Płyta FOB",
   "block.tacz_sewv.helipad": "Lądowisko",
   "gui.tacz_sewv.helipad.title": "Lądowisko",
   "gui.tacz_sewv.helipad.clearance": "Stan czystości:",

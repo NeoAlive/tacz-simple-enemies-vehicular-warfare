@@ -12,6 +12,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
 import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
+import com.neoalive.tacz_sewv.fob.FobCampRules;
 
 /**
  * Calm on-foot idles (holstered pistol, rifle held low, slung rifle with a cigarette). The server
@@ -31,6 +32,9 @@ public final class IdleAnim {
 
     public static final byte NONE = 0, PISTOL = 1, RIFLE_LOW = 2, RIFLE_SMOKE = 3,
             COMMANDER_PISTOL = 4, COMMANDER_RIFLE = 5;
+    /** FOB camp loops, named by {@link FobCampRules#CLIPS}. No in or out clip, the pose fades instead. */
+    public static final byte CAMP_SMOKE = 6, CAMP_SLEEP = 7, CAMP_SIT = 8, SLAB_LEG = 9, SLAB_SIT = 10, SLAB_SLEEP = 11;
+    public static final int CAMP_FADE = 8;
     /** The commander's clip lengths. Compile time constants, so the self check needs no registries. */
     public static final int PISTOL_IN = 22, PISTOL_OUT = 18, RIFLE_IN = 24, RIFLE_OUT = 20;
     public static final byte EXIT_NONE = 0, EXIT_CALM = 1, EXIT_FAST = 2, EXIT_REVERSE = 3;
@@ -59,11 +63,20 @@ public final class IdleAnim {
             case RIFLE_SMOKE -> "idle_rifle_2";
             case COMMANDER_PISTOL -> "commander_idle_pistol";
             case COMMANDER_RIFLE -> "commander_idle_rifle";
-            default -> null;
+            default -> camp(clip) ? FobCampRules.CLIPS[clip - CAMP_SMOKE] : null;
         };
     }
 
+    public static boolean camp(byte clip) {
+        return clip >= CAMP_SMOKE;
+    }
+
+    public static boolean sleeping(byte clip) {
+        return clip == CAMP_SLEEP || clip == SLAB_SLEEP;
+    }
+
     public static int inTicks(byte clip) {
+        if (camp(clip)) return 0;
         return switch (clip) {
             case PISTOL -> 24;
             case RIFLE_LOW -> 20;
@@ -74,6 +87,7 @@ public final class IdleAnim {
     }
 
     public static int outTicks(byte clip) {
+        if (camp(clip)) return CAMP_FADE;
         return switch (clip) {
             case PISTOL -> 16;
             case RIFLE_LOW -> 15;

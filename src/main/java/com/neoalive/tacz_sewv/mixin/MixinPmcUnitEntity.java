@@ -43,7 +43,7 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.goal.DiplomacyEnemyTargetGoal;
 import com.neoalive.tacz_sewv.entity.ai.goal.DownedGoal;
 import com.neoalive.tacz_sewv.entity.ai.goal.EscortGoal;
-import com.neoalive.tacz_sewv.entity.ai.goal.FobPatrolGoal;
+import com.neoalive.tacz_sewv.entity.ai.goal.FobCampGoal;
 import com.neoalive.tacz_sewv.entity.ai.goal.FobResupplyGoal;
 import com.neoalive.tacz_sewv.entity.ai.goal.FobRouteArrivalGoal;
 import com.neoalive.tacz_sewv.entity.ai.goal.FobScrambleGoal;
@@ -361,7 +361,8 @@ public abstract class MixinPmcUnitEntity
         ((Mob) self).goalSelector.addGoal(0, new FobScrambleGoal(self));
         ((Mob) self).goalSelector.addGoal(1, new FobResupplyGoal(self));
         ((Mob) self).goalSelector.addGoal(1, new FobRouteArrivalGoal(self));
-        ((Mob) self).goalSelector.addGoal(1, new FobPatrolGoal(self));
+        // Station life. Under every combat, order and resupply goal, over the plain idles at 6.
+        ((Mob) self).goalSelector.addGoal(4, new FobCampGoal(self));
         // PMC-only because the kits are player-supplied and a PMC is the one unit type SEM
         // gives an inventory to — RU/US have no ITEM_HANDLER to hold one. Priority 2 keeps
         // first aid below anything crew-served: it only runs out of contact anyway.

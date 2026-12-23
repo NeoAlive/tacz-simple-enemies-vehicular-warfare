@@ -50,6 +50,9 @@ public final class FobInstance {
      */
     public final transient Map<UUID, Long> refillRequests = new HashMap<>();
 
+    /** Campfires, slabs and who sits where. Rebuilt by scanning, seats expire. */
+    public final transient FobCamp camp = new FobCamp();
+
     /** Rebuilt on validate — not serialized. */
     @Nullable
     public transient AABB cachedMasterAabb;

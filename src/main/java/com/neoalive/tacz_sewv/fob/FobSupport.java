@@ -7,7 +7,6 @@ import javax.annotation.Nullable;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -22,6 +21,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.crew.CrewFacts;
 import com.neoalive.tacz_sewv.crew.VehicleAccessLive;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
+import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
 import com.neoalive.tacz_sewv.entity.ai.support.PmcDownedSupport;
 
 public final class FobSupport {
@@ -36,6 +36,8 @@ public final class FobSupport {
     public static final String TAG_SCRAMBLE_STOOD_DOWN = "sewv:fob_scramble_stood_down";
     /** Set when a scramble sends a unit to a hull; only these crews get out when the recall arrives. */
     public static final String TAG_SCRAMBLE_BOARDED = "sewv:fob_scramble_boarded";
+
+    private static final double MOVE_DONE_SQ = 6.0 * 6.0;
 
     private FobSupport() {}
 
@@ -166,24 +168,14 @@ public final class FobSupport {
         return fob != null && fob.fobCommandActive && fob.assignedLiving.contains(pmc.getUUID());
     }
 
-    @Nullable
-    public static BlockPos randomPatrolPos(FobInstance fob, Level level, long salt) {
-        AABB box = fob.cachedMasterAabb;
-        if (box == null) {
-            refreshCachedAabbs(fob, level);
-            box = fob.cachedMasterAabb;
-        }
-        if (box == null) return null;
-        int minX = Mth.floor(box.minX);
-        int maxX = Mth.floor(box.maxX);
-        int minZ = Mth.floor(box.minZ);
-        int maxZ = Mth.floor(box.maxZ);
-        int spanX = Math.max(1, maxX - minX);
-        int spanZ = Math.max(1, maxZ - minZ);
-        int x = minX + (int) (Math.floorMod(salt, spanX));
-        int z = minZ + (int) (Math.floorMod(salt * 31L + 7L, spanZ));
-        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-        return new BlockPos(x, y, z);
+    /**
+     * A SEM order left on a stationed unit from before the FOB took command. Nobody can cancel it from outside,
+     * and SEM never ends a move by itself, so an arrived one counts. A task that walks on a move order does not.
+     */
+    public static boolean ignoresSemOrder(PmcUnitEntity pmc) {
+        if (!isStamped(pmc) || !blocksOrders(pmc) || OrderStandDown.hasStandingTask(pmc)) return false;
+        return pmc.getOrder() != OrderType.ATTACK_THAT_TARGET && (!underPlayerMoveOrder(pmc)
+                || pmc.position().distanceToSqr(pmc.getMoveToTarget()) < MOVE_DONE_SQ);
     }
 
     @Nullable

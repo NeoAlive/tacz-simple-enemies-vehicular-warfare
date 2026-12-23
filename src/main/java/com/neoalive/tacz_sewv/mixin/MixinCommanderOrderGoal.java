@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.neoalive.tacz_sewv.bridge.IFormationMember;
 import com.neoalive.tacz_sewv.entity.ai.support.FollowLeash;
 import com.neoalive.tacz_sewv.entity.ai.support.VehicleFormation;
+import com.neoalive.tacz_sewv.fob.FobSupport;
 
 /**
  * Two unrelated fixes to SEM's commander-order goal, both gated so a plain SEM infantry
@@ -65,6 +66,12 @@ public abstract class MixinCommanderOrderGoal {
     private LivingEntity tacz_sewv$ignoreTargetWhileLeashed(PathfinderMob self) {
         LivingEntity target = self.getTarget();
         return (target != null && FollowLeash.leashed(self)) ? null : target;
+    }
+
+    /** SEM's goal keeps MOVE under any order, FREE_FIRE included, so a stationed unit could never go off duty. */
+    @Inject(method = {"canUse", "canContinueToUse"}, at = @At("HEAD"), cancellable = true)
+    private void tacz_sewv$yieldToFob(CallbackInfoReturnable<Boolean> cir) {
+        if (this.mob instanceof PmcUnitEntity pmc && FobSupport.ignoresSemOrder(pmc)) cir.setReturnValue(false);
     }
 
     @Inject(method = "calculateClassicFormationTarget", at = @At("HEAD"), cancellable = true, remap = false)

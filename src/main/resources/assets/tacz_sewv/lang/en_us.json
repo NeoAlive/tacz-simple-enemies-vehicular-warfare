@@ -2851,6 +2851,8 @@
   "block.tacz_sewv.quarters_bench": "Quarters Bench",
   "block.tacz_sewv.parking_field": "Parking Field",
   "block.tacz_sewv.stockpile_ammo": "Ammo Stockpile",
+  "block.tacz_sewv.fob_campfire": "FOB Campfire",
+  "block.tacz_sewv.fob_slab": "FOB Slab",
   "block.tacz_sewv.helipad": "Helipad",
   "gui.tacz_sewv.helipad.title": "Helipad",
   "gui.tacz_sewv.helipad.clearance": "Clearance status:",

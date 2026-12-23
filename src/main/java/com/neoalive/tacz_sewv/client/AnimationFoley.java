@@ -149,6 +149,10 @@ public final class AnimationFoley {
         };
         long start = data.get(IdleAnim.STARTED);
         long stop = data.get(IdleAnim.STOPPED);
+        if (IdleAnim.camp(clip)) {
+            // Same beat as the standing smoke, so it borrows that sound. The other loops are silent.
+            return clip == IdleAnim.CAMP_SMOKE && stop < 0 ? cycle("idle_rifle_2_mid", start, now, IdleAnim.MID_TICKS) : null;
+        }
         if (stop >= 0) {
             byte exit = data.get(IdleAnim.EXIT);
             if (exit == IdleAnim.EXIT_REVERSE) return null;

@@ -2851,6 +2851,8 @@
   "block.tacz_sewv.quarters_bench": "Верстак казармы",
   "block.tacz_sewv.parking_field": "Стоянка",
   "block.tacz_sewv.stockpile_ammo": "Склад боекомплекта",
+  "block.tacz_sewv.fob_campfire": "Костёр FOB",
+  "block.tacz_sewv.fob_slab": "Плита FOB",
   "block.tacz_sewv.helipad": "Площадка",
   "gui.tacz_sewv.helipad.title": "Площадка",
   "gui.tacz_sewv.helipad.clearance": "Статус допуска:",

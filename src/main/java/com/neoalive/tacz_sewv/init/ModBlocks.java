@@ -67,6 +67,13 @@ public class ModBlocks {
     public static final RegistryObject<Block> STOCKPILE_AMMO =
             BLOCKS.register("stockpile_ammo", StockpileAmmoBlock::new);
 
+    /** Camp props. Stationed PMCs use them inside a FOB master area, see fob/FobCamp. */
+    public static final RegistryObject<Block> FOB_CAMPFIRE =
+            BLOCKS.register("fob_campfire", () -> new com.neoalive.tacz_sewv.block.FobCampBlock(true));
+
+    public static final RegistryObject<Block> FOB_SLAB =
+            BLOCKS.register("fob_slab", () -> new com.neoalive.tacz_sewv.block.FobCampBlock(false));
+
     /** Decorative helipad decal. */
     public static final RegistryObject<Block> HELIPAD =
             BLOCKS.register("helipad", HelipadBlock::new);

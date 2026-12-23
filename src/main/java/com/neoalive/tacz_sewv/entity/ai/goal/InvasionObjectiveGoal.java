@@ -23,9 +23,9 @@ import com.neoalive.tacz_sewv.invasion.InvasionTags;
  * Priority 1, MOVE, and only while there is walking to do: off station, or on station but away from
  * its slot with nobody to fight. It lets go in two cases, both on purpose:
  * <ul>
- * <li>an enemy within {@link #ENGAGE_RANGE}: SEM's cover and approach goals fight the local threat,
+ * <li>an enemy within {@link #ENGAGE_RANGE}: the cover and approach goals fight the local threat,
  *     then the rifleman resumes. A further target is shot at on the move (the rifle goal is LOOK).</li>
- * <li>settled on its slot: SEM's local cover can take over. What keeps it from wandering off the
+ * <li>settled on its slot: local cover can take over. What keeps it from wandering off the
  *     point is {@code FollowLeash}, which treats an on-station rifleman as leashed, so
  *     {@code MoveToAttackRangeGoal}'s 90-block chase never starts.</li>
  * </ul>

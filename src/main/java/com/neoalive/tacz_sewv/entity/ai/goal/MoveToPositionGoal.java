@@ -15,7 +15,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.PmcDownedSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.VehicleFormation;
 
 /**
- * Hard MOVE_TO_POSITION stick. SEM's {@code CommanderOrderGoal} (prio 3) loses MOVE to SeekCover
+ * Hard MOVE_TO_POSITION stick. SEM's {@code CommanderOrderGoal} (prio 3) loses MOVE to CoverFight
  * (prio 2) and bails on a live target; multi-select also columns index&gt;0 behind the point man
  * instead of the clicked point. Same shape as {@link FollowCommanderGoal}: priority 1, MOVE, runs
  * through combat, paths every ordered unit to {@code getMoveToTarget()}. Releases once arrived

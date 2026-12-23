@@ -402,7 +402,7 @@ public abstract class MixinPmcUnitEntity
         // Priority 1 stick for FOLLOW_ME — same reason as EscortGoal. CommanderOrderGoal (prio 3)
         // yields to combat; this one does not. See FollowCommanderGoal.
         ((Mob) self).goalSelector.addGoal(1, new FollowCommanderGoal(self));
-        // Priority 1 MOVE stick — SeekCover (2) and formationIndex columning otherwise miss the click.
+        // Priority 1 MOVE stick, CoverFight (2) and formationIndex columning otherwise miss the click.
         ((Mob) self).goalSelector.addGoal(1, new MoveToPositionGoal(self));
         // Priority 1, and it has to be: it must outrank SEM's owner-follow (CommanderOrderGoal,
         // prio 3, holds MOVE for ANY order) and the chase goal (MoveToAttackRangeGoal, prio 3) so a

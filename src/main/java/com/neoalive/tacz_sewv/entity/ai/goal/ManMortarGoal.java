@@ -108,8 +108,8 @@ public class ManMortarGoal extends Goal {
 
     public ManMortarGoal(AbstractUnit unit) {
         this.unit = unit;
-        // MOVE+LOOK at priority 1 is what keeps a crew on its mortar: it outranks SEM's
-        // SeekCover/MoveToAttackRange/CommanderOrder goals (MOVE, priority 2-3), which
+        // MOVE+LOOK at priority 1 is what keeps a crew on its mortar: it outranks the
+        // CoverFight/MoveToAttackRange/CommanderOrder goals (MOVE, priority 2-3), which
         // would walk the unit off, and RangedGunAttackGoal (LOOK, priority 6), which
         // would have it work its rifle instead of the tube.
         this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
@@ -183,7 +183,7 @@ public class ManMortarGoal extends Goal {
      * has closed inside the mortar's ~27-block minimum range.
      *
      * <p>Yielding here is what keeps the crew from being free kills. This goal holds MOVE
-     * and LOOK at priority 1, which outranks SEM's SeekCover (2), MoveToAttackRange (3) and
+     * and LOOK at priority 1, which outranks CoverFight (2), MoveToAttackRange (3) and
      * RangedGunAttackGoal (6) — so without this a crew with an attacker at ten blocks would
      * stand at a tube that cannot depress far enough to answer, doing nothing at all, until
      * it died. Dropping the goal frees both flags and the unit fights with its rifle like

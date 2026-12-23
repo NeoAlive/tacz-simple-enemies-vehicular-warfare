@@ -98,8 +98,8 @@ public final class TacticalRun {
 
     public static boolean active(AbstractUnit unit) {
         AttributeInstance speed = unit.getAttribute(Attributes.MOVEMENT_SPEED);
-        return speed != null && allowed(unit) && (speed.getModifier(BOOST.getId()) != null
-                || unit.isSprinting() || RepairGoal.hasSpeedBoost(speed));
+        return speed != null && (speed.getModifier(BOOST.getId()) != null
+                || unit.isSprinting() || RepairGoal.hasSpeedBoost(speed)) && allowed(unit);
     }
 
     public static boolean allowed(AbstractUnit unit) {

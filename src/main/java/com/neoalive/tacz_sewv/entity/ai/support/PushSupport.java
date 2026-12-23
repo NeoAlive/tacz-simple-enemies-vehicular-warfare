@@ -67,6 +67,8 @@ public final class PushSupport {
     private static final int IDLE_IMPACT = 7;
     private static final int MINIGUN_IMPACT = 10;
 
+    /** Idle units look for someone to shove this often, spread by id. */
+    private static final int SCAN_TICKS = 4;
     private static final double REACH_SQR = 4.0;
     private static final float DAMAGE = 6.0F;
     private static final double KNOCKBACK = 0.8;
@@ -94,7 +96,7 @@ public final class PushSupport {
             }
             clear(unit);
         }
-        if (UnitHolster.isThrowingGrenade(unit)) return;
+        if ((now + unit.getId()) % SCAN_TICKS != 0 || UnitHolster.isThrowingGrenade(unit)) return;
 
         List<LivingEntity> near = targets(unit);
         if (near.isEmpty()) return;

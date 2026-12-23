@@ -55,6 +55,8 @@ public final class FollowLeash {
         if (PmcDownedSupport.isDowned(pmc)) return false;
         if (pmc.getVehicle() != null) return false; // mounted: driven by the vehicle AI, not these goals
         if (pmc instanceof PmcCommanderEntity commander && commander.returningFire()) return true;
+        // Stationed at a FOB: answer fire from outside the base, never run out after it.
+        if (pmc.getTarget() != null && FobSupport.outsideBase(pmc, pmc.getTarget())) return true;
         // Cover and Hold: fight from the cover, never chase off it.
         if (CoverHoldOrders.has(pmc)) return true;
         // Territory post: a definitive answer, decided BEFORE the order switch below — the post takes the

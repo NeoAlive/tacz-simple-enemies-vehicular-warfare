@@ -2851,8 +2851,6 @@
   "block.tacz_sewv.quarters_bench": "Banc des quartiers",
   "block.tacz_sewv.parking_field": "Aire de stationnement",
   "block.tacz_sewv.stockpile_ammo": "Stock de munitions",
-  "block.tacz_sewv.fob_campfire": "Feu de camp de la FOB",
-  "block.tacz_sewv.fob_slab": "Dalle de la FOB",
   "block.tacz_sewv.helipad": "Hélisurface",
   "gui.tacz_sewv.helipad.title": "Hélisurface",
   "gui.tacz_sewv.helipad.clearance": "État du dégagement :",

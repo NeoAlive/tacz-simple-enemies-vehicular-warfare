@@ -48,8 +48,6 @@ public final class ModCreativeTabs {
                         // Forward Operating Base
                         output.accept(ModItems.QUARTERS_BENCH.get());
                         output.accept(ModItems.STOCKPILE_AMMO.get());
-                        output.accept(ModItems.FOB_CAMPFIRE.get());
-                        output.accept(ModItems.FOB_SLAB.get());
                         output.accept(ModItems.PARKING_FIELD.get());
                         output.accept(ModItems.ZONE_BEACON.get());
                         // spawn_probe: command-only (/give), not listed in creative — it is a

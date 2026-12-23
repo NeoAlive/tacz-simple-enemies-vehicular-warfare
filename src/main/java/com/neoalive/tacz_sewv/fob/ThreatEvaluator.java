@@ -19,6 +19,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.sensor.ContactBoard;
+import com.neoalive.tacz_sewv.entity.ai.sensor.ContactSight;
 import com.neoalive.tacz_sewv.init.ModSounds;
 
 /**
@@ -182,7 +183,7 @@ public final class ThreatEvaluator {
 
     /**
      * Whether our side knows this contact: it is shooting at us, it is on our contact board from a
-     * direct sighting, or someone of ours holds it as a target. Without the board every contact counts.
+     * direct sighting, or someone of ours sees it or holds it as a target. Without the board every contact counts.
      */
     private static boolean seen(ServerLevel level, AbstractUnit perspective, FobInstance fob, LivingEntity contact) {
         if (!ContactBoard.enabled()) return true;
@@ -193,6 +194,8 @@ public final class ThreatEvaluator {
             if (level.getEntity(id) instanceof Mob mob) {
                 LivingEntity aim = mob.getTarget();
                 if (aim == contact || (aim != null && aim.getRootVehicle() == hull)) return true;
+                // The garrison takes no target out here, but it still raises the alarm.
+                if (ContactSight.sees(mob, contact)) return true;
             }
         }
         return false;
@@ -210,9 +213,10 @@ public final class ThreatEvaluator {
         return aim instanceof PmcUnitEntity pmc && fob.owner.equals(pmc.getOwnerUUID());
     }
 
+    /** Inside the master area only, which is as far as the garrison fights. */
     @Nullable
     public static LivingEntity nearestHostile(ServerLevel level, FobInstance fob, BlockPos from) {
-        AABB scan = fob.cachedBufferAabb != null ? fob.cachedBufferAabb : fob.cachedMasterAabb;
+        AABB scan = fob.cachedMasterAabb;
         if (scan == null) return null;
         AbstractUnit perspective = FobSupport.ownerPerspectiveAny(level, fob.owner);
         if (perspective == null) return null;

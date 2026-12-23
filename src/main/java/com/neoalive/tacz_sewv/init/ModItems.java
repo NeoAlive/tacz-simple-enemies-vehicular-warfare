@@ -80,12 +80,6 @@ public class ModItems {
     public static final RegistryObject<Item> SANDBAG = ITEMS.register("sandbag",
             () -> new BlockItem(ModBlocks.SANDBAG.get(), new Item.Properties()));
 
-    public static final RegistryObject<Item> FOB_CAMPFIRE = ITEMS.register("fob_campfire",
-            () -> new BlockItem(ModBlocks.FOB_CAMPFIRE.get(), new Item.Properties()));
-
-    public static final RegistryObject<Item> FOB_SLAB = ITEMS.register("fob_slab",
-            () -> new BlockItem(ModBlocks.FOB_SLAB.get(), new Item.Properties()));
-
     public static final RegistryObject<Item> RUNWAY = ITEMS.register("runway_block",
             () -> new FobBlockItem(ModBlocks.RUNWAY.get(), new Item.Properties()));
 

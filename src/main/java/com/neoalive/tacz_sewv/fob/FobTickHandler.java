@@ -26,6 +26,7 @@ public final class FobTickHandler {
             if (fob.scrambleActive && !ThreatEvaluator.quiet(fob, gameTime)) {
                 ThreatEvaluator.playAlarm(level, fob, gameTime);
             }
+            if (gameTime % 20 == 0) FobSupport.dropOutsideTargets(level, fob);
             FobResupplySupport.tickPeriodic(level, fob, gameTime);
             if (fob.scrambleActive != wasScramble || fob.threatScore != wasScore) {
                 mgr.setDirty();

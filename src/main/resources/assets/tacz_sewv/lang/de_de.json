@@ -2851,8 +2851,6 @@
   "block.tacz_sewv.quarters_bench": "Unterkunftsbank",
   "block.tacz_sewv.parking_field": "Abstellfeld",
   "block.tacz_sewv.stockpile_ammo": "Munitionslager",
-  "block.tacz_sewv.fob_campfire": "FOB-Lagerfeuer",
-  "block.tacz_sewv.fob_slab": "FOB-Pritsche",
   "block.tacz_sewv.helipad": "Landeplatz",
   "gui.tacz_sewv.helipad.title": "Landeplatz",
   "gui.tacz_sewv.helipad.clearance": "Freigabestatus:",

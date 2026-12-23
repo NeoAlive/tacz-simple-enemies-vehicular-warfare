@@ -256,7 +256,7 @@ public class CrewTargetPriorityGoal extends Goal {
      * deliberately — a crew must not prefer a target its own scan would refuse.
      */
     private boolean isValidTarget(LivingEntity e) {
-        return VehicleTargeting.isValidHostileTarget(this.unit, e);
+        return VehicleTargeting.isValidHostileTarget(this.unit, e) && !com.neoalive.tacz_sewv.fob.FobSupport.refusesTarget(this.unit, e);
     }
 
     /**

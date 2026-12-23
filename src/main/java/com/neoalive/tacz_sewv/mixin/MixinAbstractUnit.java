@@ -32,6 +32,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitLod;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
+import com.neoalive.tacz_sewv.fob.FobSupport;
 import com.neoalive.tacz_sewv.map.MapIdentity;
 import com.neoalive.tacz_sewv.notify.HudNotify;
 import com.neoalive.tacz_sewv.order.AttackOrderRestore;
@@ -271,6 +272,11 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
 
         // Airplane Mode filter. An explicit attack order on this very target still wins.
         if (PlaneRoleFilter.rejects(self, target) && !tacz_sewv$orderedOnto(self, target)) {
+            ci.cancel();
+            return;
+        }
+
+        if (FobSupport.refusesTarget(self, target)) {
             ci.cancel();
             return;
         }

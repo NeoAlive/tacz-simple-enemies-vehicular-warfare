@@ -65,7 +65,8 @@ public abstract class MixinSemTargetAcquisition<T extends LivingEntity> extends 
     @Inject(method = "canUse", at = @At("RETURN"), cancellable = true, require = 0)
     private void tacz_sewv$noticeOverTime(CallbackInfoReturnable<Boolean> cir) {
         if (!cir.getReturnValueZ() || !(this.mob instanceof AbstractUnit unit) || this.target == null) return;
-        if (UnitAcquisition.denies(unit, this.target, unit.level().getGameTime())) {
+        if (com.neoalive.tacz_sewv.fob.FobSupport.refusesTarget(unit, this.target)
+                || UnitAcquisition.denies(unit, this.target, unit.level().getGameTime())) {
             cir.setReturnValue(false);
         }
     }

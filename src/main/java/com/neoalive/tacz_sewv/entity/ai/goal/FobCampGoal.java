@@ -64,15 +64,23 @@ public class FobCampGoal extends Goal {
             OrderStandDown.toIdle(this.unit);
         }
         this.avoid.values().removeIf(t -> t <= now || t - now > AVOID_TICKS);
-        this.seat = this.fob.camp.pick(level, this.fob, this.unit, this.avoid::containsKey);
+        // A slab out of reach, on a roof say, must not leave him standing alone.
+        return claim(level, now, true) || claim(level, now, false);
+    }
+
+    private boolean claim(ServerLevel level, long now, boolean objects) {
+        this.seat = this.fob.camp.pick(level, this.fob, this.unit, objects, this.avoid::containsKey);
         if (this.seat == null) return false;
         this.path = NavBudget.createPath(this.unit, this.seat.walkTo(), 0);
-        if (this.path == null || !this.path.canReach()) {
-            this.avoid.put(this.seat.walkTo(), now + AVOID_TICKS);
-            this.seat = null;
-            return false;
-        }
-        return true;
+        if (this.path != null && this.path.canReach()) return true;
+        avoidSeat(now);
+        this.seat = null;
+        return false;
+    }
+
+    private void avoidSeat(long now) {
+        this.avoid.put(this.seat.walkTo(), now + AVOID_TICKS);
+        for (BlockPos p : this.seat.blocks()) this.avoid.put(p, now + AVOID_TICKS);
     }
 
     private boolean offDuty() {
@@ -168,7 +176,7 @@ public class FobCampGoal extends Goal {
     }
 
     private void giveUp(long now) {
-        this.avoid.put(this.seat.walkTo(), now + AVOID_TICKS);
+        avoidSeat(now);
         leave();
     }
 

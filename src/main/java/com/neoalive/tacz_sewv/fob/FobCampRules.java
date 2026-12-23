@@ -28,11 +28,27 @@ public final class FobCampRules {
         return (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0F;
     }
 
-    /** Side on which a second free slab makes this one a bed, or null. */
+    /** Side on which exactly one other slab makes this one a bed, or null. A longer row is a bench. */
     @Nullable
-    public static Direction partner(BlockPos slab, Set<BlockPos> free) {
-        for (Direction d : Direction.Plane.HORIZONTAL) if (free.contains(slab.relative(d))) return d;
+    public static Direction partner(BlockPos slab, Set<BlockPos> slabs) {
+        if (neighbours(slab, slabs) != 1) return null;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos mate = slab.relative(d);
+            if (slabs.contains(mate)) return neighbours(mate, slabs) == 1 ? d : null;
+        }
         return null;
+    }
+
+    /** Alone or in a straight row. Slabs that meet along both axes are a floor or a roof. */
+    public static boolean usable(BlockPos slab, Set<BlockPos> slabs) {
+        return !((slabs.contains(slab.north()) || slabs.contains(slab.south()))
+                && (slabs.contains(slab.east()) || slabs.contains(slab.west())));
+    }
+
+    private static int neighbours(BlockPos slab, Set<BlockPos> slabs) {
+        int n = 0;
+        for (Direction d : Direction.Plane.HORIZONTAL) if (slabs.contains(slab.relative(d))) n++;
+        return n;
     }
 
     /** Groups of about three, so four places a group leave room to mix. */

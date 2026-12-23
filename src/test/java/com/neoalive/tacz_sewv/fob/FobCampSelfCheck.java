@@ -53,6 +53,11 @@ public final class FobCampSelfCheck {
         assert FobCampRules.partner(a, Set.of(a, a.above(), a.offset(1, 0, 1))) == null;
         assert FobCampRules.partner(a, Set.of(a, a.east())) == Direction.EAST;
         assert FobCampRules.partner(a, Set.of(a, a.north())) == Direction.NORTH;
+        // A row of three is a bench and a square is a floor.
+        Set<BlockPos> row = Set.of(a, a.east(), a.east(2));
+        assert FobCampRules.partner(a, row) == null && FobCampRules.partner(a.east(), row) == null;
+        assert FobCampRules.usable(a, Set.of(a)) && FobCampRules.usable(a.east(), row);
+        assert !FobCampRules.usable(a, Set.of(a, a.east(), a.south(), a.east().south()));
         assert FobCampRules.groups(0) == 1 && FobCampRules.groups(7) == 3 && FobCampRules.groups(99) == FobCampRules.MAX_GROUPS;
         System.out.println("fob camp ok");
     }

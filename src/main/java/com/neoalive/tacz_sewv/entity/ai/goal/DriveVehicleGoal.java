@@ -390,7 +390,10 @@ public class DriveVehicleGoal extends Goal {
 
         // HOLD has no destination, so the goal is awake only to unload. Parking keeps that
         // wake from dropping a holding hull into fightTick.
-        if (holdingGround() && getTargetPos() == null) {
+        // A stationed hull answers fire from outside the base without driving out after it.
+        boolean baseHold = target != null && !isLowHealth() && !VehicleTargeting.holdsOrderedMove(this.unit)
+                && com.neoalive.tacz_sewv.fob.FobSupport.outsideBase(this.unit, target);
+        if (baseHold || holdingGround() && getTargetPos() == null) {
             if (target != null) {
                 selectWeaponForTarget(this.vehicle.getSeatIndex(this.unit), target);
                 fireAssistIfSpecial(target);

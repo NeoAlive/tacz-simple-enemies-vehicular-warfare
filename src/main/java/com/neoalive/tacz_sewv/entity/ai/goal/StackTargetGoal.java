@@ -164,7 +164,7 @@ public class StackTargetGoal extends Goal {
     private void add(List<LivingEntity> out, @Nullable LivingEntity e, double radiusSq) {
         if (e == null || !e.isAlive() || out.contains(e)) return;
         if (this.unit.distanceToSqr(e) > radiusSq) return;
-        if (!VehicleTargeting.isValidHostileTarget(this.unit, e)) return;
+        if (!VehicleTargeting.isValidHostileTarget(this.unit, e) || com.neoalive.tacz_sewv.fob.FobSupport.refusesTarget(this.unit, e)) return;
         out.add(e);
     }
 

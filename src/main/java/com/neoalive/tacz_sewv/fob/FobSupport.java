@@ -23,6 +23,7 @@ import com.neoalive.tacz_sewv.crew.VehicleAccessLive;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
 import com.neoalive.tacz_sewv.entity.ai.support.PmcDownedSupport;
+import com.neoalive.tacz_sewv.entity.ai.support.ReturnFire;
 
 public final class FobSupport {
 
@@ -166,6 +167,33 @@ public final class FobSupport {
     public static boolean blocksOrders(PmcUnitEntity pmc) {
         FobInstance fob = fobForEntity(pmc, pmc.level());
         return fob != null && fob.fobCommandActive && fob.assignedLiving.contains(pmc.getUUID());
+    }
+
+    /** The unit is stationed under FOB command and this is outside the master area. Height does not count. */
+    public static boolean outsideBase(AbstractUnit unit, Entity e) {
+        if (!(unit instanceof PmcUnitEntity pmc) || !isStamped(pmc) || !blocksOrders(pmc)) return false;
+        BlockPos post = stampPos(pmc);
+        double half = masterSize() / 2.0;
+        return Math.abs(e.getX() - post.getX() - 0.5) > half || Math.abs(e.getZ() - post.getZ() - 0.5) > half;
+    }
+
+    /** A stationed unit only fights inside the master area, unless it was hit from outside or ordered onto the target. */
+    public static boolean refusesTarget(AbstractUnit unit, LivingEntity target) {
+        if (!outsideBase(unit, target)) return false;
+        PmcUnitEntity pmc = (PmcUnitEntity) unit;
+        if (pmc.getOrder() == OrderType.ATTACK_THAT_TARGET && pmc.getAttackTargetId() == target.getId()) return false;
+        return !ReturnFire.pastLimits(pmc, target);
+    }
+
+    /** Lets go of targets that left the base, whichever goal took them. */
+    static void dropOutsideTargets(ServerLevel level, FobInstance fob) {
+        if (!fob.fobCommandActive) return;
+        for (UUID id : fob.assignedLiving) {
+            if (level.getEntity(id) instanceof PmcUnitEntity pmc && pmc.getTarget() != null
+                    && refusesTarget(pmc, pmc.getTarget())) {
+                pmc.setTarget(null);
+            }
+        }
     }
 
     /**

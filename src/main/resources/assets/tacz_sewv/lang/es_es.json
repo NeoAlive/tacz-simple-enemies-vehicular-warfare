@@ -2851,8 +2851,6 @@
   "block.tacz_sewv.quarters_bench": "Banco de alojamiento",
   "block.tacz_sewv.parking_field": "Campo de aparcamiento",
   "block.tacz_sewv.stockpile_ammo": "Depósito de munición",
-  "block.tacz_sewv.fob_campfire": "Hoguera de la FOB",
-  "block.tacz_sewv.fob_slab": "Losa de la FOB",
   "block.tacz_sewv.helipad": "Helipuerto",
   "gui.tacz_sewv.helipad.title": "Helipuerto",
   "gui.tacz_sewv.helipad.clearance": "Estado de despeje:",

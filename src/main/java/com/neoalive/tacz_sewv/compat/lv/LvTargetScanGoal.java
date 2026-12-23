@@ -62,7 +62,8 @@ final class LvTargetScanGoal extends Goal {
         double r2 = radius * radius;
         java.util.List<LivingEntity> found = new java.util.ArrayList<>();
         for (LivingEntity e : this.unit.level().getEntitiesOfClass(LivingEntity.class, box,
-                e -> e != this.unit && e.isAlive() && VehicleTargeting.isValidHostileTarget(this.unit, e))) {
+                e -> e != this.unit && e.isAlive() && VehicleTargeting.isValidHostileTarget(this.unit, e)
+                        && !com.neoalive.tacz_sewv.fob.FobSupport.refusesTarget(this.unit, e))) {
             double dx = e.getX() - this.unit.getX();
             double dz = e.getZ() - this.unit.getZ();
             if (dx * dx + dz * dz <= r2) found.add(e);

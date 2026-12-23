@@ -636,6 +636,7 @@ boolean inRun = DriveHelicopterGoal.inFiringRun(v);
                 && !ReturnFire.pastLimits(pmc, e)) {
             return false;
         }
+        if (com.neoalive.tacz_sewv.fob.FobSupport.refusesTarget(this.unit, e)) return false;
         // Honour SEM's per-faction friendly flag before the explicit Player branch below would
         // otherwise lock any player — the reported "friendly US helicopter fires on the player"
         // bug. Excludes friendly players/PMC here (not just at setTarget) so the scan skips them

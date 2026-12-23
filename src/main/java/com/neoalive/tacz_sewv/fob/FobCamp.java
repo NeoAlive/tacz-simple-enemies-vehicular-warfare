@@ -16,10 +16,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -30,7 +33,6 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
 import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
-import com.neoalive.tacz_sewv.init.ModBlocks;
 import com.neoalive.tacz_sewv.util.LoadedClip;
 import com.neoalive.tacz_sewv.util.LoadedTerrain;
 
@@ -43,6 +45,8 @@ public final class FobCamp {
     /** Gather spots move this often, so the same few places are not used for ever. */
     private static final long GROUP_MOVE_TICKS = 6000L;
     private static final double OBJECT_CHANCE = 0.8;
+    /** A base built out of slabs has hundreds, so one search looks at a few of them. */
+    private static final int MAX_TRIES = 24;
 
     /** One man's place. {@code blocks} are what it needs, {@code around} is what a group shares. */
     public record Seat(byte clip, Vec3 at, float yaw, BlockPos walkTo, Set<BlockPos> blocks, Vec3 around) {}
@@ -69,9 +73,12 @@ public final class FobCamp {
         return true;
     }
 
-    /** A free place for this unit, or null. The caller checks that it can be walked to. */
+    /**
+     * A free place for this unit, or null. The caller checks that it can be walked to. With {@code objects} off
+     * it is always a place in a group.
+     */
     @Nullable
-    public Seat pick(ServerLevel level, FobInstance fob, PmcUnitEntity unit, Predicate<BlockPos> avoided) {
+    public Seat pick(ServerLevel level, FobInstance fob, PmcUnitEntity unit, boolean objects, Predicate<BlockPos> avoided) {
         long now = level.getGameTime();
         this.held.values().removeIf(h -> h.until() < now);
         // A reloaded world can start behind the last scan.
@@ -80,12 +87,15 @@ public final class FobCamp {
             scan(level, fob);
         }
         RandomSource rnd = unit.getRandom();
-        if (!(unit instanceof PmcCommanderEntity) && IdleAnim.eligible(unit) && rnd.nextDouble() < OBJECT_CHANCE) {
+        if (objects && !(unit instanceof PmcCommanderEntity) && IdleAnim.eligible(unit) && rnd.nextDouble() < OBJECT_CHANCE) {
             Set<BlockPos> freeSlabs = new HashSet<>(this.slabs);
             for (Held h : this.held.values()) freeSlabs.removeAll(h.seat().blocks());
             List<BlockPos> props = new ArrayList<>(this.fires);
-            props.addAll(freeSlabs);
-            for (BlockPos p : shuffled(props, rnd)) {
+            for (BlockPos p : freeSlabs) {
+                if (!avoided.test(p) && FobCampRules.usable(p, this.slabs)) props.add(p);
+            }
+            props = shuffled(props, rnd);
+            for (BlockPos p : props.subList(0, Math.min(MAX_TRIES, props.size()))) {
                 Seat seat = this.fires.contains(p) ? atFire(level, unit, p, avoided) : atSlab(level, p, freeSlabs, rnd, avoided);
                 if (seat != null) return seat;
             }
@@ -118,8 +128,8 @@ public final class FobCamp {
     @Nullable
     private Seat atSlab(ServerLevel level, BlockPos slab, Set<BlockPos> free, RandomSource rnd, Predicate<BlockPos> avoided) {
         Vec3 top = Vec3.atBottomCenterOf(slab).add(0, 0.5, 0);
-        Direction mate = FobCampRules.partner(slab, free);
-        if (mate != null) {
+        Direction mate = FobCampRules.partner(slab, this.slabs);
+        if (mate != null && free.contains(slab.relative(mate))) {
             BlockPos cell = slab.above();
             Vec3 at = top.add(mate.getStepX() * 0.5, 0, mate.getStepZ() * 0.5);
             AABB body = new AABB(top, top.relative(mate, 1)).inflate(0.3, 0, 0.3).expandTowards(0, 1.8, 0);
@@ -196,7 +206,18 @@ public final class FobCamp {
     }
 
     private static boolean prop(BlockState state) {
-        return state.is(ModBlocks.FOB_CAMPFIRE.get()) || state.is(ModBlocks.FOB_SLAB.get());
+        return fire(state) || slab(state);
+    }
+
+    /** Any campfire that burns. */
+    private static boolean fire(BlockState state) {
+        return state.is(BlockTags.CAMPFIRES) && state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT);
+    }
+
+    /** Any slab in the lower half of its block. */
+    private static boolean slab(BlockState state) {
+        return state.is(BlockTags.SLABS) && state.hasProperty(BlockStateProperties.SLAB_TYPE)
+                && state.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.BOTTOM;
     }
 
     /** Palette test first, so a section without either block costs a few comparisons. */
@@ -220,7 +241,7 @@ public final class FobCamp {
                         if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
                         BlockState state = s.getBlockState(n & 15, n >> 8, n >> 4 & 15);
                         if (prop(state)) {
-                            (state.is(ModBlocks.FOB_SLAB.get()) ? this.slabs : this.fires).add(new BlockPos(x, y0 + (n >> 8), z));
+                            (slab(state) ? this.slabs : this.fires).add(new BlockPos(x, y0 + (n >> 8), z));
                         }
                     }
                 }

@@ -45,6 +45,8 @@ public final class UnitStance {
     private static final int KNEEL_OUT_TICKS = 12;
     private static final int PRONE_IN_TICKS = 19;
     private static final int PRONE_OUT_TICKS = 27;
+    /** From a knee the drop starts part way into the clip, not from standing. */
+    private static final int KNEEL_TO_PRONE_SKIP = 7;
     /** Settled pose, not counting the in or out clip. */
     private static final int HOLD_MIN = 40;
     private static final int HOLD_MAX = 200;
@@ -54,6 +56,9 @@ public final class UnitStance {
     private static final int STAND_WAIT_MAX = 60;
 
     private Commit commit;
+    /** A goal owns the pose while set, and the unit may still walk. Null is automatic. */
+    @Nullable
+    private Kind ordered;
     private int body = -1;
 
     public interface Holder {
@@ -62,6 +67,14 @@ public final class UnitStance {
 
     private static UnitStance of(AbstractUnit unit) {
         return ((Holder) unit).sewv$stance();
+    }
+
+    /** This pose until told otherwise, null hands the pose back to the automatic roll. */
+    public static void order(AbstractUnit unit, @Nullable Kind kind) {
+        UnitStance own = of(unit);
+        if (own.ordered == kind) return;
+        own.ordered = kind;
+        own.commit = null;
     }
 
     /** Both sides. The box follows the synced pose, and a turn while down updates the shift. */
@@ -97,7 +110,7 @@ public final class UnitStance {
 
         byte state = state(unit);
         if (state != STANDING) {
-            unit.getNavigation().stop();
+            if (own.ordered == null) unit.getNavigation().stop();
             // Drop SEM's hurt-anim trigger so it cannot fire once the unit stands back up.
             if (unit.getEntityData().get(AbstractUnit.DAMAGE_ANIMATION_TICKS) > 0) {
                 unit.getEntityData().set(AbstractUnit.DAMAGE_ANIMATION_TICKS, 0);
@@ -107,6 +120,14 @@ public final class UnitStance {
         if (!eligible(unit)) {
             own.commit = null;
             beginExit(unit, now);
+            return;
+        }
+
+        if (own.ordered != null) {
+            if (own.ordered == kind(unit)) return;
+            if (own.ordered == Kind.PRONE && state == KNEEL) begin(unit, PRONE_IN, now - KNEEL_TO_PRONE_SKIP);
+            else if (state != STANDING) beginExit(unit, now);
+            else begin(unit, own.ordered == Kind.PRONE ? PRONE_IN : KNEEL_IN, now);
             return;
         }
 

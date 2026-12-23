@@ -12,6 +12,7 @@ import org.joml.Vector3f;
 
 import com.neoalive.tacz_sewv.client.fpas.BedrockClip;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
+import com.neoalive.tacz_sewv.entity.ai.support.IdleClips;
 import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 
 /** Run with {@code ./gradlew selfCheckPushPose}. Shove and stance clips, no world. */
@@ -46,6 +47,10 @@ public final class PushPoseSelfCheck {
         try (Reader r = new InputStreamReader(Objects.requireNonNull(PushPoseSelfCheck.class.getResourceAsStream(
                 "/assets/tacz_sewv/animations/commander.animation.json")), StandardCharsets.UTF_8)) {
             checkCommander(BedrockClip.parse(r));
+        }
+        try (Reader r = new InputStreamReader(Objects.requireNonNull(PushPoseSelfCheck.class.getResourceAsStream(
+                "/assets/tacz_sewv/animations/idle.animation.json")), StandardCharsets.UTF_8)) {
+            checkIdles(BedrockClip.parse(r));
         }
 
         Map<String, BedrockClip> clips;
@@ -180,6 +185,36 @@ public final class PushPoseSelfCheck {
         assert vec(work, "leftArm", BedrockClip.Channel.ROTATION, 0.6F, -5.51F, -14.769F, -9.076F);
     }
 
+    /** Tick table matches the clips, the loops close, and every clip is reachable. */
+    private static void checkIdles(Map<String, BedrockClip> clips) {
+        BedrockClip low = clips.get("idle_rifle_1_in");
+        for (byte clip = IdleClips.FIRST; clip < IdleClips.FIRST + IdleClips.NAMES.length; clip++) {
+            String name = IdleClips.NAMES[clip - IdleClips.FIRST];
+            BedrockClip in = Objects.requireNonNull(clips.get(name + "_in"), name);
+            BedrockClip mid = Objects.requireNonNull(clips.get(name + "_mid"), name);
+            BedrockClip out = Objects.requireNonNull(clips.get(name + "_out"), name);
+            assert near(in.length() * 20, IdleClips.in(clip), 0.001F) : name;
+            assert near(out.length() * 20, IdleClips.out(clip), 0.001F) : name;
+            checkMeets(name + " in", in, in.length(), mid, 0);
+            checkMeets(name + " loop", mid, mid.length(), mid, 0);
+            checkMeets(name + " out", mid, 0, out, 0);
+            checkMeets(name + " end", out, out.length(), low, 0);
+            checkMeets(name + " start", in, 0, low, 0);
+            assert mid.sample("rifle", BedrockClip.Channel.POSITION, 0) != null : name;
+            if (IdleClips.anyGun(clip)) {
+                assert mid.sample("sidearm", BedrockClip.Channel.POSITION, 0) != null : name;
+                assert IdleClips.hold(clip, 0) % Math.round(mid.length() * 20) == 0 : name;
+                assert IdleClips.hold(clip, 0.9F) % Math.round(mid.length() * 20) == 0 : name;
+            }
+            boolean rifle = false, pistol = false;
+            for (int i = 0; i < 100; i++) {
+                rifle |= IdleClips.pick(false, i / 100.0F) == clip;
+                pistol |= IdleClips.pick(true, i / 100.0F) == clip;
+            }
+            assert rifle && pistol == IdleClips.anyGun(clip) : name;
+        }
+    }
+
     /** Tick constants match the clips, and every clip meets the hands behind the back pose. */
     private static void checkCommander(Map<String, BedrockClip> clips) {
         for (String name : new String[]{"commander_idle_pistol", "commander_idle_rifle"}) {
@@ -223,7 +258,7 @@ public final class PushPoseSelfCheck {
     }
 
     private static void checkMeets(String name, BedrockClip a, float ta, BedrockClip b, float tb) {
-        for (String bone : new String[]{"body", "head", "rightArm", "leftArm", "sidearm", "rifle"}) {
+        for (String bone : new String[]{"unit", "body", "head", "rightArm", "leftArm", "rightLeg", "leftLeg", "sidearm", "rifle", "canteen"}) {
             for (BedrockClip.Channel channel : new BedrockClip.Channel[]{
                     BedrockClip.Channel.ROTATION, BedrockClip.Channel.POSITION}) {
                 float[] x = a.sample(bone, channel, ta), y = b.sample(bone, channel, tb);

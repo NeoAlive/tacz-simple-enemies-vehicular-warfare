@@ -22,6 +22,7 @@ import com.neoalive.tacz_sewv.bridge.IPmcDowned;
 import com.neoalive.tacz_sewv.entity.ai.support.DroneControl;
 import com.neoalive.tacz_sewv.entity.ai.support.DronePoseData;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
+import com.neoalive.tacz_sewv.entity.ai.support.IdleClips;
 import com.neoalive.tacz_sewv.entity.ai.support.MedicControl;
 import com.neoalive.tacz_sewv.entity.ai.support.PushSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.RoleKit;
@@ -141,10 +142,11 @@ public final class AnimationFoley {
     private static Phase idle(AbstractUnit unit, long now) {
         var data = unit.getEntityData();
         byte clip = IdleAnim.clip(unit);
-        // The commander's draw and holster share the plain idle sounds.
+        // The commander's draw and holster share the plain idle sounds, and so do the clips without their own.
         String prefix = switch (clip) {
             case IdleAnim.COMMANDER_PISTOL -> "idle_pistol";
-            case IdleAnim.COMMANDER_RIFLE -> "idle_rifle_1";
+            case IdleAnim.COMMANDER_RIFLE, IdleClips.RIFLE_CHECK, IdleClips.RIFLE_SHOULDER, IdleClips.RIFLE_KNEE -> "idle_rifle_1";
+            case IdleClips.DRINK, IdleClips.STRETCH -> IdleAnim.pistol(unit.getMainHandItem()) ? "idle_pistol" : "idle_rifle_1";
             default -> IdleAnim.prefix(clip);
         };
         long start = data.get(IdleAnim.STARTED);

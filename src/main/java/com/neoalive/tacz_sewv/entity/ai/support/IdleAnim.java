@@ -15,7 +15,8 @@ import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 import com.neoalive.tacz_sewv.fob.FobCampRules;
 
 /**
- * Calm on-foot idles (holstered pistol, rifle held low, slung rifle with a cigarette). The server
+ * Calm on-foot idles (holstered pistol, rifle held low, slung rifle with a cigarette, and those in
+ * {@link IdleClips}). The server
  * owns the timeline in four synced fields; {@code IdlePose} and {@code IdleProps} replay it.
  * Tick lengths must match {@code animations/idle.animation.json} and
  * {@code animations/commander.animation.json}.
@@ -63,12 +64,12 @@ public final class IdleAnim {
             case RIFLE_SMOKE -> "idle_rifle_2";
             case COMMANDER_PISTOL -> "commander_idle_pistol";
             case COMMANDER_RIFLE -> "commander_idle_rifle";
-            default -> camp(clip) ? FobCampRules.CLIPS[clip - CAMP_SMOKE] : null;
+            default -> camp(clip) ? FobCampRules.CLIPS[clip - CAMP_SMOKE] : IdleClips.has(clip) ? IdleClips.name(clip) : null;
         };
     }
 
     public static boolean camp(byte clip) {
-        return clip >= CAMP_SMOKE;
+        return clip >= CAMP_SMOKE && clip <= SLAB_SLEEP;
     }
 
     public static boolean sleeping(byte clip) {
@@ -77,6 +78,7 @@ public final class IdleAnim {
 
     public static int inTicks(byte clip) {
         if (camp(clip)) return 0;
+        if (IdleClips.has(clip)) return IdleClips.in(clip);
         return switch (clip) {
             case PISTOL -> 24;
             case RIFLE_LOW -> 20;
@@ -88,6 +90,7 @@ public final class IdleAnim {
 
     public static int outTicks(byte clip) {
         if (camp(clip)) return CAMP_FADE;
+        if (IdleClips.has(clip)) return IdleClips.out(clip);
         return switch (clip) {
             case PISTOL -> 16;
             case RIFLE_LOW -> 15;
@@ -99,6 +102,7 @@ public final class IdleAnim {
 
     /** Before this point of the in clip an interrupt rewinds it instead of playing the out clip. */
     static int reverseLimit(byte clip) {
+        if (IdleClips.has(clip)) return IdleClips.reverse(clip);
         return switch (clip) {
             case PISTOL -> 14;
             case RIFLE_LOW -> 20;

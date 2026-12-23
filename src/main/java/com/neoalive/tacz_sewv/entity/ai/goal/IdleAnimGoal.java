@@ -10,6 +10,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
+import com.neoalive.tacz_sewv.entity.ai.support.IdleClips;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 
 /**
@@ -55,11 +56,10 @@ public class IdleAnimGoal extends Goal {
     @Override
     public void start() {
         ItemStack main = this.unit.getMainHandItem();
-        byte clip = IdleAnim.pistol(main) ? IdleAnim.PISTOL
-                : this.unit.getRandom().nextFloat() < 0.65F ? IdleAnim.RIFLE_LOW : IdleAnim.RIFLE_SMOKE;
+        byte clip = IdleClips.pick(IdleAnim.pistol(main), this.unit.getRandom().nextFloat());
         IdleAnim.start(this.unit, clip);
         long now = this.unit.level().getGameTime();
-        this.holdUntil = now + IdleAnim.inTicks(clip) + 200 + this.unit.getRandom().nextInt(401);
+        this.holdUntil = now + IdleAnim.inTicks(clip) + IdleClips.hold(clip, this.unit.getRandom().nextFloat());
         this.startPos = this.unit.position();
         this.startItem = main.copy();
         this.startOrder = this.unit instanceof PmcUnitEntity pmc ? pmc.getOrder() : null;

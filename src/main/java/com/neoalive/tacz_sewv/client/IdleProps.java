@@ -32,6 +32,7 @@ import org.joml.Vector4f;
 import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.client.fpas.BedrockClip;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
+import com.neoalive.tacz_sewv.entity.ai.support.IdleClips;
 import com.neoalive.tacz_sewv.init.ModItems;
 import com.neoalive.tacz_sewv.init.ModParticles;
 
@@ -49,7 +50,7 @@ public final class IdleProps {
     private static final Map<AbstractUnit, Long> LAST_PARTICLE_TICK = new WeakHashMap<>();
 
     // Atlas tiles (4x4 px each in a 16x16 sheet).
-    private static final int PAPER = 0, FILTER = 1, EMBER = 2, LIGHTER = 4, STEEL = 5, FLAME = 6, CORE = 7;
+    private static final int PAPER = 0, FILTER = 1, EMBER = 2, LIGHTER = 4, STEEL = 5, FLAME = 6, CORE = 7, CANTEEN = 8;
 
     /** Lit from the first flame of idle_rifle_2_in; mid and out are always lit. */
     private static final float LIT_AT = 3.95F;
@@ -81,12 +82,13 @@ public final class IdleProps {
             unitPart.translateAndRotate(stack);
             ItemStack gun = unit.getMainHandItem();
             if (!gun.isEmpty() && !IdleAnim.commander(kind)) drawGun(unit, stack, buffer, light, clip, s,
-                    kind == IdleAnim.PISTOL || IdleAnim.camp(kind) && IdleAnim.pistol(gun) ? "sidearm" : "rifle", gun);
+                    kind == IdleAnim.PISTOL || (IdleAnim.camp(kind) || IdleClips.anyGun(kind)) && IdleAnim.pistol(gun) ? "sidearm" : "rifle", gun);
             IdlePose.Layer order = IdlePose.dispatch(unit, partial);
             if (order != null && order.weight() > 0.5F && visible(order.clip(), "radio", order.seconds())) {
                 drawRadio(unit, stack, buffer, light, order);
             }
             if (IdleAnim.sleeping(kind)) drawSnore(stack, buffer, clip, s, unit.tickCount + partial + unit.getId() * 7.31F);
+            if (kind == IdleClips.DRINK && visible(clip, "canteen", s)) drawCanteen(stack, buffer, light, clip, s);
             if (smoking(kind)) {
                 float t = unit.tickCount + partial + unit.getId() * 7.31F;
                 if (visible(clip, "cigarette", s)) {
@@ -260,6 +262,18 @@ public final class IdleProps {
             box(stack, hot, -0.22F, -0.22F, -1.3F, 0.22F, 0.22F, -1.08F, EMBER, LightTexture.FULL_BRIGHT, argb(255, c, c, c));
             int halo = (int) (40 + 90 * glow);
             box(stack, hot, -0.32F, -0.32F, -1.4F, 0.32F, 0.32F, -1.02F, EMBER, LightTexture.FULL_BRIGHT, argb(halo, 255, 200, 160));
+        } finally {
+            stack.popPose();
+        }
+    }
+
+    private static void drawCanteen(PoseStack stack, MultiBufferSource buffer, int light, BedrockClip clip, float s) {
+        stack.pushPose();
+        try {
+            if (!onTrack(stack, clip, "canteen", s)) return;
+            VertexConsumer solid = buffer.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+            box(stack, solid, -1.6F, -2.4F, -0.9F, 1.6F, 1.8F, 0.9F, CANTEEN, light, WHITE);
+            box(stack, solid, -0.5F, 1.8F, -0.5F, 0.5F, 2.8F, 0.5F, STEEL, light, WHITE);
         } finally {
             stack.popPose();
         }

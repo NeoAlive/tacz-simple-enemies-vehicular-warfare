@@ -199,6 +199,9 @@ public final class PlaneWeapons {
     private final List<Weapon> weapons = new ArrayList<>();
     private boolean scanned;
     private long scanTick = Long.MIN_VALUE;
+    private int scanCrew = -1;
+    /** Rounds are read live, so only a crew change or a pool edit needs a new scan. */
+    private static final int RESCAN_TICKS = 20;
 
     private Weapon selected;
     private PlaneAttackMode mode = PlaneAttackMode.AUTO;
@@ -440,8 +443,10 @@ public final class PlaneWeapons {
     private void scan() {
         Level level = this.vehicle.level();
         long now = level.getGameTime();
-        if (this.scanned && this.scanTick == now) return;
+        int crew = this.vehicle.getPassengers().size();
+        if (this.scanned && this.scanCrew == crew && now >= this.scanTick && now < this.scanTick + RESCAN_TICKS) return;
         this.scanned = true;
+        this.scanCrew = crew;
         this.scanTick = now;
         this.weapons.clear();
         try {

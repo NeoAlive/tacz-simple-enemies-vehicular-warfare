@@ -598,6 +598,12 @@ public abstract class MixinGuiMap extends Screen {
             cir.setReturnValue(true);
             return;
         }
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && !tacz_sewv$dropdownOpen() && UnitRibbon.keyPressed(keyCode, scanCode,
+                Screen.hasShiftDown(), player.level().dimension())) {
+            cir.setReturnValue(true);
+            return;
+        }
         if (!RtsPanel.enabled()) return;
         if (RtsPanel.keyPressed(keyCode, scanCode)) cir.setReturnValue(true);
     }
@@ -874,7 +880,7 @@ public abstract class MixinGuiMap extends Screen {
         MapLegend.State state = new MapLegend.State(WaypointDrag.active(), overHandle, OrderFlyout.active(),
                 OrderFlyout.hoveringValue(mouseX, mouseY), plotting, CruisePlot.armed(),
                 UnitRibbon.hoveringUnit(mouseX, mouseY), MapMarkers.selected().size(),
-                OrderQueueClient.isOn(), !OrderQueueClient.labels().isEmpty());
+                OrderQueueClient.isOn(), !OrderQueueClient.labels().isEmpty(), UnitRibbon.shown());
         int legendBottom = this.height - UnitRibbon.reserved() - (plotting ? 56 : 0);
         int legendTop = MapLegend.render(g, this.font, this.width - right, legendBottom, state);
         if (!rtsOpen) MapQueuePanel.render(g, this.font, this.width - right, legendTop);

@@ -3,9 +3,12 @@ package com.neoalive.tacz_sewv.client.xaero;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
+
+import com.neoalive.tacz_sewv.client.QuickCommandKeybind;
 
 /**
  * The quick wheel's input legend, brought to the World Map: every input that does something right
@@ -17,7 +20,7 @@ public final class MapLegend {
     /** What the map is doing this frame, as the legend needs it. */
     public record State(boolean waypointDrag, boolean overHandle, boolean flyout, boolean flyoutValue,
                         boolean plotting, boolean cruisePlot, boolean overRibbonUnit, int selected,
-                        boolean queueOn, boolean queued) {}
+                        boolean queueOn, boolean queued, boolean ribbon) {}
 
     private record Row(String key, String action) {}
 
@@ -89,13 +92,23 @@ public final class MapLegend {
             add(out, "mmb_drag", "box");
         }
         add(out, "rmb", s.selected() > 0 ? "orders" : "menu");
-        String queueKey = com.neoalive.tacz_sewv.client.QuickCommandKeybind.MAP_ORDER_QUEUE.getTranslatedKeyMessage().getString();
+        if (s.ribbon()) {
+            key(out, QuickCommandKeybind.MAP_SELECT_ALL, "select_all");
+            key(out, QuickCommandKeybind.MAP_SELECT_VIEW, "select_view");
+            key(out, QuickCommandKeybind.MAP_SELECT_NONE, "select_none");
+        }
+        String queueKey = QuickCommandKeybind.MAP_ORDER_QUEUE.getTranslatedKeyMessage().getString();
         out.add(new Row(queueKey, I18n.get("gui.tacz_sewv.map.legend." + (s.queueOn() ? "queue_off" : "queue_on"))));
         if (s.queued()) {
             out.add(new Row(I18n.get("gui.tacz_sewv.map.legend.key.shift_key", queueKey),
                     I18n.get("gui.tacz_sewv.map.legend.queue_skip")));
         }
         return out;
+    }
+
+    private static void key(List<Row> out, KeyMapping key, String action) {
+        if (key.isUnbound()) return;
+        out.add(new Row(key.getTranslatedKeyMessage().getString(), I18n.get("gui.tacz_sewv.map.legend." + action)));
     }
 
     private static void add(List<Row> out, String key, String action) {

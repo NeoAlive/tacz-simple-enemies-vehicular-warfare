@@ -1,5 +1,8 @@
 package com.neoalive.tacz_sewv.entity.ai.support;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity;
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils;
 import com.atsuishio.superbwarfare.init.ModItems;
@@ -8,9 +11,14 @@ import com.atsuishio.superbwarfare.tools.TrajectoryCalculator;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
@@ -20,7 +28,9 @@ import org.jetbrains.annotations.Nullable;
 import com.neoalive.tacz_sewv.bridge.IIssuedAmmo;
 import com.neoalive.tacz_sewv.bridge.IMortarCrew;
 import com.neoalive.tacz_sewv.config.SewvConfig;
+import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.spawn.EmplacementSpawner;
+import com.neoalive.tacz_sewv.util.LoadedClip;
 
 /**
  * Type-63 MLRS logic — same stand-beside claim shape as {@link MortarSupport}, different
@@ -71,7 +81,9 @@ public final class Type63Support {
     @Nullable
     public static float[] solveAim(Type63Entity launcher, Vec3 aimPos) {
         Vec3 start = launcher.getShootPos(1.0F);
-        Vec3 target = aimPos.add(0.0, -1.0, 0.0);
+        // Aimed at the point itself, not under it as a mortar is: a rocket this flat would reach
+        // a point below the ground tens of blocks short.
+        Vec3 target = aimPos;
         double velocity = launcher.getProjectileVelocity(WEAPON);
         double gravity = launcher.getProjectileGravity(WEAPON);
         Vec3 launch = TrajectoryCalculator.calculateLaunchVector(start, target, velocity, gravity, false);
@@ -91,6 +103,62 @@ public final class Type63Support {
         launcher.getEntityData().set(Type63Entity.BODY_YAW, 0.0F);
         launcher.setYRot(bearing);
         return new float[]{0.0F, pitch};
+    }
+
+    /** Longest straight piece of the arc tested at once; it sags under a tenth of a block. */
+    private static final double ARC_STEP = 32.0;
+
+    /**
+     * True when terrain stops the rocket more than {@code slack} blocks short of {@code aimPos}.
+     * At 10 blocks a tick and 60 degrees of elevation this launcher cannot lob over anything
+     * nearer than about 1700 blocks, so it needs a clear line like a gun, not a mortar's.
+     */
+    public static boolean terrainInArc(Type63Entity launcher, AbstractUnit unit, Vec3 aimPos, double slack) {
+        List<Vec3> arc = arc(launcher, aimPos);
+        for (int i = 1; i < arc.size(); i++) {
+            BlockHitResult hit = LoadedClip.clip(launcher.level(), new ClipContext(arc.get(i - 1), arc.get(i),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, unit));
+            if (hit.getType() != HitResult.Type.MISS) {
+                return hit.getLocation().distanceToSqr(aimPos) > slack * slack;
+            }
+        }
+        return false;
+    }
+
+    /** True when the rocket would pass through a friendly hull, a unit of the same side or a protected player. */
+    public static boolean friendInArc(Type63Entity launcher, AbstractUnit unit, Vec3 aimPos) {
+        LivingEntity target = unit.getTarget();
+        List<Vec3> arc = arc(launcher, aimPos);
+        for (int i = 1; i < arc.size(); i++) {
+            Vec3 from = arc.get(i - 1);
+            Vec3 to = arc.get(i);
+            if (VehicleTargeting.alliedInLineOfFire(unit, launcher, from, to)) return true;
+            for (LivingEntity e : launcher.level().getEntitiesOfClass(LivingEntity.class,
+                    new AABB(from, to).inflate(1.0), e -> e.isAlive() && e != unit && e != target)) {
+                if (VehicleTargeting.isSplashProtected(unit, e)
+                        && e.getBoundingBox().inflate(1.0).clip(from, to).isPresent()) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Points along the flat arc {@link #solveAim} picks, muzzle to {@code aimPos}. Empty if out of reach. */
+    private static List<Vec3> arc(Type63Entity launcher, Vec3 aimPos) {
+        Vec3 from = launcher.getShootPos(1.0F);
+        Vec3 to = aimPos.subtract(from);
+        double v = launcher.getProjectileVelocity(WEAPON);
+        double g = launcher.getProjectileGravity(WEAPON);
+        double[][] roots = BallisticArc.roots(to.x, to.y, to.z, v, g);
+        if (roots.length == 0) return List.of();
+        double[] r = roots[roots.length - 1];
+        double flight = to.horizontalDistance() / (v * Math.sqrt(r[0] * r[0] + r[2] * r[2]));
+        int steps = Math.max(1, Mth.ceil(to.length() / ARC_STEP));
+        List<Vec3> points = new ArrayList<>(steps + 1);
+        for (int i = 0; i <= steps; i++) {
+            double t = flight * i / steps;
+            points.add(from.add(r[0] * v * t, r[1] * v * t - 0.5 * g * t * t, r[2] * v * t));
+        }
+        return points;
     }
 
     /**

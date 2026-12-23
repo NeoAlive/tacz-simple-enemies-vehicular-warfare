@@ -43,6 +43,12 @@ public class ManType63Goal extends Goal {
     private static final int REPATH_INTERVAL = 10;
     private static final double OVERRUN_DISTANCE = 40.0;
 
+    /** How far short of the aimpoint a rocket may strike and still count: about the blast radius. */
+    private static final double TARGET_SLACK = 5.0;
+    private static final double MISSION_SLACK = 12.0;
+    /** Game ticks before a blocked shot is looked at again. */
+    private static final int BLOCKED_RETRY_TICKS = 10;
+
     private final AbstractUnit unit;
     private Type63Entity launcher;
 
@@ -116,7 +122,10 @@ public class ManType63Goal extends Goal {
         LivingEntity target = this.unit.getTarget();
         if (target == null || !target.isAlive()) return false;
         if (this.unit.distanceToSqr(target) > OVERRUN_DISTANCE * OVERRUN_DISTANCE) return false;
-        return Type63Support.solveAim(launcher, target.position()) == null;
+        // A wall this close means the tube is no use against them either, so fight on foot.
+        Vec3 centre = target.getBoundingBox().getCenter();
+        return Type63Support.solveAim(launcher, centre) == null
+                || Type63Support.terrainInArc(launcher, this.unit, centre, TARGET_SLACK);
     }
 
     @Override
@@ -175,7 +184,7 @@ public class ManType63Goal extends Goal {
             hold("no target and no fire mission");
             return;
         }
-        Vec3 aimCentre = onTarget ? target.position() : Vec3.atCenterOf(this.fireMission.pos());
+        Vec3 aimCentre = onTarget ? target.getBoundingBox().getCenter() : Vec3.atCenterOf(this.fireMission.pos());
 
         if (Type63Support.onFireCooldown(this.launcher)) {
             hold("launcher on fire cooldown");
@@ -220,6 +229,14 @@ public class ManType63Goal extends Goal {
         if (VehicleTargeting.friendlyNearPoint(
                 this.unit, aimCentre, SewvConfig.FRIENDLY_FIRE_MORTAR_RADIUS.get())) {
             hold("holding fire: player or friendly PMC too close to aimpoint");
+            return;
+        }
+        boolean terrain = Type63Support.terrainInArc(
+                this.launcher, this.unit, this.laidOn, onTarget ? TARGET_SLACK : MISSION_SLACK);
+        if (terrain || Type63Support.friendInArc(this.launcher, this.unit, this.laidOn)) {
+            hold(terrain ? "holding fire: terrain in the way" : "holding fire: friend in the way");
+            this.nextShotTime = this.unit.level().getGameTime() + BLOCKED_RETRY_TICKS;
+            this.laidOn = null;
             return;
         }
 

@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nullable;
 
@@ -15,8 +16,10 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo;
 import com.atsuishio.superbwarfare.entity.vehicle.base.ArtilleryEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import net.minecraft.Util;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -601,7 +604,25 @@ public final class HullFacts {
                 entry.handler());
     }
 
+    private record TimedRole(VehicleRoleCatalog.Entry entry, long until) {}
+
+    /** Pool edits, a reload or another world show up within this time. */
+    private static final long ROLE_TTL_MS = 2000L;
+    private static final Map<EntityType<?>, TimedRole> SERVER_ROLES = new ConcurrentHashMap<>();
+    private static final Map<EntityType<?>, TimedRole> CLIENT_ROLES = new ConcurrentHashMap<>();
+
+    /** The role only depends on the vehicle type, and the fire gate asks per seat per tick. */
     public static VehicleRoleCatalog.Entry resolve(VehicleEntity v) {
+        Map<EntityType<?>, TimedRole> cache = v.level().isClientSide ? CLIENT_ROLES : SERVER_ROLES;
+        long now = Util.getMillis();
+        TimedRole known = cache.get(v.getType());
+        if (known != null && now < known.until()) return known.entry();
+        VehicleRoleCatalog.Entry entry = computeRole(v);
+        cache.put(v.getType(), new TimedRole(entry, now + ROLE_TTL_MS));
+        return entry;
+    }
+
+    private static VehicleRoleCatalog.Entry computeRole(VehicleEntity v) {
         String id = idOf(v);
         EngineType engine = null;
         try {

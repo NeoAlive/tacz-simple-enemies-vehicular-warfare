@@ -36,6 +36,8 @@
     "quick_entrench": ["tranchée", "creusez"],
     "quick_scavenge": ["ravitaillement", "cherchez des munitions", "prenez des munitions", "récupérez"],
     "quick_cover_hold": ["à couvert", "mettez vous à couvert", "abri"],
+    "quick_stack_up": ["à la porte", "en position à la porte"],
+    "quick_breach": ["enfoncez la porte", "à l'assaut", "nettoyez la pièce"],
     "quick_takeoff": ["décollez", "décollage"],
     "quick_landing": ["atterrir", "atterrissage", "posez vous"],
     "quick_emergency_land": ["atterrissage forcé", "atterrir maintenant"],

@@ -22,6 +22,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.items.IItemHandlerModifiable;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -30,11 +31,14 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.block.TrenchNetworks;
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
+import com.neoalive.tacz_sewv.command.quick.scavenge.ScavengeAccess;
 import com.neoalive.tacz_sewv.compat.lv.LvCompat;
 import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.crew.CrewFacts;
 import com.neoalive.tacz_sewv.crew.Veterancy;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachOrders;
+import com.neoalive.tacz_sewv.entity.ai.breach.DoorSite;
 import com.neoalive.tacz_sewv.entity.ai.command.platoon.Platoon;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
@@ -60,6 +64,7 @@ import com.neoalive.tacz_sewv.fob.FobInstance;
 import com.neoalive.tacz_sewv.fob.FobManager;
 import com.neoalive.tacz_sewv.fob.FobSupport;
 import com.neoalive.tacz_sewv.item.HandheldRadioItem;
+import com.neoalive.tacz_sewv.util.LoadedClip;
 
 /**
  * One reading of a commander's situation, taken per decision. Gathers and never decides. Enemies are only what his
@@ -73,6 +78,10 @@ final class CommanderFacts {
     /** An ordinary monster further than this from every member is no concern of his. */
     private static final double MONSTER_REACH = 32.0;
     private static final int TRENCH_REACH = 32;
+    /** Enemies checked for a room to breach, how far off, and how far their door may be. */
+    private static final int INDOORS_CHECKED = 2;
+    private static final double INDOORS_REACH = 32.0;
+    private static final int DOOR_REACH = 6;
     /** Armour checked against every member's weapons. More changes nothing he would do. */
     private static final int ARMOUR_CHECKED = 8;
 
@@ -96,6 +105,8 @@ final class CommanderFacts {
     @Nullable Enemy densest;
     /** A free trench cell or sandbag. */
     @Nullable BlockPos digSpot;
+    /** The shut door of the room an enemy is in. */
+    @Nullable DoorSite door;
 
     final double[] raw;
     final double[] strength;
@@ -128,6 +139,7 @@ final class CommanderFacts {
         readPlatoon(memory);
         readTime(memory);
         readPlace();
+        readDoor();
         readWatches(table);
         table.normalise(this.raw, this.strength);
     }
@@ -365,6 +377,34 @@ final class CommanderFacts {
             if (!stack.isEmpty() && MineKinds.of(ForgeRegistries.ITEMS.getKey(stack.getItem())) != null) {
                 add(CommanderSignal.MINES, stack.getCount());
             }
+        }
+    }
+
+    private void readDoor() {
+        if (!this.allowed.allows(CommanderLevel.COMBAT) || raw(CommanderSignal.INFANTRY) < 2) return;
+        int checked = 0;
+        for (Enemy e : this.enemies) {
+            if (e.dist() > INDOORS_REACH || checked >= INDOORS_CHECKED) return;
+            if (e.body() != e.living() || e.group() != Group.INFANTRY && e.group() != Group.MONSTER) continue;
+            BlockPos at = e.living().blockPosition();
+            if (this.level.canSeeSky(at)) continue;
+            checked++;
+            double best = Double.MAX_VALUE;
+            for (BlockPos p : BlockPos.betweenClosed(at.offset(-DOOR_REACH, -1, -DOOR_REACH), at.offset(DOOR_REACH, 1, DOOR_REACH))) {
+                double d = p.distSqr(at);
+                if (d >= best || !(LoadedClip.blockAt(this.level, p).getBlock() instanceof DoorBlock)) continue;
+                BlockPos lower = DoorSite.find(this.level, p);
+                if (lower == null) continue;
+                DoorSite site = DoorSite.of(this.level, lower, this.centre);
+                if (site.open(this.level) || !site.handOpened(this.level) || BreachOrders.taken(this.level, site)
+                        || !ScavengeAccess.claimAllows(this.level, lower, this.owner.getUUID())
+                        || !site.room(this.level).contains(at)) continue;
+                best = d;
+                this.door = site;
+            }
+            if (this.door == null) continue;
+            set(CommanderSignal.ENEMY_INDOORS, 1);
+            return;
         }
     }
 

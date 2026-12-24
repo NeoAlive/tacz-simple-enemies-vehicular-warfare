@@ -101,6 +101,11 @@
       "level": "full", "minScore": 50, "cooldown": 1200,
       "emplacements": 40, "enemyArmour": 20, "enemyInfantry": 10, "enemyFar": 15, "enemyStationary": 10, "inOpen": 5,
       "atFob": 5, "enemyClose": -60
+    },
+    "breach": {
+      "level": "combat", "minScore": 50, "cooldown": 900, "seconds": 45, "minUnits": 2,
+      "enemyIndoors": 55, "infantry": 15, "recentlyAttacked": 5,
+      "outnumbered": -20, "platoonHurt": -25, "lowAmmo": -20, "enemyArmour": -15, "aggression": 10
     }
   }
 }

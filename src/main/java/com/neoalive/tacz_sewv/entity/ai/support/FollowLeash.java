@@ -9,6 +9,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import com.neoalive.tacz_sewv.bridge.IPathwayInfantry;
 import com.neoalive.tacz_sewv.bridge.ISweepInfantry;
 import com.neoalive.tacz_sewv.bridge.ITerritoryPost;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachOrders;
 import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
 import com.neoalive.tacz_sewv.fob.FobSupport;
 import com.neoalive.tacz_sewv.invasion.CaptureOrderSupport;
@@ -58,7 +59,7 @@ public final class FollowLeash {
         // Stationed at a FOB: answer fire from outside the base, never run out after it.
         if (pmc.getTarget() != null && FobSupport.outsideBase(pmc, pmc.getTarget())) return true;
         // Cover and Hold: fight from the cover, never chase off it.
-        if (CoverHoldOrders.has(pmc)) return true;
+        if (CoverHoldOrders.has(pmc) || BreachOrders.has(pmc)) return true;
         // Territory post: a definitive answer, decided BEFORE the order switch below — the post takes the
         // HOLD stance, which would otherwise read as "always suppress" and forbid the in-leash pursuit.
         ITerritoryPost territory = (ITerritoryPost) pmc;
@@ -111,8 +112,8 @@ public final class FollowLeash {
         return pmc.distanceToSqr(dest) >= 2.5D;
     }
 
-    /** FOLLOW glue or an unfinished MOVE — locomotion belongs to the order, not combat peel. */
+    /** FOLLOW glue, an unfinished MOVE or a door breach — locomotion belongs to the order, not combat peel. */
     public static boolean ownsMove(Mob mob) {
-        return sticksToLeader(mob) || enRouteToMove(mob);
+        return sticksToLeader(mob) || enRouteToMove(mob) || mob instanceof PmcUnitEntity pmc && BreachOrders.has(pmc);
     }
 }

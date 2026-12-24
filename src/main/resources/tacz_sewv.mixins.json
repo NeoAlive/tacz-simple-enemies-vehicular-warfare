@@ -87,6 +87,7 @@
     "MixinSemRifleEasy",
     "MixinMoveToAttackRangeGoal",
     "MixinSemOnFootTacticalGoals",
+    "MixinSmartSquadDoorGoal",
     "MixinTacticalManagerGoal",
     "MixinCommanderOrderGoal",
     "MixinSemLadderRoute",

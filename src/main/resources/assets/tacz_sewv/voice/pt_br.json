@@ -36,6 +36,8 @@
     "quick_entrench": ["trincheira", "cavem"],
     "quick_scavenge": ["reabasteçam", "procurem munição", "peguem munição", "recolham"],
     "quick_cover_hold": ["protejam se", "procurem cobertura", "abriguem se"],
+    "quick_stack_up": ["na porta", "posição na porta"],
+    "quick_breach": ["invadir", "invadam", "arrombem a porta", "limpem a sala"],
     "quick_takeoff": ["decolar", "decolagem"],
     "quick_landing": ["pousem", "pouso", "aterrissar"],
     "quick_emergency_land": ["pouso de emergência", "pousem agora"],

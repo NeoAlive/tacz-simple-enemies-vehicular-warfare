@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.neoalive.tacz_sewv.compat.TripodCompat;
 import com.neoalive.tacz_sewv.compat.lv.LvCompat;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachKick;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
 import com.neoalive.tacz_sewv.entity.ai.navigation.VehiclePathObstacles;
 import com.neoalive.tacz_sewv.entity.ai.support.GrenadeSupport;
@@ -58,7 +59,8 @@ public abstract class MixinRangedGunAttackGoal {
             cir.setReturnValue(false);
             return;
         }
-        if (UnitHolster.isThrowingGrenade(this.mob) || GrenadeSupport.isGrenadeItem(this.mob.getMainHandItem())) {
+        if (BreachKick.active(this.mob) || UnitHolster.isThrowingGrenade(this.mob)
+                || GrenadeSupport.isGrenadeItem(this.mob.getMainHandItem())) {
             cir.setReturnValue(false);
             return;
         }
@@ -81,7 +83,8 @@ public abstract class MixinRangedGunAttackGoal {
             cir.setReturnValue(false);
             return;
         }
-        if (UnitHolster.isThrowingGrenade(this.mob) || GrenadeSupport.isGrenadeItem(this.mob.getMainHandItem())) {
+        if (BreachKick.active(this.mob) || UnitHolster.isThrowingGrenade(this.mob)
+                || GrenadeSupport.isGrenadeItem(this.mob.getMainHandItem())) {
             cir.setReturnValue(false);
             return;
         }

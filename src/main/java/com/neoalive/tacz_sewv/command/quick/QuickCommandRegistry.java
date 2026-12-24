@@ -13,6 +13,8 @@ import com.neoalive.tacz_sewv.client.radial.WedgeEntry;
 import com.neoalive.tacz_sewv.command.quick.scavenge.QuickScavengePipeline;
 import com.neoalive.tacz_sewv.compat.NeoArmsCompat;
 import com.neoalive.tacz_sewv.compat.PlayerReviveCompat;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachMethod;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachRules.Side;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.FormationShape;
 import com.neoalive.tacz_sewv.entity.ai.support.RoleKit;
@@ -76,6 +78,9 @@ public final class QuickCommandRegistry {
     public static final String ID_QUICK_SUPPRESS = "quick_suppress";
     /** Wheel-only leaf; the hold time picked with Ctrl+scroll turns it into a per-value id. */
     public static final String ID_QUICK_COVER_HOLD = "quick_cover_hold";
+    /** Wheel leaves whose scrolled value makes the id, {@link #stackUpId} and {@link #breachId}. */
+    public static final String ID_QUICK_STACK_UP = "quick_stack_up";
+    public static final String ID_QUICK_BREACH = "quick_breach";
     public static final String ID_PLATOON_JOIN = "platoon_join";
     public static final String ID_PLATOON_EXIT = "platoon_exit";
     public static final String ID_PLATOON_AUTO_ORDERS = "platoon_auto_orders";
@@ -173,6 +178,10 @@ public final class QuickCommandRegistry {
         for (int s = 0; s <= CoverHoldOrders.MAX_HOLD_SECONDS; s += CoverHoldOrders.HOLD_STEP_SECONDS) {
             register(coverHoldId(s), new QuickCoverHoldPipeline(s));
         }
+        for (Side side : Side.values()) register(stackUpId(side), new QuickBreachPipeline(side, null));
+        for (BreachMethod method : BreachMethod.values()) {
+            register(breachId(method), new QuickBreachPipeline(Side.AUTO, method));
+        }
         for (RoleKit.Kit kit : SEARCH_KITS) register(searchGearId(kit), new QuickSearchGearPipeline(kit));
         for (RoleKit.Kit kit : SWAP_KITS) register(swapRoleId(kit), new QuickSwapRolePipeline(kit));
         for (PlaneRole role : PlaneRole.values()) register(planeRoleId(role), new QuickPlaneRolePipeline(role));
@@ -229,6 +238,8 @@ public final class QuickCommandRegistry {
                         leaf(ID_QUICK_SEARCH, "\u25CE", 0x5AB8A0),
                         leaf(ID_QUICK_PATROL, "\u27F3", 0x5AB8A0),
                         leaf(ID_QUICK_COVER_HOLD, "\u26E8", 0x5AB8A0),
+                        leaf(ID_QUICK_STACK_UP, "\u2225", 0x5AB8A0),
+                        leaf(ID_QUICK_BREACH, "\u21F2", 0x5AB8A0),
                         leaf(ID_DISMISS, "\u2715", 0x5AB8A0))),
                 category("formation", "\u25C8", 0xA06BD4, List.of(
                         leaf(ID_FORM_WEDGE, "\u25B2", 0xA06BD4),
@@ -362,6 +373,19 @@ public final class QuickCommandRegistry {
         return ID_QUICK_COVER_HOLD + "_" + seconds;
     }
 
+    public static String stackUpId(Side side) {
+        return ID_QUICK_STACK_UP + "_" + side.key;
+    }
+
+    public static String breachId(BreachMethod method) {
+        return ID_QUICK_BREACH + "_" + method.key;
+    }
+
+    /** Orders that name the door under the crosshair. */
+    public static boolean isDoorOrder(String pipelineId) {
+        return pipelineId.startsWith(ID_QUICK_STACK_UP) || pipelineId.startsWith(ID_QUICK_BREACH);
+    }
+
     /** The id Cease Fire sends: the plain order for 0, otherwise the timed one of {@code seconds}. */
     public static String ceaseFireId(int seconds) {
         return seconds <= 0 ? ID_QUICK_CEASE_FIRE : ID_QUICK_CEASE_FIRE + "_" + seconds;
@@ -421,6 +445,7 @@ public final class QuickCommandRegistry {
                 || isDeployEquipment(pipelineId)
                 || ID_QUICK_DEPLOY_SANDBAG.equals(pipelineId)
                 || isMinefield(pipelineId)
+                || isDoorOrder(pipelineId)
                 || ID_QUICK_BOARD.equals(pipelineId)
                 || ID_QUICK_ENTRENCH.equals(pipelineId)
                 || ID_QUICK_SCAVENGE.equals(pipelineId)

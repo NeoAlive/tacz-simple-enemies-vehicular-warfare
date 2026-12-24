@@ -98,6 +98,8 @@ public final class CommanderOrderSelfCheck {
         leads(CommanderOrder.EMPLACEMENT, far().set(CommanderSignal.ENEMY_ARMOUR, 1)
                 .set(CommanderSignal.ENEMY_INFANTRY, 2).set(CommanderSignal.EMPLACEMENTS, 1)
                 .set(CommanderSignal.ENEMY_FAR, 100));
+        leads(CommanderOrder.BREACH, fight().set(CommanderSignal.ENEMY_INFANTRY, 1).set(CommanderSignal.INFANTRY, 4)
+                .set(CommanderSignal.ENEMY_INDOORS, 1));
         assert WON.size() == CommanderOrder.VALUES.length : "never leads: " + EnumSet.complementOf(EnumSet.copyOf(WON));
 
         // What must not happen.
@@ -108,6 +110,8 @@ public final class CommanderOrderSelfCheck {
         assert absent(CommanderOrder.SUPPRESS, fight().set(CommanderSignal.ENEMY_INFANTRY, 1)) : "suppresses one man";
         assert absent(CommanderOrder.HOLD_FIRE, fight().set(CommanderSignal.UNNOTICED, 1)
                 .set(CommanderSignal.ENEMY_FAR, 130).set(CommanderSignal.RECENTLY_ATTACKED, 10)) : "holds fire under fire";
+        assert absent(CommanderOrder.BREACH, fight().set(CommanderSignal.ENEMY_INFANTRY, 6)
+                .set(CommanderSignal.INFANTRY, 6)) : "breaches with nobody inside";
         assert absent(CommanderOrder.ARTILLERY, fight().set(CommanderSignal.ENEMY_CLUSTERED, 5)
                 .set(CommanderSignal.ARTILLERY_READY, 1).set(CommanderSignal.RADIO, 1)
                 .set(CommanderSignal.ENEMY_CLOSE, 12)) : "shells his own position";

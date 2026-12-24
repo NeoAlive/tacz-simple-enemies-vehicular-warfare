@@ -18,11 +18,11 @@ import com.neoalive.tacz_sewv.crew.VehicleAccessLive;
  * permission flag); a hull also needs SBW's key lock to be the issuer's own and our owner stamp to
  * authorize the issuer; a mine needs to be unowned or the issuer's side.
  */
-final class ScavengeAccess {
+public final class ScavengeAccess {
 
     private ScavengeAccess() {}
 
-    static boolean claimAllows(ServerLevel level, BlockPos pos, UUID issuer) {
+    public static boolean claimAllows(ServerLevel level, BlockPos pos, UUID issuer) {
         UUID owner = OpenPacCompat.claimOwnerId(level, pos);
         return owner == null || owner.equals(issuer) || OpenPacCompat.allied(level.getServer(), owner, issuer);
     }

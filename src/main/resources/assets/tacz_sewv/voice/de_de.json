@@ -36,6 +36,8 @@
     "quick_entrench": ["eingraben", "verschanzen"],
     "quick_scavenge": ["versorgen", "munition suchen", "munition holen", "nachschub"],
     "quick_cover_hold": ["in deckung", "deckung suchen", "deckung"],
+    "quick_stack_up": ["an die tür", "an der tür aufstellen"],
+    "quick_breach": ["tür eintreten", "tür aufbrechen", "raum stürmen", "raum säubern"],
     "quick_takeoff": ["abheben", "starten", "start"],
     "quick_landing": ["landen", "landung"],
     "quick_emergency_land": ["notlandung", "sofort landen"],

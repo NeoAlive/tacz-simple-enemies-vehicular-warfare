@@ -36,6 +36,8 @@
     "quick_entrench": ["dig in", "entrench"],
     "quick_scavenge": ["scavenge", "resupply", "find ammo", "grab ammo"],
     "quick_cover_hold": ["take cover", "find cover", "get to cover"],
+    "quick_stack_up": ["stack up", "stack on the door", "line up on the door"],
+    "quick_breach": ["breach", "breach and clear", "kick the door", "clear the room"],
     "quick_takeoff": ["take off", "takeoff", "lift off", "get airborne"],
     "quick_landing": ["land", "landing", "set down"],
     "quick_emergency_land": ["emergency landing", "land now"],

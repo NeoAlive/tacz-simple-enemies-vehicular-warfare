@@ -12,6 +12,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 import com.neoalive.tacz_sewv.command.quick.QuickCommandRegistry;
 import com.neoalive.tacz_sewv.command.quick.QuickMinefieldPipeline;
 import com.neoalive.tacz_sewv.command.quick.QuickPlaneRolePipeline;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachMethod;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachRules.Side;
 import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLevel;
 import com.neoalive.tacz_sewv.entity.ai.support.mines.MinefieldPlanner;
 import com.neoalive.tacz_sewv.entity.unit.PmcCommanderEntity;
@@ -33,6 +35,9 @@ public final class FieldChoice {
     private static PlaneRole planeRole = PlaneRole.AUTO;
     private static PlaneAttackMode airMode = PlaneAttackMode.AUTO;
 
+    private static Side stackSide = Side.AUTO;
+    private static BreachMethod breachMethod = BreachMethod.KICK;
+
     private static CommanderLevel commanderLevel = CommanderLevel.ROUTINE;
 
     private FieldChoice() {}
@@ -46,6 +51,7 @@ public final class FieldChoice {
         return QuickCommandRegistry.ID_QUICK_DEPLOY_EQUIPMENT.equals(pipelineId)
                 || QuickCommandRegistry.ID_QUICK_MINEFIELD.equals(pipelineId)
                 || QuickCommandRegistry.ID_PLANE_ROLE.equals(pipelineId)
+                || QuickCommandRegistry.isDoorOrder(pipelineId)
                 || isCommanderLeaf(pipelineId)
                 || isAirLeaf(pipelineId);
     }
@@ -81,6 +87,13 @@ public final class FieldChoice {
             commanderLevel = all[Math.floorMod(commanderLevel.ordinal() + Integer.signum(dir), all.length)];
             return true;
         }
+        if (QuickCommandRegistry.isDoorOrder(pipelineId)) {
+            Enum<?>[] all = doorValues(pipelineId);
+            Enum<?> next = all[Math.floorMod(door(pipelineId).ordinal() + Integer.signum(dir), all.length)];
+            if (next instanceof Side side) stackSide = side;
+            else breachMethod = (BreachMethod) next;
+            return true;
+        }
         if (isAirLeaf(pipelineId)) {
             PlaneAttackMode[] all = PlaneAttackMode.values();
             airMode = all[Math.floorMod(airMode.ordinal() + Integer.signum(dir), all.length)];
@@ -106,6 +119,8 @@ public final class FieldChoice {
             return QuickCommandRegistry.deployEquipmentId(manNow);
         }
         if (isPlaneRoleLeaf(pipelineId)) return QuickCommandRegistry.planeRoleId(planeRole);
+        if (QuickCommandRegistry.ID_QUICK_STACK_UP.equals(pipelineId)) return QuickCommandRegistry.stackUpId(stackSide);
+        if (QuickCommandRegistry.ID_QUICK_BREACH.equals(pipelineId)) return QuickCommandRegistry.breachId(breachMethod);
         if (isAirLeaf(pipelineId)) return QuickCommandRegistry.supportAirId(airMode);
         if (isMinefieldLeaf(pipelineId)) {
             String item = mineIndex == 0 ? QuickMinefieldPipeline.AUTO : minePool.get(mineIndex - 1);
@@ -121,6 +136,7 @@ public final class FieldChoice {
         }
         if (isPlaneRoleLeaf(pipelineId)) return I18n.get(key, planeRoleName());
         if (isAirLeaf(pipelineId)) return I18n.get(key, airModeName());
+        if (QuickCommandRegistry.isDoorOrder(pipelineId)) return I18n.get(key, doorName(pipelineId));
         if (isCommanderLeaf(pipelineId)) return I18n.get(key, commanderLevelName());
         return I18n.get(key, mineName());
     }
@@ -135,6 +151,36 @@ public final class FieldChoice {
             };
         }
         return fallback;
+    }
+
+    private static Enum<?> door(String pipelineId) {
+        return QuickCommandRegistry.ID_QUICK_STACK_UP.equals(pipelineId) ? stackSide : breachMethod;
+    }
+
+    private static Enum<?>[] doorValues(String pipelineId) {
+        return door(pipelineId).getDeclaringClass().getEnumConstants();
+    }
+
+    private static String doorName(String pipelineId, Enum<?> value) {
+        return I18n.get("gui.tacz_sewv.wheel.scale." + pipelineId + "." + value.name().toLowerCase(Locale.ROOT));
+    }
+
+    /** The picked side of Stack Up, or method of Breach. */
+    public static String doorName(String pipelineId) {
+        return doorName(pipelineId, door(pipelineId));
+    }
+
+    public static String widestDoorName(String pipelineId) {
+        String widest = "";
+        for (Enum<?> value : doorValues(pipelineId)) {
+            String n = doorName(pipelineId, value);
+            if (n.length() > widest.length()) widest = n;
+        }
+        return widest;
+    }
+
+    public static float doorFraction(String pipelineId) {
+        return door(pipelineId).ordinal() / (float) (doorValues(pipelineId).length - 1);
     }
 
     public static String manValueKey() {

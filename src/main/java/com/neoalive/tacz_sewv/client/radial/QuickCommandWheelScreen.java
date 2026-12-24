@@ -703,6 +703,7 @@ public final class QuickCommandWheelScreen extends Screen {
         boolean coverHold = QuickCommandRegistry.ID_QUICK_COVER_HOLD.equals(pipelineId);
         BlockPos aimBlock = QuickCommandRegistry.ID_QUICK_ENTRENCH.equals(pipelineId)
                 || QuickCommandRegistry.ID_QUICK_SUPPRESS.equals(pipelineId) || coverHold
+                || QuickCommandRegistry.isDoorOrder(pipelineId)
                 || QuickCommandRegistry.isMinefield(pipelineId) ? aim.block() : null;
         String sendId = coverHold
                 ? QuickCommandRegistry.coverHoldId(OrderScales.get(OrderScales.Scale.HOLD))
@@ -1057,6 +1058,11 @@ public final class QuickCommandWheelScreen extends Screen {
                     FieldChoice.commanderLevelName(), FieldChoice.widestCommanderLevelName(),
                     I18n.get("gui.tacz_sewv.wheel.scale.tag." + pipelineId),
                     level.ordinal() / (float) (CommanderLevel.values().length - 1), level != CommanderLevel.OFF);
+        }
+        if (QuickCommandRegistry.isDoorOrder(pipelineId)) {
+            return new ScaleCardDraw.Card(I18n.get("gui.tacz_sewv.wheel.scale." + pipelineId),
+                    FieldChoice.doorName(pipelineId), FieldChoice.widestDoorName(pipelineId),
+                    I18n.get("gui.tacz_sewv.wheel.scale.tag." + pipelineId), FieldChoice.doorFraction(pipelineId), true);
         }
         if (FieldChoice.isAirLeaf(pipelineId)) {
             PlaneAttackMode mode = FieldChoice.airMode();

@@ -111,7 +111,9 @@ public enum CommanderSignal {
     AT_FOB("atFob", 0, 1),
     /** Blocks to the owner. */
     PLAYER_NEAR("playerNear", 96, 24),
-    PLAYER_ATTACKED("playerAttacked", 200, 20);
+    PLAYER_ATTACKED("playerAttacked", 200, 20),
+    /** 1 with an enemy on foot in a room behind a shut door his men can reach. */
+    ENEMY_INDOORS("enemyIndoors", 0, 1);
 
     public static final CommanderSignal[] VALUES = values();
 
@@ -129,7 +131,7 @@ public enum CommanderSignal {
     public String reason() {
         return switch (this) {
             case ENEMY_INFANTRY, ENEMY_CLUSTERED, ENEMY_STATIONARY, ENEMY_CLOSE, ENEMY_FAR, ENEMY_CLOSING, ENEMY_ON_FLANK,
-                    IN_CONTACT -> "enemy";
+                    IN_CONTACT, ENEMY_INDOORS -> "enemy";
             case ENEMY_LIGHT_ARMOUR, ENEMY_ARMOUR, ENEMY_ANTI_TANK, ENEMY_ARTILLERY, ENEMY_SHIP -> "armour";
             case ENEMY_HELICOPTER, ENEMY_PLANE, NO_AIR_DEFENCE -> "aircraft";
             case MONSTERS, HEAVY_CREATURE -> "creatures";

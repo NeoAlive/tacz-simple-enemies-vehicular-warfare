@@ -203,7 +203,7 @@ public final class FootCover {
         return standable(level, cell, probe) ? high ? 2 : 1 : 0;
     }
 
-    private static boolean standable(Level level, BlockPos cell, BlockPos.MutableBlockPos probe) {
+    public static boolean standable(Level level, BlockPos cell, BlockPos.MutableBlockPos probe) {
         double x = cell.getX();
         double y = cell.getY();
         double z = cell.getZ();
@@ -214,7 +214,7 @@ public final class FootCover {
     }
 
     /** Collision top of a block, 0 for none. Leaves stop a man but not a bullet, so they are no shield. */
-    private static double top(Level level, BlockPos pos, boolean shield) {
+    public static double top(Level level, BlockPos pos, boolean shield) {
         BlockState state = LoadedClip.blockAt(level, pos);
         if (state.isAir() || shield && state.getBlock() instanceof LeavesBlock) return 0;
         VoxelShape shape = state.getCollisionShape(level, pos);

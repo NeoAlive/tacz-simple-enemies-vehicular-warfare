@@ -27,6 +27,7 @@ import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.bridge.IHelicopterPilot;
 import com.neoalive.tacz_sewv.bridge.IVehicleBoarder;
 import com.neoalive.tacz_sewv.command.quick.scavenge.ScavengeTracker;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachOrders;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.VehicleFormation;
@@ -153,6 +154,14 @@ public final class OrderQueue {
         if (QuickCommandRegistry.isSearchGear(e.pipelineId)) return !GearSearchTracker.isActive(player.getUUID());
         // A timed hold completes when the last unit is released; a forever hold waits for a skip.
         if (QuickCommandRegistry.ID_QUICK_COVER_HOLD.equals(e.pipelineId)) return !anyCoverHold(player, e);
+        boolean stack = e.pipelineId.startsWith(QuickCommandRegistry.ID_QUICK_STACK_UP);
+        if (stack || e.pipelineId.startsWith(QuickCommandRegistry.ID_QUICK_BREACH)) {
+            for (int id : e.units) {
+                if (player.level().getEntity(id) instanceof AbstractUnit unit && BreachOrders.has(unit)
+                        && !(stack && BreachOrders.breaching(unit))) return false;
+            }
+            return true;
+        }
         switch (e.pipelineId) {
             case QuickCommandRegistry.ID_QUICK_DISMOUNT:
             case QuickCommandRegistry.ID_QUICK_UNLOAD:

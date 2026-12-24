@@ -36,6 +36,8 @@
     "quick_entrench": ["挖 战壕", "构筑 工事"],
     "quick_scavenge": ["补给", "找 弹药", "拿 弹药", "搜集 弹药"],
     "quick_cover_hold": ["隐蔽", "找 掩护", "寻找 掩护"],
+    "quick_stack_up": ["门口 就位", "门口 集合"],
+    "quick_breach": ["破门", "踹 门", "清理 房间"],
     "quick_takeoff": ["起飞"],
     "quick_landing": ["降落", "着陆"],
     "quick_emergency_land": ["紧急 降落", "迫降"],

@@ -16,6 +16,7 @@ import com.neoalive.tacz_sewv.bridge.IDelayedFire;
 import com.neoalive.tacz_sewv.bridge.IFireHesitation;
 import com.neoalive.tacz_sewv.bridge.ILodUnit;
 import com.neoalive.tacz_sewv.config.EasyModePlayerEvents;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachKick;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.plane.PlaneRoleFilter;
 import com.neoalive.tacz_sewv.entity.ai.sensor.ContactBoard;
@@ -182,6 +183,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         if (IdleAnim.CLIP == null || IdleAnim.STARTED == null || IdleAnim.STOPPED == null || IdleAnim.EXIT == null) {
             throw new ExceptionInInitializerError("IdleAnim");
         }
+        if (BreachKick.STARTED == null) throw new ExceptionInInitializerError("BreachKick");
         if (WallCover.START == null) throw new ExceptionInInitializerError("WallCover");
         if (TrenchAnim.DIG_STARTED == null || TrenchAnim.CLIMB_YAW == null) {
             throw new ExceptionInInitializerError("TrenchAnim");
@@ -226,6 +228,7 @@ public abstract class MixinAbstractUnit implements IDelayedFire, IFireHesitation
         self.getEntityData().define(UnitStance.STARTED, 0);
         IdleAnim.define(self.getEntityData());
         WallCover.define(self.getEntityData());
+        self.getEntityData().define(BreachKick.STARTED, -1L);
         TrenchAnim.define(self.getEntityData());
     }
 

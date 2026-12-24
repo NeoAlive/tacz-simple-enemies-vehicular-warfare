@@ -24,7 +24,9 @@ public enum CommanderOrder {
     AIR_STRIKE("air_strike", CommanderLevel.FULL),
     LAY_MINES("lay_mines", CommanderLevel.FULL),
     SANDBAGS("sandbags", CommanderLevel.FULL),
-    EMPLACEMENT("emplacement", CommanderLevel.FULL);
+    EMPLACEMENT("emplacement", CommanderLevel.FULL),
+    /** Into a room with a known enemy in it. */
+    BREACH("breach", CommanderLevel.COMBAT);
 
     public static final CommanderOrder[] VALUES = values();
 

@@ -32,6 +32,10 @@ import com.neoalive.tacz_sewv.command.quick.QuickMinefieldPipeline;
 import com.neoalive.tacz_sewv.command.quick.scavenge.ScavengeTracker;
 import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.crew.CrewFacts;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachMethod;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachOrders;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachRules;
+import com.neoalive.tacz_sewv.entity.ai.breach.DoorSite;
 import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderFacts.Enemy;
 import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderFacts.Group;
 import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderOrderTable.Spec;
@@ -103,6 +107,7 @@ final class CommanderPlans {
             case LAY_MINES -> p.layMines();
             case SANDBAGS -> p.sandbags();
             case EMPLACEMENT -> p.emplacement();
+            case BREACH -> p.breach();
         };
         return plan == null || CommanderFacts.bodiesOf(plan.units()) < spec.minUnits() ? null : plan;
     }
@@ -273,6 +278,19 @@ final class CommanderPlans {
             Vec3 at = middle(all);
             QuickCoverHoldPipeline.order(this.f.level, null, men, hulls, at, threat.add(0, 1.6, 0), hold * 20L);
             return all;
+        });
+    }
+
+    private Plan breach() {
+        DoorSite site = this.f.door;
+        if (site == null) return null;
+        Vec3 door = Vec3.atBottomCenterOf(site.cells().get(0));
+        List<PmcUnitEntity> units = foot(m -> rifleman(m) && m.position().distanceTo(door) < 48);
+        if (units.isEmpty()) return null;
+        BreachMethod method = units.stream().anyMatch(BreachOrders::carriesFrag) ? BreachMethod.FRAG : BreachMethod.KICK;
+        return new Plan(units, seconds(45), () -> {
+            BreachOrders.stack(this.f.level, null, units, site, BreachRules.Side.AUTO, method, true);
+            return units.stream().filter(BreachOrders::has).toList();
         });
     }
 

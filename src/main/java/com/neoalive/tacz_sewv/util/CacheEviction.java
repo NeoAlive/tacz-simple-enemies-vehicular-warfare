@@ -80,6 +80,7 @@ public final class CacheEviction {
         com.neoalive.tacz_sewv.entity.ai.support.SuppressOrders.clearAll();
         com.neoalive.tacz_sewv.fpas.SignalTasks.clearAll();
         com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders.clearAll();
+        com.neoalive.tacz_sewv.entity.ai.breach.BreachOrders.clearAll();
         VehicleDarknessAccuracy.clearAll();
         VehicleTargeting.clearDiagThrottle();
         Facts.clearAll();

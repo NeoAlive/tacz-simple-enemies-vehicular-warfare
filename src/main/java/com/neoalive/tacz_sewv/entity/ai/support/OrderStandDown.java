@@ -10,6 +10,7 @@ import com.neoalive.tacz_sewv.bridge.IPathwayInfantry;
 import com.neoalive.tacz_sewv.bridge.ISweepInfantry;
 import com.neoalive.tacz_sewv.bridge.IVehicleBoarder;
 import com.neoalive.tacz_sewv.bridge.IVehiclePatrol;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachOrders;
 import com.neoalive.tacz_sewv.entity.ai.command.commander.CommanderLease;
 import com.neoalive.tacz_sewv.fob.FobSupport;
 
@@ -45,6 +46,7 @@ public final class OrderStandDown {
         SuppressOrders.clear(pmc);
         com.neoalive.tacz_sewv.fpas.SignalTasks.clear(pmc);
         CoverHoldOrders.clear(pmc);
+        BreachOrders.clear(pmc);
         TimedOrders.clear(pmc, TimedOrders.Kind.HOLD);
         com.neoalive.tacz_sewv.command.quick.GearSearchTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.MinefieldTracker.release(pmc);
@@ -68,7 +70,7 @@ public final class OrderStandDown {
         if (GuardSupport.isReaching(pmc) || TowRecoverySupport.hasTowOrder(pmc)) return true;
         if (pmc instanceof ICaptureOrder capture && capture.sewv$hasCaptureOrder()) return true;
         if (((IPathwayInfantry) pmc).sewv$hasPathway()) return true;
-        if (CoverHoldOrders.has(pmc)) return true;
+        if (CoverHoldOrders.has(pmc) || BreachOrders.has(pmc)) return true;
         if (com.neoalive.tacz_sewv.command.quick.GearSearchTracker.isSearching(pmc)) return true;
         if (com.neoalive.tacz_sewv.command.quick.MinefieldTracker.isLaying(pmc)) return true;
         if (SandbagDeploy.ordered(pmc)) return true;
@@ -95,6 +97,7 @@ public final class OrderStandDown {
         SuppressOrders.clear(pmc);
         com.neoalive.tacz_sewv.fpas.SignalTasks.clear(pmc);
         CoverHoldOrders.clear(pmc);
+        BreachOrders.clear(pmc);
         TimedOrders.clearAll(pmc);
         com.neoalive.tacz_sewv.command.quick.GearSearchTracker.release(pmc);
         com.neoalive.tacz_sewv.command.quick.MinefieldTracker.release(pmc);
@@ -146,6 +149,7 @@ public final class OrderStandDown {
         SuppressOrders.clear(pmc);
         com.neoalive.tacz_sewv.fpas.SignalTasks.clear(pmc);
         CoverHoldOrders.clear(pmc);
+        BreachOrders.clear(pmc);
         ((IEscort) pmc).tacz_sewv$setEscortTargetId(-1);
         PatrolSupport.clearSweepMembership(pmc, "BailOutSupport");
         TerritorySupport.dropPost(pmc);

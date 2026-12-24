@@ -69,8 +69,8 @@ public final class VehiclePoolCatalogSource {
             // getBaseClass() can throw on malformed registry entries — fall through to datapack probe.
         }
         try {
-            engineTypeOf(type);
-            return true;
+            // getDefault never throws for an unknown id, it hands back blank data with this flag set.
+            return !VehicleData.getDefault(type).isDefaultData;
         } catch (Throwable ignored) {
             return false;
         }

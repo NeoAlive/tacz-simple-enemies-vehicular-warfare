@@ -186,7 +186,7 @@ public final class IdleAnim {
     }
 
     public static boolean calm(AbstractUnit unit) {
-        return unit.getTarget() == null && !unit.isInCombat() && unit.hurtTime == 0
+        return unit.getTarget() == null && !unit.hasHeardThreat() && !unit.isInCombat() && unit.hurtTime == 0
                 && unit.tickCount - unit.getLastHurtByMobTimestamp() > 200;
     }
 

@@ -37,6 +37,7 @@
     "MixinDynamicEventManager",
     "MixinChunkSafetyEvaluator",
     "MixinEventCooldownEasy",
+    "MixinGoalUtils",
     "MixinGrenadeBail",
     "MixinVillageGarrisonHandler",
     "MixinVehicleFireCooldown",

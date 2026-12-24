@@ -51,6 +51,7 @@ public class CoverFightGoal extends Goal {
     private static final int ATTACKER_MEMORY = 200;
     private static final int RETRY = 60;
     private static final int CHECK_TICKS = 20;
+    private static final int OPEN_LOCK = 40;
     /**
      * Ticks a unit works its cover after its target is gone. SEM forgets a man who ducks for three seconds,
      * so two sides in good cover would otherwise both stand up and stroll off.
@@ -99,7 +100,8 @@ public class CoverFightGoal extends Goal {
         long now = level.getGameTime();
         LivingEntity target = this.unit.getTarget();
         if (now < this.nextTry || target == null || !target.isAlive() || !allowed()) return false;
-        if (this.unit.isFlankingActive() && !pinned()) return false;
+        // SEM asks for cover at the end of each flank leg, and nothing else would answer.
+        if (this.unit.isFlankingActive() && this.unit.getSoldierState() != SoldierState.SEEK_COVER && !pinned()) return false;
         this.threat = FootCover.threatEye(target);
         this.threatAt = now;
         if (this.unit.distanceTo(target) < FootCoverRules.MIN_THREAT) return false;
@@ -124,6 +126,7 @@ public class CoverFightGoal extends Goal {
         FootCover.Found found = search(false);
         if (found == null) {
             this.nextTry = now + retry();
+            open();
             return false;
         }
         take(found);
@@ -137,6 +140,19 @@ public class CoverFightGoal extends Goal {
         LivingEntity target = this.unit.getTarget();
         if (target == null || !target.isAlive()) return now - this.threatAt < LINGER;
         return this.unit.distanceToSqr(target) > 16.0;
+    }
+
+    /**
+     * No cover here. Only SEM's SeekCoverGoal leaves SEEK_COVER, and it needs the lock to start, so without this
+     * the man stands still in the open for the whole fight. Held ground is held, he stays.
+     */
+    private void open() {
+        if (pinned() || FollowLeash.leashed(this.unit)) return;
+        WallCover.of(this.unit).openUntil = this.nextTry + 10;
+        SoldierState state = this.unit.getSoldierState();
+        if (state != SoldierState.SEEK_COVER && state != SoldierState.HOLD_COVER) return;
+        this.unit.setSoldierState(SoldierState.SEEK_COVER);
+        this.unit.lockMovementForManager(OPEN_LOCK);
     }
 
     /** Everything that rules cover out, target aside. */

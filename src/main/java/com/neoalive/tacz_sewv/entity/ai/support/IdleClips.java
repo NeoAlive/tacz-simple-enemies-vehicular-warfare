@@ -53,6 +53,6 @@ public final class IdleClips {
 
     /** Ticks in the loop. A drink or a stretch ends with its loop, after one or two of them. */
     public static int hold(byte clip, float roll) {
-        return anyGun(clip) ? roll < 0.5F ? LONG_LOOP : 2 * LONG_LOOP : 200 + (int) (roll * 401);
+        return anyGun(clip) ? roll < 0.5F ? LONG_LOOP : 2 * LONG_LOOP : 160 + (int) (roll * 201);
     }
 }

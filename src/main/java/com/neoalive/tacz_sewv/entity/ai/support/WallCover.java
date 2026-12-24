@@ -35,6 +35,8 @@ public final class WallCover {
     private BlockPos claimed;
     /** CoverFightGoal is running, so SEM's tactical manager stays out of it. */
     public boolean fighting;
+    /** Until then our search found nothing here, so SEM's own cover and evasion moves may run. */
+    public long openUntil;
 
     public interface Holder {
         WallCover sewv$cover();

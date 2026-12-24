@@ -23,11 +23,15 @@ public class IdleAnimGoal extends Goal {
     private static final int STILL_TICKS = 60;
     private static final double MOVED = 0.35;
     private static final float START_CHANCE = 0.35F;
+    /** Share of halts spent on an idle. It keeps MOVE, so any more and SEM's stroll starves. */
+    private static final float HALT_CHANCE = 0.25F;
 
     private final AbstractUnit unit;
     private final boolean ownsMove;
     private Vec3 lastPos;
     private long stillSince;
+    /** This halt had its roll. Only a walk earns the next one. */
+    private boolean rolled;
     private Vec3 startPos;
     private ItemStack startItem = ItemStack.EMPTY;
     private Object startOrder;
@@ -44,13 +48,19 @@ public class IdleAnimGoal extends Goal {
         if (this.unit.level().isClientSide || IdleAnim.playing(this.unit)) return false;
         long now = this.unit.level().getGameTime();
         Vec3 pos = this.unit.position();
-        if (this.lastPos == null || horizontal(pos, this.lastPos) > 0.05) this.stillSince = now;
+        if (this.lastPos == null || horizontal(pos, this.lastPos) > 0.05) {
+            this.stillSince = now;
+            this.rolled = false;
+        }
         this.lastPos = pos;
         if (now - this.stillSince < STILL_TICKS || now < IdleAnim.nextTry(this.unit)) return false;
         if (!IdleAnim.calm(this.unit) || !IdleAnim.eligible(this.unit)) return false;
         if (!this.unit.getNavigation().isDone()) return false;
         if (this.ownsMove == higherMoveRunning()) return false;
-        return this.unit.getRandom().nextFloat() < START_CHANCE;
+        if (!this.ownsMove) return this.unit.getRandom().nextFloat() < START_CHANCE;
+        if (this.rolled) return false;
+        this.rolled = true;
+        return this.unit.getRandom().nextFloat() < HALT_CHANCE;
     }
 
     @Override

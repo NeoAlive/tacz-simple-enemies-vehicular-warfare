@@ -17,6 +17,7 @@ import com.neoalive.tacz_sewv.entity.ai.goal.CoverFightGoal;
 import com.neoalive.tacz_sewv.entity.ai.support.CoverHoldOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.FollowLeash;
 import com.neoalive.tacz_sewv.entity.ai.support.VehicleCrew;
+import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 
 /**
  * SEM tactical MOVE goals (cover, peek, maneuver, sound-investigate) outrank or contend with
@@ -43,7 +44,7 @@ public abstract class MixinSemOnFootTacticalGoals {
 
     @Inject(method = "canUse", at = @At("HEAD"), cancellable = true)
     private void tacz_sewv$blockCombatMove(CallbackInfoReturnable<Boolean> cir) {
-        if (tacz_sewv$blocked()) cir.setReturnValue(false);
+        if (tacz_sewv$blocked() || tacz_sewv$ourCover()) cir.setReturnValue(false);
     }
 
     @Inject(method = "canContinueToUse", at = @At("HEAD"), cancellable = true)
@@ -52,12 +53,19 @@ public abstract class MixinSemOnFootTacticalGoals {
     }
 
     /**
-     * Cover is {@link CoverFightGoal}'s job, so SEM's own seek and peek never run. A Cover and Hold order
-     * also keeps SEM from flanking off the ground it was given.
+     * Cover is {@link CoverFightGoal}'s job, so SEM's peek never starts and its seek only where ours found nothing:
+     * its evasion is what keeps men moving on open ground.
      */
     @Unique
+    private boolean tacz_sewv$ourCover() {
+        if ((Object) this instanceof PeekFromCoverGoal) return true;
+        return (Object) this instanceof SeekCoverGoal
+                && this.unit.level().getGameTime() >= WallCover.of(this.unit).openUntil;
+    }
+
+    /** A Cover and Hold order also keeps SEM from flanking off the ground it was given. */
+    @Unique
     private boolean tacz_sewv$blocked() {
-        if ((Object) this instanceof SeekCoverGoal || (Object) this instanceof PeekFromCoverGoal) return true;
         if (VehicleCrew.suppressOnFootAi(this.unit) || FollowLeash.ownsMove(this.unit)) return true;
         return this.unit.getVehicle() == null && CoverHoldOrders.has(this.unit);
     }

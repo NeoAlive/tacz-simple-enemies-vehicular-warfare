@@ -1,5 +1,8 @@
 package com.neoalive.tacz_sewv.client;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import com.github.mcmodderanchor.simplebedrockmodel.v1.client.renderer.ICustomArmorRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
@@ -14,8 +17,10 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.ForgeHooksClient;
 import net.nekoyuni.SimpleEnemyMod.compat.geckolib.GeckoCompat;
@@ -59,6 +64,8 @@ public class BedrockArmorLayer<T extends LivingEntity, M extends EntityModel<T>>
     private static final EquipmentSlot[] ARMOR_SLOTS = {
             EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD
     };
+
+    private static final Map<String, ResourceLocation> TEXTURES = new HashMap<>();
 
     /**
      * Carries the wearer's pose into the Forge hook and nothing else — its geometry is never
@@ -119,20 +126,26 @@ public class BedrockArmorLayer<T extends LivingEntity, M extends EntityModel<T>>
             Model armor = ForgeHooksClient.getArmorModel(entity, stack, slot, this.pose);
             if (armor == this.pose) continue; // no custom model: plain texture armor, not ours
 
+            ResourceLocation texture = null;
+            if (!(armor instanceof ICustomArmorRenderer)) {
+                texture = armorTexture(entity, stack, slot);
+                if (texture == null) continue;
+                if (armor instanceof HumanoidModel<?> humanoid) showSlot(humanoid, slot);
+            }
+
             poseStack.pushPose();
             fakeRoot.translateAndRotate(poseStack);
             unit.translateAndRotate(poseStack);
-            // SBM v2's renderToBuffer paints with the VertexConsumer's texture — which would be
-            // the unit body skin if we built it from getTextureLocation. ICustomArmorRenderer
-            // builds its own buffer from the armor texture (and MixinGeoArmorRenderer can swap
-            // that for a faction PNG).
+            // ICustomArmorRenderer builds its own buffer from the armor texture, and
+            // MixinGeoArmorRenderer can swap that for a faction PNG. A plain Java model draws with
+            // whatever buffer it is given, so it needs the item's own texture.
             // Coltan swaps the per-cube mesh for a baked one inside renderArmorToBuffer.
             if (armor instanceof ICustomArmorRenderer custom) {
                 custom.renderArmorToBuffer(poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
                         1.0F, 1.0F, 1.0F, 1.0F);
             } else {
                 armor.renderToBuffer(poseStack,
-                        buffer.getBuffer(RenderType.armorCutoutNoCull(this.getTextureLocation(entity))),
+                        buffer.getBuffer(RenderType.armorCutoutNoCull(texture)),
                         packedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
             }
             poseStack.popPose();
@@ -142,11 +155,52 @@ public class BedrockArmorLayer<T extends LivingEntity, M extends EntityModel<T>>
     /** Mirrors the unit's live bone transforms onto the carrier's matching humanoid parts. */
     private void copyPose(ModelPart unit) {
         copy(unit, "head", this.pose.head);
+        copy(unit, "head", this.pose.hat);
         copy(unit, "body", this.pose.body);
         copy(unit, "rightArm", this.pose.rightArm);
         copy(unit, "leftArm", this.pose.leftArm);
         copy(unit, "rightLeg", this.pose.rightLeg);
         copy(unit, "leftLeg", this.pose.leftLeg);
+    }
+
+    /** Same lookup as vanilla's armor layer, null when the item names no texture. */
+    private static ResourceLocation armorTexture(LivingEntity entity, ItemStack stack, EquipmentSlot slot) {
+        String fallback = null;
+        if (stack.getItem() instanceof ArmorItem item) {
+            ResourceLocation material = ResourceLocation.tryParse(item.getMaterial().getName());
+            if (material != null) {
+                fallback = material.getNamespace() + ":textures/models/armor/" + material.getPath()
+                        + "_layer_" + (slot == EquipmentSlot.LEGS ? 2 : 1) + ".png";
+            }
+        }
+        String path = ForgeHooksClient.getArmorTexture(entity, stack, fallback, slot, null);
+        return path == null ? null : TEXTURES.computeIfAbsent(path, ResourceLocation::tryParse);
+    }
+
+    /** Same parts per slot as vanilla, for mods that share one full body model. */
+    private static void showSlot(HumanoidModel<?> model, EquipmentSlot slot) {
+        model.setAllVisible(false);
+        switch (slot) {
+            case HEAD -> {
+                model.head.visible = true;
+                model.hat.visible = true;
+            }
+            case CHEST -> {
+                model.body.visible = true;
+                model.rightArm.visible = true;
+                model.leftArm.visible = true;
+            }
+            case LEGS -> {
+                model.body.visible = true;
+                model.rightLeg.visible = true;
+                model.leftLeg.visible = true;
+            }
+            case FEET -> {
+                model.rightLeg.visible = true;
+                model.leftLeg.visible = true;
+            }
+            default -> { }
+        }
     }
 
     private static void copy(ModelPart unit, String bone, ModelPart target) {

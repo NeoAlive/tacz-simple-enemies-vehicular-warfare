@@ -767,7 +767,7 @@ public final class ModSounds {
 
     /**
      * Melee shove, one per clip in push.animation.json: the hit lands on the clip's impact key and
-     * the clip ends with it. Built by tools/push_audio/build_push.py; PUSH is the pistol clip.
+     * the clip ends with it. Built by tools/idle_audio/build_idle.py; PUSH is the pistol clip.
      */
     public static final RegistryObject<SoundEvent> PUSH = registerCombatFoley("push");
     public static final RegistryObject<SoundEvent> PUSH_RIFLE = registerCombatFoley("push_rifle");
@@ -780,13 +780,19 @@ public final class ModSounds {
         Map<String, RegistryObject<SoundEvent>> sounds = new HashMap<>();
         for (String clip : List.of(
                 "digging_in", "digging_mid", "digging_out", "trench_climb", "kneel_in",
-                "kneel_out", "prone_in", "prone_out", "run_rifle", "run_pistol",
+                "kneel_out", "kneel_to_prone", "prone_in", "prone_out", "run_rifle", "run_pistol",
                 "grenade_toss", "healing_in", "healing_mid", "healing_out", "drone_in",
                 "drone_out", "idle_pistol_in", "idle_pistol_out", "idle_rifle_1_in", "idle_rifle_1_out",
-                "idle_rifle_2_in", "idle_rifle_2_mid", "idle_rifle_2_out", "wall_cover_rifle_in", "wall_cover_rifle_out",
-                "wall_cover_pistol_in", "wall_cover_pistol_out", "downed_enter", "runway_spin")) {
+                "idle_sleep_mid", "idle_rifle_2_in", "idle_rifle_2_mid", "idle_rifle_2_out",
+                "idle_rifle_3_in", "idle_rifle_3_mid", "idle_rifle_3_out", "idle_rifle_4_in", "idle_rifle_4_out",
+                "idle_rifle_5_in", "idle_rifle_5_out", "idle_drink_mid",
+                "idle_drink_pistol_in", "idle_drink_pistol_out", "idle_drink_rifle_in", "idle_drink_rifle_out",
+                "idle_stretch_mid", "idle_stretch_pistol_in", "idle_stretch_pistol_out", "idle_stretch_rifle_in",
+                "idle_stretch_rifle_out", "wall_cover_rifle_in", "wall_cover_rifle_out",
+                "wall_cover_pistol_in", "wall_cover_pistol_out", "downed_enter", "downed_1_in", "downed_1_out",
+                "downed_2_in", "downed_2_out", "downed_3_in", "downed_3_out", "runway_spin")) {
             String id = "animation." + clip;
-            sounds.put(clip, clip.equals("downed_enter") ? registerCombatFoley(id) : register(id));
+            sounds.put(clip, clip.startsWith("downed_") ? registerCombatFoley(id) : register(id));
         }
         return Map.copyOf(sounds);
     }

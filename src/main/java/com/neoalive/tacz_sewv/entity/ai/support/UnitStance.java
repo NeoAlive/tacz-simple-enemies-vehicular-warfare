@@ -55,7 +55,7 @@ public final class UnitStance {
     private static final int PRONE_IN_TICKS = 19;
     private static final int PRONE_OUT_TICKS = 27;
     /** From a knee the drop starts part way into the clip, not from standing. */
-    private static final int KNEEL_TO_PRONE_SKIP = 7;
+    public static final int KNEEL_TO_PRONE_SKIP = 7;
     /** Settled pose, not counting the in or out clip. */
     private static final int HOLD_MIN = 40;
     private static final int HOLD_MAX = 200;

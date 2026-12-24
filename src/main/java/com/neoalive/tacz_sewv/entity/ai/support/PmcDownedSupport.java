@@ -110,7 +110,8 @@ public final class PmcDownedSupport {
                 pmc.level().getGameTime() - (prone ? DownedClips.PRONE_SKIP : 0));
         pmc.setHealth((float) Math.max(1.0, SewvConfig.PMC_DOWNED_HEALTH.get()));
         OrderStandDown.clearAll(pmc, "PmcDownedSupport.onDeath");
-        pmc.level().playSound(null, pmc, ModSounds.animation("downed_enter"), SoundSource.NEUTRAL, 1, 1);
+        pmc.level().playSound(null, pmc, ModSounds.animation(
+                prone ? "downed_enter" : DownedClips.prefix(downed.sewv$downedClip()) + "_in"), SoundSource.NEUTRAL, 1, 1);
         HudNotify.pmcDowned(pmc, event.getSource());
     }
 
@@ -175,7 +176,8 @@ public final class PmcDownedSupport {
         if (!(pmc instanceof IPmcDowned downed) || !downed.sewv$isDowned()) return;
         downed.sewv$setDowned(false, 0L);
         downed.sewv$setDownedClip(downed.sewv$downedClip(), downed.sewv$downedAt(), pmc.level().getGameTime());
-        pmc.level().playSound(null, pmc, ModSounds.animation("prone_out"), SoundSource.NEUTRAL, 1, 1);
+        pmc.level().playSound(null, pmc, ModSounds.animation(
+                DownedClips.prefix(downed.sewv$downedClip()) + "_out"), SoundSource.NEUTRAL, 1, 1);
         pmc.setHealth((float) Math.min(pmc.getMaxHealth(), SewvConfig.PMC_DOWNED_REVIVE_HEALTH.get()));
     }
 }

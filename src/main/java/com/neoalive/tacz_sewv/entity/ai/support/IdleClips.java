@@ -9,8 +9,10 @@ public final class IdleClips {
     private static final int[] IN = {20, 24, 22, 36, 26};
     private static final int[] OUT = {16, 18, 18, 28, 20};
     private static final int[] REVERSE = {12, 12, 12, 14, 14};
+    /** Length of the weapon check loop. */
+    public static final int CHECK_LOOP = 120;
     /** Length of the drink and stretch loops. */
-    private static final int LONG_LOOP = 160;
+    public static final int LONG_LOOP = 160;
 
     private IdleClips() {}
 

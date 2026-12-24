@@ -122,7 +122,18 @@ public final class AnimationFoley {
         if (clip != null && UnitStance.footed(unit)) {
             if (stance == UnitStance.KNEEL || stance == UnitStance.PRONE) return null;
             var animation = UnitStancePose.clip(clip);
-            return animation == null ? null : shot(clip, UnitStance.started(unit), now, animation.length() * 20, 1);
+            if (animation == null) return null;
+            long start = UnitStance.started(unit);
+            float length = animation.length() * 20;
+            // A drop from the knee joins the clip late, so it has its own shorter sound.
+            if (stance == UnitStance.PRONE_IN && now - start >= UnitStance.KNEEL_TO_PRONE_SKIP) {
+                Playback playing = PLAYING.get(unit);
+                if (playing == null || !playing.phase().name().equals(clip) || playing.phase().start() != start) {
+                    return shot("kneel_to_prone", start + UnitStance.KNEEL_TO_PRONE_SKIP, now,
+                            length - UnitStance.KNEEL_TO_PRONE_SKIP, 1);
+                }
+            }
+            return shot(clip, start, now, length, 1);
         }
         if (!TacticalRun.allowed(unit) || TacticalRun.of(unit).weight(1) <= 0 || unit.walkAnimation.speed() <= .05F) {
             return null;
@@ -142,18 +153,24 @@ public final class AnimationFoley {
     private static Phase idle(AbstractUnit unit, long now) {
         var data = unit.getEntityData();
         byte clip = IdleAnim.clip(unit);
-        // The commander's draw and holster share the plain idle sounds, and so do the clips without their own.
+        // The commander's draw and holster share the plain idle sounds.
         String prefix = switch (clip) {
             case IdleAnim.COMMANDER_PISTOL -> "idle_pistol";
-            case IdleAnim.COMMANDER_RIFLE, IdleClips.RIFLE_CHECK, IdleClips.RIFLE_SHOULDER, IdleClips.RIFLE_KNEE -> "idle_rifle_1";
-            case IdleClips.DRINK, IdleClips.STRETCH -> IdleAnim.pistol(unit.getMainHandItem()) ? "idle_pistol" : "idle_rifle_1";
+            case IdleAnim.COMMANDER_RIFLE -> "idle_rifle_1";
+            case IdleClips.DRINK, IdleClips.STRETCH -> IdleAnim.prefix(clip)
+                    + (IdleAnim.pistol(unit.getMainHandItem()) ? "_pistol" : "_rifle");
             default -> IdleAnim.prefix(clip);
         };
         long start = data.get(IdleAnim.STARTED);
         long stop = data.get(IdleAnim.STOPPED);
         if (IdleAnim.camp(clip)) {
-            // Same beat as the standing smoke, so it borrows that sound. The other loops are silent.
-            return clip == IdleAnim.CAMP_SMOKE && stop < 0 ? cycle("idle_rifle_2_mid", start, now, IdleAnim.MID_TICKS) : null;
+            if (stop >= 0) return null;
+            // The campfire smoke keeps the beat of the standing one. The sitting loops are silent.
+            return switch (clip) {
+                case IdleAnim.CAMP_SMOKE -> cycle("idle_rifle_2_mid", start, now, IdleAnim.MID_TICKS);
+                case IdleAnim.CAMP_SLEEP, IdleAnim.SLAB_SLEEP -> cycle("idle_sleep_mid", start, now, 100);
+                default -> null;
+            };
         }
         if (stop >= 0) {
             byte exit = data.get(IdleAnim.EXIT);
@@ -162,6 +179,8 @@ public final class AnimationFoley {
         }
         int in = IdleAnim.inTicks(clip);
         if (now - start < in) return shot(prefix + "_in", start, now, in, 1);
+        if (clip == IdleClips.RIFLE_CHECK) return cycle(prefix + "_mid", start + in, now, IdleClips.CHECK_LOOP);
+        if (IdleClips.anyGun(clip)) return cycle(IdleAnim.prefix(clip) + "_mid", start + in, now, IdleClips.LONG_LOOP);
         if (clip != IdleAnim.RIFLE_SMOKE) return null;
         return cycle(prefix + "_mid", start + in, now, IdleAnim.MID_TICKS);
     }

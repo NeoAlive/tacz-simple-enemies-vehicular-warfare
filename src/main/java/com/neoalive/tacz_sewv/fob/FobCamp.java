@@ -114,7 +114,7 @@ public final class FobCamp {
             BlockPos cell = BlockPos.containing(at);
             if (avoided.test(cell) || taken(at) || !standable(level, at)) continue;
             // Nothing between him and the fire. The ray passes over the logs.
-            if (LoadedClip.clip(level, new ClipContext(at.add(0, 0.6, 0), centre.add(0, 0.6, 0),
+            if (LoadedClip.clip(level, new ClipContext(at.add(0, 0.8, 0), centre.add(0, 0.8, 0),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, unit)).getType() != HitResult.Type.MISS) {
                 continue;
             }

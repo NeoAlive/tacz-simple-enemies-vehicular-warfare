@@ -21,6 +21,11 @@ public final class UnitJoinBudget {
         NEXT_TICK.add(task);
     }
 
+    /** Tasks queued after the last tick belong to a closed world. */
+    public static void clear() {
+        NEXT_TICK.clear();
+    }
+
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;

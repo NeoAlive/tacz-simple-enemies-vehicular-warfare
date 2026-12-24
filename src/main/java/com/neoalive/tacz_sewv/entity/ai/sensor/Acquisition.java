@@ -60,6 +60,12 @@ public final class Acquisition {
         }
     }
 
+    /** Game time restarts with the next world, and a prune deadline left ahead of it would never come. */
+    public static void clearAll() {
+        LAST_FIRED.clear();
+        nextPrune = Long.MIN_VALUE;
+    }
+
     public static boolean firedRecently(LivingEntity target, long now) {
         long at = LAST_FIRED.getOrDefault(target.getId(), Long.MIN_VALUE);
         return at != Long.MIN_VALUE && now - at <= FIRED_WINDOW_TICKS;

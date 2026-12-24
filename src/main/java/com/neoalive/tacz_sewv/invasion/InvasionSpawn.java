@@ -542,6 +542,11 @@ public final class InvasionSpawn {
         return out;
     }
 
+    /** The cached zones are block entities, so they pin the level they were scanned in. */
+    public static void clearCache() {
+        CAPTURABLES.clear();
+    }
+
     static BlockPos offsetInRadius(ServerLevel level, BlockPos origin, int radius, int salt) {
         int r = Math.max(2, radius);
         int span = r * 2 + 1;

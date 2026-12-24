@@ -40,6 +40,11 @@ public final class RelightCommand {
                                         IntegerArgumentType.getInteger(ctx, "radius"))))));
     }
 
+    /** An unfinished job holds its level and would relight a closed one from the next world's tick. */
+    public static void clearAll() {
+        RUNNING.clear();
+    }
+
     private static boolean allowed(CommandSourceStack source) {
         if (source.hasPermission(2)) return true;
         MinecraftServer server = source.getServer();

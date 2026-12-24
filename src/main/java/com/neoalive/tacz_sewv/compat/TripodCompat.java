@@ -29,6 +29,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -428,6 +429,12 @@ public final class TripodCompat {
             if (event.getLevel().isClientSide()) return;
             List<Entity> tripods = LIVE.get(event.getLevel());
             if (tripods != null) tripods.remove(event.getEntity());
+        }
+
+        /** The lists hold entities, which pin the weak level key. */
+        @SubscribeEvent
+        public static void onServerStopped(ServerStoppedEvent event) {
+            LIVE.clear();
         }
 
         /** Shield-up hits never reach here: {@code hurt} returns after the shield absorbs them. */

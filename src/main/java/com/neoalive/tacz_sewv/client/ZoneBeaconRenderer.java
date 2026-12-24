@@ -1,5 +1,6 @@
 package com.neoalive.tacz_sewv.client;
 
+import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -154,13 +155,14 @@ public class ZoneBeaconRenderer implements BlockEntityRenderer<ZoneBeaconBlockEn
 
     /** One motor loop; stops itself once that motion ends or the FPAS is no longer drawn. */
     private static final class Loop extends AbstractTickableSoundInstance {
-        private final ZoneBeaconBlockEntity be;
+        /** Weak: the state map holds this loop, and a strong value would pin its own key and the level. */
+        private final WeakReference<ZoneBeaconBlockEntity> be;
         private final State state;
         private final boolean azimuth;
 
         Loop(SoundEvent event, ZoneBeaconBlockEntity be, State state, boolean azimuth, float volume) {
             super(event, SoundSource.BLOCKS, SoundInstance.createUnseededRandom());
-            this.be = be;
+            this.be = new WeakReference<>(be);
             this.state = state;
             this.azimuth = azimuth;
             this.looping = true;
@@ -175,8 +177,9 @@ public class ZoneBeaconRenderer implements BlockEntityRenderer<ZoneBeaconBlockEn
         @Override
         public void tick() {
             boolean moving = this.azimuth ? this.state.azMoving : this.state.hydraulics;
-            if (this.be.isRemoved() || this.be.getLevel() == null || !moving
-                    || this.be.getLevel().getGameTime() - this.state.last > LOOP_GRACE_TICKS) {
+            ZoneBeaconBlockEntity owner = this.be.get();
+            if (owner == null || owner.isRemoved() || owner.getLevel() == null || !moving
+                    || owner.getLevel().getGameTime() - this.state.last > LOOP_GRACE_TICKS) {
                 stop();
             }
         }

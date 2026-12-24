@@ -6,6 +6,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -91,6 +92,17 @@ public final class CacheEviction {
         PreferredPathwayData.clearCatalogCache();
         com.neoalive.tacz_sewv.compat.CorpseCompat.clearAll();
         WarnOnce.clear();
+    }
+
+    /** After the last chunk is saved, so nothing the shutdown itself touches can fill these again. */
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        com.neoalive.tacz_sewv.invasion.InvasionSpawn.clearCache();
+        com.neoalive.tacz_sewv.command.RelightCommand.clearAll();
+        com.neoalive.tacz_sewv.crew.UnitJoinBudget.clear();
+        com.neoalive.tacz_sewv.entity.ai.sensor.Acquisition.clearAll();
+        com.neoalive.tacz_sewv.procedural.marks.EventMarkEngine.clearAll();
+        com.neoalive.tacz_sewv.notify.HudNotify.clearAll();
     }
 
     @SubscribeEvent

@@ -616,6 +616,7 @@ public class ClientEvents {
         PlayerRappelClient.clearAll();
         PlaneLandingDebugClient.clearAll();
         WireDebugClient.clearAll();
+        BreachedDoors.clear();
         clearEscort();
         clearTow();
         clearGuard();

@@ -69,6 +69,13 @@ public final class EventMarkEngine {
 
     private EventMarkEngine() {}
 
+    /** Cooldowns and the open election are timed on the closed world's clock. */
+    public static void clearAll() {
+        COOLDOWN.clear();
+        ANCHORS.clear();
+        pending = null;
+    }
+
     /** Whether marks own the non-anchored events right now. */
     public static boolean running(ServerLevel level) {
         if (SewvConfig.LEGACY_EVENT_ENGINE.get()) return false;

@@ -169,6 +169,11 @@ public final class HudNotify {
     private static final java.util.concurrent.ConcurrentHashMap<UUID, Long> OWNER_ENGAGE_WALL_MS =
             new java.util.concurrent.ConcurrentHashMap<>();
 
+    public static void clearAll() {
+        OWNER_ENGAGE_CD.clear();
+        OWNER_ENGAGE_WALL_MS.clear();
+    }
+
     /**
      * Driver-only rising-edge watch for ammo-out and energy&lt;10% on a PMC-crewed hull.
      * Throttled to once per second of game time per hull.

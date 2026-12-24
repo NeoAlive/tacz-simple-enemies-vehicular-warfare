@@ -51,6 +51,10 @@ public final class BreachedDoors {
         PANELS.add(new Panel(level, pos, state.setValue(DoorBlock.OPEN, false), in, level.getGameTime()));
     }
 
+    public static void clear() {
+        PANELS.clear();
+    }
+
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (PANELS.isEmpty() || event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;

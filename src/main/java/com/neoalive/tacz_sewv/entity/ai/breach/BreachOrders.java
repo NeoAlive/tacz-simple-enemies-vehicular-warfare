@@ -385,7 +385,7 @@ public final class BreachOrders {
         ServerPlayer player = team.level.getServer().getPlayerList().getPlayer(team.owner);
         if (player == null) return;
         boolean sentence = what.equals("complete") || what.equals("no_grenade");
-        OrderReport.ok(player, NetworkHandler.orderLine("breach", sentence ? null : team.men.size(),
+        OrderReport.ok(player, NetworkHandler.orderLine("breach", sentence ? 0 : team.men.size(),
                 Component.translatable("message.tacz_sewv.breach." + what).withStyle(color)));
     }
 }

@@ -20,7 +20,7 @@ import com.neoalive.tacz_sewv.entity.ai.support.TrenchAnim;
 
 /**
  * Gets a unit out of a two block trench. The pathfinder cannot step up a trench wall, so a unit whose
- * route outside ends short against the wall is moved to the top of the wall and plays
+ * route ends in the trench while its target is outside is moved to the top of the nearest wall toward it and plays
  * {@code trench_climb}, which starts in the pit and ends where the unit now stands.
  */
 public class TrenchClimbGoal extends Goal {
@@ -42,8 +42,10 @@ public class TrenchClimbGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (this.cooldown-- > 0) return false;
-        this.cooldown = CHECK_INTERVAL;
+        if (this.cooldown > 0) {
+            this.cooldown--;
+            return false;
+        }
         if (this.unit.level().isClientSide() || !this.unit.isAlive() || this.unit.isPassenger()
                 || !this.unit.onGround() || this.unit.isInWater() || TrenchAnim.busy(this.unit)) {
             return false;
@@ -54,9 +56,16 @@ public class TrenchClimbGoal extends Goal {
 
         BlockPos target = this.unit.getNavigation().getTargetPos();
         Path path = this.unit.getNavigation().getPath();
-        if (target == null || path == null || path.canReach()) return false;
-        if (path.getEndNode() != null
-                && path.getEndNode().asBlockPos().distSqr(feet) > 2.25) return false;
+        if (target == null || path == null) return false;
+        // Only a check that got this far costs the wait. A unit in the air or between paths asks again at once.
+        this.cooldown = CHECK_INTERVAL;
+        if (path.canReach() || path.getEndNode() == null) return false;
+        // The route ends in the trench and the target is outside it, so climb here. Walking to the end of the
+        // route first made a squad queue for one cell.
+        BlockPos end = path.getEndNode().asBlockPos();
+        boolean leaving = TrenchNetworks.isTrackedCell(this.unit.level().getBlockState(end))
+                && !inTrench(this.unit.level(), target);
+        if (!leaving && end.distSqr(feet) > 2.25) return false;
         double here = target.distToCenterSqr(this.unit.position());
         if (here < 4.0) return false;
 
@@ -79,6 +88,14 @@ public class TrenchClimbGoal extends Goal {
         this.exit = bestExit;
         this.yaw = best.toYRot();
         return true;
+    }
+
+    /** The navigation may round a goal in a trench up to the cell above its floor or its rim. */
+    private static boolean inTrench(Level level, BlockPos pos) {
+        for (int i = 0; i <= 2; i++) {
+            if (TrenchNetworks.isTrackedCell(level.getBlockState(pos.below(i)))) return true;
+        }
+        return false;
     }
 
     /** Standing point on the ground one block over and two up, or null if that is not open ground. */

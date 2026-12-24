@@ -58,6 +58,7 @@
     "MixinMissileDecoyGate",
     "MixinLevelObbHitIndex",
     "MixinMobUnitLod",
+    "MixinMoveControlTrench",
     "MixinLevelAwarenessSound",
     "MixinSoundToolAwareness",
     "MixinVehicleTurretNaN",

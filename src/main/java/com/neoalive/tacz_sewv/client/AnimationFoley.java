@@ -19,6 +19,7 @@ import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
 import com.neoalive.tacz_sewv.TaczSewv;
 import com.neoalive.tacz_sewv.bridge.IPmcDowned;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachKick;
 import com.neoalive.tacz_sewv.entity.ai.support.DroneControl;
 import com.neoalive.tacz_sewv.entity.ai.support.DronePoseData;
 import com.neoalive.tacz_sewv.entity.ai.support.IdleAnim;
@@ -89,6 +90,7 @@ public final class AnimationFoley {
         long now = unit.level().getGameTime();
         float toss = GrenadeTossPose.seconds(unit, 0) * 20;
         if (toss >= 0) return shot("grenade_toss", now - Math.round(toss), now, 30, 1);
+        if (BreachKick.active(unit)) return shot("breach_kick", data.get(BreachKick.STARTED), now, BreachKick.TICKS, 1);
         if (WallCover.active(unit)) {
             long start = data.get(WallCover.START);
             long stop = data.get(WallCover.STOP);

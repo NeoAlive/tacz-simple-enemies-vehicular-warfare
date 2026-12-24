@@ -770,6 +770,8 @@ public final class ModSounds {
      * the clip ends with it. Built by tools/idle_audio/build_idle.py; PUSH is the pistol clip.
      */
     public static final RegistryObject<SoundEvent> PUSH = registerCombatFoley("push");
+    /** A door kicked off its hinges, the panel landing half a second in. */
+    public static final RegistryObject<SoundEvent> DOOR_BREACH = registerCombatFoley("door_breach");
     public static final RegistryObject<SoundEvent> PUSH_RIFLE = registerCombatFoley("push_rifle");
     public static final RegistryObject<SoundEvent> PUSH_IDLE = registerCombatFoley("push_idle");
     public static final RegistryObject<SoundEvent> PUSH_MINIGUN = registerCombatFoley("push_minigun");
@@ -779,7 +781,7 @@ public final class ModSounds {
     private static Map<String, RegistryObject<SoundEvent>> animationFoley() {
         Map<String, RegistryObject<SoundEvent>> sounds = new HashMap<>();
         for (String clip : List.of(
-                "digging_in", "digging_mid", "digging_out", "trench_climb", "kneel_in",
+                "breach_kick", "digging_in", "digging_mid", "digging_out", "trench_climb", "kneel_in",
                 "kneel_out", "kneel_to_prone", "prone_in", "prone_out", "run_rifle", "run_pistol",
                 "grenade_toss", "healing_in", "healing_mid", "healing_out", "drone_in",
                 "drone_out", "idle_pistol_in", "idle_pistol_out", "idle_rifle_1_in", "idle_rifle_1_out",

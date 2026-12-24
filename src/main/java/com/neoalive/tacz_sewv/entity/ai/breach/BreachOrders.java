@@ -17,6 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
@@ -30,6 +31,7 @@ import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.PacketDistributor;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
@@ -41,7 +43,9 @@ import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.support.GrenadeSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
 import com.neoalive.tacz_sewv.entity.ai.support.PmcDownedSupport;
+import com.neoalive.tacz_sewv.init.ModSounds;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
+import com.neoalive.tacz_sewv.network.PacketDoorBreached;
 import com.neoalive.tacz_sewv.order.OrderReport;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
 import com.neoalive.tacz_sewv.util.LoadedTerrain;
@@ -279,6 +283,10 @@ public final class BreachOrders {
     static void open(Team team, PmcUnitEntity by, boolean kick) {
         ServerLevel level = team.level;
         boolean gone = kick && ForgeEventFactory.getMobGriefingEvent(level, by);
+        if (kick) {
+            level.playSound(null, team.site.cells().get(0), gone ? ModSounds.DOOR_BREACH.get() : ModSounds.PUSH.get(),
+                    SoundSource.NEUTRAL, 1.0F, 1.0F);
+        }
         for (BlockPos cell : team.site.cells()) {
             BlockState state = level.getBlockState(cell);
             if (!(state.getBlock() instanceof DoorBlock door)) continue;
@@ -286,6 +294,8 @@ public final class BreachOrders {
                 if (!state.getValue(DoorBlock.OPEN)) door.setOpen(by, level, state, cell, true);
                 continue;
             }
+            NetworkHandler.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(cell)),
+                    new PacketDoorBreached(cell, state, team.site.in()));
             level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, cell, Block.getId(state));
             int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
             BlockPos up = cell.above();
@@ -374,7 +384,8 @@ public final class BreachOrders {
         if (team.owner == null) return;
         ServerPlayer player = team.level.getServer().getPlayerList().getPlayer(team.owner);
         if (player == null) return;
-        OrderReport.ok(player, NetworkHandler.orderLine("breach", team.men.size(),
+        boolean sentence = what.equals("complete") || what.equals("no_grenade");
+        OrderReport.ok(player, NetworkHandler.orderLine("breach", sentence ? null : team.men.size(),
                 Component.translatable("message.tacz_sewv.breach." + what).withStyle(color)));
     }
 }

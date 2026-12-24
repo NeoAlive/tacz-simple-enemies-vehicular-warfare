@@ -11,6 +11,8 @@
   "animation.downed_enter": {"sounds": [{"name": "tacz_sewv:animation/downed_enter","attenuation_distance": 26},{"name": "tacz_sewv:animation/downed_enter_alt","attenuation_distance": 26}]},
   "animation.drone_in": {"sounds": [{"name": "tacz_sewv:animation/drone_in","attenuation_distance": 26}]},
   "animation.drone_out": {"sounds": [{"name": "tacz_sewv:animation/drone_out","attenuation_distance": 26}]},
+  "animation.breach_kick": {"sounds": [{"name": "tacz_sewv:animation/breach_kick","attenuation_distance": 26}]},
+  "door_breach": {"sounds": [{"name": "tacz_sewv:door_breach","attenuation_distance": 26},{"name": "tacz_sewv:door_breach_alt","attenuation_distance": 26}]},
   "animation.grenade_toss": {"sounds": [{"name": "tacz_sewv:animation/grenade_toss","attenuation_distance": 26},{"name": "tacz_sewv:animation/grenade_toss_alt","attenuation_distance": 26}]},
   "animation.healing_in": {"sounds": [{"name": "tacz_sewv:animation/healing_in","attenuation_distance": 26}]},
   "animation.healing_mid": {"sounds": [{"name": "tacz_sewv:animation/healing_mid","attenuation_distance": 26},{"name": "tacz_sewv:animation/healing_mid_alt","attenuation_distance": 26}]},

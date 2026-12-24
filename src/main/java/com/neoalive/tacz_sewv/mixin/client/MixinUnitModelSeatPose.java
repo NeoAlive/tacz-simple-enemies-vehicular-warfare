@@ -30,6 +30,7 @@ import com.neoalive.tacz_sewv.client.TrenchPose;
 import com.neoalive.tacz_sewv.client.UnitStancePose;
 import com.neoalive.tacz_sewv.client.WallCoverPose;
 import com.neoalive.tacz_sewv.entity.SandbagSeatEntity;
+import com.neoalive.tacz_sewv.entity.ai.breach.BreachKick;
 import com.neoalive.tacz_sewv.entity.ai.support.MedicControl;
 import com.neoalive.tacz_sewv.entity.ai.support.TrenchAnim;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
@@ -72,7 +73,7 @@ public abstract class MixinUnitModelSeatPose {
         if (entity instanceof AbstractUnit unit
                 && state == unit.hurtAnimationState
                 && (UnitStance.kind(unit) != UnitStance.Kind.STAND || DownedPose.active(unit) || DronePose.active(unit)
-                    || MedicControl.playingHeal(unit) || IdlePose.active(unit) || TrenchAnim.busy(unit) || WallCover.active(unit))) {
+                    || MedicControl.playingHeal(unit) || IdlePose.active(unit) || TrenchAnim.busy(unit) || WallCover.active(unit) || BreachKick.active(unit))) {
             return false;
         }
         return state.isStarted();
@@ -122,6 +123,10 @@ public abstract class MixinUnitModelSeatPose {
             WallCoverPose.apply(root, soldier, ageInTicks);
             PushPose.applyShove(root, soldier, ageInTicks);
             GrenadeTossPose.apply(root, soldier, ageInTicks);
+            long kick = BreachKick.elapsed(soldier);
+            if (kick >= 0) {
+                UnitStancePose.apply(root, "breach_kick", (kick + ageInTicks - (float) Math.floor(ageInTicks)) / 20.0F);
+            }
             // Last: an IA scene actor gets a player rest pose for IA to pose from.
             com.neoalive.tacz_sewv.compat.ia.IaClientCompat.poseBridge(soldier, root);
         }

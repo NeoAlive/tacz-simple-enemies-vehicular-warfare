@@ -12,7 +12,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 
 import com.neoalive.tacz_sewv.command.quick.scavenge.ScavengeAccess;
@@ -72,9 +71,8 @@ public final class QuickBreachPipeline implements QuickCommandPipeline {
             refuse(issuer, order, "no_units");
             return;
         }
-        Vec3 from = Vec3.ZERO;
-        for (PmcUnitEntity pmc : men) from = from.add(pmc.position().scale(1.0 / men.size()));
-        DoorSite site = DoorSite.of(level, door, from);
+        // The side the player looks at. The men may still be round the corner.
+        DoorSite site = DoorSite.of(level, door, issuer.position());
         if (!site.handOpened(level)) {
             refuse(issuer, order, "locked");
             return;

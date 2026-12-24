@@ -51,6 +51,10 @@ public final class UnitStancePose {
             new ResourceLocation(TaczSewv.MODID, "animations/camp.animation.json");
     private static final ResourceLocation DOWNED =
             new ResourceLocation(TaczSewv.MODID, "animations/downed.animation.json");
+    private static final ResourceLocation BREACH =
+            new ResourceLocation(TaczSewv.MODID, "animations/breach.animation.json");
+    private static final ResourceLocation DOOR =
+            new ResourceLocation(TaczSewv.MODID, "animations/door.animation.json");
     private static final String[] BONES = {
             "fakeRoot", "unit", "head", "body", "rightArm", "leftArm", "rightLeg", "leftLeg"};
 
@@ -191,6 +195,8 @@ public final class UnitStancePose {
             result.putAll(read(manager, COMMANDER));
             result.putAll(read(manager, CAMP));
             result.putAll(read(manager, DOWNED));
+            result.putAll(read(manager, BREACH));
+            result.putAll(read(manager, DOOR));
             result.putAll(read(manager, DIGGING));
             result.putAll(read(manager, TRENCH_CLIMB));
             result.putAll(read(manager, WALL_COVER));

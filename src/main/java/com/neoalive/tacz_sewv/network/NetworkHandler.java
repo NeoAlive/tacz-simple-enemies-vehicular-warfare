@@ -185,7 +185,8 @@ public class NetworkHandler {
     // 137: Neo Arms ship helipad panel, PacketOpenShipHelipadGui (S->C) and PacketShipHelipadAction (C->S).
     // 141: vehicle role tags TANK/TECHNICAL/MORTAR/SPECIAL, map kinds CARRIER/TECHNICAL, CueKind TANK/TECHNICAL/MORTAR.
     // 142: PacketCommanderLevel replaces the auto orders toggle.
-    private static final String PROTOCOL_VERSION = "142";
+    // 143: PacketDoorBreached (S->C), a kicked in door panel.
+    private static final String PROTOCOL_VERSION = "143";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TaczSewv.MODID, "main"),
@@ -955,6 +956,11 @@ public class NetworkHandler {
                 .encoder(PacketRunwayTraffic::encode)
                 .decoder(PacketRunwayTraffic::new)
                 .consumerNetworkThread(PacketRunwayTraffic::handle)
+                .add();
+        CHANNEL.messageBuilder(PacketDoorBreached.class, nextId(), net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(PacketDoorBreached::encode)
+                .decoder(PacketDoorBreached::new)
+                .consumerNetworkThread(PacketDoorBreached::handle)
                 .add();
     }
 }

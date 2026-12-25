@@ -194,7 +194,7 @@ public final class FobSupport {
     private static FobInstance stationedAt(AbstractUnit unit) {
         if (!(unit instanceof PmcUnitEntity pmc)) return null;
         FobInstance fob = fobForEntity(pmc, pmc.level());
-        return fob != null && fob.fobCommandActive && fob.assignedLiving.contains(pmc.getUUID()) ? fob : null;
+        return fob != null && fob.fobCommandActive && fob.garrisons(pmc.getUUID()) ? fob : null;
     }
 
     /** Horizontal only, like the areas themselves. */
@@ -308,15 +308,27 @@ public final class FobSupport {
                 && fob.assignedVehicles.contains(hull.getUUID());
     }
 
+    /** The FOB whose motor pool this hull is standing in for, or null. A crew on a sortie takes it out. */
+    @Nullable
+    private static FobInstance commandedHull(VehicleEntity hull) {
+        FobInstance fob = fobForEntity(hull, hull.level());
+        return fob != null && fob.fobCommandActive && fob.assignedVehicles.contains(hull.getUUID())
+                && !fob.crewOnSortie(hull) ? fob : null;
+    }
+
+    /** The FOB keeps this hull, whoever drives it. */
+    public static boolean keepsHull(VehicleEntity hull) {
+        return commandedHull(hull) != null;
+    }
+
     @Nullable
     public static BlockPos parkDestination(AbstractUnit unit, @Nullable VehicleEntity vehicle) {
         if (vehicle == null) return null;
         if (PmcDownedSupport.isDowned(unit)) return null;
         if (hasRoutePending(unit)) return null;
         if (FobResupplySupport.holdingForResupply(unit, vehicle)) return null;
-        FobInstance fob = fobForEntity(vehicle, vehicle.level());
-        if (fob == null || !fob.fobCommandActive || fob.scrambleActive) return null;
-        if (!fob.assignedVehicles.contains(vehicle.getUUID())) return null;
+        FobInstance fob = commandedHull(vehicle);
+        if (fob == null || fob.scrambleActive) return null;
         if (unit.getTarget() != null) return null;
         BlockPos park = fob.parkingPos;
         if (park == null) return null;

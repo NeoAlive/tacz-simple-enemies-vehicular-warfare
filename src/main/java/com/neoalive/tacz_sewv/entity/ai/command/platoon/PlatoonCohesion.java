@@ -16,6 +16,7 @@ import com.neoalive.tacz_sewv.entity.ai.command.platoon.PlatoonRules.Domain;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.support.OrderStandDown;
+import com.neoalive.tacz_sewv.fob.FobSupport;
 
 /**
  * Keeps idle platoon members near their commander. Always measured from him, so a member parked on Hold
@@ -25,13 +26,13 @@ public final class PlatoonCohesion {
 
     private PlatoonCohesion() {}
 
-    /** Nothing else has a claim on this unit: no contact, order, task, formation or battle plan. */
+    /** Nothing else has a claim on this unit: no contact, order, task, formation, battle plan or FOB. */
     public static boolean isFree(PmcUnitEntity unit) {
         if (unit.getTarget() != null || unit.getOrder() != OrderType.FREE_FIRE) return false;
         if (VehicleTargeting.underStandingOrder(unit) || OrderStandDown.hasStandingTask(unit)) return false;
         IFormationMember member = (IFormationMember) unit;
         if (member.sewv$getFormationGroup() != 0L || member.sewv$getFormationLeads() != 0L) return false;
-        return !inBattlePlan(unit.getId());
+        return !inBattlePlan(unit.getId()) && !FobSupport.blocksOrders(unit);
     }
 
     /** The idle hold every parked hull is given is not a battle plan. */
@@ -69,7 +70,8 @@ public final class PlatoonCohesion {
     /** Where an idle driver that has strayed past its leash should go, or null. */
     @Nullable
     public static BlockPos rally(PmcUnitEntity driver, VehicleEntity hull) {
-        Entity body = anchor(driver, hull);
+        // A parked hull would leave the pad for him and be sent straight back.
+        Entity body = FobSupport.keepsHull(hull) ? null : anchor(driver, hull);
         if (body == null || !(driver.level() instanceof ServerLevel level)) return null;
         Platoon platoon = PlatoonRegistry.platoonOf(level, driver.getId());
         double dist = Math.hypot(hull.getX() - body.getX(), hull.getZ() - body.getZ());

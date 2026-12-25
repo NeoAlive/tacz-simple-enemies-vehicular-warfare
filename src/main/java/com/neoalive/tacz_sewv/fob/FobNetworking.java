@@ -157,6 +157,11 @@ public final class FobNetworking {
         ServerLevel level = player.serverLevel();
         FobInstance fob = resolveFob(level, commandPos, player.getUUID());
         if (fob == null) return 0;
+        // The player's own recall brings the sorties home too.
+        if (!fob.sortie.isEmpty()) {
+            fob.sortie.clear();
+            FobManager.get(level).setDirty();
+        }
         int total = routeToFob(level, fob);
         if (total == 0) {
             com.neoalive.tacz_sewv.order.OrderReport.fail(player,
@@ -167,11 +172,27 @@ public final class FobNetworking {
 
     /**
      * Server-side recall: every assigned crewed hull and assigned on-foot PMC returns to the
-     * parking pad. Same orders as the GUI / quick-command path; no player click required.
+     * parking pad, sorties excepted. Same orders as the GUI / quick-command path; no player click required.
      * Order feedback to the owner is best-effort when they are online.
      */
     public static int routeToFob(ServerLevel level, FobInstance fob) {
-        if (fob.parkingPos == null) return 0;
+        int[] sent = routeHome(level, fob, id -> !fob.sortie.contains(id));
+        int total = sent[0] + sent[1];
+        if (total > 0) {
+            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(fob.owner);
+            if (owner != null) {
+                com.neoalive.tacz_sewv.order.OrderReport.ok(owner,
+                        com.neoalive.tacz_sewv.network.NetworkHandler.orderLine("route_fob", total,
+                                Component.translatable("message.tacz_sewv.fob.route_sent", sent[0], sent[1])
+                                        .withStyle(net.minecraft.ChatFormatting.GREEN)));
+            }
+        }
+        return total;
+    }
+
+    /** Sends the assigned men {@code who} accepts, and the hulls they drive, to the pad. Returns {hulls, on foot}. */
+    static int[] routeHome(ServerLevel level, FobInstance fob, java.util.function.Predicate<UUID> who) {
+        if (fob.parkingPos == null) return new int[2];
         Vec3 parkDest = Vec3.atBottomCenterOf(fob.parkingPos);
         BlockPos commandPos = fob.commandPos;
 
@@ -186,7 +207,7 @@ public final class FobNetworking {
             if (!(hull.getFirstPassenger() instanceof PmcUnitEntity driver)) continue;
             // The hull's assignment is the authority here, not the driver's — a crew the player
             // never stamped still drives an assigned tank home.
-            if (!fob.owner.equals(driver.getOwnerUUID())) continue;
+            if (!fob.owner.equals(driver.getOwnerUUID()) || !who.test(driver.getUUID())) continue;
             orderRouteMove(driver, parkDest, commandPos);
             vehicles++;
             for (Entity passenger : hull.getPassengers()) {
@@ -196,7 +217,7 @@ public final class FobNetworking {
 
         int infantry = 0;
         for (UUID livingId : fob.assignedLiving) {
-            if (riding.contains(livingId)) continue;
+            if (riding.contains(livingId) || !who.test(livingId)) continue;
             Entity e = findEntity(level, livingId);
             if (!(e instanceof PmcUnitEntity pmc)) continue;
             if (!fob.owner.equals(pmc.getOwnerUUID())) continue;
@@ -206,19 +227,10 @@ public final class FobNetworking {
             infantry++;
         }
 
-        int total = vehicles + infantry;
-        if (total > 0) {
-            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(fob.owner);
-            if (owner != null) {
-                com.neoalive.tacz_sewv.order.OrderReport.ok(owner,
-                        com.neoalive.tacz_sewv.network.NetworkHandler.orderLine("route_fob", total,
-                                Component.translatable("message.tacz_sewv.fob.route_sent", vehicles, infantry)
-                                        .withStyle(net.minecraft.ChatFormatting.GREEN)));
-            }
-            FobDebug.log("route-to-FOB at {}: {} vehicles, {} infantry",
-                    commandPos, vehicles, infantry);
+        if (vehicles + infantry > 0) {
+            FobDebug.log("route-to-FOB at {}: {} vehicles, {} infantry", commandPos, vehicles, infantry);
         }
-        return total;
+        return new int[] {vehicles, infantry};
     }
 
     private static void orderRouteMove(PmcUnitEntity pmc, Vec3 dest, BlockPos commandPos) {

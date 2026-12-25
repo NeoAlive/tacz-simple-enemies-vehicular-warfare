@@ -215,6 +215,7 @@ public class FobManager extends SavedData {
         for (FobInstance fob : this.fobs.values()) {
             changed |= fob.assignedLiving.remove(id);
             changed |= fob.assignedVehicles.remove(id);
+            fob.sortie.remove(id);
         }
         if (changed) setDirty();
         return changed;
@@ -237,6 +238,7 @@ public class FobManager extends SavedData {
         // A unit on a Territory Mode post is commandable only through the RTS panel, never garrisoned.
         if (((com.neoalive.tacz_sewv.bridge.ITerritoryPost) pmc).sewv$hasTerritoryPost()) return false;
         fob.assignedLiving.add(entityId);
+        fob.sortie.remove(entityId);
         FobSupport.stamp(pmc, commandPos);
         FobDebug.logEntity(pmc, "assigned to FOB at {}", commandPos);
         pruneDeadAssignments(fob, level);
@@ -248,6 +250,7 @@ public class FobManager extends SavedData {
         FobInstance fob = this.fobs.get(commandPos);
         if (fob == null) return false;
         fob.assignedLiving.remove(entityId);
+        fob.sortie.remove(entityId);
         Entity e = findEntity(level, entityId);
         if (e != null) {
             FobSupport.clearStamp(e);

@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 
 import com.neoalive.tacz_sewv.config.SewvConfig;
@@ -29,6 +30,8 @@ public final class FobInstance {
     public BlockPos parkingPos;
     public final Set<UUID> assignedLiving = new HashSet<>();
     public final Set<UUID> assignedVehicles = new HashSet<>();
+    /** Assigned men who are out on a sortie: still ours, but the base has no say over them until recalled. */
+    public final Set<UUID> sortie = new HashSet<>();
     public boolean valid;
     public String invalidReason = "";
     public long lastAlarmTime;
@@ -77,6 +80,7 @@ public final class FobInstance {
         if (this.parkingPos != null) tag.putLong("parking", this.parkingPos.asLong());
         tag.put("living", uuidList(this.assignedLiving));
         tag.put("vehicles", uuidList(this.assignedVehicles));
+        tag.put("sortie", uuidList(this.sortie));
         tag.putBoolean("valid", this.valid);
         tag.putString("invalidReason", this.invalidReason == null ? "" : this.invalidReason);
         tag.putLong("lastAlarm", this.lastAlarmTime);
@@ -95,6 +99,7 @@ public final class FobInstance {
         if (tag.contains("parking")) fob.parkingPos = BlockPos.of(tag.getLong("parking"));
         readUuidList(tag.getList("living", Tag.TAG_COMPOUND), fob.assignedLiving);
         readUuidList(tag.getList("vehicles", Tag.TAG_COMPOUND), fob.assignedVehicles);
+        readUuidList(tag.getList("sortie", Tag.TAG_COMPOUND), fob.sortie);
         fob.valid = tag.getBoolean("valid");
         fob.invalidReason = tag.getString("invalidReason");
         fob.lastAlarmTime = tag.getLong("lastAlarm");
@@ -104,6 +109,20 @@ public final class FobInstance {
         fob.threatScore = tag.getInt("threatScore");
         if (tag.contains("periodicRefill")) fob.periodicRefillTicks = tag.getInt("periodicRefill");
         return fob;
+    }
+
+    /** Assigned and at home, so under the base's command while that is on. */
+    public boolean garrisons(UUID unit) {
+        return this.assignedLiving.contains(unit) && !this.sortie.contains(unit);
+    }
+
+    /** A hull is out while any of its crew is. */
+    public boolean crewOnSortie(Entity hull) {
+        if (this.sortie.isEmpty()) return false;
+        for (Entity passenger : hull.getPassengers()) {
+            if (this.sortie.contains(passenger.getUUID())) return true;
+        }
+        return false;
     }
 
     private static ListTag uuidList(Set<UUID> uuids) {

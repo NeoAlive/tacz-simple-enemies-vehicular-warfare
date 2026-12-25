@@ -193,7 +193,7 @@ public final class FobResupplySupport {
 
         for (UUID id : fob.assignedLiving) {
             if (!(level.getEntity(id) instanceof PmcUnitEntity pmc) || !pmc.isAlive()) continue;
-            if (pmc.isPassenger() || PmcDownedSupport.isDowned(pmc)) continue;
+            if (pmc.isPassenger() || PmcDownedSupport.isDowned(pmc) || !fob.garrisons(id)) continue;
             if (FobSupport.hasRoutePending(pmc) || pmc.getTarget() != null) continue;
             ResupplyTarget target = resolveTarget(pmc, null, fob, level);
             if (target == null || !stockpileHasEligible(fob, level, needy(target))) continue;
@@ -340,7 +340,7 @@ public final class FobResupplySupport {
         if (!FobSupport.isStamped(unit)) return null;
         FobInstance fob = FobSupport.fobForEntity(unit, level);
         if (fob == null || !fob.fobCommandActive) return null;
-        if (!fob.assignedLiving.contains(unit.getUUID())) return null;
+        if (!fob.garrisons(unit.getUUID())) return null;
         return fob;
     }
 

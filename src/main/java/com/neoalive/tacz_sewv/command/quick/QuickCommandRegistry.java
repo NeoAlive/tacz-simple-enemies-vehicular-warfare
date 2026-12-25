@@ -84,6 +84,9 @@ public final class QuickCommandRegistry {
     public static final String ID_PLATOON_JOIN = "platoon_join";
     public static final String ID_PLATOON_EXIT = "platoon_exit";
     public static final String ID_PLATOON_AUTO_ORDERS = "platoon_auto_orders";
+    public static final String ID_PLATOON_GARRISON = "platoon_garrison";
+    public static final String ID_PLATOON_SORTIE = "platoon_sortie";
+    public static final String ID_PLATOON_RELEASE = "platoon_release";
     public static final String ID_QUICK_ROUTE_FOB = "quick_route_fob";
     public static final String ID_REVIVE_CALL = "revive_call";
     public static final String ID_FORM_WEDGE = "form_wedge";
@@ -166,6 +169,9 @@ public final class QuickCommandRegistry {
         register(ID_QUICK_FREE_FIRE, new QuickSemOrderPipeline(OrderType.FREE_FIRE));
         register(ID_QUICK_DISMOUNT, new QuickDismountPipeline());
         register(ID_AUTO_FORMATION, new AutoFormationPipeline());
+        register(ID_PLATOON_GARRISON, new QuickGarrisonPipeline(QuickGarrisonPipeline.Action.GARRISON));
+        register(ID_PLATOON_SORTIE, new QuickGarrisonPipeline(QuickGarrisonPipeline.Action.SORTIE));
+        register(ID_PLATOON_RELEASE, new QuickGarrisonPipeline(QuickGarrisonPipeline.Action.RELEASE));
         register(ID_QUICK_UNLOAD, new QuickUnloadPipeline());
         register(ID_QUICK_ATTACK, (issuer, ctx) -> {}); // client-armed; server no-op
         register(ID_QUICK_ROUTE_FOB, new QuickRouteFobPipeline());
@@ -251,7 +257,10 @@ public final class QuickCommandRegistry {
                 category("platoon", "\u2691", 0xE07AA6, List.of(
                         leaf(ID_PLATOON_JOIN, "\u2295", 0xE07AA6),
                         leaf(ID_PLATOON_EXIT, "\u2296", 0xE07AA6),
-                        leaf(ID_PLATOON_AUTO_ORDERS, "\u21C4", 0xE07AA6))),
+                        leaf(ID_PLATOON_AUTO_ORDERS, "\u21C4", 0xE07AA6),
+                        leaf(ID_PLATOON_GARRISON, "\u2302", 0xE07AA6),
+                        leaf(ID_PLATOON_SORTIE, "\u21E7", 0xE07AA6),
+                        leaf(ID_PLATOON_RELEASE, "\u2715", 0xE07AA6))),
                 SUPPORT_CATEGORY,
                 leaf(ID_QUICK_CANCEL, "\u2715", 0xE85A4A)));
         if (NeoArmsCompat.present()) {

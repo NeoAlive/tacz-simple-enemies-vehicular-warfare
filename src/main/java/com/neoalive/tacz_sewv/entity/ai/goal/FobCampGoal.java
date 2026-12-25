@@ -85,7 +85,7 @@ public class FobCampGoal extends Goal {
 
     private boolean offDuty() {
         if (this.fob == null || !this.fob.fobCommandActive || this.fob.scrambleActive) return false;
-        if (!this.fob.assignedLiving.contains(this.unit.getUUID())) return false;
+        if (!this.fob.garrisons(this.unit.getUUID())) return false;
         if (this.unit.isPassenger() || PmcDownedSupport.isDowned(this.unit) || !IdleAnim.calm(this.unit)) return false;
         double range = FobSupport.masterSize() / 2.0 + HOME_RANGE;
         BlockPos home = this.fob.commandPos;

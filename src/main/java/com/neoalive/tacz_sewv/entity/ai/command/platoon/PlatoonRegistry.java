@@ -343,6 +343,17 @@ public final class PlatoonRegistry {
         }
     }
 
+    /** Makes an auto platoon player-made as it stands, so it stops changing. Call {@link #refresh} after. */
+    public static void adopt(ServerLevel level, Platoon platoon) {
+        if (platoon.playerMade() || !(level.getEntity(platoon.commanderId()) instanceof PmcCommanderEntity c)) return;
+        PlatoonRoster roster = PlatoonRoster.get(level.getServer());
+        for (int id : platoon.memberIds()) {
+            if (level.getEntity(id) instanceof PmcUnitEntity u && !(u instanceof PmcCommanderEntity)) {
+                roster.join(u.getUUID(), c.getUUID(), platoon.domain());
+            }
+        }
+    }
+
     /**
      * Exit: the unit and its hull leave and are not picked up again until joined. A commander who exits
      * disbands his platoon. False when there was nothing to leave. Call {@link #refresh} after.

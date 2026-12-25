@@ -132,7 +132,7 @@ public final class ThreatEvaluator {
 
     private static boolean garrisonHurtWithin(ServerLevel level, FobInstance fob, long gameTime, int ticks) {
         for (java.util.UUID id : fob.assignedLiving) {
-            if (level.getEntity(id) instanceof LivingEntity living
+            if (fob.garrisons(id) && level.getEntity(id) instanceof LivingEntity living
                     && living.getLastHurtByMob() != null
                     && living.tickCount - living.getLastHurtByMobTimestamp() <= ticks) {
                 return true;
@@ -140,7 +140,7 @@ public final class ThreatEvaluator {
         }
         for (java.util.UUID id : fob.assignedVehicles) {
             if (level.getEntity(id) instanceof com.neoalive.tacz_sewv.bridge.IHullPressure hull
-                    && hull.sewv$getPressureStamp() >= gameTime - ticks) {
+                    && hull.sewv$getPressureStamp() >= gameTime - ticks && !fob.crewOnSortie((Entity) hull)) {
                 return true;
             }
         }

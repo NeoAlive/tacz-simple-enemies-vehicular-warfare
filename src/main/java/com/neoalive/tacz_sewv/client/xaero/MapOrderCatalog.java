@@ -206,7 +206,10 @@ public final class MapOrderCatalog {
                         NetworkHandler.CHANNEL.sendToServer(
                                 new PacketCommanderLevel(new ArrayList<>(MapMarkers.selected()),
                                         FieldChoice.commanderLevel()))),
-                        stepper(QuickCommandRegistry.ID_PLATOON_AUTO_ORDERS, FieldChoice::commanderLevelName))));
+                        stepper(QuickCommandRegistry.ID_PLATOON_AUTO_ORDERS, FieldChoice::commanderLevelName)),
+                quick(QuickCommandRegistry.ID_PLATOON_GARRISON, selectedCount, false),
+                quick(QuickCommandRegistry.ID_PLATOON_SORTIE, selectedCount, false),
+                quick(QuickCommandRegistry.ID_PLATOON_RELEASE, selectedCount, false)));
         add(out, "formation", List.of(quick(QuickCommandRegistry.ID_AUTO_FORMATION, selectedCount, false)));
         add(out, "support", support());
         List<Entry> map = new ArrayList<>();

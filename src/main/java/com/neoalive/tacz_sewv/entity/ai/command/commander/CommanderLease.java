@@ -90,6 +90,7 @@ public final class CommanderLease {
     /** May the commander give this member {@code order} now? */
     static boolean open(PmcUnitEntity unit, CommanderOrder order, CommanderLevel level, long now) {
         if (!unit.isAlive() || vetoed(unit, now) || (unit instanceof IPmcDowned d && d.sewv$isDowned())) return false;
+        if (FobSupport.blocksOrders(unit)) return false;
         if (PlatoonCohesion.inBattlePlan(unit.getId()) && !worksInPlan(order)) return false;
         CommanderOrder has = of(unit);
         if (has != null) {

@@ -69,7 +69,7 @@ public class FobScrambleGoal extends Goal {
         this.nextEval = now + EVAL_INTERVAL + (this.unit.getId() % EVAL_INTERVAL);
 
         FobInstance fob = fob(level);
-        if (fob == null) return false;
+        if (fob == null || fob.sortie.contains(this.unit.getUUID())) return false;
         // Manual Route-to-FOB recall finished during this alarm: stay on the pad until the
         // threat hysteresis clears, otherwise arrival immediately remounts them.
         if (!fob.scrambleActive) {
@@ -110,7 +110,7 @@ public class FobScrambleGoal extends Goal {
         double bestDist = Double.MAX_VALUE;
         for (UUID id : fob.assignedVehicles) {
             if (!(level.getEntity(id) instanceof VehicleEntity hull)) continue;
-            if (!hull.isAlive() || hull.isWreck()) continue;
+            if (!hull.isAlive() || hull.isWreck() || fob.crewOnSortie(hull)) continue;
             if (NpcVehicleOverrides.refusesNpcRiders(hull)) continue; // would refuse the crew
             int occupied = hull.getPassengers().size() + pending.getOrDefault(hull.getId(), 0);
             if (occupied >= Math.max(1, hull.getMaxPassengers())) continue;

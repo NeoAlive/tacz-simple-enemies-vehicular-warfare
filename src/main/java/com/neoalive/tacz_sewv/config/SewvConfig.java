@@ -889,7 +889,7 @@ public final class SewvConfig {
                         "to the owning player or a friendly PMC. 0 disables.")
                 .defineInRange("friendlyFireVehicleRadius", 6.0, 0.0, 32.0);
         AI_AIM_ACCURACY = builder.comment("AI aim style: realistic (misses), scaled, or accurate (rare misses).")
-                .defineInList("aiAimAccuracy", "realistic", Arrays.asList("realistic", "scaled", "accurate"));
+                .defineInList("aiAimAccuracy", "accurate", Arrays.asList("realistic", "scaled", "accurate"));
         // Existing configs keep the old value until edited or deleted.
         AI_AIM_SPREAD_DEG = builder.comment("Extra aim wobble in degrees for realistic/scaled modes.")
                 .defineInRange("aiAimSpreadDegrees", 4.0, 0.0, 30.0);

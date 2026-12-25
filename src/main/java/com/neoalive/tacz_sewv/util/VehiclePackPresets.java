@@ -278,13 +278,16 @@ public final class VehiclePackPresets {
     private static Map<TankFaction, Map<Category, List<String>>> neoarms() {
         String ns = "neoarms";
         return new Builder()
+                .put(TankFaction.RU, Category.GROUND, ns, "cheonma_2", "songun_915", "type_69iig", "type_79")
+                .put(TankFaction.RU, Category.PLANE, ns, "mig_21spsk")
                 .put(TankFaction.RU, Category.SURFACE, ns, "steregushchiy")
                 .put(TankFaction.US, Category.GROUND, ns,
-                        "c1_ariete", "c2_ariete", "challenger_3", "leopard_1a1", "leopard_1a4", "leopard_1a4_netted",
-                        "leopard_1a5", "leopard_2a8", "leopard_2a8_netted", "m60a3", "m60a3_tts")
+                        "amx_30b", "c1_ariete", "c2_ariete", "challenger_3", "k1a1", "leopard_1a1", "leopard_1a4",
+                        "leopard_1a4_netted", "leopard_1a5", "leopard_2a8", "leopard_2a8_netted", "m60a3", "m60a3_tts")
                 .put(TankFaction.US, Category.SURFACE, ns, "k_130")
-                .put(TankFaction.PMC, Category.GROUND, ns, "leopard_1a1", "leopard_1a4", "leopard_1a4_netted", "m60a3",
-                        "m60a3_tts")
+                .put(TankFaction.PMC, Category.GROUND, ns, "amx_30b", "leopard_1a1", "leopard_1a4",
+                        "leopard_1a4_netted", "m60a3", "m60a3_tts", "safir_74", "type_69iig", "type_79")
+                .put(TankFaction.PMC, Category.PLANE, ns, "mig_21spsk")
                 .freeze();
     }
 

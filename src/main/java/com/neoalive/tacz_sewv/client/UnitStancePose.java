@@ -55,6 +55,8 @@ public final class UnitStancePose {
             new ResourceLocation(TaczSewv.MODID, "animations/breach.animation.json");
     private static final ResourceLocation DOOR =
             new ResourceLocation(TaczSewv.MODID, "animations/door.animation.json");
+    private static final ResourceLocation PARACHUTE =
+            new ResourceLocation(TaczSewv.MODID, "animations/parachute.animation.json");
     private static final String[] BONES = {
             "fakeRoot", "unit", "head", "body", "rightArm", "leftArm", "rightLeg", "leftLeg"};
 
@@ -76,6 +78,14 @@ public final class UnitStancePose {
      */
     public static void apply(ModelPart fakeRoot, String name, float seconds, float armLock) {
         apply(fakeRoot, clips.get(name), seconds, armLock, false);
+    }
+
+    /** The whole body from the parachute loop. The canopy turns with the head, so the body does too. */
+    public static void parachute(ModelPart root, AbstractUnit unit, float ageInTicks, float netHeadYaw) {
+        BedrockClip clip = clips.get("parachute");
+        if (clip == null || clip.length() <= 0.0F) return;
+        blend(root, clip, (ageInTicks / 20.0F + unit.getId() * 0.37F) % clip.length(), 1.0F);
+        root.getChild("unit").yRot += netHeadYaw * Mth.DEG_TO_RAD;
     }
 
     public static void run(ModelPart root, AbstractUnit unit, float swing, float amount,
@@ -197,6 +207,7 @@ public final class UnitStancePose {
             result.putAll(read(manager, DOWNED));
             result.putAll(read(manager, BREACH));
             result.putAll(read(manager, DOOR));
+            result.putAll(read(manager, PARACHUTE));
             result.putAll(read(manager, DIGGING));
             result.putAll(read(manager, TRENCH_CLIMB));
             result.putAll(read(manager, WALL_COVER));

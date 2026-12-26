@@ -60,6 +60,7 @@ public abstract class MixinRangedGunAttackGoal {
             return;
         }
         if (BreachKick.active(this.mob) || UnitHolster.isThrowingGrenade(this.mob)
+                || UnitHolster.parachuting(this.mob)
                 || GrenadeSupport.isGrenadeItem(this.mob.getMainHandItem())) {
             cir.setReturnValue(false);
             return;
@@ -84,6 +85,7 @@ public abstract class MixinRangedGunAttackGoal {
             return;
         }
         if (BreachKick.active(this.mob) || UnitHolster.isThrowingGrenade(this.mob)
+                || UnitHolster.parachuting(this.mob)
                 || GrenadeSupport.isGrenadeItem(this.mob.getMainHandItem())) {
             cir.setReturnValue(false);
             return;

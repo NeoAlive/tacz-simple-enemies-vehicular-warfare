@@ -18,6 +18,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleTargeting;
 import com.neoalive.tacz_sewv.entity.ai.support.SuppressOrders;
 import com.neoalive.tacz_sewv.entity.ai.support.SuppressiveFire;
+import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 import com.neoalive.tacz_sewv.util.LoadedClip;
 
@@ -56,7 +57,7 @@ public class SuppressAreaGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return ready() && SuppressOrders.active(this.unit, this.unit.level().getGameTime()) != null;
+        return ready() && !UnitHolster.parachuting(this.unit) && SuppressOrders.active(this.unit, this.unit.level().getGameTime()) != null;
     }
 
     @Override

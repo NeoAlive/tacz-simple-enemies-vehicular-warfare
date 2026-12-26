@@ -16,6 +16,7 @@ import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.SmallArmsSupport.SbwClass;
+import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 
 /**
  * Works any SuperbWarfare hand weapon for a unit on foot — launchers from {@link SmallArmsSupport},
@@ -67,6 +68,7 @@ public class AtWeaponGoal extends Goal {
         if (FIRE_PATH_BROKEN) return false; // an incompatible mod broke SBW's fire path — stay down
         if (this.unit.level().isClientSide()) return false;
         if (this.unit.isPassenger()) return false; // a mounted crew works the hull's weapons
+        if (UnitHolster.parachuting(this.unit)) return false;
 
         LivingEntity target = this.unit.getTarget();
         if (target == null || !target.isAlive()) return false;

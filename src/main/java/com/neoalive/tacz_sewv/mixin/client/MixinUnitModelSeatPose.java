@@ -33,6 +33,7 @@ import com.neoalive.tacz_sewv.entity.SandbagSeatEntity;
 import com.neoalive.tacz_sewv.entity.ai.breach.BreachKick;
 import com.neoalive.tacz_sewv.entity.ai.support.MedicControl;
 import com.neoalive.tacz_sewv.entity.ai.support.TrenchAnim;
+import com.neoalive.tacz_sewv.entity.ai.support.UnitHolster;
 import com.neoalive.tacz_sewv.entity.ai.support.UnitStance;
 import com.neoalive.tacz_sewv.entity.ai.support.WallCover;
 import com.neoalive.tacz_sewv.entity.client.pmc_commander.PmcCommanderModel;
@@ -73,7 +74,8 @@ public abstract class MixinUnitModelSeatPose {
         if (entity instanceof AbstractUnit unit
                 && state == unit.hurtAnimationState
                 && (UnitStance.kind(unit) != UnitStance.Kind.STAND || DownedPose.active(unit) || DronePose.active(unit)
-                    || MedicControl.playingHeal(unit) || IdlePose.active(unit) || TrenchAnim.busy(unit) || WallCover.active(unit) || BreachKick.active(unit))) {
+                    || MedicControl.playingHeal(unit) || IdlePose.active(unit) || TrenchAnim.busy(unit) || WallCover.active(unit) || BreachKick.active(unit)
+                    || UnitHolster.parachuting(unit))) {
             return false;
         }
         return state.isStarted();
@@ -105,6 +107,10 @@ public abstract class MixinUnitModelSeatPose {
         }
 
         if (entity instanceof AbstractUnit soldier) {
+            if (UnitHolster.parachuting(soldier)) {
+                UnitStancePose.parachute(root, soldier, ageInTicks, netHeadYaw);
+                return;
+            }
             if (!(soldier instanceof IPmcDowned downed && downed.sewv$isDownedSynced())) {
                 byte state = UnitStance.state(soldier);
                 String clip = UnitStance.clip(state);

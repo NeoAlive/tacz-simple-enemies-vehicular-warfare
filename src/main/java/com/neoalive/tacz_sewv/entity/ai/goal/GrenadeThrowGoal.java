@@ -46,6 +46,7 @@ public class GrenadeThrowGoal extends Goal {
 
         if (this.unit.getVehicle() instanceof VehicleEntity) return false;
         if (this.unit.isPassenger()) return false;
+        if (UnitHolster.parachuting(this.unit)) return false;
         if (UnitStance.inTrench(this.unit)) return false;
         if (SuppressOrders.preemptsRifle(this.unit)) return false;
         if (MedicControl.isTreating(this.unit)) return false;
@@ -69,7 +70,7 @@ public class GrenadeThrowGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         if (this.thrown || this.pendingId == null) return false;
-        if (this.unit.getVehicle() != null) return false;
+        if (this.unit.getVehicle() != null || UnitHolster.parachuting(this.unit)) return false;
         if (UnitStance.inTrench(this.unit)) return false;
         if (this.unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return false;
         LivingEntity target = this.unit.getTarget();

@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.atsuishio.superbwarfare.entity.vehicle.TowEntity;
 import com.atsuishio.superbwarfare.init.ModItems;
+import com.atsuishio.superbwarfare.item.curio.ParachuteItem;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
 import com.tacz.guns.api.item.gun.FireMode;
@@ -84,9 +85,17 @@ public final class UnitHolster {
             return true;
         }
         if (!(entity instanceof AbstractUnit unit)) return false;
+        if (parachuting(unit)) return true;
         if (MedicControl.isTreating(unit) || MedicControl.playingHeal(unit) || TrenchAnim.busy(unit)) return true;
         if (unit instanceof IPmcDowned downed && downed.sewv$isDownedSynced()) return true;
         return entity.getEntityData().get(MANNING_MORTAR);
+    }
+
+    /** Under an open canopy: the parachute clip owns the body and nothing fires. */
+    public static boolean parachuting(LivingEntity entity) {
+        // ground first, the canopy test walks the curio slots
+        return entity instanceof AbstractUnit && !entity.onGround() && !entity.isPassenger()
+                && entity.isAlive() && ParachuteItem.isParachuteOpen(entity);
     }
 
     public static boolean isThrowingGrenade(LivingEntity entity) {

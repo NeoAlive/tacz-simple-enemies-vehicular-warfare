@@ -21,10 +21,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.DyeableLeatherItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.ForgeHooksClient;
 import net.nekoyuni.SimpleEnemyMod.compat.geckolib.GeckoCompat;
 import net.nekoyuni.SimpleEnemyMod.compat.geckolib.GeckoCompatClient;
+import net.nekoyuni.SimpleEnemyMod.entity.client.pmc_unit.PmcUnitRenderer;
 
 import com.neoalive.tacz_sewv.client.perf.CameraDistance;
 import com.neoalive.tacz_sewv.config.PerfFlags;
@@ -54,8 +56,8 @@ import com.neoalive.tacz_sewv.config.PerfFlags;
  * under a {@code fakeRoot} at (0,6,-1) and leaned 5°), so the armor lands on the body with no
  * fudge factors at all.
  *
- * <p>Only custom-model (non-Gecko) armor is drawn here. Plain texture armor is left to SEM's own
- * layer (PMC only). GeckoLib armor is skipped here on purpose — see {@link GeckoArmorLayer} for the
+ * <p>Plain texture armor is drawn here too, except on PMC: SEM attaches its armor layer to
+ * {@code PmcUnitRenderer} alone, so on every other unit it would be worn and invisible. GeckoLib armor is skipped here on purpose — see {@link GeckoArmorLayer} for the
  * RU/US / support / commander path, and SEM's own gecko layer for PMC. SBW's kit is bedrock and is
  * the point of this layer.
  */
@@ -75,8 +77,15 @@ public class BedrockArmorLayer<T extends LivingEntity, M extends EntityModel<T>>
     private final HumanoidModel<LivingEntity> pose =
             new HumanoidModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.PLAYER_INNER_ARMOR));
 
+    /** Geometry for plain texture armor outside the legs slot, as in vanilla. */
+    private final HumanoidModel<LivingEntity> outer =
+            new HumanoidModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR));
+
+    private final boolean drawPlain;
+
     public BedrockArmorLayer(RenderLayerParent<T, M> parent) {
         super(parent);
+        this.drawPlain = !(parent instanceof PmcUnitRenderer);
     }
 
     @Override
@@ -88,17 +97,17 @@ public class BedrockArmorLayer<T extends LivingEntity, M extends EntityModel<T>>
             return;
         }
 
-        boolean hasCustomArmor = false;
+        boolean hasArmor = false;
         for (EquipmentSlot slot : ARMOR_SLOTS) {
             ItemStack stack = entity.getItemBySlot(slot);
             if (stack.isEmpty()) continue;
             if (GeckoCompat.LOADED && GeckoCompatClient.isGeckoArmor(stack)) continue;
-            if (ArmorModelSupport.hasCustomModel(entity, stack, slot, this.pose)) {
-                hasCustomArmor = true;
+            if (draws(entity, stack, slot)) {
+                hasArmor = true;
                 break;
             }
         }
-        if (!hasCustomArmor) return;
+        if (!hasArmor) return;
 
         if (!(this.getParentModel() instanceof HierarchicalModel<?> model)) return;
 
@@ -110,9 +119,9 @@ public class BedrockArmorLayer<T extends LivingEntity, M extends EntityModel<T>>
             ItemStack stack = entity.getItemBySlot(slot);
             if (stack.isEmpty()) continue;
             if (GeckoCompat.LOADED && GeckoCompatClient.isGeckoArmor(stack)) continue;
-            if (!ArmorModelSupport.hasCustomModel(entity, stack, slot, this.pose)) continue;
+            if (!draws(entity, stack, slot)) continue;
 
-            copyPose(unit);
+            copyPose(unit, this.pose);
 
             // The carrier hands over model PROPERTIES too, not just the pose: Forge follows the hook
             // below with copyModelProperties(carrier, armor), and `young` rides along. EntityModel
@@ -124,7 +133,14 @@ public class BedrockArmorLayer<T extends LivingEntity, M extends EntityModel<T>>
             // Reading the pose is a side effect of this call, so the carrier must already be
             // filled — this is the one moment the armor looks at the wearer.
             Model armor = ForgeHooksClient.getArmorModel(entity, stack, slot, this.pose);
-            if (armor == this.pose) continue; // no custom model: plain texture armor, not ours
+            boolean plain = armor == this.pose;
+            if (plain) {
+                if (!this.drawPlain) continue; // SEM's layer has it
+                if (slot != EquipmentSlot.LEGS) {
+                    this.pose.copyPropertiesTo(this.outer);
+                    armor = this.outer;
+                }
+            }
 
             ResourceLocation texture = null;
             if (!(armor instanceof ICustomArmorRenderer)) {
@@ -144,23 +160,30 @@ public class BedrockArmorLayer<T extends LivingEntity, M extends EntityModel<T>>
                 custom.renderArmorToBuffer(poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
                         1.0F, 1.0F, 1.0F, 1.0F);
             } else {
+                int tint = plain && stack.getItem() instanceof DyeableLeatherItem dye ? dye.getColor(stack) : 0xFFFFFF;
                 armor.renderToBuffer(poseStack,
                         buffer.getBuffer(RenderType.armorCutoutNoCull(texture)),
-                        packedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
+                        packedLight, OverlayTexture.NO_OVERLAY,
+                        (tint >> 16 & 255) / 255.0F, (tint >> 8 & 255) / 255.0F, (tint & 255) / 255.0F, 1.0F);
             }
             poseStack.popPose();
         }
     }
 
-    /** Mirrors the unit's live bone transforms onto the carrier's matching humanoid parts. */
-    private void copyPose(ModelPart unit) {
-        copy(unit, "head", this.pose.head);
-        copy(unit, "head", this.pose.hat);
-        copy(unit, "body", this.pose.body);
-        copy(unit, "rightArm", this.pose.rightArm);
-        copy(unit, "leftArm", this.pose.leftArm);
-        copy(unit, "rightLeg", this.pose.rightLeg);
-        copy(unit, "leftLeg", this.pose.leftLeg);
+    private boolean draws(T entity, ItemStack stack, EquipmentSlot slot) {
+        return this.drawPlain && stack.getItem() instanceof ArmorItem
+                || ArmorModelSupport.hasCustomModel(entity, stack, slot, this.pose);
+    }
+
+    /** Mirrors the unit's live bone transforms onto a carrier's matching humanoid parts. */
+    static void copyPose(ModelPart unit, HumanoidModel<?> pose) {
+        copy(unit, "head", pose.head);
+        copy(unit, "head", pose.hat);
+        copy(unit, "body", pose.body);
+        copy(unit, "rightArm", pose.rightArm);
+        copy(unit, "leftArm", pose.leftArm);
+        copy(unit, "rightLeg", pose.rightLeg);
+        copy(unit, "leftLeg", pose.leftLeg);
     }
 
     /** Same lookup as vanilla's armor layer, null when the item names no texture. */

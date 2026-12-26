@@ -40,9 +40,7 @@ final class WingManeuverChecks {
             towers(af);
         }
         formationAssist();
-        flightBreak(WingSim.table().classes().get("fighter_jet"));
-        carpetLine(WingSim.table().classes().get("fighter_jet"));
-        carpetLine(WingSim.table().classes().get("attack_jet"));
+        for (WingAirframe af : WingSim.table().classes().values()) roomToFight(af);
         for (int slot = 1; slot <= 3; slot++) {
             formation(WingSim.table().classes().get("fighter_jet"), slot);
             formation(WingSim.table().classes().get("attack_jet"), slot);
@@ -50,72 +48,39 @@ final class WingManeuverChecks {
     }
 
     /**
-     * K12: each wingman of a finger four holds its slot behind a leader orbiting the way a flight
-     * leader does (its own orbit or four times the widest slot offset, whichever is larger, at the
-     * flight's speed): settled inside half a spacing most of the time, never within 0.4 of a spacing
-     * of the leader.
+     * K13: the default range limit leaves room for a pass: with the target 150 m from the player, the
+     * nose stays inside the seeker cone for a full lock at least once a minute. At the old 200 m limit
+     * most airframes never managed one.
      */
-    /** K13: a flight leader's break is a plain turn: never rolled inverted, whatever the sortie draws. */
-    private static void flightBreak(WingAirframe af) {
-        Random rnd = new Random(13L);
-        double maxRoll = 0.0;
-        for (int k = 0; k < 12; k++) {
-            CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, 0.0, 320.0, 0.0);
+    private static void roomToFight(WingAirframe af) {
+        double limit = 512.0;
+        int locks = 0, seeds = 3, seconds = 180;
+        for (int k = 0; k < seeds; k++) {
+            Random rnd = new Random(k);
             WingSituation s = gunTarget(af, rnd.nextLong());
-            s.flightLead = true;
-            int breaks = 0;
+            s.hasFence = true;
+            s.fenceX = s.targetX - 150.0;
+            s.fenceZ = s.targetZ;
+            s.fenceR = WingProcedures.fenceRadius(limit, WingProcedures.turnRadiusAt(af, 9.81, af.cruiseSpeed), 10.0);
+            CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, s.fenceX, s.cruiseY, s.fenceZ - 100.0);
             WingProcedureId last = null;
-            for (int i = 0; i < 120 * 20 && breaks < 2; i++) {
+            int dwell = 0;
+            for (int i = 0; i < seconds * 20; i++) {
                 gunFacts(sim, s);
                 sim.fly(s, (x, z) -> 0.0);
                 WingProcedureId a = sim.core.stack.activeId();
-                if (a == WingProcedureId.BREAK && last != WingProcedureId.BREAK) {
-                    breaks++;
-                    s.sortie = rnd.nextLong();
-                }
+                if (a == WingProcedureId.BREAK && last != a) s.sortie = rnd.nextLong();
                 last = a;
-                if (a == WingProcedureId.BREAK) maxRoll = Math.max(maxRoll, Math.abs(sim.bankDeg()));
+                Vector3d nose = sim.core.s.q.transform(new Vector3d(0.0, 0.0, 1.0));
+                boolean on = a != WingProcedureId.BREAK
+                        && nose.angle(new Vector3d(s.aimDirX, s.aimDirY, s.aimDirZ)) < StrictMath.toRadians(15.0);
+                dwell = on ? dwell + 1 : 0;
+                if (dwell == 20) locks++;
             }
         }
-        System.out.printf("K13 %s flight lead break: max roll %.0f deg%n", af.name, maxRoll);
-        assert maxRoll < 100.0 : "K13: a flight lead rolled to " + maxRoll + " degrees in a break";
-    }
-
-    /** K13b: a wingman holds its slot in the carpet line behind a leader flying a straight bomb run. */
-    private static void carpetLine(WingAirframe af) {
-        double spacing = 20.0, y0 = 120.0, vl = af.cruiseSpeed;
-        CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, 60.0, y0, -120.0);
-        sim.core.s.v.set(0.0, 0.0, af.cruiseSpeed);
-        sim.core.s.q.set(McPose.toQuat(0.0, 0.0, 0.0));
-        WingSituation s = new WingSituation();
-        s.groundBelow = 0.0;
-        s.cruiseY = y0;
-        s.formation = true;
-        s.slotSpacing = spacing;
-        int samples = 0, held = 0;
-        for (int i = 0; i < 60 * 20; i++) {
-            double lz = vl * sim.t();
-            double[] p = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.slotPoint(0.0, y0, lz, 0.0, 1.0, 2, 4, spacing, true);
-            s.slotX = p[0];
-            s.slotY = p[1];
-            s.slotZ = p[2];
-            s.leadX = 0.0;
-            s.leadZ = lz;
-            s.leadVx = 0.0;
-            s.leadVy = 0.0;
-            s.leadVz = vl;
-            s.leadAx = s.leadAz = 0.0;
-            sim.fly(s, null);
-            if (sim.t() > 20.0) {
-                Vector3d q = sim.core.s.p;
-                double e = Math.sqrt((q.x - p[0]) * (q.x - p[0]) + (q.y - p[1]) * (q.y - p[1]) + (q.z - p[2]) * (q.z - p[2]));
-                samples++;
-                if (e <= 0.5 * spacing) held++;
-            }
-        }
-        double frac = held / (double) samples;
-        System.out.printf("K13 %s carpet line: held %.0f%%%n", af.name, 100.0 * frac);
-        assert frac >= 0.8 : "K13: " + af.name + " held its carpet slot only " + frac;
+        double perMinute = locks * 60.0 / (seeds * seconds);
+        System.out.printf("K13 %s seeker locks a minute inside %.0f m: %.1f%n", af.name, limit, perMinute);
+        assert perMinute >= 1.0 : "K13: " + af.name + " has no room to line up: " + perMinute + " locks a minute";
     }
 
     /** K12b: the station-keeping assist moves a near wingman part way in, and leaves far and low ones alone. */
@@ -137,6 +102,12 @@ final class WingManeuverChecks {
         assert com.neoalive.tacz_sewv.wing.guidance.FormationAssist.apply(w, s) == 0.0 : "K12b: never moved near the ground";
     }
 
+    /**
+     * K12: each wingman of a finger four holds its slot behind a leader orbiting the way a flight
+     * leader does (its own orbit or four times the widest slot offset, whichever is larger, at the
+     * flight's speed): settled inside half a spacing most of the time, never within 0.4 of a spacing
+     * of the leader.
+     */
     private static void formation(WingAirframe af, int index) {
         double spacing = 20.0, y0 = 120.0;
         double r = Math.max(WingProcedures.orbitRadius(af, WingSim.G),

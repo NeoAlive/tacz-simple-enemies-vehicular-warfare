@@ -8,7 +8,7 @@ import com.neoalive.tacz_sewv.heli.guidance.ModeSelector.Precedence;
  *
  * <pre>
  *  1  leash RETURN (incl. the hard range limit)         -> RTB          ORDERED
- *  f  wingman of a flight (through attacks too)          -> FORMATION    FREENAV
+ *  f  wingman of a flight, no target                    -> FORMATION    FREENAV
  *  c  a target or grid mark, not under orders:                          ATTACK
  *       recalled: finish a run in progress (BREAK keeps it), else       -> RTB ORDERED
  *       an attack run is active (it runs to completion; then break)     -> BREAK
@@ -65,8 +65,7 @@ public final class WingModeSelector {
         if (ground != null) return ground;
         Precedence nav = s.underOrders ? Precedence.ORDERED : Precedence.FREENAV;
         if (s.leash == WingSituation.Leash.RETURN && s.hasAnchor) return new Choice(WingProcedureId.RTB, Precedence.ORDERED);
-        // A wingman flies its slot through the whole attack: the leader runs it for the flight.
-        if (s.formation) return new Choice(WingProcedureId.FORMATION, Precedence.FREENAV);
+        if (s.formation && !s.targetValid) return new Choice(WingProcedureId.FORMATION, Precedence.FREENAV);
         if (s.targetValid && !s.underOrders) {
             boolean inRun = isRun(s.active);
             if (s.leash == WingSituation.Leash.RECALL && s.hasAnchor) {

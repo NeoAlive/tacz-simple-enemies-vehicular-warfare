@@ -71,6 +71,12 @@ final class WingCombatChecks {
         assert WingModeSelector.select(s).precedence() == Precedence.ATTACK : "K1: combat is the ATTACK class";
         s.targetDistance = 150.0;
         assert WingModeSelector.select(s).id() == WingProcedureId.INGRESS : "K1: not lined up is ingress";
+        s.formation = true;
+        assert WingModeSelector.select(s).id() == WingProcedureId.INGRESS : "K1: a wingman with a target flies its own pass";
+        s.targetValid = false;
+        assert WingModeSelector.select(s).id() == WingProcedureId.FORMATION : "K1: out of combat it holds its slot";
+        s.targetValid = true;
+        s.formation = false;
         s.established = true;
         s.runSafe = false;
         assert WingModeSelector.select(s).id() == WingProcedureId.INGRESS : "K1: unsafe run is ingress";

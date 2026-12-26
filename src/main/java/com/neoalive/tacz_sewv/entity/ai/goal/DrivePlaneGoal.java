@@ -870,7 +870,7 @@ public class DrivePlaneGoal extends Goal {
     // --- Fixed-wing flight model ------------------------------------------------------------------
 
     /**
-     * The hard range limit: no AI plane gets further than {@code planeMaxPlayerDistance} from the
+     * The hard range limit: no AI plane gets further than {@code planeRangeLimit} from the
      * nearest player. The fence is that limit shrunk by the hull's tightest turn, so a turn-back
      * begun on it stays inside; past the fence the plane returns to the player, released inside
      * 80 % of it. The wing procedures also plan every point inside it. No player: no limit.
@@ -924,8 +924,8 @@ public class DrivePlaneGoal extends Goal {
         if (runtime == null) return false;
         AirframeSupport.releaseInputs(this.vehicle);
         WingProcedureId active = runtime.activeId();
-        // The flight fights as one: a wingman takes the flight's target, a leader without one of its
-        // own takes a wingman's. A debug hold keeps everyone idle.
+        // The flight shares a target: a wingman takes the flight's, a leader without one of its own
+        // takes a wingman's. A debug hold keeps everyone idle.
         LivingEntity own = target;
         boolean held = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.forced(this.vehicle.level(), now) && !(this.unit instanceof PmcUnitEntity);
         if (held) {
@@ -994,15 +994,8 @@ public class DrivePlaneGoal extends Goal {
      * corrections read 5 to 40 from one second to the next; the orbit's own turn is steady.
      */
     private static final double LEAD_ACCEL_SMOOTHING = 0.05, LEAD_ACCEL_MAX = 40.0;
-    /** A flight leader's bomb sight window on a carpet run. */
-    private static final double CARPET_WINDOW = 2.0;
-    /** How long after the leader's latest bomb its wingmen may still drop on it. */
-    private static final long CUE_TICKS = 40;
     @Nullable
     private com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.Slot flightSlot;
-    private long leadBombSeen = Long.MIN_VALUE;
-    private boolean cueOpen;
-    private boolean leadPassSeen;
     /** Height between the bands flight leaders orbit on. */
     private static final double FLIGHT_LAYER = 30.0;
     private int flightLeadId = -1;
@@ -1062,22 +1055,6 @@ public class DrivePlaneGoal extends Goal {
                     this.weapons.releaseBombIfOnTarget(target, this.kinematics.forwardFlat(), runAltitude(target));
                 }
             }
-            case FORMATION -> {
-                // A wingman fights the leader's pass: guns and missiles while it strafes, bombs on
-                // its cue while it carpets.
-                if (this.flightSlot == null || target == null) break;
-                var ls = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.status(this.vehicle.level(),
-                        this.flightSlot.leaderId());
-                boolean leadBombs = ls.kind() == com.neoalive.tacz_sewv.entity.ai.plane.PlaneWeapons.Kind.BOMB;
-                this.weapons.arm();
-                if (this.weapons.hasBombSelected()) {
-                    if (this.cueOpen) this.weapons.releaseOnCue();
-                } else if (ls.active() == WingProcedureId.ATTACK_DIVE
-                        || (ls.active() == WingProcedureId.INGRESS && !leadBombs)
-                        || (ls.active() == WingProcedureId.ATTACK_LEVEL && leadBombs)) {
-                    this.weapons.fire(target, this.weapons.aimPoint(target));
-                }
-            }
             case ATTACK_MARK -> {
                 this.weapons.arm();
                 if (mark != null && this.weapons.hasBombSelected()) {
@@ -1096,54 +1073,25 @@ public class DrivePlaneGoal extends Goal {
      */
     private void fillFlight(WingSituation sit, WingRuntime runtime, @Nullable LivingEntity own,
                             @Nullable LivingEntity target, long now) {
-        this.weapons.setWindowScale(1.0);
         var faction = com.neoalive.tacz_sewv.crew.CrewFacts.factionOfCrew(this.unit);
         if (faction == null || faction == com.neoalive.tacz_sewv.crew.CrewFacts.Faction.PMC) return;
         com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.report(this.vehicle,
                 !sit.underOrders && sit.groundOp == WingSituation.GroundOp.NONE, faction.ordinal(), runtime.airframe().cruiseSpeed,
-                runtime.airframe().name, new com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.Status(own != null ? own.getId() : -1,
-                        runtime.activeId(), this.weapons.selectedKind(), this.weapons.lastBombTick()), now);
+                runtime.airframe().name, own != null ? own.getId() : -1, now);
         var slot = this.flightSlot;
         if (slot == null) return;
         if (slot.leads()) {
             sit.speedCap = slot.speedCap();
             sit.orbitMin = slot.orbitMin();
-            sit.flightLead = slot.size() > 1;
-            // A flight's carpet is spread by its line, so the leader's own release may be looser.
-            if (sit.flightLead && this.weapons.hasBombSelected()) this.weapons.setWindowScale(CARPET_WINDOW);
             // Flights given the same centre fly the same circle: each has its own height band.
             if (!Double.isNaN(sit.cruiseY)) sit.cruiseY -= FLIGHT_LAYER * slot.band();
             return;
         }
+        // The slot is for getting around together. In a fight every plane flies its own passes: a wingman
+        // holding it kept its nose on the leader's heading and never pointed a weapon at anything.
+        if (sit.targetValid) return;
         VehicleEntity lead = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.leader(this.vehicle.level(), slot);
         if (lead == null) return;
-        var ls = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.status(this.vehicle.level(), slot.leaderId());
-        boolean carpet = ls.kind() == com.neoalive.tacz_sewv.entity.ai.plane.PlaneWeapons.Kind.BOMB
-                && (ls.active() == WingProcedureId.INGRESS || ls.active() == WingProcedureId.ATTACK_LEVEL
-                || ls.active() == WingProcedureId.ATTACK_MARK);
-        // A wingman never flies a run or a break of its own, so the leader's pass is what redraws its store.
-        boolean leadPass = ls.active() == WingProcedureId.INGRESS || WingModeSelector.isRun(ls.active());
-        boolean newPass = leadPass && !this.leadPassSeen;
-        this.leadPassSeen = leadPass;
-        if (newPass) this.sortie = this.unit.getRandom().nextLong();
-        if (target != null && ls.kind() != null) {
-            this.weapons.selectLike(ls.kind(), target,
-                    Math.hypot(target.getX() - this.vehicle.getX(), target.getZ() - this.vehicle.getZ()),
-                    storeDraw(), newPass);
-        }
-        // A new bomb from the leader is the cue: a fresh stick, dropped while that bomb is recent. A
-        // flag for "the leader's stick has started" stayed set long after the pass, and a wingman
-        // joining later dropped on it with no leader bomb in front of it.
-        // Long.MIN_VALUE is "no bomb yet": now minus it overflows negative and read as a fresh cue.
-        boolean recent = ls.lastBomb() != Long.MIN_VALUE && now - ls.lastBomb() <= CUE_TICKS;
-        if (recent && ls.lastBomb() > this.leadBombSeen) {
-            // Only the first bomb of a leader's stick starts the wingman's: restarting on each
-            // one had every wingman drop bomb 1 over and over instead of its own full stick.
-            boolean newStick = this.leadBombSeen == Long.MIN_VALUE || ls.lastBomb() - this.leadBombSeen > CUE_TICKS;
-            if (newStick) this.weapons.beginStick();
-            this.leadBombSeen = ls.lastBomb();
-        }
-        this.cueOpen = recent;
         Vec3 lv = lead.getDeltaMovement().scale(20.0);
         // The leader's turn, smoothed: per-tick displacement differences are noisy.
         if (lead.getId() == this.flightLeadId && this.flightLeadV != null) {
@@ -1159,7 +1107,7 @@ public class DrivePlaneGoal extends Goal {
         double lh = Math.hypot(lv.x, lv.z);
         Vec3 heading = lh > 1.0 ? new Vec3(lv.x / lh, 0.0, lv.z / lh) : lead.getViewVector(1.0F).multiply(1.0, 0.0, 1.0).normalize();
         double[] p = com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.slotPoint(lead.getX(), lead.getY(), lead.getZ(),
-                heading.x, heading.z, slot.index(), slot.size(), slot.spacing(), carpet);
+                heading.x, heading.z, slot.index(), slot.size(), slot.spacing());
         sit.formation = true;
         sit.slotX = p[0];
         sit.slotY = p[1];
@@ -2020,15 +1968,17 @@ public class DrivePlaneGoal extends Goal {
     }
 
     /** Hitbox width the configured range limit is sized for: a typical jet, blocks. */
-    private static final double RANGE_REFERENCE_WIDTH = 4.0;
+    private static final double RANGE_REFERENCE_WIDTH = 4.0, RANGE_SCALE_CAP = 512.0;
 
     /**
-     * {@code planeMaxPlayerDistance} scaled by the hull's hitbox width over a typical jet's, never
-     * below the configured value: a big airframe turns wide, and a gunship's turn alone did not fit
-     * inside the 200 blocks a fighter is held to.
+     * {@code planeRangeLimit} scaled by the hull's hitbox width over a typical jet's, never
+     * below the configured value: a big airframe turns wide. The scaling stops at
+     * {@link #RANGE_SCALE_CAP}, where a gunship already has the room its runs use: longer legs only cost it passes.
      */
     private double rangeLimit() {
-        return SewvConfig.PLANE_MAX_RANGE.get() * Math.max(1.0, this.vehicle.getBbWidth() / RANGE_REFERENCE_WIDTH);
+        double base = SewvConfig.PLANE_MAX_RANGE.get();
+        double scaled = base * this.vehicle.getBbWidth() / RANGE_REFERENCE_WIDTH;
+        return Math.max(base, Math.min(scaled, RANGE_SCALE_CAP));
     }
 
     /** Entity-id parity, so two aircraft holding the same anchor turn opposite ways. */

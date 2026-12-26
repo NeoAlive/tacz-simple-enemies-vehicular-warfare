@@ -901,7 +901,7 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.HELI_FAR_LOD_BLOCKS, SewvConfig.HELI_FAR_LOD_BLOCKS::set);
         b.doubleRange(ConfigScope.SERVER, "flight", "planeCommandRadius", 32.0, 4096.0,
                 SewvConfig.PLANE_COMMAND_RADIUS, SewvConfig.PLANE_COMMAND_RADIUS::set);
-        b.doubleRange(ConfigScope.SERVER, "flight", "planeMaxPlayerDistance", 96.0, 2048.0,
+        b.doubleRange(ConfigScope.SERVER, "flight", "planeRangeLimit", 96.0, 2048.0,
                 SewvConfig.PLANE_MAX_RANGE, SewvConfig.PLANE_MAX_RANGE::set);
         b.doubleRange(ConfigScope.SERVER, "flight", "planeGunConeDeg", 1.0, 45.0,
                 SewvConfig.PLANE_GUN_CONE_DEG, SewvConfig.PLANE_GUN_CONE_DEG::set);

@@ -209,7 +209,6 @@ public final class PlaneWeapons {
     private Weapon selected;
     private PlaneAttackMode mode = PlaneAttackMode.AUTO;
 
-    private double windowScale = 1.0;
     private long lastBombTick = Long.MIN_VALUE;
     private long lastShotTick = Long.MIN_VALUE;
 
@@ -379,68 +378,6 @@ public final class PlaneWeapons {
     public boolean hasUsable(@Nullable LivingEntity target) {
         boolean airborne = airborneAircraft(target);
         return pickStore(carried(), airborne, target == null, this.mode, Kind.BOMB.tier()) != null;
-    }
-
-    /** Bomb sight window multiplier: a flight's carpet accepts a looser release. */
-    public void setWindowScale(double scale) {
-        this.windowScale = scale;
-    }
-
-    /** Game time of the last bomb away, the cue a flight's wingmen drop on. */
-    public long lastBombTick() {
-        return this.lastBombTick;
-    }
-
-    /** A fresh stick for this pass: a wingman's begins when its leader's does. */
-    public void beginStick() {
-        this.bombsDropped = 0;
-        this.nextBombTick = Long.MIN_VALUE;
-    }
-
-    /**
-     * Carpet on the leader's cue: the next bomb of this stick as soon as the spacing allows, no sight.
-     * The flight's line spreads the stick; a wingman's own sight would only hold its bombs back.
-     */
-    public boolean releaseOnCue() {
-        if (stripHold() || this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()
-                || !ready(this.selected)) return false;
-        long now = this.vehicle.level().getGameTime();
-        if (now < this.nextBombTick) return false;
-        try {
-            this.vehicle.vehicleShoot(shooter(this.selected), this.selected.name(), null);
-        } catch (Exception e) {
-            return false;
-        }
-        this.bombsDropped++;
-        this.nextBombTick = now + stickSpacing();
-        this.lastBombTick = now;
-        SewvDiag.plane("bomb {} of {} away on cue", this.bombsDropped, SewvConfig.PLANE_BOMB_STICK.get());
-        return true;
-    }
-
-    /**
-     * A wingman's store for its leader's delivery: bombs for a carpet (else the gun), anything but a
-     * bomb for a strafe, picked by this pass's draw. Kept while it already matches, until the leader
-     * starts a new pass.
-     */
-    public void selectLike(Kind lead, LivingEntity target, double range, double draw, boolean newPass) {
-        boolean wantBomb = lead == Kind.BOMB;
-        boolean airborne = airborneAircraft(target);
-        if (!newPass && this.selected != null && this.selected.kind().supportsTarget(airborne)
-                && (this.selected.kind() == Kind.BOMB) == wantBomb && aboard(this.selected)) return;
-
-        scan();
-        List<Weapon> candidates = new ArrayList<>();
-        for (Weapon w : this.weapons) {
-            if (w.kind().supportsTarget(airborne) && (w.kind() == Kind.BOMB) == wantBomb && aboard(w)) {
-                candidates.add(w);
-            }
-        }
-        Weapon pick = drawWeapon(candidates, draw);
-        if (pick != null) this.selected = pick;
-        else if (this.selected == null || !this.selected.kind().supportsTarget(airborne) || !aboard(this.selected)) {
-            select(target, range);
-        }
     }
 
     /** At least one bomb of this stick is away. */
@@ -1162,7 +1099,6 @@ public final class PlaneWeapons {
 
     private BombSight bombSight(Vec3 aim, Vec3 track, double radius, double hx, double hz,
                                 double groundY, @Nullable PlaneNav.Impact rough) {
-        radius *= this.windowScale;
         Vec3 axis = new Vec3(track.x, 0.0, track.z);
         axis = axis.lengthSqr() > 1.0E-6 ? axis.normalize() : new Vec3(0.0, 0.0, 1.0);
         double alongLimit = radius + PlaneNav.boxExtent(axis.x, axis.z, hx, hz);

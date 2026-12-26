@@ -173,15 +173,18 @@ public final class PlaneWeapons {
     /** Lock id for a grid mark. Entity ids are positive, so this never collides with a living target. */
     private static final int MARK_LOCK_ID = Integer.MIN_VALUE;
 
-    /** Gun-line error and range inside which a shot is steered onto the aim point. */
-    private static final double ASSIST_DEG = 30.0, ASSIST_RANGE = 300.0;
-    private static final double MISSILE_ASSIST_DEG = 45.0, MISSILE_ASSIST_RANGE = 300.0;
+    /** Range inside which a gun or rocket shot is steered onto the aim point. */
+    private static final double ASSIST_RANGE = 300.0;
 
-    /** How far off the barrel a shot may be steered at this range; 0 for a bomb, which is aimed by release. */
-    private double assistDeg(double range) {
-        if (this.selected == null) return 0.0;
-        if (this.selected.kind().guided()) return range <= MISSILE_ASSIST_RANGE ? MISSILE_ASSIST_DEG : 0.0;
-        return this.selected.kind().leadsTarget() && range <= ASSIST_RANGE ? ASSIST_DEG : 0.0;
+    /**
+     * Whether this shot is steered onto the aim point. Guns and rockets only: a missile steers itself
+     * and a bomb is aimed by its release. A shot SBW holds past this tick reads the barrel by then.
+     */
+    private boolean steered(double err, double range) {
+        if (!this.selected.kind().leadsTarget() || range > ASSIST_RANGE
+                || err > SewvConfig.PLANE_GUN_CONE_DEG.get()) return false;
+        GunData gun = gunOf(this.selected);
+        return gun != null && gun.get(GunProp.SHOOT_DELAY_TIME) <= 1;
     }
 
     /**
@@ -288,6 +291,10 @@ public final class PlaneWeapons {
         }
         this.bombsDropped = 0;
         this.nextBombTick = Long.MIN_VALUE;
+        drawStore(target, range, draw);
+    }
+
+    private void drawStore(LivingEntity target, double range, double draw) {
         scan();
         boolean airborne = airborneAircraft(target);
         int cap = targetTier(target, airborne);
@@ -327,12 +334,24 @@ public final class PlaneWeapons {
      * quietly never fires the thing the aircraft is actually carrying.
      */
     public void ensureSelected(LivingEntity target, double range) {
+        dropUnfit(target);
+        if (this.selected == null) select(target, range);
+    }
+
+    /** Wing pass: a store that ran out mid pass is replaced by a draw, not by the heaviest rack. */
+    public void ensureSelected(LivingEntity target, double range, double draw) {
+        dropUnfit(target);
+        if (this.selected != null) return;
+        if (this.mode == PlaneAttackMode.AUTO) drawStore(target, range, draw);
+        else select(target, range);
+    }
+
+    private void dropUnfit(LivingEntity target) {
         boolean airborne = airborneAircraft(target);
         if (this.selected != null && (!this.selected.kind().supportsTarget(airborne) || !aboard(this.selected)
                 || (this.mode == PlaneAttackMode.AUTO && this.selected.kind().tier() > targetTier(target, airborne)))) {
             this.selected = null;
         }
-        if (this.selected == null) select(target, range);
     }
 
     public void ensureSelectedMark(double range) {
@@ -401,12 +420,13 @@ public final class PlaneWeapons {
 
     /**
      * A wingman's store for its leader's delivery: bombs for a carpet (else the gun), anything but a
-     * bomb for a strafe, picked by this pass's draw. Kept while it already matches.
+     * bomb for a strafe, picked by this pass's draw. Kept while it already matches, until the leader
+     * starts a new pass.
      */
-    public void selectLike(Kind lead, LivingEntity target, double range, double draw) {
+    public void selectLike(Kind lead, LivingEntity target, double range, double draw, boolean newPass) {
         boolean wantBomb = lead == Kind.BOMB;
         boolean airborne = airborneAircraft(target);
-        if (this.selected != null && this.selected.kind().supportsTarget(airborne)
+        if (!newPass && this.selected != null && this.selected.kind().supportsTarget(airborne)
                 && (this.selected.kind() == Kind.BOMB) == wantBomb && aboard(this.selected)) return;
 
         scan();
@@ -740,8 +760,10 @@ public final class PlaneWeapons {
         // of the aircraft's attitude, so it is solved at the release instead (bombAimPoint).
         if (!this.selected.kind().leadsTarget()) return targetCentre;
         Vec3 muzzle = shootPos();
-        return PlaneNav.interceptPoint(muzzle, targetCentre, target.getRootVehicle().getDeltaMovement(),
-                projectileVelocity(), projectileGravity());
+        // Its real travel last tick: a mob's own deltaMovement is read after friction, about half of it.
+        Entity body = target.getRootVehicle();
+        Vec3 travel = body.position().subtract(body.xo, body.yo, body.zo);
+        return PlaneNav.interceptPoint(muzzle, targetCentre, travel, projectileVelocity(), projectileGravity());
     }
 
     /**
@@ -756,7 +778,7 @@ public final class PlaneWeapons {
      * the resulting "gun line" points at the world origin.
      */
     public Vec3 gunLine() {
-        return gunLine(this.unit);
+        return gunLine(this.selected == null ? this.unit : shooter(this.selected));
     }
 
     private Vec3 gunLine(LivingEntity shooter) {
@@ -803,20 +825,14 @@ public final class PlaneWeapons {
         double cone = fireConeDeg(range);
         Vec3 line = gunLine(shooter);
         double err = PlaneNav.gunErrorDeg(line, toAim);
-        double assist = assistDeg(range);
-        // A missile handed the target and launched at it needs no dwell: it steers itself in.
-        boolean steerLaunch = this.selected.kind().guided() && err <= assist;
-        if (!steerLaunch && !seekerLocked(target.getId(), line, toAim, target.getName().getString())) return false;
+        if (!seekerLocked(target.getId(), line, toAim, target.getName().getString())) return false;
         // Hand the gate the same line the steering loop is driving, so "on target" means the same
         // thing in both places and both mean the barrel rather than the HUD pip.
-        VehicleWeapons.FireGate gate;
-        if (assist > 0 && err <= assist) {
-            gate = ShotSteer.run(this.vehicle, toAim, () -> VehicleWeapons.tryAiFireAssistResult(
-                    this.vehicle, shooter, target, aimPoint, cone, false, toAim));
-        } else {
-            gate = VehicleWeapons.tryAiFireAssistResult(
-                    this.vehicle, shooter, target, aimPoint, cone, false, line);
-        }
+        boolean steer = steered(err, range);
+        if (steer) ShotSteer.arm(this.vehicle, seatOf(this.selected), this.selected.name(), aimPoint);
+        VehicleWeapons.FireGate gate = VehicleWeapons.tryAiFireAssistResult(
+                this.vehicle, shooter, target, aimPoint, cone, false, steer ? toAim : line);
+        if (steer && gate != VehicleWeapons.FireGate.FIRED) ShotSteer.disarm(this.vehicle);
         if (gate == VehicleWeapons.FireGate.FIRED) {
             this.lastShotTick = this.vehicle.level().getGameTime();
             SewvDiag.plane("FIRED {} range={} cone={}", kindName(),
@@ -853,23 +869,16 @@ public final class PlaneWeapons {
         double cone = fireConeDeg(range);
         Vec3 line = gunLine(shooter);
         double err = PlaneNav.gunErrorDeg(line, toAim);
-        double assist = assistDeg(range);
-        boolean steerLaunch = this.selected.kind().guided() && err <= assist;
-        if (!steerLaunch && !seekerLocked(MARK_LOCK_ID, line, toAim, "grid")) return false;
-        if (err > cone && !(assist > 0 && err <= assist)) return false;
+        if (!seekerLocked(MARK_LOCK_ID, line, toAim, "grid")) return false;
+        boolean steer = steered(err, range);
+        if (err > cone && !steer) return false;
         try {
             if (!this.vehicle.canShoot(shooter)) return false;
             int rpm = Math.max(1, this.vehicle.vehicleWeaponRpm(shooter));
             int interval = Math.max(1, (int) Math.ceil(1200.0 / rpm));
             if (this.vehicle.tickCount % interval != 0) return false;
-            if (assist > 0 && err <= assist) {
-                ShotSteer.run(this.vehicle, toAim, () -> {
-                    this.vehicle.vehicleShoot(shooter, this.selected.name(), point);
-                    return null;
-                });
-            } else {
-                this.vehicle.vehicleShoot(shooter, this.selected.name(), point);
-            }
+            if (steer) ShotSteer.arm(this.vehicle, seatOf(this.selected), this.selected.name(), aim);
+            this.vehicle.vehicleShoot(shooter, this.selected.name(), point);
         } catch (Exception e) {
             return false;
         }
@@ -932,11 +941,10 @@ public final class PlaneWeapons {
 
     /** The angular tolerance this weapon earns at this range. Public so the goal can log it. */
     public double fireConeDeg(double range) {
-        double ceiling = this.selected != null && this.selected.kind().guided()
-                ? SewvConfig.PLANE_MISSILE_CONE_DEG.get()
-                : SewvConfig.PLANE_GUN_CONE_DEG.get();
+        // A locked seeker steers out what is left, so the launch only needs the seeker cone.
+        if (this.selected != null && this.selected.kind().guided()) return SewvConfig.PLANE_MISSILE_CONE_DEG.get();
         return PlaneNav.fireConeDeg(lethalRadius(), range,
-                SewvConfig.PLANE_MIN_CONE_DEG.get(), ceiling);
+                SewvConfig.PLANE_MIN_CONE_DEG.get(), SewvConfig.PLANE_GUN_CONE_DEG.get());
     }
 
     /** How close a shot has to land: the weapon's own blast, or a hull's width for a plain gun. */
@@ -1317,7 +1325,7 @@ public final class PlaneWeapons {
 
     private Vec3 shootPos() {
         try {
-            return this.vehicle.getShootPos(this.unit, 1.0F);
+            return this.vehicle.getShootPos(this.selected == null ? this.unit : shooter(this.selected), 1.0F);
         } catch (Exception e) {
             return this.vehicle.position();
         }
@@ -1348,8 +1356,7 @@ public final class PlaneWeapons {
     private Double prop(GunProp<?, Double> prop) {
         if (this.selected == null) return null;
         try {
-            GunData gun = VehicleWeapons.gunData(this.vehicle, this.vehicle.getSeatIndex(this.unit),
-                    this.selected.slot());
+            GunData gun = gunOf(this.selected);
             return gun == null ? null : gun.get(prop);
         } catch (Exception e) {
             return null;

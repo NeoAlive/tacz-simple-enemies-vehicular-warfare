@@ -29,6 +29,8 @@ final class WingCombatChecks {
         rangeLimitPreempts(WingSim.table().classes().get("attack_jet"));
     }
 
+    private static final double SEEKER_CONE = StrictMath.toRadians(15.0);
+
     private static WingSituation target(double tx, double tz) {
         WingSituation s = new WingSituation();
         s.cruiseY = 200.0;
@@ -117,12 +119,16 @@ final class WingCombatChecks {
         s.maxDive = StrictMath.toRadians(55.0);
         CtlSim sim = new CtlSim(af).start(af.cruiseSpeed, 0.0, s.cruiseY, 0.0);
         boolean dived = false, broke = false, second = false;
-        int onTarget = 0;
+        int onTarget = 0, dwell = 0, held = 0;
         double lowAgl = Double.POSITIVE_INFINITY;
         for (int i = 0; i < 150 * 20 && !second; i++) {
             facts(sim, s);
             sim.fly(s, (x, z) -> 0.0);
             WingProcedureId a = sim.core.stack.activeId();
+            boolean run = a == WingProcedureId.ATTACK_DIVE || a == WingProcedureId.INGRESS;
+            Vector3d nose = sim.core.s.q.transform(new Vector3d(0.0, 0.0, 1.0));
+            dwell = run && nose.angle(new Vector3d(s.aimDirX, s.aimDirY, s.aimDirZ)) < SEEKER_CONE ? dwell + 1 : 0;
+            held = Math.max(held, dwell);
             lowAgl = Math.min(lowAgl, sim.core.s.p.y);
             if (a == WingProcedureId.ATTACK_DIVE) {
                 dived = true;
@@ -133,6 +139,9 @@ final class WingCombatChecks {
         }
         assert dived : "K3: " + af.name + " never started a gun run";
         assert onTarget >= 10 : "K3: " + af.name + " boresight on target for only " + onTarget + " ticks";
+        // The missile gate: nose held inside planeMissileConeDeg for planeMissileLockTicks, and time to shoot.
+        System.out.println("K3 " + af.name + " seeker dwell " + held + " onTarget " + onTarget);
+        assert held >= 30 : "K3: " + af.name + " holds a seeker on for only " + held + " ticks";
         assert broke : "K3: " + af.name + " never broke off";
         assert second : "K3: " + af.name + " never came round for a second pass";
         assert lowAgl > 10.0 : "K3: " + af.name + " got down to " + lowAgl + " m";

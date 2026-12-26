@@ -17,7 +17,7 @@ public final class PlaneNav {
     /** Below this the quadratic is numerically meaningless and the direct line is the answer. */
     private static final double EPS = 1.0E-6;
     /**
-     * Hard cap on how far the aim point may be displaced from the target. Intercept and drop are
+     * Hard cap on the drop correction, and on the lead of a target the shot cannot catch. Both are
      * derived from datapack numbers that a pack author can set to anything; a bad velocity must
      * degrade to "aims at the target" rather than to "aims at the horizon".
      */
@@ -70,8 +70,9 @@ public final class PlaneNav {
 
     /**
      * Where to point so the shot arrives: the target's position after the flight time, raised by
-     * the ballistic drop over that same time. Displacement from {@code targetPos} is clamped to
-     * {@link #MAX_AIM_OFFSET} so unreadable gun data cannot swing the nose off the target entirely.
+     * the ballistic drop over that same time. The lead of a target slower than the shot is a real
+     * meeting point and is kept whole: a jet crossing at 200 blocks needs 20 of it. Everything else
+     * is clamped to {@link #MAX_AIM_OFFSET} so unreadable gun data cannot swing the nose away.
      *
      * <p>Gravity is the projectile's own, which for a guided missile is 0 — pass 0 there rather
      * than SBW's schema default of 0.05, which is a lie for anything that steers itself.
@@ -81,14 +82,10 @@ public final class PlaneNav {
         Vec3 delta = targetPos.subtract(muzzle);
         double t = interceptTime(delta, targetVel, projSpeed);
         if (t <= 0.0) return targetPos;
-        double drop = 0.5 * gravity * t * t;
-        Vec3 aim = targetPos.add(targetVel.scale(t)).add(0.0, drop, 0.0);
-        Vec3 offset = aim.subtract(targetPos);
-        double len = offset.length();
-        if (len > MAX_AIM_OFFSET) {
-            aim = targetPos.add(offset.scale(MAX_AIM_OFFSET / len));
-        }
-        return aim;
+        Vec3 lead = targetVel.scale(t);
+        double len = lead.length();
+        if (targetVel.length() >= projSpeed && len > MAX_AIM_OFFSET) lead = lead.scale(MAX_AIM_OFFSET / len);
+        return targetPos.add(lead).add(0.0, Math.min(0.5 * gravity * t * t, MAX_AIM_OFFSET), 0.0);
     }
 
     /**

@@ -1002,6 +1002,7 @@ public class DrivePlaneGoal extends Goal {
     private com.neoalive.tacz_sewv.entity.ai.plane.PlaneFlights.Slot flightSlot;
     private long leadBombSeen = Long.MIN_VALUE;
     private boolean cueOpen;
+    private boolean leadPassSeen;
     /** Height between the bands flight leaders orbit on. */
     private static final double FLIGHT_LAYER = 30.0;
     private int flightLeadId = -1;
@@ -1013,11 +1014,15 @@ public class DrivePlaneGoal extends Goal {
     /** Keeps the store draw independent of the sortie's geometry draws. */
     private static final long STORE_SALT = 0x5DEECE66DL;
 
+    private double storeDraw() {
+        return new java.util.SplittableRandom(this.sortie ^ STORE_SALT).nextDouble();
+    }
+
     /** A new stick and a fresh store pick for this pass. */
     private void freshStick(@Nullable LivingEntity target, @Nullable Vec3 mark) {
         if (target != null) {
             this.weapons.beginRun(target, Math.hypot(target.getX() - this.vehicle.getX(), target.getZ() - this.vehicle.getZ()),
-                    new java.util.SplittableRandom(this.sortie ^ STORE_SALT).nextDouble());
+                    storeDraw());
         } else if (mark != null) {
             this.weapons.beginRunMark(Math.hypot(mark.x - this.vehicle.getX(), mark.z - this.vehicle.getZ()));
         }
@@ -1116,10 +1121,15 @@ public class DrivePlaneGoal extends Goal {
         boolean carpet = ls.kind() == com.neoalive.tacz_sewv.entity.ai.plane.PlaneWeapons.Kind.BOMB
                 && (ls.active() == WingProcedureId.INGRESS || ls.active() == WingProcedureId.ATTACK_LEVEL
                 || ls.active() == WingProcedureId.ATTACK_MARK);
+        // A wingman never flies a run or a break of its own, so the leader's pass is what redraws its store.
+        boolean leadPass = ls.active() == WingProcedureId.INGRESS || WingModeSelector.isRun(ls.active());
+        boolean newPass = leadPass && !this.leadPassSeen;
+        this.leadPassSeen = leadPass;
+        if (newPass) this.sortie = this.unit.getRandom().nextLong();
         if (target != null && ls.kind() != null) {
             this.weapons.selectLike(ls.kind(), target,
                     Math.hypot(target.getX() - this.vehicle.getX(), target.getZ() - this.vehicle.getZ()),
-                    new java.util.SplittableRandom(this.sortie ^ STORE_SALT).nextDouble());
+                    storeDraw(), newPass);
         }
         // A new bomb from the leader is the cue: a fresh stick, dropped while that bomb is recent. A
         // flag for "the leader's stick has started" stayed set long after the pass, and a wingman
@@ -1177,7 +1187,7 @@ public class DrivePlaneGoal extends Goal {
         double ty = target != null ? target.getY() : mark.y;
         double tz = target != null ? target.getZ() : mark.z;
         double dist = Math.hypot(tx - this.vehicle.getX(), tz - this.vehicle.getZ());
-        if (target != null) this.weapons.ensureSelected(target, dist);
+        if (target != null) this.weapons.ensureSelected(target, dist, storeDraw());
         else this.weapons.ensureSelectedMark(dist);
 
         sit.targetValid = true;

@@ -459,6 +459,11 @@ public final class PlaneGuidanceSelfCheck {
         assert crossing.z > 0.0 : "lead must be in the direction of travel, got " + crossing;
         assert crossing.z < 5.0 : "lead is implausibly large: " + crossing;
 
+        // A jet crossing at range needs far more lead than any fixed cap: the shot has to meet it.
+        Vec3 jet = new Vec3(0.0, 0.0, 2.0);
+        Vec3 far = PlaneNav.interceptPoint(Vec3.ZERO, new Vec3(200.0, 0.0, 0.0), jet, 24.0, 0.0);
+        assert Math.abs(far.z / jet.z - far.length() / 24.0) < 1.0E-6 : "the shot does not meet a fast crosser, aim " + far;
+
         // The solved time must actually satisfy the intercept: the projectile and the target arrive
         // at the same place at the same moment. This is the property, not the formula.
         double it = PlaneNav.interceptTime(new Vec3(60.0, 0.0, 0.0), new Vec3(0.0, 0.0, 0.5), 12.0);

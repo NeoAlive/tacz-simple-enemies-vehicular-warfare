@@ -44,9 +44,7 @@ import com.neoalive.tacz_sewv.util.WorldTargetStack;
 public class TargetStackScreen extends Screen {
 
     private static final int PANEL_W_PREF = 460;
-    private static final int CAND_LINES = 3;
-    private static final int CAND_H = 10;
-    private static final int BELOW_GRID = 10 + 20 + 4 + CAND_LINES * CAND_H + 4 + 20 + 4 + 20 + 6;
+    private static final int BELOW_GRID = 10 + 20 + 4 + CandidateList.HEIGHT + 4 + 20 + 4 + 20 + 6;
     private static final String[] COLS = {"n", "entry", "kind", "name"};
 
     private record Info(String kind, String name, int state, @Nullable Component note) {}
@@ -69,7 +67,7 @@ public class TargetStackScreen extends Screen {
     private final HoverTips hoverTips = new HoverTips();
     private final Map<String, Info> infos = new HashMap<>();
     private List<String> catalog = List.of();
-    private List<String> candidates = List.of();
+    private final CandidateList candidates = new CandidateList();
     @Nullable private Component note;
 
     private PoolVehicleIdEditBox filterBox;
@@ -154,7 +152,8 @@ public class TargetStackScreen extends Screen {
         this.labelY = this.table.bottom() + 4;
         int addY = this.labelY + 10;
         this.candTop = addY + 24;
-        int orderY = this.candTop + CAND_LINES * CAND_H + 4;
+        this.candidates.layout(this.left, this.candTop, this.panelW);
+        int orderY = this.candTop + CandidateList.HEIGHT + 4;
         int buttonsY = orderY + 24;
 
         String previous = this.filterBox == null ? "" : this.filterBox.getValue();
@@ -236,12 +235,12 @@ public class TargetStackScreen extends Screen {
         for (String id : this.catalog) {
             if (!taken.contains(id)) free.add(id);
         }
-        this.candidates = IdSearch.match(this.filterBox.getValue(), free, this::nameOf, CAND_LINES);
+        this.candidates.set(IdSearch.match(this.filterBox.getValue(), free, this::nameOf, Integer.MAX_VALUE));
     }
 
     private boolean applyTabCompletion() {
         if (this.candidates.isEmpty()) return false;
-        String id = this.candidates.get(0);
+        String id = this.candidates.first();
         this.filterBox.setValue(id);
         this.filterBox.setCursorPosition(id.length());
         return true;
@@ -250,7 +249,7 @@ public class TargetStackScreen extends Screen {
     private void addFromFilter() {
         String typed = this.filterBox.getValue().trim();
         StackEntry e = StackEntry.parse(typed);
-        if (e == null && !this.candidates.isEmpty()) e = StackEntry.parse(this.candidates.get(0));
+        if (e == null && !this.candidates.isEmpty()) e = StackEntry.parse(this.candidates.first());
         if (e == null) return;
         if (!tryAdd(rows(), e)) return;
         this.filterBox.setValue("");
@@ -448,15 +447,12 @@ public class TargetStackScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (this.table.mouseClicked(mouseX, mouseY)) return true;
-        if (mouseX >= this.left && mouseX < this.left + this.panelW
-                && mouseY >= this.candTop && mouseY < this.candTop + CAND_LINES * CAND_H) {
-            int i = (int) ((mouseY - this.candTop) / CAND_H);
-            if (i >= 0 && i < this.candidates.size()) {
-                this.filterBox.setValue(this.candidates.get(i));
-                this.filterBox.setCursorPosition(this.filterBox.getValue().length());
-                setFocused(this.filterBox);
-                return true;
-            }
+        String picked = this.candidates.at(mouseX, mouseY);
+        if (picked != null) {
+            this.filterBox.setValue(picked);
+            this.filterBox.setCursorPosition(this.filterBox.getValue().length());
+            setFocused(this.filterBox);
+            return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -474,6 +470,7 @@ public class TargetStackScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (this.candidates.mouseScrolled(mouseX, mouseY, delta)) return true;
         this.table.mouseScrolled(delta);
         return true;
     }
@@ -504,13 +501,10 @@ public class TargetStackScreen extends Screen {
         g.drawString(this.font, Component.translatable(this.showExcluded
                         ? "gui.tacz_sewv.target_stack.lbl.add_excluded" : "gui.tacz_sewv.target_stack.lbl.add"),
                 this.left, this.labelY, 0xFF909090, false);
-        for (int i = 0; i < this.candidates.size(); i++) {
-            String id = this.candidates.get(i);
+        this.candidates.render(g, this.font, id -> {
             String name = nameOf(id);
-            String line = name.equals("?") || name.equals(id) ? id : id + "  -  " + name;
-            g.drawString(this.font, this.font.plainSubstrByWidth(line, this.panelW), this.left + 2,
-                    this.candTop + i * CAND_H, i == 0 ? 0xFFFFFF55 : 0xFFB0B0B0, false);
-        }
+            return name.equals("?") || name.equals(id) ? id : id + "  -  " + name;
+        }, true);
         if (this.candidates.isEmpty() && !this.filterBox.getValue().isEmpty()) {
             g.drawString(this.font, Component.translatable("gui.tacz_sewv.pool.no_match"),
                     this.left + 2, this.candTop, 0xFFFF6666, false);

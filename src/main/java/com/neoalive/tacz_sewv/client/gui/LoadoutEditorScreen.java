@@ -58,10 +58,8 @@ public class LoadoutEditorScreen extends Screen {
     private static final int MIN_ROWS = 4;
     private static final int MAX_ROWS = 14;
     private static final int BAR_W = 6;
-    private static final int CAND_LINES = 3;
-    private static final int CAND_H = 10;
     /** Everything below the grid: label + fields, label + fields, candidates, buttons, padding. */
-    private static final int BELOW_GRID = 10 + 20 + 4 + 10 + 20 + 4 + CAND_LINES * CAND_H + 4 + 20 + 6;
+    private static final int BELOW_GRID = 10 + 20 + 4 + 10 + 20 + 4 + CandidateList.HEIGHT + 4 + 20 + 6;
     private static final int TIP_W = 190;
     private static final int TIP_MAX_LINES = 8;
     /** The keys base SEM reads; the rest need SEM Extended (and only RU/US units equip them). */
@@ -109,7 +107,7 @@ public class LoadoutEditorScreen extends Screen {
     private PoolVehicleIdEditBox slotBox;
     @Nullable
     private EditBox activeBox;
-    private List<String> candidates = List.of();
+    private final CandidateList candidates = new CandidateList();
 
     // Geometry, all set in init() and read everywhere else so nothing re-derives its own copy.
     private int left;
@@ -266,7 +264,8 @@ public class LoadoutEditorScreen extends Screen {
         this.labelY2 = y1 + 24;
         int y2 = this.labelY2 + 10;
         this.candTop = y2 + 24;
-        int y4 = this.candTop + CAND_LINES * CAND_H + 4;
+        this.candidates.layout(this.left, this.candTop, this.panelW);
+        int y4 = this.candTop + CandidateList.HEIGHT + 4;
 
         // Form row 1: name | gun | fire mode | ammo | weight.
         int nameW = Math.max(70, pw / 5);
@@ -639,17 +638,17 @@ public class LoadoutEditorScreen extends Screen {
     private void refreshCandidates() {
         EditBox active = this.activeBox;
         if (active == null || !editableBox(active)) {
-            this.candidates = List.of();
+            this.candidates.set(List.of());
             return;
         }
         if (active == this.gunBox) {
-            this.candidates = WeaponCatalog.match(this.gunBox.getValue(), WeaponCatalog.guns(), CAND_LINES);
+            this.candidates.set(WeaponCatalog.match(this.gunBox.getValue(), WeaponCatalog.guns(), Integer.MAX_VALUE));
         } else if (active == this.slotBox) {
             LoadoutRow r = selectedRow();
-            this.candidates = WeaponCatalog.match(this.slotBox.getValue(),
-                    WeaponCatalog.allowedFor(r == null ? "" : r.gunId, slotKey()), CAND_LINES);
+            this.candidates.set(WeaponCatalog.match(this.slotBox.getValue(),
+                    WeaponCatalog.allowedFor(r == null ? "" : r.gunId, slotKey()), Integer.MAX_VALUE));
         } else {
-            this.candidates = List.of();
+            this.candidates.set(List.of());
         }
     }
 
@@ -660,7 +659,7 @@ public class LoadoutEditorScreen extends Screen {
 
     private boolean complete(EditBox target) {
         if (this.candidates.isEmpty() || target != this.activeBox) return false;
-        String id = this.candidates.get(0);
+        String id = this.candidates.first();
         target.setValue(id);
         target.setCursorPosition(id.length());
         return true;
@@ -800,16 +799,13 @@ public class LoadoutEditorScreen extends Screen {
             select(row);
             return true;
         }
-        if (this.activeBox != null && mouseX >= this.left && mouseX < this.left + this.panelW
-                && mouseY >= this.candTop && mouseY < this.candTop + CAND_LINES * CAND_H) {
-            int i = (int) ((mouseY - this.candTop) / CAND_H);
-            if (i >= 0 && i < this.candidates.size()) {
-                EditBox target = this.activeBox;
-                target.setValue(this.candidates.get(i));
-                target.setCursorPosition(target.getValue().length());
-                setFocused(target);
-                return true;
-            }
+        String picked = this.candidates.at(mouseX, mouseY);
+        if (this.activeBox != null && picked != null) {
+            EditBox target = this.activeBox;
+            target.setValue(picked);
+            target.setCursorPosition(target.getValue().length());
+            setFocused(target);
+            return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -831,6 +827,7 @@ public class LoadoutEditorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (this.candidates.mouseScrolled(mouseX, mouseY, delta)) return true;
         this.scroll -= (int) Math.signum(delta);
         clampScroll();
         return true;
@@ -952,12 +949,10 @@ public class LoadoutEditorScreen extends Screen {
     }
 
     private void renderCandidates(GuiGraphics g) {
-        for (int i = 0; i < this.candidates.size(); i++) {
-            String id = this.candidates.get(i);
+        this.candidates.render(g, this.font, id -> {
             String label = WeaponCatalog.label(id);
-            g.drawString(this.font, this.font.plainSubstrByWidth(label.isEmpty() ? id : id + "  -  " + label,
-                            this.panelW), this.left + 2, this.candTop + i * CAND_H, i == 0 ? 0xFFFFFF55 : 0xFFB0B0B0, false);
-        }
+            return label.isEmpty() ? id : id + "  -  " + label;
+        }, true);
         if (this.activeBox != null && this.candidates.isEmpty() && editableBox(this.activeBox)
                 && !this.activeBox.getValue().isEmpty()) {
             g.drawString(this.font, Component.translatable("gui.tacz_sewv.loadout.no_match"),

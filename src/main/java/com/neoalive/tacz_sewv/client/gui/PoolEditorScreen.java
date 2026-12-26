@@ -63,10 +63,8 @@ public class PoolEditorScreen extends Screen {
     private static final int PANEL_W_PREF = 560;
     private static final int RAIL_W = 140;
     private static final int RAIL_GAP = 6;
-    private static final int CAND_LINES = 3;
-    private static final int CAND_H = 10;
     /** Label + add row, candidates, buttons and padding under the sheet. */
-    private static final int BELOW_GRID = 10 + 20 + 4 + CAND_LINES * CAND_H + 4 + 20 + 6;
+    private static final int BELOW_GRID = 10 + 20 + 4 + CandidateList.HEIGHT + 4 + 20 + 6;
 
     private static final String[] COLS = {"n", "id", "name", "class", "def"};
 
@@ -111,7 +109,7 @@ public class PoolEditorScreen extends Screen {
     private PoolVehicleIdEditBox filterBox;
     private Button modeButton;
     private List<String> activeCatalogList = List.of();
-    private List<String> candidates = List.of();
+    private final CandidateList candidates = new CandidateList();
     private int catalogRetryTicks;
 
     private int left;
@@ -395,7 +393,8 @@ public class PoolEditorScreen extends Screen {
         this.labelY = this.table.bottom() + 4;
         int addY = this.labelY + 10;
         this.candTop = addY + 24;
-        int buttonsY = this.candTop + CAND_LINES * CAND_H + 4;
+        this.candidates.layout(this.mainLeft, this.candTop, this.mainW);
+        int buttonsY = this.candTop + CandidateList.HEIGHT + 4;
 
         String previous = this.filterBox == null ? "" : this.filterBox.getValue();
         this.filterBox = new PoolVehicleIdEditBox(this.font, this.mainLeft, addY, this.mainW - 88, 20,
@@ -544,12 +543,12 @@ public class PoolEditorScreen extends Screen {
         for (String id : this.activeCatalogList) {
             if (!pool.contains(id)) free.add(id);
         }
-        this.candidates = IdSearch.match(this.filterBox.getValue(), free, this::labelOf, CAND_LINES);
+        this.candidates.set(IdSearch.match(this.filterBox.getValue(), free, this::labelOf, Integer.MAX_VALUE));
     }
 
     private boolean applyTabCompletion() {
         if (this.candidates.isEmpty()) return false;
-        String id = this.candidates.get(0);
+        String id = this.candidates.first();
         this.filterBox.setValue(id);
         this.filterBox.setCursorPosition(id.length());
         return true;
@@ -578,7 +577,7 @@ public class PoolEditorScreen extends Screen {
             }
             if (ResourceLocation.tryParse(typed) != null && typed.contains(":")) return typed;
         }
-        return this.candidates.isEmpty() ? null : this.candidates.get(0);
+        return this.candidates.isEmpty() ? null : this.candidates.first();
     }
 
     /** The indexed mask with the role override being edited applied. */
@@ -710,15 +709,12 @@ public class PoolEditorScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (this.table.mouseClicked(mouseX, mouseY)) return true;
-        if (mouseX >= this.mainLeft && mouseX < this.mainLeft + this.mainW
-                && mouseY >= this.candTop && mouseY < this.candTop + CAND_LINES * CAND_H) {
-            int i = (int) ((mouseY - this.candTop) / CAND_H);
-            if (i >= 0 && i < this.candidates.size()) {
-                this.filterBox.setValue(this.candidates.get(i));
-                this.filterBox.setCursorPosition(this.filterBox.getValue().length());
-                setFocused(this.filterBox);
-                return true;
-            }
+        String picked = this.candidates.at(mouseX, mouseY);
+        if (picked != null) {
+            this.filterBox.setValue(picked);
+            this.filterBox.setCursorPosition(this.filterBox.getValue().length());
+            setFocused(this.filterBox);
+            return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -736,6 +732,7 @@ public class PoolEditorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (this.candidates.mouseScrolled(mouseX, mouseY, delta)) return true;
         this.table.mouseScrolled(delta);
         return true;
     }
@@ -786,13 +783,10 @@ public class PoolEditorScreen extends Screen {
                     this.mainLeft + 2, this.candTop, 0xFFFFAA55, false);
             return;
         }
-        for (int i = 0; i < this.candidates.size(); i++) {
-            String id = this.candidates.get(i);
+        this.candidates.render(g, this.font, id -> {
             String label = labelOf(id);
-            String line = label.equals("?") ? id : id + "  -  " + label;
-            g.drawString(this.font, this.font.plainSubstrByWidth(line, this.mainW), this.mainLeft + 2,
-                    this.candTop + i * CAND_H, i == 0 ? 0xFFFFFF55 : 0xFFB0B0B0, false);
-        }
+            return label.equals("?") ? id : id + "  -  " + label;
+        }, true);
         if (this.candidates.isEmpty() && !this.filterBox.getValue().isEmpty()) {
             g.drawString(this.font, Component.translatable("gui.tacz_sewv.pool.no_match"),
                     this.mainLeft + 2, this.candTop, 0xFFFF6666, false);

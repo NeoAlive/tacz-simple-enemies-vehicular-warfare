@@ -58,9 +58,7 @@ public class MiscEditorScreen extends Screen {
     private static final int PANEL_W_PREF = 560;
     private static final int RAIL_W = 140;
     private static final int RAIL_GAP = 6;
-    private static final int CAND_LINES = 3;
-    private static final int CAND_H = 10;
-    private static final int BELOW_GRID = 10 + 20 + 4 + CAND_LINES * CAND_H + 4 + 20 + 6;
+    private static final int BELOW_GRID = 10 + 20 + 4 + CandidateList.HEIGHT + 4 + 20 + 6;
     private static final int EXAMPLES = 2;
     private static final int TIP_EXAMPLES = 5;
 
@@ -102,7 +100,7 @@ public class MiscEditorScreen extends Screen {
 
     private PoolVehicleIdEditBox filterBox;
     private Button modeButton;
-    private List<String> candidates = List.of();
+    private final CandidateList candidates = new CandidateList();
 
     private int left;
     private int mainLeft;
@@ -289,7 +287,8 @@ public class MiscEditorScreen extends Screen {
         this.labelY = any.bottom() + 4;
         int addY = this.labelY + 10;
         this.candTop = addY + 24;
-        int buttonsY = this.candTop + CAND_LINES * CAND_H + 4;
+        this.candidates.layout(this.mainLeft, this.candTop, this.mainW);
+        int buttonsY = this.candTop + CandidateList.HEIGHT + 4;
 
         String previous = this.filterBox == null ? "" : this.filterBox.getValue();
         this.filterBox = new PoolVehicleIdEditBox(this.font, this.mainLeft, addY, this.mainW - 88, 20,
@@ -470,18 +469,17 @@ public class MiscEditorScreen extends Screen {
             for (String id : this.armorCatalog) {
                 if (!pool.contains(id)) free.add(id);
             }
-            this.candidates = IdSearch.match(typed, free, this::armorName, CAND_LINES);
+            this.candidates.set(IdSearch.match(typed, free, this::armorName, Integer.MAX_VALUE));
         } else if (typed.isBlank()) {
-            this.candidates = List.of();
+            this.candidates.set(List.of());
         } else {
-            this.candidates = matchOf(typed, kind() == Kind.VEHICLE_CLUE).examples().stream()
-                    .limit(CAND_LINES).toList();
+            this.candidates.set(matchOf(typed, kind() == Kind.VEHICLE_CLUE).examples());
         }
     }
 
     private boolean applyTabCompletion() {
         if (!isArmorTab() || this.candidates.isEmpty()) return false;
-        String id = this.candidates.get(0);
+        String id = this.candidates.first();
         this.filterBox.setValue(id);
         this.filterBox.setCursorPosition(id.length());
         return true;
@@ -519,7 +517,7 @@ public class MiscEditorScreen extends Screen {
             }
             if (ResourceLocation.tryParse(typed) != null && typed.contains(":")) return typed;
         }
-        return this.candidates.isEmpty() ? null : this.candidates.get(0);
+        return this.candidates.isEmpty() ? null : this.candidates.first();
     }
 
     private void removeSelected() {
@@ -731,15 +729,12 @@ public class MiscEditorScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (table().mouseClicked(mouseX, mouseY)) return true;
-        if (isArmorTab() && mouseX >= this.mainLeft && mouseX < this.mainLeft + this.mainW
-                && mouseY >= this.candTop && mouseY < this.candTop + CAND_LINES * CAND_H) {
-            int i = (int) ((mouseY - this.candTop) / CAND_H);
-            if (i >= 0 && i < this.candidates.size()) {
-                this.filterBox.setValue(this.candidates.get(i));
-                this.filterBox.setCursorPosition(this.filterBox.getValue().length());
-                setFocused(this.filterBox);
-                return true;
-            }
+        String picked = this.candidates.at(mouseX, mouseY);
+        if (isArmorTab() && picked != null) {
+            this.filterBox.setValue(picked);
+            this.filterBox.setCursorPosition(this.filterBox.getValue().length());
+            setFocused(this.filterBox);
+            return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -757,6 +752,7 @@ public class MiscEditorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (this.candidates.mouseScrolled(mouseX, mouseY, delta)) return true;
         table().mouseScrolled(delta);
         return true;
     }
@@ -811,12 +807,8 @@ public class MiscEditorScreen extends Screen {
     }
 
     private void renderCandidates(GuiGraphics g) {
-        for (int i = 0; i < this.candidates.size(); i++) {
-            String id = this.candidates.get(i);
-            String line = isArmorTab() ? id + "  -  " + armorName(id) : id;
-            g.drawString(this.font, this.font.plainSubstrByWidth(line, this.mainW), this.mainLeft + 2,
-                    this.candTop + i * CAND_H, isArmorTab() && i == 0 ? 0xFFFFFF55 : 0xFFB0B0B0, false);
-        }
+        this.candidates.render(g, this.font, id -> isArmorTab() ? id + "  -  " + armorName(id) : id,
+                isArmorTab());
         if (this.candidates.isEmpty() && !this.filterBox.getValue().isBlank()) {
             g.drawString(this.font, Component.translatable(isArmorTab()
                     ? "gui.tacz_sewv.pool.no_match" : "gui.tacz_sewv.misc.no_preview"),

@@ -174,6 +174,7 @@ public class ClientModEvents {
             if (GeckoCompat.LOADED && type != net.nekoyuni.SimpleEnemyMod.registry.ModEntities.PMCUNIT.get()) {
                 renderer.addLayer(new GeckoArmorLayer<>(renderer));
             }
+            renderer.addLayer(new CurioGearLayer<>(renderer));
             renderer.addLayer(new SmallArmsLayer<>(renderer));
             renderer.addLayer(new GrenadeHandLayer<>(renderer));
             renderer.addLayer(new HolsterLayer<>(renderer));

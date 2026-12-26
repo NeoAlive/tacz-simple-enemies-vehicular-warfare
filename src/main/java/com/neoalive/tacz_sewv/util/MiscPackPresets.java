@@ -11,6 +11,8 @@ import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import com.neoalive.tacz_sewv.crew.ArmorKits;
+import com.neoalive.tacz_sewv.crew.ArmorPick;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
 import com.neoalive.tacz_sewv.util.VehiclePackPresets.Pack;
 import com.neoalive.tacz_sewv.util.WorldVehicleClasses.CueKind;
@@ -82,6 +84,11 @@ public final class MiscPackPresets {
         out.put(Pack.MARBLEDS_ARSENAL, marbled());
         out.put(Pack.BRIMM, brimm());
         out.put(Pack.FRACTURE_POINT, fracturePoint());
+        out.put(Pack.MIKLOS, kits(ArmorKits.MIKLOS_RU, ArmorKits.MIKLOS_US, ArmorKits.MIKLOS_PMC));
+        out.put(Pack.BERTS, kits(ArmorKits.BERTS_RU, ArmorKits.BERTS_US, ArmorKits.BERTS_PMC));
+        out.put(Pack.PAX, kits(List.of(), ArmorKits.PAX_US, ArmorKits.PAX_PMC));
+        out.put(Pack.TACTEQ, kits(ArmorKits.TACTEQ_RU, ArmorKits.TACTEQ_US, ArmorKits.TACTEQ_PMC));
+        out.put(Pack.ZRIKON, kits(List.of(), List.of(), ArmorKits.ZRIKON_PMC));
         return Collections.unmodifiableMap(out);
     }
 
@@ -135,6 +142,19 @@ public final class MiscPackPresets {
 
     private static Tables empty() {
         return new Builder().freeze();
+    }
+
+    /** A pack that is nothing but matched uniforms: its preset is its {@link ArmorKits} table. */
+    private static Tables kits(List<List<String>> ru, List<List<String>> us, List<List<String>> pmc) {
+        Builder b = new Builder();
+        for (List<String> kit : ru) b.armor(TankFaction.RU, null, pieces(kit));
+        for (List<String> kit : us) b.armor(TankFaction.US, null, pieces(kit));
+        for (List<String> kit : pmc) b.armor(TankFaction.PMC, null, pieces(kit));
+        return b.freeze();
+    }
+
+    private static String[] pieces(List<String> kit) {
+        return kit.stream().filter(id -> !id.startsWith(ArmorPick.EMPTY)).toArray(String[]::new);
     }
 
     private static Tables sbw() {
@@ -236,14 +256,15 @@ public final class MiscPackPresets {
                         "ukrainian_veteran", "ukrainian_veteran_h", "ukrainian_veteran_p", "ukrainian_veteran_b",
                         "vietnamese_basic", "vietnamese_basic_h",
                         "assault", "assault_h", "guard", "base", "base_h", "base_p", "base_b",
-                        "airframe_h", "gpnvg_h", "horse")
+                        "airframe_h", "gpnvg_h", "horse",
+                        "bydlovka", "bydlovka_h", "bydlovka_p", "bydlovka_b")
                 .freeze();
     }
 
     private static Tables fracturePoint() {
-        // PackEngine registers Fracture Point gear under its own namespace. Only plate carriers, helmets,
-        // leggings and boots: uniforms, backpacks and shoulder pads also take the chest slot.
-        // Killa/Tagilla (named characters) and Beta 7 are left out. IZ and Shturmovik V2 carry a Russian flag.
+        // PackEngine registers Fracture Point gear under its own namespace. Uniforms, shoulder pads,
+        // backpacks and balaclavas go in their Curios slots (CurioGear). Killa/Tagilla (named characters),
+        // Beta 7, ghillies and the PMK-4 gas mask are left out. IZ and Shturmovik V2 carry a Russian flag.
         String ns = "packengine";
         String fp = "fracturepoint_";
         return new Builder()
@@ -267,14 +288,25 @@ public final class MiscPackPresets {
                         "sso_soldier_helmet", "sso_soldier_chestplate", "sso_soldier_leggings",
                         "sso_machine_gunner_helmet", "sso_machine_gunner_chestplate", "sso_machine_gunner_leggings",
                         "sso_squad_leader_helmet", "sso_squad_leader_chestplate", "sso_squad_leader_leggings",
-                        "sso_boots"))
+                        "sso_boots",
+                        "ratnik_crew_vest", "ratnik_uniform", "ratnik_uniform_variant", "ratnik_crew_uniform",
+                        "ratnik_crew_uniform_camo", "ratnik_backpack", "ratnik_6sh72", "ru_shoulderpads",
+                        "shturmovik_ru_backpack", "squad_lider_ru_backpack", "iz_uniform_desert", "iz_uniform_forest",
+                        "iz_uniform_ops", "iz_uniform_snow", "iz_uniform_urban", "iz_backpack_desert",
+                        "iz_backpack_forest", "iz_backpack_ops", "iz_backpack_snow", "iz_backpack_urban",
+                        "iz_balaclava", "fsb_uniform", "sso_uniform", "sso_shoulderpads", "sso_soldier_backpack",
+                        "sso_machine_gunner_backpack",
+                        "balaclava_eye_slit", "balaclava_eyes_mouth", "balaclava_open_face"))
                 .armor(TankFaction.US, ns, prefixed(fp,
                         "nato_helmet", "nato_helmet_woodland",
                         "nato_shturmovik_chestplate", "nato_shturmovik_chestplate_woodland",
                         "nato_shturmovik2_chestplate", "nato_shturmovik2_chestplate_woodland",
                         "nato_mg_chestplate", "nato_mg_chestplate_woodland",
                         "nato_sqad_leader_helmet", "nato_sqad_leader_helmet_woodland",
-                        "nato_sqad_leader_chestplate", "nato_sqad_leader_chestplate_woodland"))
+                        "nato_sqad_leader_chestplate", "nato_sqad_leader_chestplate_woodland",
+                        "nato_shoulderpads", "nato_shoulderpads_woodland",
+                        "nato_sqad_leader_backpack", "nato_sqad_leader_backpack_woodland",
+                        "balaclava_eye_slit", "balaclava_eyes_mouth", "balaclava_open_face"))
                 .armor(TankFaction.PMC, ns, prefixed(fp,
                         "insurgency_commander_helmet", "insurgency_commander_chestplate",
                         "insurgency_commander_leggings", "insurgency_commander_boots",
@@ -282,7 +314,10 @@ public final class MiscPackPresets {
                         "soviet_soldier_helmet", "soviet_soldier_chestplate", "soviet_officer_helmet",
                         "soviet_officer_chestplate", "soviet_leggings", "soviet_boots",
                         "nato_ukr_helmet", "nato_ukr_helmet_woodland", "nato_ukr_chestplate",
-                        "nato_ukr_chestplate_woodland", "rys_t_black_helmet"))
+                        "nato_ukr_chestplate_woodland", "rys_t_black_helmet",
+                        "insurgency_commander_uniform", "insurgency_commander_shoulderpads",
+                        "insurgency_shturmovik_backpack", "soviet_uniform", "soviet_soldier_backpack",
+                        "balaclava_eye_slit", "balaclava_eyes_mouth", "balaclava_open_face"))
                 .freeze();
     }
 

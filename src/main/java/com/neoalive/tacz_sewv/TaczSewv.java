@@ -113,6 +113,7 @@ public class TaczSewv {
             MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.compat.TripodCompat.Events.class);
         }
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.crew.UnitJoinBudget.class);
+        MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.crew.CurioGear.class);
         // Server-side half of the map markers: it only ever SENDS, so it is registered
         // unconditionally — a client with no map mod simply ignores the packet.
         MinecraftForge.EVENT_BUS.register(OwnedVehicleTracker.class);

@@ -10,6 +10,8 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 
+import com.neoalive.tacz_sewv.crew.CurioGear;
+
 /** Item reads Scavenge needs: rounds left in a dropped gun, and how two armor pieces compare. */
 final class ScavengeItems {
 
@@ -42,7 +44,7 @@ final class ScavengeItems {
 
     @Nullable
     static EquipmentSlot armorSlot(ItemStack stack) {
-        return stack.getItem() instanceof ArmorItem armor ? armor.getEquipmentSlot() : null;
+        return stack.getItem() instanceof ArmorItem armor && CurioGear.slotOf(stack) == null ? armor.getEquipmentSlot() : null;
     }
 
     /**

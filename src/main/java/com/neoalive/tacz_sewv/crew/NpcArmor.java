@@ -61,12 +61,13 @@ public final class NpcArmor {
         // Pieces for the same slot are alternatives: the unit draws one of them at random (see
         // ArmorPick). A slot that is already filled — SEM puts tacz:ammo in a PMC's slot 2 (= FEET) —
         // is left alone, and so is every non-helmet slot for a support unit.
-        Map<EquipmentSlot, String> chosen = ArmorPick.choose(loadout, NpcArmor::slotOf,
-                slot -> (!helmetOnly || slot == EquipmentSlot.HEAD) && unit.getItemBySlot(slot).isEmpty(),
-                unit.getRandom()::nextInt);
-        for (Map.Entry<EquipmentSlot, String> pick : chosen.entrySet()) {
+        Map<String, String> chosen = ArmorPick.choose(loadout, NpcArmor::slotOf,
+                slot -> (!helmetOnly || slot.equals(EquipmentSlot.HEAD.getName())) && isBare(unit, slot),
+                CurioGear::isGearSlot, unit.getRandom()::nextInt, ArmorSets.ALL);
+        for (Map.Entry<String, String> pick : chosen.entrySet()) {
             Item item = resolve(pick.getValue());
             if (item == null) continue;
+            if (CurioGear.optional(pick.getKey()) && unit.getRandom().nextBoolean()) continue;
 
             ItemStack stack = new ItemStack(item);
             if (item == ModItems.PMC_HELMET_MICH.get() && unit instanceof PmcUnitEntity pmc) {
@@ -104,7 +105,18 @@ public final class NpcArmor {
         }
     }
 
-    private static void wear(AbstractUnit unit, EquipmentSlot slot, ItemStack stack) {
+    private static boolean isBare(AbstractUnit unit, String slot) {
+        ItemStack worn = CurioGear.isGearSlot(slot) ? CurioGear.worn(unit, slot)
+                : unit.getItemBySlot(EquipmentSlot.byName(slot));
+        return worn != null && worn.isEmpty();
+    }
+
+    private static void wear(AbstractUnit unit, String slotName, ItemStack stack) {
+        if (CurioGear.isGearSlot(slotName)) {
+            CurioGear.wear(unit, slotName, stack);
+            return;
+        }
+        EquipmentSlot slot = EquipmentSlot.byName(slotName);
         IItemHandler inventory = unit.getCapability(ForgeCapabilities.ITEM_HANDLER).orElse(null);
         int index = FIRST_ARMOR_SLOT + slot.getIndex();
 
@@ -119,9 +131,11 @@ public final class NpcArmor {
         HelmetLogoSupport.stampForUnitStack(unit, stack);
     }
 
-    /** The slot an id's item declares, or null when it is not a registered armor item. */
-    private static EquipmentSlot slotOf(String id) {
-        return resolve(id) instanceof ArmorItem armor ? armor.getEquipmentSlot() : null;
+    /** The {@link ArmorPick} slot of an id's item, or null when it is not a registered armor item. */
+    public static String slotOf(String id) {
+        if (!(resolve(id) instanceof ArmorItem armor)) return null;
+        String gear = CurioGear.slotOf(new ItemStack(armor));
+        return gear != null ? gear : armor.getEquipmentSlot().getName();
     }
 
     private static Item resolve(String id) {

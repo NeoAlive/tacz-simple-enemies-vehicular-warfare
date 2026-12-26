@@ -17,8 +17,6 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -26,6 +24,7 @@ import com.neoalive.tacz_sewv.client.editor.IdSearch;
 import com.neoalive.tacz_sewv.client.editor.MiscPresetApply;
 import com.neoalive.tacz_sewv.client.editor.PoolPresetApply.Mode;
 import com.neoalive.tacz_sewv.client.editor.VehiclePoolCatalog;
+import com.neoalive.tacz_sewv.crew.NpcArmor;
 import com.neoalive.tacz_sewv.network.NetworkHandler;
 import com.neoalive.tacz_sewv.network.PacketUpdateVehicleClasses;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
@@ -430,13 +429,6 @@ public class MiscEditorScreen extends Screen {
         return id.substring(id.indexOf(':') + 1);
     }
 
-    @Nullable
-    private static EquipmentSlot slotOf(String id) {
-        ResourceLocation rl = ResourceLocation.tryParse(id);
-        Item item = rl != null && ForgeRegistries.ITEMS.containsKey(rl) ? ForgeRegistries.ITEMS.getValue(rl) : null;
-        return item instanceof ArmorItem a ? a.getEquipmentSlot() : null;
-    }
-
     private String armorName(String id) {
         return this.armorNames.computeIfAbsent(id, k -> {
             ResourceLocation rl = ResourceLocation.tryParse(k);
@@ -445,15 +437,8 @@ public class MiscEditorScreen extends Screen {
         });
     }
 
-    private static String slotLabel(@Nullable EquipmentSlot s) {
-        if (s == null) return "-";
-        return switch (s) {
-            case HEAD -> "Head";
-            case CHEST -> "Chest";
-            case LEGS -> "Legs";
-            case FEET -> "Feet";
-            default -> "-";
-        };
+    private static String slotLabel(@Nullable String slot) {
+        return slot == null ? "-" : Character.toUpperCase(slot.charAt(0)) + slot.substring(1);
     }
 
     // ---------------------------------------------------------------- add / edit
@@ -651,11 +636,11 @@ public class MiscEditorScreen extends Screen {
         }
 
         /** Entries in this list that declare {@code slot} (a duplicated id counts twice, doubling its odds). */
-        private int inSlot(@Nullable EquipmentSlot slot) {
+        private int inSlot(@Nullable String slot) {
             if (slot == null) return 0;
             int n = 0;
             for (String id : currentList()) {
-                if (slotOf(id) == slot) n++;
+                if (slot.equals(NpcArmor.slotOf(id))) n++;
             }
             return n;
         }
@@ -669,20 +654,20 @@ public class MiscEditorScreen extends Screen {
         }
 
         private String chance(String id) {
-            int total = inSlot(slotOf(id));
+            int total = inSlot(NpcArmor.slotOf(id));
             return total == 0 ? "-" : String.format(Locale.ROOT, "%.0f%%", 100.0 * copies(id) / total);
         }
 
         @Override
         public String text(int row, int col) {
             String id = currentList().get(row);
-            EquipmentSlot slot = slotOf(id);
+            String slot = NpcArmor.slotOf(id);
             return switch (col) {
                 case 0 -> Integer.toString(row + 1);
                 case 1 -> locked(id) ? "\uD83D\uDD12 " + id : id;
                 case 2 -> armorName(id);
                 case 3 -> slotLabel(slot);
-                case 4 -> slot == EquipmentSlot.HEAD ? "yes" : "-";
+                case 4 -> "head".equals(slot) ? "yes" : "-";
                 case 5 -> chance(id);
                 default -> "";
             };
@@ -690,13 +675,13 @@ public class MiscEditorScreen extends Screen {
 
         @Override
         public int state(int row) {
-            return slotOf(currentList().get(row)) == null ? SheetTable.BAD : SheetTable.LIVE;
+            return NpcArmor.slotOf(currentList().get(row)) == null ? SheetTable.BAD : SheetTable.LIVE;
         }
 
         @Override
         public List<Component> tip(int row) {
             String id = currentList().get(row);
-            EquipmentSlot slot = slotOf(id);
+            String slot = NpcArmor.slotOf(id);
             List<Component> out = new ArrayList<>();
             out.add(Component.literal(armorName(id)).withStyle(ChatFormatting.YELLOW));
             out.add(Component.literal(id).withStyle(ChatFormatting.GRAY));
@@ -705,7 +690,7 @@ public class MiscEditorScreen extends Screen {
             } else {
                 out.add(Component.translatable("gui.tacz_sewv.misc.tip.row.worn", slotLabel(slot), chance(id)));
                 if (inSlot(slot) > 1) out.add(Component.translatable("gui.tacz_sewv.misc.tip.row.alternatives"));
-                if (slot == EquipmentSlot.HEAD) out.add(Component.translatable("gui.tacz_sewv.misc.tip.row.helmet"));
+                if ("head".equals(slot)) out.add(Component.translatable("gui.tacz_sewv.misc.tip.row.helmet"));
             }
             if (locked(id)) out.add(Component.translatable("gui.tacz_sewv.pool_menu.locked"));
             out.add(Component.translatable(isDefault(id)
@@ -788,9 +773,9 @@ public class MiscEditorScreen extends Screen {
         int good = 0;
         Component text;
         if (isArmorTab()) {
-            java.util.Set<EquipmentSlot> covered = java.util.EnumSet.noneOf(EquipmentSlot.class);
+            java.util.Set<String> covered = new java.util.HashSet<>();
             for (String id : pool) {
-                EquipmentSlot slot = slotOf(id);
+                String slot = NpcArmor.slotOf(id);
                 if (slot != null) covered.add(slot);
             }
             text = Component.translatable("gui.tacz_sewv.misc.summary.armor", tabLabel(this.tab), pool.size(),

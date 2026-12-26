@@ -29,7 +29,12 @@ public final class VehiclePackPresets {
         LIMITLESS_VEHICLES("ywzj_vehicle", "gui.tacz_sewv.pool.preset.pack.limitless"),
         MARBLEDS_ARSENAL("marbledsarsenal", "gui.tacz_sewv.pool.preset.pack.marbledsarsenal"),
         BRIMM("brimm", "gui.tacz_sewv.pool.preset.pack.brimm"),
-        FRACTURE_POINT("fracturepoint", "gui.tacz_sewv.pool.preset.pack.fracturepoint");
+        FRACTURE_POINT("fracturepoint", "gui.tacz_sewv.pool.preset.pack.fracturepoint"),
+        MIKLOS("mm_armor", "gui.tacz_sewv.pool.preset.pack.miklos"),
+        BERTS("bertsarmor", "gui.tacz_sewv.pool.preset.pack.berts"),
+        PAX("paxuniformes", "gui.tacz_sewv.pool.preset.pack.pax"),
+        TACTEQ("tacteq", "gui.tacz_sewv.pool.preset.pack.tacteq"),
+        ZRIKON("zrikons_military_armor", "gui.tacz_sewv.pool.preset.pack.zrikon");
 
         public final String modId;
         public final String langKey;
@@ -84,7 +89,8 @@ public final class VehiclePackPresets {
         out.put(Pack.ULTIMA_RATIO, ultima());
         out.put(Pack.NEO_ARMS, neoarms());
         out.put(Pack.LIMITLESS_VEHICLES, limitless());
-        for (Pack armourOnly : new Pack[] {Pack.MARBLEDS_ARSENAL, Pack.BRIMM, Pack.FRACTURE_POINT}) {
+        for (Pack armourOnly : new Pack[] {Pack.MARBLEDS_ARSENAL, Pack.BRIMM, Pack.FRACTURE_POINT, Pack.MIKLOS,
+                Pack.BERTS, Pack.PAX, Pack.TACTEQ, Pack.ZRIKON}) {
             out.put(armourOnly, new Builder().freeze());
         }
         return Collections.unmodifiableMap(out);

@@ -317,9 +317,18 @@ if (EasyMode.vehicleTargetRequireLos()
         // so a listed stack row still outranks it exactly as it would a nearer target.
         com.neoalive.tacz_sewv.entity.ai.utility.Doctrine doctrine =
                 com.neoalive.tacz_sewv.entity.ai.utility.Doctrine.forCrew(this.unit);
-        return TargetStack.rank(this.unit, candidates, e -> Math.sqrt(horizontalDistSq(v, e))
+        double reach = planeReach(v);
+        return TargetStack.rank(this.unit, candidates, e -> (reach + Math.sqrt(horizontalDistSq(v, e)))
                 * com.neoalive.tacz_sewv.entity.ai.utility.DoctrineKnobs.rankBias(doctrine,
                         VehicleWeapons.classifyTarget(e) == VehicleWeapons.TargetCategory.VEHICLE));
+    }
+
+    /**
+     * How far a plane works from its fight, 0 for any other hull. Added to every distance, because a
+     * plane covers it in seconds: extending from a tripod, it used to take the zombie under its turn.
+     */
+    private static double planeReach(VehicleEntity v) {
+        return HullFacts.isPlaneHull(v) ? SewvConfig.PLANE_MAX_RANGE.get() : 0.0;
     }
 
     private List<LivingEntity> ordered(VehicleEntity v, List<LivingEntity> candidates) {
@@ -574,7 +583,7 @@ boolean inRun = DriveHelicopterGoal.inFiringRun(v);
         List<LivingEntity> known = EasyMode.wideScanAllowed(this.unit)
                 ? ContactBoard.contactsFor(this.unit, DIRECT_FIRE_MIN) : List.of();
         if (!known.isEmpty()) {
-            double wide = wideRadius(radius);
+            double wide = Math.max(wideRadius(radius), planeReach(v));
             double wideSq = wide * wide;
             double up = VehicleScanBand.upward(v);
             double down = VehicleScanBand.halfHeight() + altitudeSlack(v);

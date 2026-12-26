@@ -948,7 +948,9 @@ public class DrivePlaneGoal extends Goal {
         }
         boolean inRun = WingModeSelector.isRun(active);
         // A stick belongs to the pass: fresh at ingress, since a bomb may go on the way in.
-        if (active == WingProcedureId.INGRESS && this.lastWingActive != WingProcedureId.INGRESS) freshStick(target, mark);
+        // Not after a break that already loaded one: drawing again changed the store on the way in.
+        if (active == WingProcedureId.INGRESS && this.lastWingActive != WingProcedureId.INGRESS
+                && !drawnAlready()) freshStick(target, mark, false);
         if (inRun && !WingModeSelector.isRun(this.lastWingActive)) beginWingRun(target, mark);
         if (!inRun && WingModeSelector.isRun(this.lastWingActive)) resetRun();
         // A fresh draw for the next pass: its ingress axis and break are new.
@@ -956,7 +958,7 @@ public class DrivePlaneGoal extends Goal {
             this.sortie = this.unit.getRandom().nextLong();
             // The next pass may start straight from the break, never passing through ingress: its
             // stick and store are drawn here too, or a spent stick carried over and nothing dropped.
-            freshStick(target, mark);
+            freshStick(target, mark, true);
         }
         WingSituation sit = buildSituation(runtime, now);
         fillCombat(sit, runtime, target, mark);
@@ -983,7 +985,13 @@ public class DrivePlaneGoal extends Goal {
     private void beginWingRun(@Nullable LivingEntity target, @Nullable Vec3 mark) {
         if (target != null) this.runY = runAltitude(target);
         else if (mark != null) this.runY = runAltitude(mark);
-        if (!this.weapons.stickStarted()) freshStick(target, mark);
+        if (!this.weapons.stickStarted() && !drawnAlready()) freshStick(target, mark, false);
+    }
+
+    /** The break or the ingress before this drew a store, and it is loaded. */
+    private boolean drawnAlready() {
+        return (this.lastWingActive == WingProcedureId.BREAK || this.lastWingActive == WingProcedureId.INGRESS)
+                && this.weapons.selectedLoaded();
     }
 
     /** Fraction of the dive limit the line of sight may use at the roll-in. */
@@ -1012,10 +1020,10 @@ public class DrivePlaneGoal extends Goal {
     }
 
     /** A new stick and a fresh store pick for this pass. */
-    private void freshStick(@Nullable LivingEntity target, @Nullable Vec3 mark) {
+    private void freshStick(@Nullable LivingEntity target, @Nullable Vec3 mark, boolean loading) {
         if (target != null) {
             this.weapons.beginRun(target, Math.hypot(target.getX() - this.vehicle.getX(), target.getZ() - this.vehicle.getZ()),
-                    storeDraw());
+                    storeDraw(), loading);
         } else if (mark != null) {
             this.weapons.beginRunMark(Math.hypot(mark.x - this.vehicle.getX(), mark.z - this.vehicle.getZ()));
         }
@@ -1062,6 +1070,8 @@ public class DrivePlaneGoal extends Goal {
                             runAltitude(mark));
                 }
             }
+            // Chambers the next pass's round now: a change of round is a full reload.
+            case BREAK -> this.weapons.arm();
             default -> {
             }
         }
@@ -1135,7 +1145,7 @@ public class DrivePlaneGoal extends Goal {
         double ty = target != null ? target.getY() : mark.y;
         double tz = target != null ? target.getZ() : mark.z;
         double dist = Math.hypot(tx - this.vehicle.getX(), tz - this.vehicle.getZ());
-        if (target != null) this.weapons.ensureSelected(target, dist, storeDraw());
+        if (target != null) this.weapons.ensureSelected(target, dist, storeDraw(), sit.active == WingProcedureId.BREAK);
         else this.weapons.ensureSelectedMark(dist);
 
         sit.targetValid = true;

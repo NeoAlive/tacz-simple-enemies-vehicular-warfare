@@ -29,6 +29,7 @@ public final class TargetStackSelfCheck {
         focus();
         workedNumbers();
         switchRule();
+        planeReach();
         System.out.println("target stack self-check: OK");
     }
 
@@ -179,6 +180,19 @@ public final class TargetStackSelfCheck {
         check(first(n, cand("tank", 60, armour), cand("rifleman", 25, troops)).equals("rifleman"), "a rifleman at 25 over the tank");
         check(first(n, cand("tank", 90, armour), cand("rifleman", 10, troops)).equals("rifleman"),
                 "the close rifleman over a tank at 90");
+    }
+
+    /** A plane extending away from a tripod keeps it over the zombie it is turning above. */
+    private static void planeReach() {
+        List<String> d = WorldTargetStack.DEFAULT_PRIORITY;
+        for (double reach : new double[] {0.0, 512.0}) {
+            var tripod = new TargetRanker.Candidate<>("tripod", 1, reach + 430.0, d.indexOf("@xx_tripod_invasion"), true, false);
+            var zombie = new TargetRanker.Candidate<>("zombie", 2, reach + 60.0, d.indexOf("cat:infected"), true, false);
+            List<TargetRanker.Candidate<String>> list = new ArrayList<>(List.of(zombie, tripod));
+            TargetRanker.sort(list, d.size(), F);
+            check(list.get(0) == (reach > 0.0 ? tripod : zombie), "plane reach " + reach + " picks " + list.get(0).ref);
+            check(reach == 0.0 || TargetRanker.shouldSwitch(tripod, zombie), "and leaves the zombie for it");
+        }
     }
 
     private static void switchRule() {

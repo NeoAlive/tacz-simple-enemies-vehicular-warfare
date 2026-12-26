@@ -287,10 +287,12 @@ public final class PlaneWeapons {
 
     /**
      * Wing pass: the ingress builds the room any store needs, so AUTO's range rule does not apply.
-     * The pass draws one kind among the loaded ones the target allows, so strafes, rockets and
-     * heavy stores alternate rather than the heaviest rack going first every time.
+     * The pass draws one kind among those the target allows, so strafes, rockets and heavy stores
+     * alternate rather than the heaviest rack going first every time.
+     *
+     * @param loading drawn at the break, which is long enough to reload a rack or change its round
      */
-    public void beginRun(LivingEntity target, double range, double draw) {
+    public void beginRun(LivingEntity target, double range, double draw, boolean loading) {
         if (this.mode != PlaneAttackMode.AUTO) {
             beginRun(target, range);
             return;
@@ -298,10 +300,10 @@ public final class PlaneWeapons {
         this.bombsDropped = 0;
         this.guidedAway = 0;
         this.nextBombTick = Long.MIN_VALUE;
-        drawStore(target, range, draw);
+        drawStore(target, range, draw, loading);
     }
 
-    private void drawStore(LivingEntity target, double range, double draw) {
+    private void drawStore(LivingEntity target, double range, double draw, boolean loading) {
         scan();
         boolean airborne = airborneAircraft(target);
         int cap = targetTier(target, airborne);
@@ -309,8 +311,8 @@ public final class PlaneWeapons {
         for (Weapon w : this.weapons) {
             if (w.kind().supportsTarget(airborne) && w.kind().tier() <= cap && aboard(w)) candidates.add(w);
         }
-        // A rack that is reloading cannot shoot this pass, so it only flies when nothing else can.
-        if (!candidates.stream().allMatch(this::spent)) candidates.removeIf(this::spent);
+        // A rack that is not loaded cannot shoot this pass, so it only flies when nothing else can.
+        if (!loading && !candidates.stream().allMatch(this::spent)) candidates.removeIf(this::spent);
         this.selected = drawWeapon(candidates, draw,
                 this.unit instanceof PmcUnitEntity ? PlaneWeapons::defaultShare : PlaneWeapons::configShare);
         if (this.selected == null) select(target, range);
@@ -367,11 +369,11 @@ public final class PlaneWeapons {
     }
 
     /** Wing pass: a store that ran out mid pass is replaced by a draw, not by the heaviest rack. */
-    public void ensureSelected(LivingEntity target, double range, double draw) {
+    public void ensureSelected(LivingEntity target, double range, double draw, boolean loading) {
         dropUnfit(target);
-        if (this.selected != null && !(this.mode == PlaneAttackMode.AUTO && spent(this.selected))) return;
+        if (this.selected != null && (loading || !(this.mode == PlaneAttackMode.AUTO && spent(this.selected)))) return;
         Weapon was = this.selected;
-        if (this.mode == PlaneAttackMode.AUTO) drawStore(target, range, draw);
+        if (this.mode == PlaneAttackMode.AUTO) drawStore(target, range, draw, loading);
         else select(target, range);
         // The run is already flown for one kind of delivery: a dive never turns into a bomb run.
         if (was != null && this.selected != null
@@ -673,11 +675,18 @@ public final class PlaneWeapons {
         }
     }
 
-    /** Reloading, or guided with this pass's launches gone. */
+    /** Not loaded: reloading, empty, or another round chambered. Or guided with this pass's launches gone. */
     private boolean spent(Weapon w) {
         if (w.kind().guided() && this.guidedAway >= GUIDED_PER_PASS) return true;
         GunData gun = gunOf(w);
-        return gun != null && gun.reloading();
+        if (gun == null) return false;
+        return gun.reloading() || (w.consumer() >= 0 && gun.selectedAmmoType.get() != w.consumer())
+                || (gun.get(GunProp.MAGAZINE) > 0 && gun.ammo.get() <= 0);
+    }
+
+    /** The store drawn for this pass can shoot on it. */
+    public boolean selectedLoaded() {
+        return this.selected != null && !spent(this.selected);
     }
 
     /**

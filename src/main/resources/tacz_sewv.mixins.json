@@ -106,6 +106,7 @@
     "MixinChunkGeneratorStructures"
   ],
     "client": [
+    "client.AccessorModelPart",
     "client.MixinClientGlowManager",
     "client.MixinClientGlowRenderHandler",
     "client.MixinUnitRenderer",

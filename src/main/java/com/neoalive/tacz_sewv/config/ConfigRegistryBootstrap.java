@@ -915,6 +915,14 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.PLANE_AUTO_ROCKET_RANGE, SewvConfig.PLANE_AUTO_ROCKET_RANGE::set);
         b.doubleRange(ConfigScope.SERVER, "flight", "planeAutoHeavyRange", 0.0, 1024.0,
                 SewvConfig.PLANE_AUTO_HEAVY_RANGE, SewvConfig.PLANE_AUTO_HEAVY_RANGE::set);
+        b.intRange(ConfigScope.SERVER, "flight", "planeWeightGuns", 0, 10,
+                SewvConfig.PLANE_WEIGHT_GUNS, SewvConfig.PLANE_WEIGHT_GUNS::set);
+        b.intRange(ConfigScope.SERVER, "flight", "planeWeightRockets", 0, 10,
+                SewvConfig.PLANE_WEIGHT_ROCKETS, SewvConfig.PLANE_WEIGHT_ROCKETS::set);
+        b.intRange(ConfigScope.SERVER, "flight", "planeWeightBombs", 0, 10,
+                SewvConfig.PLANE_WEIGHT_BOMBS, SewvConfig.PLANE_WEIGHT_BOMBS::set);
+        b.intRange(ConfigScope.SERVER, "flight", "planeWeightMissiles", 0, 10,
+                SewvConfig.PLANE_WEIGHT_MISSILES, SewvConfig.PLANE_WEIGHT_MISSILES::set);
         b.intRange(ConfigScope.SERVER, "flight", "planeBombStick", 1, 12,
                 SewvConfig.PLANE_BOMB_STICK, SewvConfig.PLANE_BOMB_STICK::set);
         b.intRange(ConfigScope.SERVER, "flight", "planeBombStickIntervalTicks", 1, 40,

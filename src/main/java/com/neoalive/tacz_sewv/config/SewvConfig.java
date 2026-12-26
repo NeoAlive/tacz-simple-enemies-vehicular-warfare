@@ -338,6 +338,10 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.DoubleValue PLANE_AUTO_ROCKET_RANGE;
     public static final ForgeConfigSpec.DoubleValue PLANE_AUTO_HEAVY_RANGE;
     public static final ForgeConfigSpec.IntValue PLANE_BOMB_STICK;
+    public static final ForgeConfigSpec.IntValue PLANE_WEIGHT_GUNS;
+    public static final ForgeConfigSpec.IntValue PLANE_WEIGHT_ROCKETS;
+    public static final ForgeConfigSpec.IntValue PLANE_WEIGHT_BOMBS;
+    public static final ForgeConfigSpec.IntValue PLANE_WEIGHT_MISSILES;
     public static final ForgeConfigSpec.IntValue PLANE_BOMB_STICK_INTERVAL;
     public static final ForgeConfigSpec.DoubleValue PLANE_BOMB_SIGHT_RADIUS;
     public static final ForgeConfigSpec.DoubleValue PLANE_ENGAGE_RADIUS;
@@ -1516,6 +1520,26 @@ public final class SewvConfig {
                         "80-block run altitude falls for about 52 ticks and travels roughly 125 blocks",
                         "downrange at cruise, so anything nearer than that cannot be bombed at all.")
                 .defineInRange("planeAutoHeavyRange", 128.0, 0.0, 1024.0);
+        PLANE_WEIGHT_GUNS = builder.comment(
+                        "How often RU and US planes fly a gun run, against the other plane weights.",
+                        "Only what the plane carries and the target allows counts. 0 means only when",
+                        "nothing else is loaded.")
+                .defineInRange("planeWeightGuns", 2, 0, 10);
+        PLANE_WEIGHT_ROCKETS = builder.comment(
+                        "How often RU and US planes fly a rocket run, against the other plane weights.",
+                        "Only what the plane carries and the target allows counts. 0 means only when",
+                        "nothing else is loaded.")
+                .defineInRange("planeWeightRockets", 2, 0, 10);
+        PLANE_WEIGHT_BOMBS = builder.comment(
+                        "How often RU and US planes fly a bomb run, against the other plane weights.",
+                        "Only what the plane carries and the target allows counts. 0 means only when",
+                        "nothing else is loaded.")
+                .defineInRange("planeWeightBombs", 2, 0, 10);
+        PLANE_WEIGHT_MISSILES = builder.comment(
+                        "How often RU and US planes fly a guided missile run, against the other plane weights.",
+                        "Only what the plane carries and the target allows counts. 0 means only when",
+                        "nothing else is loaded.")
+                .defineInRange("planeWeightMissiles", 1, 0, 10);
         PLANE_BOMB_STICK = builder.comment(
                         "How many bombs a plane releases in one carpet run, spaced along its track.",
                         "1 is a single aimed drop.")

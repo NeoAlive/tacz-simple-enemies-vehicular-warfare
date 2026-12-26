@@ -59,6 +59,7 @@
     "MixinMissileWarningDecoy",
     "MixinMissileDecoyGate",
     "MixinLevelObbHitIndex",
+    "MixinLookControlPort",
     "MixinMobUnitLod",
     "MixinMoveControlTrench",
     "MixinLevelAwarenessSound",

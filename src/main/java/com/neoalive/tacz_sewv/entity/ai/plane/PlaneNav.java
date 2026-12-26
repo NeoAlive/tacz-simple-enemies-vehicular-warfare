@@ -358,6 +358,11 @@ public final class PlaneNav {
         return null;
     }
 
+    /** Half the length of a stick laid at this speed, plus a tick of travel so the release is never skipped. */
+    public static double stickLead(int bombs, int spacingTicks, double speed) {
+        return ((bombs - 1) * spacingTicks / 2.0 + 1.0) * speed;
+    }
+
     /**
      * Where something moving at {@code vel} will be in {@code ticks} — the aim point a store with
      * a flight time has to be thrown at, rather than where the target is at release.

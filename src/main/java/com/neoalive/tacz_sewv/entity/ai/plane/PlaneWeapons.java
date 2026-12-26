@@ -3,6 +3,7 @@ package com.neoalive.tacz_sewv.entity.ai.plane;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.ToIntFunction;
 
 import com.atsuishio.superbwarfare.data.gun.AmmoConsumer;
 import com.atsuishio.superbwarfare.data.gun.GunData;
@@ -15,6 +16,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
+import net.nekoyuni.SimpleEnemyMod.entity.unit.PmcUnitEntity;
 import org.jetbrains.annotations.Nullable;
 
 import com.neoalive.tacz_sewv.airport.RunwayTraffic;
@@ -309,26 +311,41 @@ public final class PlaneWeapons {
         }
         // A rack that is reloading cannot shoot this pass, so it only flies when nothing else can.
         if (!candidates.stream().allMatch(this::spent)) candidates.removeIf(this::spent);
-        this.selected = drawWeapon(candidates, draw);
+        this.selected = drawWeapon(candidates, draw,
+                this.unit instanceof PmcUnitEntity ? PlaneWeapons::defaultShare : PlaneWeapons::configShare);
         if (this.selected == null) select(target, range);
     }
 
     @Nullable
-    static Weapon drawWeapon(List<Weapon> candidates, double draw) {
-        if (candidates.isEmpty()) return null;
-
-        List<Kind> kinds = new ArrayList<>();
-        for (Weapon w : candidates) {
-            if (kinds.contains(w.kind())) continue;
-            kinds.add(w.kind());
-            // Two shares for everything flown by hand, one for a missile.
-            if (!w.kind().guided()) kinds.add(w.kind());
+    static Weapon drawWeapon(List<Weapon> candidates, double draw, ToIntFunction<Kind> share) {
+        List<Kind> kinds = candidates.stream().map(Weapon::kind).distinct().toList();
+        int total = kinds.stream().mapToInt(share).sum();
+        // Everything aboard is weighted to zero: it still has to fly something.
+        if (total <= 0) return kinds.isEmpty() ? null : drawWeapon(candidates, draw, k -> 1);
+        double position = draw * total;
+        for (Kind kind : kinds) {
+            int shares = share.applyAsInt(kind);
+            if (position < shares) {
+                List<Weapon> slots = candidates.stream().filter(w -> w.kind() == kind).toList();
+                return slots.get((int) (position / shares * slots.size()));
+            }
+            position -= shares;
         }
-        double position = draw * kinds.size();
-        int kindIndex = Math.min(kinds.size() - 1, (int) position);
-        Kind kind = kinds.get(kindIndex);
-        List<Weapon> slots = candidates.stream().filter(w -> w.kind() == kind).toList();
-        return slots.get(Math.min(slots.size() - 1, (int) ((position - kindIndex) * slots.size())));
+        return candidates.get(candidates.size() - 1);
+    }
+
+    /** Two shares for everything flown by hand, one for a missile. */
+    static int defaultShare(Kind kind) {
+        return kind.guided() ? 1 : 2;
+    }
+
+    private static int configShare(Kind kind) {
+        return switch (kind) {
+            case CANNON -> SewvConfig.PLANE_WEIGHT_GUNS.get();
+            case ROCKET -> SewvConfig.PLANE_WEIGHT_ROCKETS.get();
+            case BOMB -> SewvConfig.PLANE_WEIGHT_BOMBS.get();
+            case GUIDED, AIR_MISSILE -> SewvConfig.PLANE_WEIGHT_MISSILES.get();
+        };
     }
 
     /** Grid-mark run (radio POSITION): same stick reset, target-less selection (prefers bombs). */
@@ -353,8 +370,12 @@ public final class PlaneWeapons {
     public void ensureSelected(LivingEntity target, double range, double draw) {
         dropUnfit(target);
         if (this.selected != null && !(this.mode == PlaneAttackMode.AUTO && spent(this.selected))) return;
+        Weapon was = this.selected;
         if (this.mode == PlaneAttackMode.AUTO) drawStore(target, range, draw);
         else select(target, range);
+        // The run is already flown for one kind of delivery: a dive never turns into a bomb run.
+        if (was != null && this.selected != null
+                && was.kind().levelDelivery() != this.selected.kind().levelDelivery()) this.selected = was;
     }
 
     private void dropUnfit(LivingEntity target) {
@@ -459,7 +480,7 @@ public final class PlaneWeapons {
         if (consumers == null || consumers.isEmpty()) {
             String ammo = ammoId(seat, slot);
             if (acceptFeed(raw, ammo)) {
-                this.weapons.add(new Weapon(slot, classify(raw, ammo, missiles, bombs, rockets), raw, -1, seat));
+                this.weapons.add(new Weapon(slot, seeking(gun, classify(raw, ammo, missiles, bombs, rockets)), raw, -1, seat));
             }
             return;
         }
@@ -468,8 +489,13 @@ public final class PlaneWeapons {
             if (consumer == null) continue;
             String ammo = consumer.getAmmo();
             if (!acceptFeed(raw, ammo)) continue;
-            this.weapons.add(new Weapon(slot, classify(raw, ammo, missiles, bombs, rockets), raw, c, seat));
+            this.weapons.add(new Weapon(slot, seeking(gun, classify(raw, ammo, missiles, bombs, rockets)), raw, c, seat));
         }
+    }
+
+    /** A store neither its name nor its ammo gives away, but with a seeker, is a missile (J-16 Pylon2). */
+    private static Kind seeking(@Nullable GunData gun, Kind kind) {
+        return kind == Kind.CANNON && gun != null && gun.get(GunProp.SEEK_WEAPON_INFO) != null ? Kind.GUIDED : kind;
     }
 
     private static boolean acceptFeed(String raw, @Nullable String ammo) {
@@ -785,6 +811,8 @@ public final class PlaneWeapons {
 
     public boolean fire(LivingEntity target, Vec3 aimPoint) {
         if (stripHold() || this.selected == null || !this.selected.kind().supportsTarget(airborneAircraft(target))) return false;
+        // Bombs leave through the sight only.
+        if (this.selected.kind() == Kind.BOMB) return false;
         AbstractUnit shooter = shooter(this.selected);
         Vec3 toAim = toAim(aimPoint);
         double range = toAim.length();
@@ -986,7 +1014,7 @@ public final class PlaneWeapons {
                 return false;
             }
             BombSight sight = bombSight(target, track);
-            if (!sight.release()) {
+            if (!sight.release() || sight.along() < -stickLead()) {
                 logSight(now, sight, profileErr, sight.reason());
                 return false;
             }
@@ -1021,6 +1049,15 @@ public final class PlaneWeapons {
                         EasyMode.aiFireIntervalTicks(this.vehicle, this.unit)));
     }
 
+    /** How far short the first bomb may fall so that the loaded stick is centred on the aim point. */
+    private double stickLead() {
+        GunData gun = gunOf(this.selected);
+        int loaded = gun == null ? 0 : gun.ammo.get();
+        int stick = SewvConfig.PLANE_BOMB_STICK.get();
+        return PlaneNav.stickLead(loaded > 0 ? Math.min(loaded, stick) : stick, stickSpacing(),
+                this.vehicle.getDeltaMovement().horizontalDistance());
+    }
+
     /** Grid-mark release: same stick / sight against a fixed aimpoint. */
     public boolean releaseBombIfOnTarget(Vec3 groundAim, Vec3 forwardFlat, double runAltitude) {
         if (stripHold() || this.selected == null || this.selected.kind() != Kind.BOMB || stickComplete()
@@ -1041,7 +1078,7 @@ public final class PlaneWeapons {
                 return false;
             }
             BombSight sight = bombSight(groundAim, track);
-            if (!sight.release()) return false;
+            if (!sight.release() || sight.along() < -stickLead()) return false;
         }
 
         try {
@@ -1157,8 +1194,7 @@ public final class PlaneWeapons {
         Vec3 impact;
         try {
             impact = ProjectileCalculator.calculatePreciseImpactPoint(
-                    this.vehicle.level(), shootPos(), this.vehicle.getDeltaMovement(),
-                    this.vehicle.getDeltaMovement().length() * projectileVelocity(1.0),
+                    this.vehicle.level(), shootPos(), bombLaunch(), bombLaunch().length(),
                     -projectileGravity(0.06));
         } catch (Throwable e) {
             return new BombSight(0.0, 0.0, crossLimit, alongLimit, true);
@@ -1255,7 +1291,7 @@ public final class PlaneWeapons {
 
     @Nullable
     private PlaneNav.Impact roughImpactAt(double groundY) {
-        Vec3 launchVel = this.vehicle.getDeltaMovement().scale(projectileVelocity(1.0));
+        Vec3 launchVel = bombLaunch();
         return PlaneNav.freefallImpact(shootPos(), launchVel, projectileGravity(0.06),
                 groundY, BOMB_SIM_MAX_TICKS);
     }
@@ -1294,6 +1330,13 @@ public final class PlaneWeapons {
         if (!hasBombSelected()) return 0.0;
         double speed = this.vehicle.getDeltaMovement().horizontalDistance() * projectileVelocity(1.0);
         return PlaneNav.ballisticLead(releaseHeight, speed, projectileGravity(0.06));
+    }
+
+    /** Hull speed along the weapon's own release line: Dragonrise bombs leave down the nose, SBW's along the path. */
+    private Vec3 bombLaunch() {
+        Vec3 vel = this.vehicle.getDeltaMovement();
+        Vec3 line = this.vehicle.getShootVec(this.selected.name(), 1.0F);
+        return (line.lengthSqr() < 1.0E-6 ? vel : line.normalize().scale(vel.length())).scale(projectileVelocity(1.0));
     }
 
     private Vec3 shootPos() {

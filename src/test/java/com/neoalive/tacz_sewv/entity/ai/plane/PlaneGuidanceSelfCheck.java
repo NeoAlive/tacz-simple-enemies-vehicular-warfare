@@ -73,12 +73,18 @@ public final class PlaneGuidanceSelfCheck {
                 new PlaneWeapons.Weapon(2, airMissile, "Missile2"),
                 new PlaneWeapons.Weapon(3, airMissile, "Missile3"),
                 new PlaneWeapons.Weapon(4, airMissile, "Missile4"));
-        assert PlaneWeapons.drawWeapon(airLoadout, 0.66).slot() == 0;
-        assert PlaneWeapons.drawWeapon(airLoadout, 0.70).slot() == 1;
-        assert PlaneWeapons.drawWeapon(airLoadout, 0.79).slot() == 2;
-        assert PlaneWeapons.drawWeapon(airLoadout, 0.87).slot() == 3;
-        assert PlaneWeapons.drawWeapon(airLoadout, 0.95).slot() == 4;
-        assert PlaneWeapons.drawWeapon(List.of(), 0.55) == null;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.66, PlaneWeapons::defaultShare).slot() == 0;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.70, PlaneWeapons::defaultShare).slot() == 1;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.79, PlaneWeapons::defaultShare).slot() == 2;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.87, PlaneWeapons::defaultShare).slot() == 3;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.95, PlaneWeapons::defaultShare).slot() == 4;
+        assert PlaneWeapons.drawWeapon(List.of(), 0.55, PlaneWeapons::defaultShare) == null;
+
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.0, k -> k.guided() ? 5 : 0).slot() == 1 : "weight 0 is never drawn";
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.99, k -> k.guided() ? 0 : 5).slot() == 0;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.99, k -> 0) != null : "all weights 0 still flies something";
+        assert PlaneNav.stickLead(1, 10, 1.9) == 1.9 : "one bomb is aimed at the target, not a blast radius short";
+        assert Math.abs(PlaneNav.stickLead(3, 10, 2.0) - 22.0) < 1.0E-9 : "three are centred on it";
 
         var cannonW = new PlaneWeapons.Weapon(0, cannon, "Cannon", 0, 0);
         var aam = new PlaneWeapons.Weapon(1, airMissile, "Missile", 0, 0);

@@ -13,6 +13,7 @@ import com.neoalive.tacz_sewv.compat.fcp.FcpMortarCompat;
 import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.entity.ai.core.HullFacts;
 import com.neoalive.tacz_sewv.entity.ai.core.VehicleWeapons;
+import com.neoalive.tacz_sewv.entity.ai.plane.PlaneWeapons;
 import com.neoalive.tacz_sewv.entity.ai.support.HeliArmament;
 
 /**
@@ -73,6 +74,8 @@ public class TurretGunnerGoal extends Goal {
         if (seat < 0) return false;
         SeatInfo info = v.getSeat(seat);
         if (info == null || info.weapons().isEmpty()) return false;
+        // The pilot's goal picks, aims and fires a fixed store from this seat.
+        if (HullFacts.isPlaneHull(v) && PlaneWeapons.fixedStore(v, seat)) return false;
 
         this.vehicle = v;
         this.seatIndex = seat;

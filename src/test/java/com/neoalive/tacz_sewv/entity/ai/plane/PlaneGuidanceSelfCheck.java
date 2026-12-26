@@ -73,10 +73,10 @@ public final class PlaneGuidanceSelfCheck {
                 new PlaneWeapons.Weapon(2, airMissile, "Missile2"),
                 new PlaneWeapons.Weapon(3, airMissile, "Missile3"),
                 new PlaneWeapons.Weapon(4, airMissile, "Missile4"));
-        assert PlaneWeapons.drawWeapon(airLoadout, 0.49).slot() == 0;
-        assert PlaneWeapons.drawWeapon(airLoadout, 0.55).slot() == 1;
-        assert PlaneWeapons.drawWeapon(airLoadout, 0.68).slot() == 2;
-        assert PlaneWeapons.drawWeapon(airLoadout, 0.80).slot() == 3;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.66).slot() == 0;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.70).slot() == 1;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.79).slot() == 2;
+        assert PlaneWeapons.drawWeapon(airLoadout, 0.87).slot() == 3;
         assert PlaneWeapons.drawWeapon(airLoadout, 0.95).slot() == 4;
         assert PlaneWeapons.drawWeapon(List.of(), 0.55) == null;
 

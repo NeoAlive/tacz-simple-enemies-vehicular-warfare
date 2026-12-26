@@ -237,6 +237,9 @@ public final class PlaneWeapons {
 
     // Carpet stick state, reset per attack run.
     private int bombsDropped;
+    private int guidedAway;
+    /** Guided rounds one pass may launch. A rack is a few passes of work, not one ripple. */
+    private static final int GUIDED_PER_PASS = 2;
     private long nextBombTick = Long.MIN_VALUE;
 
     // Seeker state for a guided store. Kept across runs on purpose: a lock built during the ingress
@@ -257,6 +260,7 @@ public final class PlaneWeapons {
         this.weapons.clear();
         this.selected = null;
         this.bombsDropped = 0;
+        this.guidedAway = 0;
         this.nextBombTick = Long.MIN_VALUE;
         this.lockTicks = 0;
         this.lockTargetId = -1;
@@ -274,6 +278,7 @@ public final class PlaneWeapons {
     /** New attack run: fresh stick, and re-pick for what we are attacking and how far out it is. */
     public void beginRun(LivingEntity target, double range) {
         this.bombsDropped = 0;
+        this.guidedAway = 0;
         this.nextBombTick = Long.MIN_VALUE;
         select(target, range);
     }
@@ -289,6 +294,7 @@ public final class PlaneWeapons {
             return;
         }
         this.bombsDropped = 0;
+        this.guidedAway = 0;
         this.nextBombTick = Long.MIN_VALUE;
         drawStore(target, range, draw);
     }
@@ -301,6 +307,8 @@ public final class PlaneWeapons {
         for (Weapon w : this.weapons) {
             if (w.kind().supportsTarget(airborne) && w.kind().tier() <= cap && aboard(w)) candidates.add(w);
         }
+        // A rack that is reloading cannot shoot this pass, so it only flies when nothing else can.
+        if (!candidates.stream().allMatch(this::spent)) candidates.removeIf(this::spent);
         this.selected = drawWeapon(candidates, draw);
         if (this.selected == null) select(target, range);
     }
@@ -311,7 +319,10 @@ public final class PlaneWeapons {
 
         List<Kind> kinds = new ArrayList<>();
         for (Weapon w : candidates) {
-            if (!kinds.contains(w.kind())) kinds.add(w.kind());
+            if (kinds.contains(w.kind())) continue;
+            kinds.add(w.kind());
+            // Two shares for everything flown by hand, one for a missile.
+            if (!w.kind().guided()) kinds.add(w.kind());
         }
         double position = draw * kinds.size();
         int kindIndex = Math.min(kinds.size() - 1, (int) position);
@@ -323,6 +334,7 @@ public final class PlaneWeapons {
     /** Grid-mark run (radio POSITION): same stick reset, target-less selection (prefers bombs). */
     public void beginRunMark(double range) {
         this.bombsDropped = 0;
+        this.guidedAway = 0;
         this.nextBombTick = Long.MIN_VALUE;
         select(null, range);
     }
@@ -340,7 +352,7 @@ public final class PlaneWeapons {
     /** Wing pass: a store that ran out mid pass is replaced by a draw, not by the heaviest rack. */
     public void ensureSelected(LivingEntity target, double range, double draw) {
         dropUnfit(target);
-        if (this.selected != null) return;
+        if (this.selected != null && !(this.mode == PlaneAttackMode.AUTO && spent(this.selected))) return;
         if (this.mode == PlaneAttackMode.AUTO) drawStore(target, range, draw);
         else select(target, range);
     }
@@ -635,6 +647,23 @@ public final class PlaneWeapons {
         }
     }
 
+    /** Reloading, or guided with this pass's launches gone. */
+    private boolean spent(Weapon w) {
+        if (w.kind().guided() && this.guidedAway >= GUIDED_PER_PASS) return true;
+        GunData gun = gunOf(w);
+        return gun != null && gun.reloading();
+    }
+
+    /**
+     * A back seat store fixed to the airframe: aimed by the nose, so this class pulls its trigger.
+     * A real gunner station fires along its barrel or its gunner.
+     */
+    public static boolean fixedStore(VehicleEntity hull, int seat) {
+        GunData gun = seat < 0 ? null : hull.getGunData(seat);
+        return gun != null && gun.get(GunProp.SHOOT_POS).getDirections().stream()
+                .noneMatch(d -> "Passenger".equals(d.getString()) || "Barrel".equals(d.getString()));
+    }
+
     /** This feed is chambered and SBW will let it shoot right now. */
     private boolean ready(Weapon w) {
         try {
@@ -771,7 +800,7 @@ public final class PlaneWeapons {
                 this.vehicle, shooter, target, aimPoint, cone, false, steer ? toAim : line);
         if (steer && gate != VehicleWeapons.FireGate.FIRED) ShotSteer.disarm(this.vehicle);
         if (gate == VehicleWeapons.FireGate.FIRED) {
-            this.lastShotTick = this.vehicle.level().getGameTime();
+            shotAway();
             SewvDiag.plane("FIRED {} range={} cone={}", kindName(),
                     String.format("%.0f", range), String.format("%.1f", cone));
         } else {
@@ -819,7 +848,7 @@ public final class PlaneWeapons {
         } catch (Exception e) {
             return false;
         }
-        this.lastShotTick = this.vehicle.level().getGameTime();
+        shotAway();
         SewvDiag.plane("FIRED {} at grid range={}", kindName(), String.format("%.0f", range));
         return true;
     }
@@ -837,9 +866,8 @@ public final class PlaneWeapons {
      * <p>So: the aim point has to stay inside the <b>seeker</b> cone for
      * {@code planeMissileLockTicks} consecutive ticks. Leaving it <b>resets the count to zero</b>
      * rather than decaying it — a seeker that half-remembers a target it lost is exactly the thing
-     * this is meant to stop — and so does switching targets. Nothing here is a rate limit: once
-     * locked it stays locked while the nose stays on, and the ordinary fire gate owns the trigger
-     * from there.
+     * this is meant to stop — and so does switching targets. So does a launch, and a pass gets
+     * {@link #GUIDED_PER_PASS}: one lock used to empty the whole rack in half a second.
      *
      * <p>The seeker cone is {@code planeMissileConeDeg} flat, deliberately <b>not</b> the
      * range-derived firing cone the shot itself is gated on. Those answer different questions: the
@@ -856,6 +884,7 @@ public final class PlaneWeapons {
      */
     private boolean seekerLocked(int id, Vec3 line, Vec3 toAim, String label) {
         if (this.selected == null || !this.selected.kind().guided()) return true;
+        if (this.guidedAway >= GUIDED_PER_PASS) return false;
         int required = SewvConfig.PLANE_MISSILE_LOCK_TICKS.get();
         if (required <= 0) return true;
 
@@ -874,6 +903,14 @@ public final class PlaneWeapons {
         if (this.lockTicks >= required) return true;
         SewvDiag.planeThrottled(now, "missile lock {}/{} on {}", this.lockTicks, required, label);
         return false;
+    }
+
+    /** One lock buys one missile: the next needs its own dwell. */
+    private void shotAway() {
+        this.lastShotTick = this.vehicle.level().getGameTime();
+        if (!this.selected.kind().guided()) return;
+        this.guidedAway++;
+        this.lockTicks = 0;
     }
 
     /** The angular tolerance this weapon earns at this range. Public so the goal can log it. */

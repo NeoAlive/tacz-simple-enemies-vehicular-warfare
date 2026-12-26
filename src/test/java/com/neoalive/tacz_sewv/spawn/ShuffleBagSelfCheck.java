@@ -18,6 +18,7 @@ public final class ShuffleBagSelfCheck {
         emptyPool();
         poolChangeMidCycle();
         putBack();
+        alwaysFailing();
         firstSlotUniform();
         System.out.println("ShuffleBag self-check OK");
     }
@@ -87,6 +88,19 @@ public final class ShuffleBagSelfCheck {
             assert rest.equals(expect) : "edit did not finish the cycle over the new set";
             assert !bag.next(pool, rng).equals(prev) : "repeat after edit";
         }
+    }
+
+    private static void alwaysFailing() {
+        IntUnaryOperator rng = rng(5);
+        ShuffleBag<String> bag = new ShuffleBag<>();
+        List<String> pool = pool(7);
+        int good = 0;
+        for (int i = 0; i < 90; i++) {
+            String v = bag.next(pool, rng);
+            if (v.equals("v0") || v.equals("v1")) bag.putBack(v);
+            else good++;
+        }
+        assert good >= 45 : "failing entries stalled the cycle";
     }
 
     private static void putBack() {

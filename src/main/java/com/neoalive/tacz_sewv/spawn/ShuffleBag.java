@@ -20,6 +20,7 @@ public final class ShuffleBag<T> {
 
     private final List<T> bag = new ArrayList<>();
     private final Set<T> source = new HashSet<>();
+    private final Set<T> retried = new HashSet<>();
     @Nullable
     private T last;
     @Nullable
@@ -46,10 +47,11 @@ public final class ShuffleBag<T> {
 
     /**
      * Returns an entry whose spawn failed to the end of this cycle, so it is still dealt after the
-     * others rather than lost, and does not count as shown.
+     * others rather than lost, and does not count as shown. Once per cycle, so an entry that always
+     * fails cannot keep the cycle open.
      */
     public void putBack(T entry) {
-        if (!this.source.contains(entry)) return;
+        if (!this.source.contains(entry) || !this.retried.add(entry)) return;
         if (entry.equals(this.last)) this.last = this.prevLast;
         if (!this.bag.contains(entry)) this.bag.add(entry);
     }
@@ -74,6 +76,7 @@ public final class ShuffleBag<T> {
     }
 
     private void refill(IntUnaryOperator rng) {
+        this.retried.clear();
         this.bag.addAll(this.source);
         int lastAt = this.last == null || this.bag.size() < 2 ? -1 : this.bag.indexOf(this.last);
         if (lastAt < 0) {

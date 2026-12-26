@@ -168,22 +168,23 @@ public final class FobSupport {
         return stationedAt(pmc) != null;
     }
 
-    /** Outside the ground a stationed unit fights on: the master area, or the whole buffer during an alarm. */
+    /** Outside the ground a stationed unit moves on in a fight: the master area, or the whole buffer during an alarm. */
     public static boolean outsideBase(AbstractUnit unit, Entity e) {
         FobInstance fob = stationedAt(unit);
         return fob != null && outside(fob, e, fob.scrambleActive ? bufferSize() : masterSize());
     }
 
-    /** Past the buffer a stationed unit has no targets at all, whoever shoots or calls. */
+    /** With no alarm, a stationed unit has no targets at all past the buffer, whoever shoots or calls. */
     public static boolean beyondBuffer(AbstractUnit unit, Entity e) {
         FobInstance fob = stationedAt(unit);
-        return fob != null && outside(fob, e, bufferSize());
+        return fob != null && !fob.scrambleActive && outside(fob, e, bufferSize());
     }
 
-    /** Inside the buffer with no alarm, only a target that hit the unit or that it was ordered onto. */
+    /** An alarm lifts every limit. Otherwise, outside the base, only a target that hit the unit or that it was ordered onto. */
     public static boolean refusesTarget(AbstractUnit unit, LivingEntity target) {
-        if (!outsideBase(unit, target)) return false;
-        if (beyondBuffer(unit, target)) return true;
+        FobInstance fob = stationedAt(unit);
+        if (fob == null || fob.scrambleActive || !outside(fob, target, masterSize())) return false;
+        if (outside(fob, target, bufferSize())) return true;
         PmcUnitEntity pmc = (PmcUnitEntity) unit;
         if (pmc.getOrder() == OrderType.ATTACK_THAT_TARGET && pmc.getAttackTargetId() == target.getId()) return false;
         return !ReturnFire.pastLimits(pmc, target);
@@ -203,7 +204,7 @@ public final class FobSupport {
                 || Math.abs(e.getZ() - fob.commandPos.getZ() - 0.5) > size / 2.0;
     }
 
-    /** Lets go of targets that left the ground, and of attack orders onto one, whoever gave them. */
+    /** With no alarm, lets go of targets that left the ground, and of attack orders onto one, whoever gave them. */
     static void dropOutsideTargets(ServerLevel level, FobInstance fob) {
         if (!fob.fobCommandActive) return;
         for (UUID id : fob.assignedLiving) {

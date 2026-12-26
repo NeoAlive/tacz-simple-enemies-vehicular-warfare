@@ -213,7 +213,7 @@ public final class ThreatEvaluator {
         return aim instanceof PmcUnitEntity pmc && fob.owner.equals(pmc.getOwnerUUID());
     }
 
-    /** Inside the buffer, which is as far as the garrison fights during an alarm. */
+    /** Inside the buffer only. The units' own scans find what stands further out. */
     @Nullable
     public static LivingEntity nearestHostile(ServerLevel level, FobInstance fob, BlockPos from) {
         AABB scan = fob.cachedBufferAabb != null ? fob.cachedBufferAabb : fob.cachedMasterAabb;

@@ -192,7 +192,12 @@ public class SewvCommand {
                         .then(Commands.literal("dump")
                                 .executes(ctx -> debugDump(ctx.getSource())))
                         .then(Commands.literal("perf")
-                                .executes(ctx -> debugPerf(ctx.getSource())))
+                                .executes(ctx -> debugPerf(ctx.getSource()))
+                                .then(Commands.literal("start").executes(ctx -> {
+                                    com.neoalive.tacz_sewv.debug.BattlePerf.start();
+                                    ctx.getSource().sendSuccess(() -> Component.literal("Recording"), false);
+                                    return 1;
+                                })))
                         .then(Commands.literal("pressure")
                                 .executes(ctx -> debugPressure(ctx.getSource())))
                         .then(Commands.literal("gunnery")

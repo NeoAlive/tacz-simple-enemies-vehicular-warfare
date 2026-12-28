@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
 
+import com.neoalive.tacz_sewv.debug.BattlePerf;
 import com.neoalive.tacz_sewv.entity.ai.formation.GroundSnap;
 import com.neoalive.tacz_sewv.entity.ai.march.March;
 import com.neoalive.tacz_sewv.entity.ai.march.MarchRegistry;
@@ -70,6 +71,7 @@ public class MarchGoal extends Goal {
         MarchRegistry.Slot slot = slot();
         if (slot == null) return;
         double lag = slot.lag(this.unit.getX(), this.unit.getZ());
+        BattlePerf.marchLag(lag);
         boolean inPlace = slot.paused() ? slot.caughtUp(this.unit.getX(), this.unit.getZ()) : lag < -WAIT_AHEAD;
         if (inPlace) {
             this.unit.getNavigation().stop();

@@ -50,6 +50,7 @@ public final class Acquisition {
 
     /** A shot was fired by {@code shooterId} at {@code now}. Fed from {@code GunFireEvent} and the vehicle fire gate. */
     public static void noteFired(int shooterId, long now) {
+        com.neoalive.tacz_sewv.debug.BattlePerf.fired(shooterId, now);
         LAST_FIRED.put(shooterId, now);
         if (now >= nextPrune) {
             nextPrune = now + 600;

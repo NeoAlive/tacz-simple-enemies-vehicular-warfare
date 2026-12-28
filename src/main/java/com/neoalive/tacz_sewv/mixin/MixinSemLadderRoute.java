@@ -1,6 +1,7 @@
 package com.neoalive.tacz_sewv.mixin;
 
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -38,6 +39,20 @@ public abstract class MixinSemLadderRoute {
         int maxZ = (int) Math.ceil(Math.max(mob.getZ(), target.z)) + SEARCH_MARGIN;
         // ponytail: one lookup per chunk in the box (stops at the first miss); fine at ordinary
         // order distances, cache per target if a profile ever shows it.
-        if (!LoadedTerrain.loadedBox(mob.level(), minX, minZ, maxX, maxZ)) cir.setReturnValue(false);
+        if (!LoadedTerrain.loadedBox(mob.level(), minX, minZ, maxX, maxZ)) {
+            cir.setReturnValue(false);
+            return;
+        }
+        // SEM reads every block of that box to look for a ladder. The section palettes say at once that there is none.
+        // Under its 3 blocks of height difference SEM only clears its own state, which must still happen.
+        if (Math.abs(target.y - mob.getY()) < 3.0) return;
+        // Its box widens by the same margin again once it spans over 96 blocks.
+        int extra = maxX - minX > 96 || maxZ - minZ > 96 ? SEARCH_MARGIN : 0;
+        int minY = (int) Math.floor(Math.min(mob.getY(), target.y)) - 5;
+        int maxY = (int) Math.floor(Math.max(mob.getY(), target.y)) + 5;
+        if (!LoadedTerrain.mayHold(mob.level(), minX - extra, minY, minZ - extra, maxX + extra, maxY, maxZ + extra,
+                s -> s.is(Blocks.LADDER))) {
+            cir.setReturnValue(false);
+        }
     }
 }

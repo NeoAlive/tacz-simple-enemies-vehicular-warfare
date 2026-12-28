@@ -1,10 +1,14 @@
 package com.neoalive.tacz_sewv.util;
 
+import java.util.function.Predicate;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 
 /**
  * "Is this chunk loaded?" that can never cause a load.
@@ -50,6 +54,24 @@ public final class LoadedTerrain {
             }
         }
         return true;
+    }
+
+    /** Whether a loaded section touching the box lists a matching block in its palette. False is certain, true is not. */
+    public static boolean mayHold(Level level, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
+            Predicate<BlockState> match) {
+        int lowest = Math.max(level.getMinSection(), SectionPos.blockToSectionCoord(minY));
+        int highest = Math.min(level.getMaxSection() - 1, SectionPos.blockToSectionCoord(maxY));
+        for (int cx = SectionPos.blockToSectionCoord(minX); cx <= SectionPos.blockToSectionCoord(maxX); cx++) {
+            for (int cz = SectionPos.blockToSectionCoord(minZ); cz <= SectionPos.blockToSectionCoord(maxZ); cz++) {
+                LevelChunk chunk = chunk(level, cx, cz);
+                if (chunk == null) continue;
+                for (int sy = lowest; sy <= highest; sy++) {
+                    LevelChunkSection section = chunk.getSection(level.getSectionIndexFromSectionY(sy));
+                    if (!section.hasOnlyAir() && section.maybeHas(match)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     public static boolean loadedAt(Level level, BlockPos pos) {

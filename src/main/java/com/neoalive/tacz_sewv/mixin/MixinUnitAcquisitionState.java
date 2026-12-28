@@ -50,19 +50,6 @@ public abstract class MixinUnitAcquisitionState implements IAcquisition {
     }
 
     @Unique
-    private Object tacz_sewv$scanCache;
-
-    @Override
-    public Object sewv$getScanCache() {
-        return this.tacz_sewv$scanCache;
-    }
-
-    @Override
-    public void sewv$setScanCache(Object cache) {
-        this.tacz_sewv$scanCache = cache;
-    }
-
-    @Unique
     private long[] tacz_sewv$losCache;
 
     @Override

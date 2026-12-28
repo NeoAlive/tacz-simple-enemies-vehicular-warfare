@@ -16,8 +16,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.neoalive.tacz_sewv.entity.ai.sensor.LivingGrid;
 import com.neoalive.tacz_sewv.entity.ai.sensor.UnitAcquisition;
-import com.neoalive.tacz_sewv.entity.ai.sensor.UnitScanShare;
 
 /**
  * SEM infantry notice targets over time instead of instantly. SEM's proactive scan
@@ -51,15 +51,15 @@ public abstract class MixinSemTargetAcquisition<T extends LivingEntity> extends 
     }
 
     /**
-     * A unit's four or five scan goals walk the same box and differ only in the predicate, so they
-     * share one gather ({@link UnitScanShare}). Same answer, filtered live.
+     * A unit's four or five scan goals walk the same box for one class each, so they read a shared grid sorted by
+     * class ({@link LivingGrid}). Same answer, filtered live.
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Redirect(method = "findNearestTacticalTarget", remap = false, require = 0,
             at = @At(value = "INVOKE", remap = true,
                     target = "Lnet/minecraft/world/level/Level;getEntitiesOfClass(Ljava/lang/Class;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;"))
     private List tacz_sewv$sharedScan(Level level, Class cls, AABB box, Predicate predicate) {
-        return UnitScanShare.candidates(this.mob, level, cls, box, predicate);
+        return LivingGrid.query(level, cls, box, predicate);
     }
 
     @Inject(method = "canUse", at = @At("RETURN"), cancellable = true, require = 0)

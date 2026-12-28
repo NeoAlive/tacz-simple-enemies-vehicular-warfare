@@ -1315,8 +1315,8 @@ public final class SewvConfig {
                         "against a still or sneaking target; near-instant against a hull or someone who just fired.")
                 .define("acquisitionDelayEnabled", true);
         SEM_SCAN_SHARE = builder.comment(
-                        "SEM infantry gather one list of nearby entities per unit and share it between their target",
-                        "scans for up to half a second, instead of walking the same area once per scan. Performance only.")
+                        "SEM infantry target scans read one shared list of entities, sorted by kind and place and up to half",
+                        "a second old, instead of walking the same area once per scan. Performance only.")
                 .define("semScanShare", true);
         INFANTRY_PATH_SHORTCUTS = builder.comment(
                         "SEM infantry walk straight where the ground allows, keep their route while the target barely moves,",

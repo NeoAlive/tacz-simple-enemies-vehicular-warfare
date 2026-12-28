@@ -103,6 +103,7 @@ public final class CacheEviction {
         com.neoalive.tacz_sewv.entity.ai.sensor.Acquisition.clearAll();
         com.neoalive.tacz_sewv.procedural.marks.EventMarkEngine.clearAll();
         com.neoalive.tacz_sewv.notify.HudNotify.clearAll();
+        com.neoalive.tacz_sewv.entity.ai.sensor.LivingGrid.clearAll();
     }
 
     @SubscribeEvent

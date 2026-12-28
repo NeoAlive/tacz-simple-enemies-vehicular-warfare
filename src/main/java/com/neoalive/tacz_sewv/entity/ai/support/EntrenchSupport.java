@@ -350,7 +350,15 @@ public final class EntrenchSupport {
             }
             pmc.setMoveToTarget(Vec3.atBottomCenterOf(cell));
         } else {
-            if (!walkTo(unit, cell)) rerollCell(level, data, unit, entrenched);
+            if (walkTo(unit, cell)) return;
+            // As near as it gets. Another cell of the network is mostly just as far out of reach.
+            BlockPos here = unit.blockPosition();
+            if (cellValid(level, data, here)) {
+                entrenched.sewv$setEntrenched(entrenched.sewv$getEntrenchNetworkSeed(), here, null);
+                afterAssignStance(unit, here);
+            } else {
+                leaveAutoEntrench(unit);
+            }
         }
     }
 

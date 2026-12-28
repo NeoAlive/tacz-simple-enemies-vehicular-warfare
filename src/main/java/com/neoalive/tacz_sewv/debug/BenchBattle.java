@@ -2,6 +2,7 @@ package com.neoalive.tacz_sewv.debug;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
@@ -9,10 +10,12 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
@@ -21,6 +24,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -58,6 +63,8 @@ public final class BenchBattle {
     private static final int UNITS = Integer.getInteger("sewv.bench", 0);
     private static int tick;
     private static int placed;
+    private static final Set<ResourceKey<Biome>> OPEN = Set.of(Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS, Biomes.MEADOW,
+            Biomes.SAVANNA, Biomes.DESERT);
 
     private BenchBattle() {}
 
@@ -114,7 +121,7 @@ public final class BenchBattle {
         level.random.setSeed(42L);
     }
 
-    /** Moves the world spawn to the flattest dry ground nearby. For making the world template. */
+    /** Moves the world spawn to the flattest dry open ground nearby. For making the world template. */
     private static void site(ServerLevel level) {
         ServerChunkCache chunks = level.getChunkSource();
         double best = Double.MAX_VALUE;
@@ -129,6 +136,8 @@ public final class BenchBattle {
                                 Heightmap.Types.OCEAN_FLOOR_WG, level, chunks.randomState());
                         if (first == Integer.MIN_VALUE) first = y;
                         rough += Math.abs(y - first) + (y < level.getSeaLevel() ? 20.0 : 0.0);
+                        Holder<Biome> biome = level.getUncachedNoiseBiome((cx + dx) >> 2, y >> 2, (cz + dz) >> 2);
+                        if (!OPEN.contains(biome.unwrapKey().orElse(null))) rough += 20.0;
                     }
                 }
                 if (rough >= best) continue;

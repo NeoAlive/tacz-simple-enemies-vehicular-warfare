@@ -237,6 +237,7 @@ public final class SewvConfig {
     // Performance heuristics (controlled regressions). Neutral value = the behaviour before they existed.
     public static final ForgeConfigSpec.IntValue PATH_SEARCHES_PER_TICK;
     public static final ForgeConfigSpec.BooleanValue INFANTRY_PATH_SHORTCUTS;
+    public static final ForgeConfigSpec.BooleanValue UNIT_CURIOS_THROTTLE;
     public static final ForgeConfigSpec.BooleanValue HULL_PATH_GUIDED;
     public static final ForgeConfigSpec.IntValue PATH_MAX_WAIT_TICKS;
     public static final ForgeConfigSpec.IntValue PATH_MAX_VISITED_NODES;
@@ -1322,6 +1323,10 @@ public final class SewvConfig {
                         "SEM infantry walk straight where the ground allows, keep their route while the target barely moves,",
                         "and do not repeat a path search that just ended short. Performance only.")
                 .define("infantryPathShortcuts", true);
+        UNIT_CURIOS_THROTTLE = builder.comment(
+                        "RU and US units update their Curios gear twice a second instead of every tick. In the air nothing changes,",
+                        "so parachutes work as before. Performance only.")
+                .define("unitCuriosThrottle", true);
         HULL_PATH_GUIDED = builder.comment(
                         "Ground crews search a route towards the destination instead of in every direction, one leg at a time when",
                         "it is far off. Cheaper, and the search mostly arrives. Off is the old search.")

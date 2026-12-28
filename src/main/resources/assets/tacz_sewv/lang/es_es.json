@@ -2089,6 +2089,8 @@
   "config.tacz_sewv.semScanShare.tooltip": "Cada unidad reúne las entidades cercanas una vez y comparte la lista entre sus búsquedas durante medio segundo. Solo rendimiento.",
   "config.tacz_sewv.infantryPathShortcuts": "Atajos de ruta de infantería",
   "config.tacz_sewv.infantryPathShortcuts.tooltip": "La infantería va en línea recta donde el terreno lo permite, mantiene su ruta si el destino apenas se mueve y no repite una búsqueda que acaba de fallar. Solo rendimiento.",
+  "config.tacz_sewv.unitCuriosThrottle": "Curios de unidades a ritmo lento",
+  "config.tacz_sewv.unitCuriosThrottle.tooltip": "Las unidades RU y US actualizan sus accesorios Curios dos veces por segundo en vez de cada tick. En el aire no cambia nada. Solo rendimiento.",
   "config.tacz_sewv.hullPathGuided": "Rutas guiadas de vehículos",
   "config.tacz_sewv.hullPathGuided.tooltip": "Las tripulaciones buscan rutas hacia el destino en vez de en todas direcciones, por tramos si está lejos. Más barato y casi siempre completo.",
   "config.tacz_sewv.semLosCacheTicks": "Reutilización de línea de visión (ticks)",

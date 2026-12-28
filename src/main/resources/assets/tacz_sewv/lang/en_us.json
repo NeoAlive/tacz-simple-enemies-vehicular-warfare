@@ -2089,6 +2089,8 @@
   "config.tacz_sewv.semScanShare.tooltip": "Each unit gathers nearby entities once and shares the list between its target scans for up to half a second. Performance only.",
   "config.tacz_sewv.infantryPathShortcuts": "Infantry Path Shortcuts",
   "config.tacz_sewv.infantryPathShortcuts.tooltip": "Infantry walk straight where the ground allows, keep their route while the target barely moves, and do not repeat a search that just failed. Performance only.",
+  "config.tacz_sewv.unitCuriosThrottle": "Slower Unit Curios",
+  "config.tacz_sewv.unitCuriosThrottle.tooltip": "RU and US units update their Curios gear twice a second instead of every tick. In the air nothing changes. Performance only.",
   "config.tacz_sewv.hullPathGuided": "Guided Hull Routes",
   "config.tacz_sewv.hullPathGuided.tooltip": "Ground crews search a route towards the destination instead of in every direction, one leg at a time when it is far off. Cheaper, and it mostly arrives.",
   "config.tacz_sewv.semLosCacheTicks": "Infantry Sight Reuse (ticks)",

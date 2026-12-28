@@ -2089,6 +2089,8 @@
   "config.tacz_sewv.semScanShare.tooltip": "Każda jednostka zbiera pobliskie obiekty raz i dzieli listę między swoje wyszukiwania celów przez pół sekundy. Tylko wydajność.",
   "config.tacz_sewv.infantryPathShortcuts": "Skróty tras piechoty",
   "config.tacz_sewv.infantryPathShortcuts.tooltip": "Piechota idzie prosto, gdzie pozwala teren, trzyma trasę, gdy cel ledwo się rusza, i nie powtarza wyszukiwania, które właśnie zawiodło. Tylko wydajność.",
+  "config.tacz_sewv.unitCuriosThrottle": "Wolniejsze Curios jednostek",
+  "config.tacz_sewv.unitCuriosThrottle.tooltip": "Jednostki RU i US odświeżają wyposażenie Curios dwa razy na sekundę zamiast co tick. W powietrzu nic się nie zmienia. Tylko wydajność.",
   "config.tacz_sewv.hullPathGuided": "Ukierunkowane trasy pojazdów",
   "config.tacz_sewv.hullPathGuided.tooltip": "Załogi szukają trasy w stronę celu zamiast we wszystkich kierunkach, a do dalekiego celu etapami. Taniej i prawie zawsze do końca.",
   "config.tacz_sewv.semLosCacheTicks": "Ponowne użycie linii wzroku (ticki)",

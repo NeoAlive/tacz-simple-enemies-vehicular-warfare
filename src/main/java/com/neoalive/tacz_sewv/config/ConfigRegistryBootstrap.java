@@ -812,6 +812,8 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.SEM_SCAN_SHARE, SewvConfig.SEM_SCAN_SHARE::set);
         b.bool(ConfigScope.SERVER, "crew_ai", "infantryPathShortcuts",
                 SewvConfig.INFANTRY_PATH_SHORTCUTS, SewvConfig.INFANTRY_PATH_SHORTCUTS::set);
+        b.bool(ConfigScope.SERVER, "crew_ai", "hullPathGuided",
+                SewvConfig.HULL_PATH_GUIDED, SewvConfig.HULL_PATH_GUIDED::set);
         b.intRange(ConfigScope.SERVER, "crew_ai", "semLosCacheTicks", 0, 5,
                 SewvConfig.SEM_LOS_CACHE_TICKS, SewvConfig.SEM_LOS_CACHE_TICKS::set);
         b.bool(ConfigScope.SERVER, "crew_ai", "suppressiveFireEnabled",

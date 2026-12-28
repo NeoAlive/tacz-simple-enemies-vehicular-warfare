@@ -2089,6 +2089,8 @@
   "config.tacz_sewv.semScanShare.tooltip": "Ogni unità raccoglie le entità vicine una volta e condivide l'elenco tra le sue scansioni per mezzo secondo. Solo prestazioni.",
   "config.tacz_sewv.infantryPathShortcuts": "Scorciatoie di percorso fanteria",
   "config.tacz_sewv.infantryPathShortcuts.tooltip": "La fanteria va dritta dove il terreno lo permette, tiene il percorso se la meta si sposta poco e non ripete una ricerca appena fallita. Solo prestazioni.",
+  "config.tacz_sewv.hullPathGuided": "Percorsi guidati dei mezzi",
+  "config.tacz_sewv.hullPathGuided.tooltip": "Gli equipaggi cercano la strada verso la meta invece che in ogni direzione, un tratto alla volta se è lontana. Costa meno e arriva quasi sempre.",
   "config.tacz_sewv.semLosCacheTicks": "Riuso linea di vista fanteria (tick)",
   "config.tacz_sewv.semLosCacheTicks.tooltip": "Per quanto la fanteria riusa una risposta di linea di vista sullo stesso bersaglio invece di ricalcolarla per ogni obiettivo. 1 = solo nello stesso tick, 0 = disattivato. Solo prestazioni.",
   "config.tacz_sewv.suppressiveFireEnabled": "Fuoco di soppressione",

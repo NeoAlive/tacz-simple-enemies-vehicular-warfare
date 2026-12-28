@@ -41,8 +41,10 @@ import com.neoalive.tacz_sewv.entity.ai.maneuver.WheeledHelm;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundMobility;
 import com.neoalive.tacz_sewv.entity.ai.navigation.GroundVehicleNodeEvaluator;
 import com.neoalive.tacz_sewv.entity.ai.navigation.HullDims;
+import com.neoalive.tacz_sewv.entity.ai.navigation.HullPathFinder;
 import com.neoalive.tacz_sewv.entity.ai.navigation.PathStraightener;
 import com.neoalive.tacz_sewv.entity.ai.sensor.GroundTerrainSensor;
+import com.neoalive.tacz_sewv.entity.ai.support.PatrolSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.RepairLockSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.TowRecoverySupport;
 
@@ -116,6 +118,8 @@ public final class VehicleDriver {
     // 32 horizontal keeps the chunk snapshot at 5×5 chunks instead of 9×9; targets beyond it still
     // get a partial path that walks us closer. Ground vehicles never need a 64-block-tall volume.
     private static final int PATH_SEARCH_VERTICAL = 16;
+    /** Offsets from the straight bearing tried for a leg's end ({@link #legGoal}). */
+    private static final int[] LEG_SIDES = {0, 4, -4, 8, -8};
 
     private static int pathSearchRange() {
         try {
@@ -130,6 +134,14 @@ public final class VehicleDriver {
             return SewvConfig.PATH_MAX_VISITED_NODES.get();
         } catch (Throwable unbaked) {
             return 512;
+        }
+    }
+
+    private static boolean pathGuided() {
+        try {
+            return SewvConfig.HULL_PATH_GUIDED.get();
+        } catch (IllegalStateException e) {
+            return true;
         }
     }
 
@@ -1124,8 +1136,11 @@ public final class VehicleDriver {
     private void recomputePath(BlockPos target) {
         try {
             int nodes = pathMaxVisitedNodes();
-            if (this.pathFinder == null || this.pathFinderNodes != nodes) {
-                this.pathFinder = new PathFinder(this.nodeEvaluator, nodes);
+            boolean guided = pathGuided();
+            if (this.pathFinder == null || this.pathFinderNodes != nodes
+                    || guided != this.pathFinder instanceof HullPathFinder) {
+                this.pathFinder = guided ? new HullPathFinder(this.nodeEvaluator, nodes)
+                        : new PathFinder(this.nodeEvaluator, nodes);
                 this.pathFinderNodes = nodes;
             }
             int range = pathSearchRange();
@@ -1139,8 +1154,9 @@ public final class VehicleDriver {
             // cleared the footprint.
             int k = GroundMobility.footprintHalf(dims().halfWidth());
             // PathFinder.findPath() calls nodeEvaluator.prepare()/done() itself.
+            BlockPos goal = legGoal(target);
             Path path = this.pathFinder.findPath(
-                    region, this.unit, Set.of(target.offset(-k, 0, -k)), range, 1, 1.0F);
+                    region, this.unit, Set.of(goal.offset(-k, 0, -k)), range, 1, 1.0F);
             if (path != null && k != 0) {
                 for (int i = 0; i < path.getNodeCount(); i++) {
                     Node n = path.getNode(i);
@@ -1158,6 +1174,39 @@ public final class VehicleDriver {
         } catch (Exception e) {
             this.currentPath = null;
         }
+    }
+
+    /**
+     * The target itself while the search can get there, otherwise a clear spot on the way. Searching for a spot out
+     * of range visits everything in range first and still ends short.
+     */
+    private BlockPos legGoal(BlockPos target) {
+        if (!pathGuided() || destWithinSearch(target)) return target;
+        double dx = target.getX() + 0.5 - this.vehicle.getX();
+        double dz = target.getZ() + 0.5 - this.vehicle.getZ();
+        double d = Math.sqrt(dx * dx + dz * dz);
+        int half = GroundMobility.footprintHalf(dims().halfWidth());
+        for (int along = pathSearchRange() - 8; along >= 12; along -= 4) {
+            for (int side : LEG_SIDES) {
+                BlockPos spot = openGround(Mth.floor(this.vehicle.getX() + (dx * along - dz * side) / d),
+                        Mth.floor(this.vehicle.getZ() + (dz * along + dx * side) / d), half);
+                if (spot != null) return spot;
+            }
+        }
+        return target;
+    }
+
+    /** The centre of a level drivable square of this half size, else null. */
+    private BlockPos openGround(int x, int z, int half) {
+        BlockPos centre = PatrolSupport.drivableColumn(this.unit.level(), x, z);
+        if (centre == null || Math.abs(centre.getY() - this.vehicle.getY()) > PATH_SEARCH_VERTICAL / 2.0) return null;
+        for (int ox = -half; ox <= half; ox++) {
+            for (int oz = -half; oz <= half; oz++) {
+                BlockPos at = PatrolSupport.drivableColumn(this.unit.level(), x + ox, z + oz);
+                if (at == null || Math.abs(at.getY() - centre.getY()) > 1) return null;
+            }
+        }
+        return centre;
     }
 
     private void notePartial(Path path, BlockPos target, int nodeCap) {

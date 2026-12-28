@@ -2089,6 +2089,8 @@
   "config.tacz_sewv.semScanShare.tooltip": "每个单位只收集一次附近实体，并在半秒内由其各个目标扫描共用该列表。仅影响性能。",
   "config.tacz_sewv.infantryPathShortcuts": "步兵寻路捷径",
   "config.tacz_sewv.infantryPathShortcuts.tooltip": "步兵在地形允许时直线行走，目标仅轻微移动时保持原路线，并且不重复刚刚失败的寻路。仅影响性能。",
+  "config.tacz_sewv.hullPathGuided": "车辆定向寻路",
+  "config.tacz_sewv.hullPathGuided.tooltip": "地面车组朝目的地方向寻路，而不是向四面八方搜索；目的地较远时分段寻路。开销更低，且大多能到达。",
   "config.tacz_sewv.semLosCacheTicks": "步兵视线结果复用（刻）",
   "config.tacz_sewv.semLosCacheTicks.tooltip": "步兵对同一目标的视线判定结果复用多少游戏刻，而不是每个行为各算一次。1 = 仅同一刻，0 = 关闭。仅影响性能。",
   "config.tacz_sewv.suppressiveFireEnabled": "压制射击",

@@ -2089,6 +2089,8 @@
   "config.tacz_sewv.semScanShare.tooltip": "Each unit gathers nearby entities once and shares the list between its target scans for up to half a second. Performance only.",
   "config.tacz_sewv.infantryPathShortcuts": "Infantry Path Shortcuts",
   "config.tacz_sewv.infantryPathShortcuts.tooltip": "Infantry walk straight where the ground allows, keep their route while the target barely moves, and do not repeat a search that just failed. Performance only.",
+  "config.tacz_sewv.hullPathGuided": "Guided Hull Routes",
+  "config.tacz_sewv.hullPathGuided.tooltip": "Ground crews search a route towards the destination instead of in every direction, one leg at a time when it is far off. Cheaper, and it mostly arrives.",
   "config.tacz_sewv.semLosCacheTicks": "Infantry Sight Reuse (ticks)",
   "config.tacz_sewv.semLosCacheTicks.tooltip": "How long infantry reuse a line-of-sight answer to the same target instead of casting it again for each goal. 1 = same tick only, 0 = off. Performance only.",
   "config.tacz_sewv.suppressiveFireEnabled": "Suppressive Fire",

@@ -2089,6 +2089,8 @@
   "config.tacz_sewv.semScanShare.tooltip": "Jede Einheit sammelt nahe Objekte einmal und teilt die Liste bis zu einer halben Sekunde zwischen ihren Zielsuchen. Nur Leistung.",
   "config.tacz_sewv.infantryPathShortcuts": "Wegabkürzungen der Infanterie",
   "config.tacz_sewv.infantryPathShortcuts.tooltip": "Infanterie geht geradeaus, wo das Gelände es zulässt, behält ihren Weg, wenn sich das Ziel kaum bewegt, und wiederholt keine gerade gescheiterte Suche. Nur Leistung.",
+  "config.tacz_sewv.hullPathGuided": "Gezielte Fahrzeugwege",
+  "config.tacz_sewv.hullPathGuided.tooltip": "Bodenbesatzungen suchen den Weg in Richtung Ziel statt in alle Richtungen, bei weiten Zielen in Etappen. Günstiger und meist vollständig.",
   "config.tacz_sewv.semLosCacheTicks": "Sichtlinien-Wiederverwendung der Infanterie (Ticks)",
   "config.tacz_sewv.semLosCacheTicks.tooltip": "Wie lange Infanterie eine Sichtlinienprüfung zum selben Ziel wiederverwendet, statt sie für jedes Ziel neu zu berechnen. 1 = nur im selben Tick, 0 = aus. Nur Leistung.",
   "config.tacz_sewv.suppressiveFireEnabled": "Niederhaltefeuer",

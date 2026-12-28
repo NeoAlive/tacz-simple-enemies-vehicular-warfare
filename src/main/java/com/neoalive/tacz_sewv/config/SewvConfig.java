@@ -579,7 +579,7 @@ public final class SewvConfig {
                         "How many RU and US soldiers events may have in the world at once, crews included. Whoever is over it",
                         "waits in reserve and enters out of sight as room appears. Reserves are dropped after 20 minutes.",
                         "PMC, garrisons and invasions always spawn. 0 is no cap.")
-                .defineInRange("activeUnitBudget", 500, 0, 5000);
+                .defineInRange("activeUnitBudget", 350, 0, 5000);
         EVENT_MARKS_PER_PLAYER = builder.comment("Event marks kept out in the world per online player.")
                 .defineInRange("eventMarksPerPlayer", 3, 1, 8);
         EVENT_MARK_EXPIRY_SECONDS = builder.comment(

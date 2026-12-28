@@ -67,6 +67,23 @@ public final class TowRecoverySupport {
     /** How long a tower holds still when pathing to the victim is pinned, before retrying. */
     private static final int APPROACH_STUCK_HOLD_TICKS = 40;
     private static final int GROUND_PROJECT_RADIUS = 24;
+    /** The tower that is on its way to this victim, and until when that holds without a refresh. */
+    private static final String TAG_CLAIM_BY = "sewv:tow_claim_by";
+    private static final String TAG_CLAIM_UNTIL = "sewv:tow_claim_until";
+    private static final int CLAIM_TICKS = 60;
+    /** Nobody volunteers for this victim before then: the last tower could not get to it. */
+    private static final String TAG_SKIP_UNTIL = "sewv:tow_skip_until";
+    private static final int SKIP_TICKS = 2400;
+    /** The nearest this tower has come, and when. No {@code APPROACH_GAIN} within {@code APPROACH_TICKS} is a give up. */
+    private static final String TAG_BEST = "sewv:tow_best";
+    private static final String TAG_BEST_AT = "sewv:tow_best_at";
+    private static final double APPROACH_GAIN = 2.0;
+    private static final int APPROACH_TICKS = 600;
+    /** Where the tower stops to hook on, kept until the victim moves. */
+    private static final String TAG_HITCH = "sewv:tow_hitch";
+    private static final String TAG_HITCH_FOR = "sewv:tow_hitch_for";
+    private static final double HITCH_FRACTION = 0.6;
+    private static final int HITCH_MAX_RISE = 6;
     private static final double ROLLED_PITCH_DEG = 45.0;
 
     private TowRecoverySupport() {}
@@ -95,14 +112,56 @@ public final class TowRecoverySupport {
         if (vehicle != null && !vehicle.level().isClientSide) {
             vehicle.clearTowingInfo();
             vehicle.getPersistentData().remove(TAG_HEALTHY_TICKS);
+            forgetApproach(vehicle);
         }
+    }
+
+    private static void forgetApproach(VehicleEntity tower) {
+        CompoundTag tag = tower.getPersistentData();
+        tag.remove(TAG_BEST);
+        tag.remove(TAG_BEST_AT);
+        tag.remove(TAG_HITCH);
+        tag.remove(TAG_HITCH_FOR);
     }
 
     public static void assignVictim(AbstractUnit driver, int victimEntityId) {
         if (driver instanceof ITowRecovery tow) {
             tow.tacz_sewv$setTowVictimId(victimEntityId);
             tow.tacz_sewv$setTowVictimGraceTicks(0);
+            if (driver.getVehicle() instanceof VehicleEntity tower) {
+                forgetApproach(tower);
+                if (driver.level().getEntity(victimEntityId) instanceof VehicleEntity victim) claim(tower, victim);
+            }
         }
+    }
+
+    private static void claim(VehicleEntity tower, VehicleEntity victim) {
+        CompoundTag tag = victim.getPersistentData();
+        tag.putInt(TAG_CLAIM_BY, tower.getId());
+        tag.putLong(TAG_CLAIM_UNTIL, tower.level().getGameTime() + CLAIM_TICKS);
+    }
+
+    /** Another tower is on its way, or the last one could not reach it. Player orders do not ask. */
+    private static boolean spokenFor(VehicleEntity tower, VehicleEntity victim) {
+        CompoundTag tag = victim.getPersistentData();
+        long now = tower.level().getGameTime();
+        return now < tag.getLong(TAG_SKIP_UNTIL)
+                || now < tag.getLong(TAG_CLAIM_UNTIL) && tag.getInt(TAG_CLAIM_BY) != tower.getId();
+    }
+
+    /** An RU/US tower that has come no nearer for a while leaves the victim alone. A player's order stands. */
+    private static boolean givesUp(AbstractUnit driver, VehicleEntity tower, VehicleEntity victim, double dist) {
+        if (driver instanceof PmcUnitEntity) return false;
+        CompoundTag tag = tower.getPersistentData();
+        long now = tower.level().getGameTime();
+        if (!tag.contains(TAG_BEST) || dist < tag.getDouble(TAG_BEST) - APPROACH_GAIN) {
+            tag.putDouble(TAG_BEST, dist);
+            tag.putLong(TAG_BEST_AT, now);
+            return false;
+        }
+        if (now - tag.getLong(TAG_BEST_AT) < APPROACH_TICKS) return false;
+        victim.getPersistentData().putLong(TAG_SKIP_UNTIL, now + SKIP_TICKS);
+        return true;
     }
 
     // --- needs_tow detection (victim hull NBT) ---
@@ -369,8 +428,14 @@ public final class TowRecoverySupport {
         double linkDist = VehicleConfig.TOW_MAX_DISTANCE.get();
         double dist = tower.distanceTo(victim);
         boolean linked = tower.isTowing(victim);
+        claim(tower, victim);
 
         if (!linked) {
+            if (givesUp(driver, tower, victim, dist)) {
+                clearOrder(driver, tower);
+                vehicleDriver.stop();
+                return;
+            }
             BlockPos approach = approachDestination(tower, victim);
             if (approach == null) {
                 vehicleDriver.stop();
@@ -411,10 +476,38 @@ public final class TowRecoverySupport {
 
     @Nullable
     public static BlockPos approachDestination(VehicleEntity tower, VehicleEntity victim) {
+        BlockPos hitch = hitchPoint(tower, victim);
+        if (hitch != null) return hitch;
         BlockPos target = victim.blockPosition();
         BlockPos direct = PatrolSupport.drivableColumn(tower.level(), target.getX(), target.getZ());
         if (direct != null) return direct;
         return projectToGround(tower.level(), target);
+    }
+
+    /**
+     * A drivable spot inside line length, on the tower's side of the victim first. The victim's own cells can never be
+     * reached, so routes there always ended short and were searched again and again.
+     */
+    @Nullable
+    private static BlockPos hitchPoint(VehicleEntity tower, VehicleEntity victim) {
+        CompoundTag tag = tower.getPersistentData();
+        if (tag.contains(TAG_HITCH)
+                && BlockPos.of(tag.getLong(TAG_HITCH_FOR)).distSqr(victim.blockPosition()) <= RECOVERED_MOVE_SQ) {
+            return BlockPos.of(tag.getLong(TAG_HITCH));
+        }
+        double radius = VehicleConfig.TOW_MAX_DISTANCE.get() * HITCH_FRACTION;
+        double toTower = Math.atan2(tower.getZ() - victim.getZ(), tower.getX() - victim.getX());
+        for (int i = 0; i < 12; i++) {
+            double angle = toTower + Math.toRadians(30.0) * ((i + 1) / 2) * (i % 2 == 0 ? 1 : -1);
+            BlockPos spot = PatrolSupport.drivableColumn(tower.level(),
+                    Mth.floor(victim.getX() + Math.cos(angle) * radius),
+                    Mth.floor(victim.getZ() + Math.sin(angle) * radius));
+            if (spot == null || Math.abs(spot.getY() - victim.getY()) > HITCH_MAX_RISE) continue;
+            tag.putLong(TAG_HITCH, spot.asLong());
+            tag.putLong(TAG_HITCH_FOR, victim.blockPosition().asLong());
+            return spot;
+        }
+        return null;
     }
 
     @Nullable
@@ -509,7 +602,7 @@ public final class TowRecoverySupport {
                 tower.getBoundingBox().inflate(radius),
                 // needs_tow outlives the hull being wrecked (nothing clears it then): skip wrecks here, not
                 // one assign/clear churn per scan later.
-                hull -> hull != tower && needsTow(hull) && !hull.isWreck()
+                hull -> hull != tower && needsTow(hull) && !hull.isWreck() && !spokenFor(tower, hull)
                         && isFriendlyVictim(towerUnit, tower, hull));
 
         return candidates.stream()

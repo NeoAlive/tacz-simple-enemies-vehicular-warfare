@@ -63,7 +63,7 @@ public class SeekTowRecoveryGoal extends Goal {
         if (!(this.unit.getVehicle() instanceof VehicleEntity tower)) return false;
         if (tower.getFirstPassenger() != this.unit) return false;
         if (TowRecoverySupport.hasTowOrder(this.unit)) return false;
-        if (tower.isTowingAny()) return false;
+        if (tower.isTowingAny() || TowRecoverySupport.needsTow(tower)) return false;
         if (!TowRecoverySupport.isTowTowerCandidate(tower)) return false;
 
         if (this.unit instanceof IMortarCrew mortarCrew

@@ -1065,6 +1065,7 @@
   "message.tacz_sewv.quick_route_fob.none.none": "ningún FOB disponible.",
   "message.tacz_sewv.quick_route_fob.started.none": "nada que enviar de ruta.",
   "command.tacz_sewv.spawn.success": "Generado %s en %s",
+  "command.tacz_sewv.reserve.held": "%s soldados de este evento esperan en reserva. Entrarán cuando haya espacio (límite de soldados activos).",
   "command.tacz_sewv.spawn.fail": "No se pudo generar aquí.",
   "command.tacz_sewv.spawn.fail.grace": "No se pudo generar: el periodo de gracia sigue activo.",
   "command.tacz_sewv.spawn.fail.ambient": "No se pudo generar: los spawns ambientales están apagados (gamerule sewvAmbientSpawns).",

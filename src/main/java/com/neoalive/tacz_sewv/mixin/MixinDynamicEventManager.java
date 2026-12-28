@@ -1,11 +1,13 @@
 package com.neoalive.tacz_sewv.mixin;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.nekoyuni.SimpleEnemyMod.procedural.events.system.DynamicEvent;
 import net.nekoyuni.SimpleEnemyMod.world.data.EventProbabilityData;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -43,18 +45,24 @@ public abstract class MixinDynamicEventManager {
     private static final String CAVE_EVENT = "cave_extraction";
     private static final String NAVAL_EVENT = "naval_battle";
 
+    @Unique
+    private static int tacz_sewv$waitingBefore;
+
     @Inject(method = "forceEvent", at = @At("HEAD"), remap = false)
     private static void tacz_sewv$clearSpawnDeny(ServerLevel level, ServerPlayer player, String eventId,
             CallbackInfoReturnable<Boolean> cir) {
         SpawnDeny.clear();
-        Reserves.setForced(true);
+        tacz_sewv$waitingBefore = Reserves.waiting(level);
     }
 
     /** SEM's own line only says the force failed. This one names the gate that actually refused. */
     @Inject(method = "forceEvent", at = @At("RETURN"), remap = false)
     private static void tacz_sewv$explainSpawnDeny(ServerLevel level, ServerPlayer player, String eventId,
             CallbackInfoReturnable<Boolean> cir) {
-        Reserves.setForced(false);
+        int held = Reserves.waiting(level) - tacz_sewv$waitingBefore;
+        if (held > 0 && player != null) {
+            player.sendSystemMessage(Component.translatable("command.tacz_sewv.reserve.held", held));
+        }
         if (cir.getReturnValueZ() || player == null || SpawnDeny.unset()) return;
         player.sendSystemMessage(SpawnDeny.component());
         SpawnDeny.clear();

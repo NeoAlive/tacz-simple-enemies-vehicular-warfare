@@ -64,7 +64,6 @@ public final class Reserves {
     private static int mark;
     /** Crew of a vehicle already let in. They join on foot, a moment before they mount. */
     private static int passes;
-    private static boolean forced;
 
     private static int entered;
     private static int expired;
@@ -73,7 +72,7 @@ public final class Reserves {
 
     /** Runs one world event with holding on. */
     public static boolean run(ServerLevel level, String id, BooleanSupplier execute) {
-        if (forced || budget() <= 0 || level.dimension() != Level.OVERWORLD) return execute.getAsBoolean();
+        if (budget() <= 0 || level.dimension() != Level.OVERWORLD) return execute.getAsBoolean();
         data = ReserveData.get(level);
         event = id;
         mark = data.size();
@@ -88,9 +87,9 @@ public final class Reserves {
         return ok;
     }
 
-    /** An operator who forces an event sees all of it at once. */
-    public static void setForced(boolean on) {
-        forced = on;
+    /** Soldiers waiting now, crews included. */
+    public static int waiting(ServerLevel level) {
+        return ReserveData.get(level.getServer().overworld()).units();
     }
 
     /** Whether this soldier waits instead of joining. Asked from the join event. */
@@ -145,7 +144,6 @@ public final class Reserves {
         ruActive = 0;
         data = null;
         event = null;
-        forced = false;
     }
 
     @SubscribeEvent

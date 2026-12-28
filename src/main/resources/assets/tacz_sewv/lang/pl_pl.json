@@ -1065,6 +1065,7 @@
   "message.tacz_sewv.quick_route_fob.none.none": "brak FOB.",
   "message.tacz_sewv.quick_route_fob.started.none": "nic do skierowania.",
   "command.tacz_sewv.spawn.success": "Przyzwano %s w %s",
+  "command.tacz_sewv.reserve.held": "%s żołnierzy z tego wydarzenia czeka w rezerwie. Wejdą, gdy zrobi się miejsce (limit aktywnych żołnierzy).",
   "command.tacz_sewv.spawn.fail": "Nie dało się tu przyzwać.",
   "command.tacz_sewv.spawn.fail.grace": "Nie dało się przyzwać: okres ochronny nadal trwa.",
   "command.tacz_sewv.spawn.fail.ambient": "Nie dało się przyzwać: przyzwania otoczenia są wyłączone (gamerule sewvAmbientSpawns).",

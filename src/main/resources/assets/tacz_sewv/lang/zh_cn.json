@@ -1065,6 +1065,7 @@
   "message.tacz_sewv.quick_route_fob.none.none": "没有可用的 FOB。",
   "message.tacz_sewv.quick_route_fob.started.none": "没有可前往的。",
   "command.tacz_sewv.spawn.success": "已生成 %s，位置 %s",
+  "command.tacz_sewv.reserve.held": "本次事件有 %s 名士兵在预备队等待，有空位时进场（活动士兵上限）。",
   "command.tacz_sewv.spawn.fail": "这里没能生成。",
   "command.tacz_sewv.spawn.fail.grace": "无法生成：和平期尚未结束。",
   "command.tacz_sewv.spawn.fail.ambient": "无法生成：环境生成已关闭（gamerule sewvAmbientSpawns）。",

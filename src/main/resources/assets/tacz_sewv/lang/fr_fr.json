@@ -1065,6 +1065,7 @@
   "message.tacz_sewv.quick_route_fob.none.none": "aucune FOB disponible.",
   "message.tacz_sewv.quick_route_fob.started.none": "rien à router.",
   "command.tacz_sewv.spawn.success": "Apparition de %s à %s",
+  "command.tacz_sewv.reserve.held": "%s soldats de cet événement attendent en réserve. Ils arrivent dès que la place se libère (budget de soldats actifs).",
   "command.tacz_sewv.spawn.fail": "Impossible d'apparaître ici.",
   "command.tacz_sewv.spawn.fail.grace": "Apparition refusée : la période de grâce est encore active.",
   "command.tacz_sewv.spawn.fail.ambient": "Apparition refusée : les apparitions ambiantes sont désactivées (gamerule sewvAmbientSpawns).",

@@ -1065,6 +1065,7 @@
   "message.tacz_sewv.quick_route_fob.none.none": "no FOB available.",
   "message.tacz_sewv.quick_route_fob.started.none": "nothing to route.",
   "command.tacz_sewv.spawn.success": "Spawned %s at %s",
+  "command.tacz_sewv.reserve.held": "%s soldiers of this event wait in reserve. They come in as room appears (Active Unit Budget).",
   "command.tacz_sewv.spawn.fail": "Couldn't spawn here.",
   "command.tacz_sewv.spawn.fail.grace": "Couldn't spawn: the grace period is still active.",
   "command.tacz_sewv.spawn.fail.ambient": "Couldn't spawn: ambient spawns are off (gamerule sewvAmbientSpawns).",

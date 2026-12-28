@@ -1065,6 +1065,7 @@
   "message.tacz_sewv.quick_route_fob.none.none": "нет доступного FOB.",
   "message.tacz_sewv.quick_route_fob.started.none": "некого отправлять по маршруту.",
   "command.tacz_sewv.spawn.success": "Создано: %s у %s",
+  "command.tacz_sewv.reserve.held": "Солдат этого события в резерве: %s. Они войдут, когда появится место (лимит активных солдат).",
   "command.tacz_sewv.spawn.fail": "Здесь ничего не создано.",
   "command.tacz_sewv.spawn.fail.grace": "Спавн отклонён: льготный период ещё идёт.",
   "command.tacz_sewv.spawn.fail.ambient": "Спавн отклонён: окружающие спавны выключены (gamerule sewvAmbientSpawns).",

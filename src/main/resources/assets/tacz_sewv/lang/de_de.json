@@ -1065,6 +1065,7 @@
   "message.tacz_sewv.quick_route_fob.none.none": "kein FOB verfügbar.",
   "message.tacz_sewv.quick_route_fob.started.none": "nichts zu routen.",
   "command.tacz_sewv.spawn.success": "%s gespawnt bei %s",
+  "command.tacz_sewv.reserve.held": "%s Soldaten dieses Ereignisses warten in Reserve. Sie rücken nach, sobald Platz ist (Budget aktiver Soldaten).",
   "command.tacz_sewv.spawn.fail": "Hier konnte nichts gespawnt werden.",
   "command.tacz_sewv.spawn.fail.grace": "Spawn abgelehnt: die Schonfrist ist noch aktiv.",
   "command.tacz_sewv.spawn.fail.ambient": "Spawn abgelehnt: Ambiente-Spawns sind aus (gamerule sewvAmbientSpawns).",

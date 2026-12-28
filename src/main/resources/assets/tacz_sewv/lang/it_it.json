@@ -1065,6 +1065,7 @@
   "message.tacz_sewv.quick_route_fob.none.none": "nessun FOB disponibile.",
   "message.tacz_sewv.quick_route_fob.started.none": "niente da instradare.",
   "command.tacz_sewv.spawn.success": "Generato %s a %s",
+  "command.tacz_sewv.reserve.held": "%s soldati di questo evento aspettano in riserva. Entrano appena si libera posto (limite di soldati attivi).",
   "command.tacz_sewv.spawn.fail": "Impossibile generare qui.",
   "command.tacz_sewv.spawn.fail.grace": "Generazione rifiutata: il periodo di grazia è ancora attivo.",
   "command.tacz_sewv.spawn.fail.ambient": "Generazione rifiutata: gli spawn ambientali sono spenti (gamerule sewvAmbientSpawns).",

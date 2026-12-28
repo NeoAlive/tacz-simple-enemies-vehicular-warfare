@@ -94,6 +94,7 @@
     "MixinSmartSquadDoorGoal",
     "MixinTacticalManagerGoal",
     "MixinCommanderOrderGoal",
+    "MixinSemCoverRays",
     "MixinSemLadderRoute",
     "MixinSemSuppressionLog",
     "MixinLivingEntityLos",

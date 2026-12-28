@@ -41,6 +41,7 @@ run-client-a/
 run-client-b/
 logs/
 run-server-dev/
+run-bench/
 run-modded/
 run-neo/
 run-neo-client-a/

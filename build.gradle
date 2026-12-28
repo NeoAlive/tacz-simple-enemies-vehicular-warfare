@@ -92,6 +92,23 @@ minecraft {
             }
         }
 
+        // Scripted battle with nobody online, prints /sewv debug perf and stops:
+        // ./gradlew runServerBench -PnoDevBridge -Pbench=300 [-PbenchSet=key=value;key=value] [-PbenchJfr=file]
+        // Once per world: -Pbench=8 -PbenchSite picks flat ground. Units are saved, so start each run from a copy.
+        serverBench {
+            parent runs.server
+            workingDirectory project.file('run-bench')
+            property 'forge.logging.console.level', 'info'
+            property 'sewv.bench', project.findProperty('bench') ?: '300'
+            property 'sewv.benchSet', project.findProperty('benchSet') ?: ''
+            property 'sewv.benchTicks', project.findProperty('benchTicks') ?: '800'
+            property 'sewv.benchSite', project.hasProperty('benchSite').toString()
+            jvmArgs '-Xms6G', '-Xmx6G'
+            if (project.hasProperty('benchJfr')) {
+                jvmArgs "-XX:StartFlightRecording=settings=profile,filename=${project.findProperty('benchJfr')}"
+            }
+        }
+
         // This run config launches GameTestServer and runs all registered gametests, then exits.
         // By default, the server will crash when no gametests are provided.
         // The gametest system is also enabled by default for other run configs under the /test command.

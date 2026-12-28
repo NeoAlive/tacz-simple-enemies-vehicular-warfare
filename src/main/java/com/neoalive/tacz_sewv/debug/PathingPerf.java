@@ -30,6 +30,13 @@ public final class PathingPerf {
     public static int fanRefills;
     /** Searches that ended on a partial path (destination not reachable). */
     public static int pathPartial;
+    /** Why those searches ended short: start footprint blocked, destination past the range, node cap, walled off. */
+    public static int partialStart;
+    public static int partialRange;
+    public static int partialCap;
+    public static int partialBlocked;
+    /** Hull searches run for a tow approach, inside pathCalls. */
+    public static int towSearches;
     /** Wedge escape windows opened ({@code WedgeEscape}). */
     public static int wedgeEscapes;
     public static long treeScanNanos;
@@ -85,13 +92,14 @@ public final class PathingPerf {
 
     public static String snapshotAndReset() {
         String s = String.format(
-                "pathing fan=%.2fms/%d refills=%d path=%.2fms/%d partial=%d wedge=%d deferred=%d restored=%d slotFlips=%d pathFlips=%d "
+                "pathing fan=%.2fms/%d refills=%d path=%.2fms/%d partial=%d (start=%d range=%d cap=%d blocked=%d) tow=%d wedge=%d deferred=%d restored=%d slotFlips=%d pathFlips=%d "
                         + "colCache=%d/%d gradeCache=%d/%d gradeSkip=%d cellCache=%d/%d"
                         + " | trees=%.2fms/%d sectionsSkipped=%d | cover=%.2fms/%d chunks | pods=%.2fms/%d refreshes | maneuver=%.2fms/%d kpoint=%.2fms/%d | gear=%.3fms/%d rev=%d"
                         + " | helm grant=%d refuse=%d exhausted=%d brakes=%d contacts=%d"
                         + " | straighten=%.2fms/%d dropped=%d | hybrid=%.2fms/%d found=%d aborted=%d"
                         + " | sensor beam=%.2fms/%d samples=%d ally=%d sweep=%.2fms/%d turnRoom=%.2fms dims=%d driveTicks=%d",
-                fanNanos / 1.0e6, fanCalls, fanRefills, pathNanos / 1.0e6, pathCalls, pathPartial, wedgeEscapes, pathDeferred, pathRestored, slotFlips, pathFlips,
+                fanNanos / 1.0e6, fanCalls, fanRefills, pathNanos / 1.0e6, pathCalls, pathPartial, partialStart, partialRange,
+                partialCap, partialBlocked, towSearches, wedgeEscapes, pathDeferred, pathRestored, slotFlips, pathFlips,
                 columnCacheHits, columnCacheHits + columnCacheMisses,
                 gradeCacheHits, gradeCacheHits + gradeCacheMisses, gradeSkipped,
                 cellCacheHits, cellCacheHits + cellCacheMisses,
@@ -117,6 +125,11 @@ public final class PathingPerf {
         dimsLookups = 0;
         driveTicks = 0;
         pathPartial = 0;
+        partialStart = 0;
+        partialRange = 0;
+        partialCap = 0;
+        partialBlocked = 0;
+        towSearches = 0;
         wedgeEscapes = 0;
         pathNanos = 0;
         pathCalls = 0;

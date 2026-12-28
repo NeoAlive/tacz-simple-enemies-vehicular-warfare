@@ -159,9 +159,12 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
 
     // ponytail: vanilla neighbor expansion still reads step/jump/fall off this.mob (the
     // crewman). Hull maxUpStep is applied as extra cost / reject in findAcceptedNode.
+    private int visited;
+
     @Override
     public void prepare(PathNavigationRegion region, Mob mob) {
         super.prepare(region, mob);
+        this.visited = 0;
         this.amphibious = false;
         this.maxUpStep = 1.0F;
         this.gradeHalfSpan = 1;
@@ -232,6 +235,17 @@ public class GroundVehicleNodeEvaluator extends WalkNodeEvaluator {
      * Start from the hull, not the crewman. Vanilla starts at the mob's own block, and a crewman sits in a seat
      * that swings round the hull with its yaw, so the same parked hull searched from a different corner each time.
      */
+    @Override
+    public int getNeighbors(Node[] out, Node node) {
+        this.visited++;
+        return super.getNeighbors(out, node);
+    }
+
+    /** Nodes the last search expanded. */
+    public int visited() {
+        return this.visited;
+    }
+
     @Override
     public Node getStart() {
         Entity hull = this.mob.getVehicle();

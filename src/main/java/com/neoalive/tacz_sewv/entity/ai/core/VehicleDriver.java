@@ -1147,7 +1147,8 @@ public final class VehicleDriver {
                     path.replaceNode(i, n.cloneAndMove(n.x + k, n.y, n.z + k));
                 }
             }
-            if (path != null && !path.canReach()) PathingPerf.pathPartial++;
+            if (TowRecoverySupport.hasTowOrder(this.unit)) PathingPerf.towSearches++;
+            if (path != null && !path.canReach()) notePartial(path, target, nodes);
             // The grid search found no way to a destination close enough for a hybrid search to reach.
             this.noRouteNear = ((path == null && this.hull.isTracked())
                     || ((path == null || !path.canReach()) && this.hull.isWheeled()))
@@ -1157,6 +1158,14 @@ public final class VehicleDriver {
         } catch (Exception e) {
             this.currentPath = null;
         }
+    }
+
+    private void notePartial(Path path, BlockPos target, int nodeCap) {
+        PathingPerf.pathPartial++;
+        if (!startedClear(path)) PathingPerf.partialStart++;
+        else if (!destWithinSearch(target)) PathingPerf.partialRange++;
+        else if (this.nodeEvaluator.visited() >= nodeCap - 1) PathingPerf.partialCap++;
+        else PathingPerf.partialBlocked++;
     }
 
     /**

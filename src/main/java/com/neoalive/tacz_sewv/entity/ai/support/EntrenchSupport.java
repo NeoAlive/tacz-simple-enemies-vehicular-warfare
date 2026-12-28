@@ -14,6 +14,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import net.nekoyuni.SimpleEnemyMod.entity.ai.orders.OrderType;
 import net.nekoyuni.SimpleEnemyMod.entity.unit.AbstractUnit;
@@ -349,7 +350,7 @@ public final class EntrenchSupport {
             }
             pmc.setMoveToTarget(Vec3.atBottomCenterOf(cell));
         } else {
-            unit.getNavigation().moveTo(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5, 1.0);
+            if (!walkTo(unit, cell)) rerollCell(level, data, unit, entrenched);
         }
     }
 
@@ -390,8 +391,16 @@ public final class EntrenchSupport {
             }
             pmc.setMoveToTarget(Vec3.atBottomCenterOf(cell));
         } else {
-            unit.getNavigation().moveTo(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5, 1.0);
+            if (!walkTo(unit, cell)) clear(unit);
         }
+    }
+
+    /** False when the unit already stands where the route to the cell ends short: it cannot get any nearer. */
+    private static boolean walkTo(AbstractUnit unit, BlockPos cell) {
+        unit.getNavigation().moveTo(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5, 1.0);
+        Path route = unit.getNavigation().getPath();
+        return route == null || route.canReach() || route.getEndNode() == null
+                || route.getEndNode().asBlockPos().distManhattan(unit.blockPosition()) > 1;
     }
 
     private static boolean cellValid(ServerLevel level, TrenchNetworks data, BlockPos cell) {

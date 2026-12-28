@@ -51,8 +51,10 @@ import com.neoalive.tacz_sewv.config.EasyMode;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.formation.DrivableGround;
 import com.neoalive.tacz_sewv.init.ModGameRules;
+import com.neoalive.tacz_sewv.procedural.reserve.Reserves;
 import com.neoalive.tacz_sewv.skin.VehicleSkinSupport;
 import com.neoalive.tacz_sewv.util.LoadedTerrain;
+import com.neoalive.tacz_sewv.util.VehicleClassify;
 import com.neoalive.tacz_sewv.util.VehicleEngineLoot;
 import com.neoalive.tacz_sewv.util.VehicleIndex;
 import com.neoalive.tacz_sewv.util.VehicleTags;
@@ -555,6 +557,7 @@ public final class TankSpawner {
         if (airborne) {
             placeAirborne(plane, yaw != null ? yaw : plane.getYRot());
         }
+        if (heldInReserve(level, plane, faction)) return plane;
         level.addFreshEntity(plane);
 
         if (plane.hasEnergyStorage()) {
@@ -637,10 +640,19 @@ public final class TankSpawner {
         return deployCrewedVehicle(level, tank, pos, faction, ownerId);
     }
 
+    /** Over the active unit budget the event's hull waits instead. The caller gets it as if it stood there. */
+    private static boolean heldInReserve(ServerLevel level, VehicleEntity hull, TankFaction faction) {
+        String id = entityId(hull);
+        WorldVehiclePools.Category category = VehicleClassify.categoryOf(id);
+        return category != null && Reserves.holds(level, faction, id, category, hull.blockPosition(),
+                Math.max(1, hull.getMaxPassengers()));
+    }
+
     @Nullable
     private static VehicleEntity deployCrewedVehicle(ServerLevel level, VehicleEntity tank, BlockPos pos,
                                                      TankFaction faction, @Nullable UUID ownerId) {
         tank.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        if (heldInReserve(level, tank, faction)) return tank;
         if (!level.addFreshEntity(tank)) return null;
 
         // Freshly-created vehicles start with 0 energy and an empty container — an AI

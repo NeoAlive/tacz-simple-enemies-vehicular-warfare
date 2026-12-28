@@ -2741,6 +2741,8 @@
   "config.tacz_sewv.world_rules.can_mobs_damage_vehicles.tooltip": "Permite que el cuerpo a cuerpo de los mobs use el daño por puntuación de SEWV contra los cascos.",
   "config.tacz_sewv.legacyEventEngine": "Motor de eventos legado",
   "config.tacz_sewv.legacyEventEngine.tooltip": "Usa el rodillo aleatorio de Simple Enemy Mod en lugar de marcas de evento. Los servidores que simulan menos de 8 chunks lo usan siempre.",
+  "config.tacz_sewv.activeUnitBudget": "Límite de unidades activas",
+  "config.tacz_sewv.activeUnitBudget.tooltip": "Cuántos soldados RU y US pueden tener los eventos en el mundo a la vez, tripulaciones incluidas. Los que sobran esperan en reserva y entran fuera de la vista cuando hay sitio, así la batalla dura más en vez de ser más pequeña. Las reservas que esperan 20 minutos se descartan. Los PMC, las guarniciones y las invasiones siempre aparecen. 0 significa sin límite.",
   "config.tacz_sewv.eventMarksPerPlayer": "Marcas de evento por jugador",
   "config.tacz_sewv.eventMarksPerPlayer.tooltip": "Cuántos puntos de evento esperan fuera del área simulada por cada jugador.",
   "config.tacz_sewv.eventMarkExpirySeconds": "Caducidad de marca de evento",

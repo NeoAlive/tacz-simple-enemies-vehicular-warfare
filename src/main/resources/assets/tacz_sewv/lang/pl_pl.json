@@ -2741,6 +2741,8 @@
   "config.tacz_sewv.world_rules.can_mobs_damage_vehicles.tooltip": "Pozwól walce wręcz mobów używać obrażeń SEWV liczonych z wyniku na kadłubach.",
   "config.tacz_sewv.legacyEventEngine": "Stary silnik wydarzeń",
   "config.tacz_sewv.legacyEventEngine.tooltip": "Używa własnego losowego rolleru Simple Enemy Mod zamiast znaczników wydarzeń. Serwery z symulacją poniżej 8 chunków zawsze go używają.",
+  "config.tacz_sewv.activeUnitBudget": "Limit aktywnych jednostek",
+  "config.tacz_sewv.activeUnitBudget.tooltip": "Ilu żołnierzy RU i US wydarzenia mogą mieć naraz w świecie, razem z załogami. Nadmiar czeka w rezerwie i wchodzi poza zasięgiem wzroku, gdy zwolni się miejsce, więc bitwa trwa dłużej, zamiast być mniejsza. Rezerwy czekające 20 minut przepadają. PMC, garnizony i inwazje pojawiają się zawsze. 0 oznacza brak limitu.",
   "config.tacz_sewv.eventMarksPerPlayer": "Znaczniki wydarzeń na gracza",
   "config.tacz_sewv.eventMarksPerPlayer.tooltip": "Ile punktów wydarzeń czeka poza obszarem symulacji dla każdego gracza.",
   "config.tacz_sewv.eventMarkExpirySeconds": "Wygaśnięcie znacznika wydarzenia",

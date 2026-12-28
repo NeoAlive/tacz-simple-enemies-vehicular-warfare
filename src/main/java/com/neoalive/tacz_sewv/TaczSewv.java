@@ -107,6 +107,7 @@ public class TaczSewv {
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.entity.ai.core.ObbHitIndex.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.util.SmokeVision.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.entity.ai.support.UnitLod.class);
+        MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.procedural.reserve.Reserves.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.entity.ai.support.ReturnFire.class);
         MinecraftForge.EVENT_BUS.register(com.neoalive.tacz_sewv.debug.BattlePerf.class);
         if (com.neoalive.tacz_sewv.debug.BenchBattle.requested()) {
@@ -302,6 +303,11 @@ public class TaczSewv {
             }
             if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel sl
                     && com.neoalive.tacz_sewv.zone.SpawnZoneJoin.refuses(sl, unit, event.loadedFromDisk())) {
+                event.setCanceled(true);
+                return;
+            }
+            if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel sl
+                    && com.neoalive.tacz_sewv.procedural.reserve.Reserves.holds(sl, unit)) {
                 event.setCanceled(true);
                 return;
             }

@@ -2741,6 +2741,8 @@
   "config.tacz_sewv.world_rules.can_mobs_damage_vehicles.tooltip": "让生物近战对车体使用 SEWV 的评分伤害。",
   "config.tacz_sewv.legacyEventEngine": "旧版事件引擎",
   "config.tacz_sewv.legacyEventEngine.tooltip": "用 Simple Enemy Mod 自带的随机辊代替事件标记。模拟范围不足 8 个区块的服务器始终使用它。",
+  "config.tacz_sewv.activeUnitBudget": "活动单位上限",
+  "config.tacz_sewv.activeUnitBudget.tooltip": "事件同时能在世界中保留多少 RU 和 US 士兵，包括乘员。超出的部分作为预备队等待，有空位时在视线外入场，因此战斗会更久而不是更小。等待满 20 分钟的预备队会被取消。PMC、驻军和入侵部队总会生成。0 表示没有上限。",
   "config.tacz_sewv.eventMarksPerPlayer": "每名玩家的事件标记",
   "config.tacz_sewv.eventMarksPerPlayer.tooltip": "每位玩家在模拟区外等待的事件点数量。",
   "config.tacz_sewv.eventMarkExpirySeconds": "事件标记过期",

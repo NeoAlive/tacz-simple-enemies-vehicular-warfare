@@ -2741,6 +2741,8 @@
   "config.tacz_sewv.world_rules.can_mobs_damage_vehicles.tooltip": "Lässt Mob-Nahkampf den punktebasierten Schaden von SEWV gegen Fahrzeugwannen nutzen.",
   "config.tacz_sewv.legacyEventEngine": "Legacy-Event-Engine",
   "config.tacz_sewv.legacyEventEngine.tooltip": "Nutzt den eigenen Zufallsroller von Simple Enemy Mod statt Event-Marken. Server mit unter 8 simulierten Chunks nutzen ihn immer.",
+  "config.tacz_sewv.activeUnitBudget": "Limit aktiver Einheiten",
+  "config.tacz_sewv.activeUnitBudget.tooltip": "Wie viele RU- und US-Soldaten Ereignisse gleichzeitig in der Welt haben dürfen, Besatzungen eingerechnet. Wer darüber liegt, wartet in Reserve und rückt außer Sicht nach, sobald Platz ist. So dauert eine Schlacht länger, statt kleiner zu sein. Reserven, die 20 Minuten warten, verfallen. PMCs, Garnisonen und Invasionen erscheinen immer. 0 bedeutet kein Limit.",
   "config.tacz_sewv.eventMarksPerPlayer": "Event-Marken pro Spieler",
   "config.tacz_sewv.eventMarksPerPlayer.tooltip": "Wie viele Event-Punkte jenseits der simulierten Fläche pro Spieler warten.",
   "config.tacz_sewv.eventMarkExpirySeconds": "Ablauf Event-Marke",

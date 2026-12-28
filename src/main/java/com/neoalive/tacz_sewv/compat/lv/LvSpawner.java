@@ -21,6 +21,7 @@ import org.ywzj.vehicle.vehicle.part.WeaponUnit;
 import org.ywzj.vehicle.vehicle.weapon.AbstractVehicleWeapon;
 
 import com.neoalive.tacz_sewv.TaczSewv;
+import com.neoalive.tacz_sewv.procedural.reserve.Reserves;
 import com.neoalive.tacz_sewv.spawn.SpawnDeny;
 import com.neoalive.tacz_sewv.spawn.TankSpawner;
 import com.neoalive.tacz_sewv.spawn.TankSpawner.TankFaction;
@@ -78,7 +79,7 @@ final class LvSpawner {
         if (pos == null) return null;
 
         hull.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-        return deploy(level, hull, faction, ownerId);
+        return deploy(level, hull, faction, ownerId, id);
     }
 
     @Nullable
@@ -96,16 +97,25 @@ final class LvSpawner {
         vehicle.updateOBBs();
         if (!addSuppliedHull(level, vehicle)) return null;
         // Exact event placement needs both crews before commit. LvEvents preserves their first-tick seats.
+        Reserves.pass(seats(vehicle));
         mountCrew(level, vehicle, faction, null);
         return vehicle.isRemoved() ? null : vehicle;
     }
 
     @Nullable
     private static Entity deploy(ServerLevel level, AbstractVehicle hull, TankFaction faction,
-                                 @Nullable UUID ownerId) {
+                                 @Nullable UUID ownerId, String id) {
+        int seats = seats(hull);
+        if (Reserves.holds(level, faction, id, LvHulls.categoryOf(id), hull.blockPosition(), seats)) return hull;
+        // This crew joins on a later tick, outside the event, so its passes go back.
+        Reserves.pass(-seats);
         if (!addSuppliedHull(level, hull)) return null;
         LvPendingCrews.enqueue(level, hull, faction, ownerId);
         return hull;
+    }
+
+    private static int seats(AbstractVehicle hull) {
+        return hull.seats == null ? 1 : Math.max(1, hull.seats.size());
     }
 
     private static boolean addSuppliedHull(ServerLevel level, AbstractVehicle hull) {

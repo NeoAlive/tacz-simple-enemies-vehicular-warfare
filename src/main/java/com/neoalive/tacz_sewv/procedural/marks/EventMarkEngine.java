@@ -30,6 +30,7 @@ import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.notify.HudNotify;
 import com.neoalive.tacz_sewv.procedural.events.EventBand;
 import com.neoalive.tacz_sewv.procedural.events.NavalBattleEvent;
+import com.neoalive.tacz_sewv.procedural.reserve.Reserves;
 import com.neoalive.tacz_sewv.spawn.AmbientSpawnGate;
 import com.neoalive.tacz_sewv.zone.SpawnZones;
 
@@ -157,7 +158,7 @@ public final class EventMarkEngine {
         }
         boolean ok;
         try {
-            ok = event.execute(level, player, pos);
+            ok = Reserves.run(level, mark.eventId, () -> event.execute(level, player, pos));
         } catch (Throwable t) {
             LOGGER.warn("[sewv] event mark {} failed to run", mark.eventId, t);
             ok = false;

@@ -17,6 +17,7 @@ import com.neoalive.tacz_sewv.procedural.events.EventBand;
 import com.neoalive.tacz_sewv.procedural.events.EventSpots;
 import com.neoalive.tacz_sewv.procedural.marks.EventMarkEngine;
 import com.neoalive.tacz_sewv.procedural.marks.MarkEvents;
+import com.neoalive.tacz_sewv.procedural.reserve.Reserves;
 import com.neoalive.tacz_sewv.spawn.AmbientSpawnGate;
 import com.neoalive.tacz_sewv.spawn.SpawnDeny;
 import com.neoalive.tacz_sewv.zone.SpawnZones;
@@ -46,12 +47,14 @@ public abstract class MixinDynamicEventManager {
     private static void tacz_sewv$clearSpawnDeny(ServerLevel level, ServerPlayer player, String eventId,
             CallbackInfoReturnable<Boolean> cir) {
         SpawnDeny.clear();
+        Reserves.setForced(true);
     }
 
     /** SEM's own line only says the force failed. This one names the gate that actually refused. */
     @Inject(method = "forceEvent", at = @At("RETURN"), remap = false)
     private static void tacz_sewv$explainSpawnDeny(ServerLevel level, ServerPlayer player, String eventId,
             CallbackInfoReturnable<Boolean> cir) {
+        Reserves.setForced(false);
         if (cir.getReturnValueZ() || player == null || SpawnDeny.unset()) return;
         player.sendSystemMessage(SpawnDeny.component());
         SpawnDeny.clear();
@@ -116,7 +119,11 @@ public abstract class MixinDynamicEventManager {
             SpawnDeny.zoneAt(level, rolled);
             return false;
         }
-        boolean ok = event.execute(level, player, pos);
+        BlockPos at = pos;
+        // The cave's guards belong to the cave, so nobody of that event waits outside.
+        boolean ok = CAVE_EVENT.equals(event.getId())
+                ? event.execute(level, player, at)
+                : Reserves.run(level, event.getId(), () -> event.execute(level, player, at));
         if (ok) {
             HudNotify.eventNearby(player, event.getId(), pos);
         }

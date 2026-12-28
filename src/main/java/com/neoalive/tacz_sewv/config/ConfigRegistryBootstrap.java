@@ -315,6 +315,8 @@ final class ConfigRegistryBootstrap {
                 SewvConfig.EVENT_FREQUENCY, SewvConfig.EVENT_FREQUENCY::set);
         b.bool(ConfigScope.SERVER, "events", "legacyEventEngine",
                 SewvConfig.LEGACY_EVENT_ENGINE, SewvConfig.LEGACY_EVENT_ENGINE::set);
+        b.intRange(ConfigScope.SERVER, "events", "activeUnitBudget", 0, 5000,
+                SewvConfig.ACTIVE_UNIT_BUDGET, SewvConfig.ACTIVE_UNIT_BUDGET::set);
         b.intRange(ConfigScope.SERVER, "events", "eventMarksPerPlayer", 1, 8,
                 SewvConfig.EVENT_MARKS_PER_PLAYER, SewvConfig.EVENT_MARKS_PER_PLAYER::set);
         b.intRange(ConfigScope.SERVER, "events", "eventMarkExpirySeconds", 60, 3600,

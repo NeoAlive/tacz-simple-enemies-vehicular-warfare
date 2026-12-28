@@ -38,6 +38,7 @@ import com.neoalive.tacz_sewv.bridge.IMortarCrew;
 import com.neoalive.tacz_sewv.config.SewvConfig;
 import com.neoalive.tacz_sewv.entity.ai.support.MortarSupport;
 import com.neoalive.tacz_sewv.entity.ai.support.Type63Support;
+import com.neoalive.tacz_sewv.procedural.reserve.Reserves;
 import com.neoalive.tacz_sewv.util.ChunkTicket;
 import com.neoalive.tacz_sewv.zone.SpawnZones;
 
@@ -126,6 +127,7 @@ public final class EmplacementSpawner {
         BlockPos crewPos = besideTube ? pos.offset(CREW_OFFSET, 0, 0) : pos;
         crew.setPos(crewPos.getX() + 0.5, crewPos.getY(), crewPos.getZ() + 0.5);
         crew.finalizeSpawn(level, level.getCurrentDifficultyAt(crewPos), MobSpawnType.EVENT, null, null);
+        Reserves.pass(1);
         if (!level.addFreshEntity(crew)) {
             // Crew spot fell in a denied spawn zone: no tube without a crew.
             weapon.discard();

@@ -2741,6 +2741,8 @@
   "config.tacz_sewv.world_rules.can_mobs_damage_vehicles.tooltip": "Позволяет ближнему бою мобов использовать урон SEWV по очкам против корпусов.",
   "config.tacz_sewv.legacyEventEngine": "Старый движок событий",
   "config.tacz_sewv.legacyEventEngine.tooltip": "Использует собственный случайный роллер Simple Enemy Mod вместо меток событий. Серверы с симуляцией ниже 8 чанков всегда используют его.",
+  "config.tacz_sewv.activeUnitBudget": "Лимит активных единиц",
+  "config.tacz_sewv.activeUnitBudget.tooltip": "Сколько солдат RU и US события могут держать в мире одновременно, вместе с экипажами. Лишние ждут в резерве и входят вне поля зрения, когда появляется место, поэтому бой длится дольше, а не становится меньше. Резервы, прождавшие 20 минут, пропадают. PMC, гарнизоны и вторжения появляются всегда. 0 означает без лимита.",
   "config.tacz_sewv.eventMarksPerPlayer": "Меток событий на игрока",
   "config.tacz_sewv.eventMarksPerPlayer.tooltip": "Сколько точек событий ждут за пределами симулируемой зоны для каждого игрока.",
   "config.tacz_sewv.eventMarkExpirySeconds": "Срок метки события",

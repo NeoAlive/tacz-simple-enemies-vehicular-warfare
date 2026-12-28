@@ -21,6 +21,7 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.DoubleValue ROTOR_SPAWN_CHANCE_US;
     /** SEM's own random roller instead of the event mark engine (procedural/marks). Replaces farEventSpawns. */
     public static final ForgeConfigSpec.BooleanValue LEGACY_EVENT_ENGINE;
+    public static final ForgeConfigSpec.IntValue ACTIVE_UNIT_BUDGET;
     public static final ForgeConfigSpec.IntValue EVENT_MARKS_PER_PLAYER;
     public static final ForgeConfigSpec.IntValue EVENT_MARK_EXPIRY_SECONDS;
     public static final ForgeConfigSpec.DoubleValue EVENT_FREQUENCY;
@@ -574,6 +575,11 @@ public final class SewvConfig {
                         "area) instead of event marks. Marks pick a spot out past the simulated area and the event",
                         "starts there once you walk into range. Servers simulating under 8 chunks always use legacy.")
                 .define("legacyEventEngine", false);
+        ACTIVE_UNIT_BUDGET = builder.comment(
+                        "How many RU and US soldiers events may have in the world at once, crews included. Whoever is over it",
+                        "waits in reserve and enters out of sight as room appears. Reserves are dropped after 20 minutes.",
+                        "PMC, garrisons and invasions always spawn. 0 is no cap.")
+                .defineInRange("activeUnitBudget", 500, 0, 5000);
         EVENT_MARKS_PER_PLAYER = builder.comment("Event marks kept out in the world per online player.")
                 .defineInRange("eventMarksPerPlayer", 3, 1, 8);
         EVENT_MARK_EXPIRY_SECONDS = builder.comment(

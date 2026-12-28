@@ -2741,6 +2741,8 @@
   "config.tacz_sewv.world_rules.can_mobs_damage_vehicles.tooltip": "Let mob melee use SEWV's score-based damage against vehicle hulls.",
   "config.tacz_sewv.legacyEventEngine": "Legacy Event Engine",
   "config.tacz_sewv.legacyEventEngine.tooltip": "Use Simple Enemy Mod's own random roller instead of event marks. Servers simulating under 8 chunks always use it.",
+  "config.tacz_sewv.activeUnitBudget": "Active Unit Budget",
+  "config.tacz_sewv.activeUnitBudget.tooltip": "How many RU and US soldiers events may have in the world at once, crews included. Whoever is over it waits in reserve and enters out of sight as room appears, so a battle lasts longer instead of being smaller. Reserves that wait 20 minutes are dropped. PMCs, garrisons and invasions always spawn. 0 means no cap.",
   "config.tacz_sewv.eventMarksPerPlayer": "Event Marks Per Player",
   "config.tacz_sewv.eventMarksPerPlayer.tooltip": "How many event spots wait out past the simulated area for each player.",
   "config.tacz_sewv.eventMarkExpirySeconds": "Event Mark Expiry",

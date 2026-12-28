@@ -2741,6 +2741,8 @@
   "config.tacz_sewv.world_rules.can_mobs_damage_vehicles.tooltip": "Laisse la mêlée des mobs utiliser les dégâts basés sur le score de SEWV contre les coques de véhicules.",
   "config.tacz_sewv.legacyEventEngine": "Moteur d'événements legacy",
   "config.tacz_sewv.legacyEventEngine.tooltip": "Utilise le tireur aléatoire de Simple Enemy Mod au lieu des marques d'événement. Les serveurs qui simulent sous 8 chunks l'utilisent toujours.",
+  "config.tacz_sewv.activeUnitBudget": "Limite d'unités actives",
+  "config.tacz_sewv.activeUnitBudget.tooltip": "Combien de soldats RU et US les événements peuvent avoir dans le monde en même temps, équipages compris. Ceux en trop attendent en réserve et entrent hors de vue dès qu'une place se libère. Une bataille dure donc plus longtemps au lieu d'être plus petite. Les réserves qui attendent 20 minutes sont abandonnées. Les PMC, les garnisons et les invasions apparaissent toujours. 0 signifie aucune limite.",
   "config.tacz_sewv.eventMarksPerPlayer": "Marques d'événement par joueur",
   "config.tacz_sewv.eventMarksPerPlayer.tooltip": "Combien de points d'événement attendent hors de la zone simulée pour chaque joueur.",
   "config.tacz_sewv.eventMarkExpirySeconds": "Expiration de marque d'événement",

@@ -2,8 +2,10 @@ package com.neoalive.tacz_sewv.entity.ai.support;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
@@ -41,7 +43,18 @@ public final class DroneSupport {
     /** Fast, reload-local lookup; persistent owner NBT + engineer claim UUID are sources of truth. */
     private static final Map<UUID, List<Integer>> OWNED_DRONE_IDS = new HashMap<>();
 
+    /** Every loaded drone. A handful, so an engineer without one need not search the area for it each tick. */
+    private static final Set<DroneEntity> LOADED = new LinkedHashSet<>();
+
     private DroneSupport() {}
+
+    public static void onJoin(DroneEntity drone) {
+        LOADED.add(drone);
+    }
+
+    public static void onLeave(DroneEntity drone) {
+        LOADED.remove(drone);
+    }
 
     /**
      * The engineer flying this drone, or null if nobody is. Search radius matches
@@ -52,11 +65,8 @@ public final class DroneSupport {
         UUID ownerId = readOwner(drone);
         if (ownerId == null) return null;
         double radius = SewvConfig.DRONE_BROADCAST_RADIUS.get();
-        for (AbstractUnit unit : drone.level().getEntitiesOfClass(
-                AbstractUnit.class, drone.getBoundingBox().inflate(radius))) {
-            if (unit.isAlive() && ownerId.equals(unit.getUUID())) return unit;
-        }
-        return null;
+        return drone.level() instanceof ServerLevel level && level.getEntity(ownerId) instanceof AbstractUnit unit
+                && unit.isAlive() && unit.getBoundingBox().intersects(drone.getBoundingBox().inflate(radius)) ? unit : null;
     }
 
     /**
@@ -101,8 +111,12 @@ public final class DroneSupport {
 
         double radius = Math.max(SewvConfig.DRONE_BROADCAST_RADIUS.get(), SewvConfig.DRONE_LEASH_RADIUS.get());
         AABB box = AABB.ofSize(owner.position(), radius * 2, radius * 2, radius * 2);
-        List<DroneEntity> scanned = level.getEntitiesOfClass(DroneEntity.class, box,
-                d -> d.isAlive() && ownerId.equals(readOwner(d)));
+        List<DroneEntity> scanned = new ArrayList<>();
+        for (DroneEntity d : LOADED) {
+            if (d.level() == level && d.isAlive() && ownerId.equals(readOwner(d)) && d.getBoundingBox().intersects(box)) {
+                scanned.add(d);
+            }
+        }
         ids.clear();
         for (DroneEntity drone : scanned) {
             ids.add(drone.getId());
@@ -179,6 +193,10 @@ public final class DroneSupport {
     /** Drop the soft network-id cache for one engineer (leave / logout). */
     public static void forgetOwner(UUID ownerId) {
         OWNED_DRONE_IDS.remove(ownerId);
+    }
+
+    public static void clearLoaded() {
+        LOADED.clear();
     }
 
     /** Server-stop eviction of every engineer soft cache row. */

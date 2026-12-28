@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.event.TagsUpdatedEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -37,11 +38,17 @@ public final class CacheEviction {
     private CacheEviction() {}
 
     @SubscribeEvent
+    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof DroneEntity drone) DroneSupport.onJoin(drone);
+    }
+
+    @SubscribeEvent
     public static void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
         if (event.getLevel().isClientSide()) return;
         Entity entity = event.getEntity();
         int id = entity.getId();
         if (entity instanceof DroneEntity drone) {
+            DroneSupport.onLeave(drone);
             Entity.RemovalReason reason = drone.getRemovalReason();
             if (reason != null) {
                 DroneSupport.onAiDroneRemoved(drone, reason);
@@ -104,6 +111,7 @@ public final class CacheEviction {
         com.neoalive.tacz_sewv.procedural.marks.EventMarkEngine.clearAll();
         com.neoalive.tacz_sewv.notify.HudNotify.clearAll();
         com.neoalive.tacz_sewv.entity.ai.sensor.LivingGrid.clearAll();
+        DroneSupport.clearLoaded();
     }
 
     @SubscribeEvent

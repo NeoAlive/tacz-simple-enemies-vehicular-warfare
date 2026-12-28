@@ -2087,6 +2087,8 @@
   "config.tacz_sewv.acquisitionDelayEnabled.tooltip": "A infantaria e as tripulações demoram para notar um alvo novo: mais longe, no escuro, contra um alvo parado ou agachado.",
   "config.tacz_sewv.semScanShare": "Varredura de alvos compartilhada",
   "config.tacz_sewv.semScanShare.tooltip": "Cada unidade reúne as entidades próximas uma vez e compartilha a lista entre suas varreduras por meio segundo. Apenas desempenho.",
+  "config.tacz_sewv.infantryPathShortcuts": "Atalhos de rota da infantaria",
+  "config.tacz_sewv.infantryPathShortcuts.tooltip": "A infantaria vai em linha reta onde o terreno permite, mantém a rota se o destino quase não se move e não repete uma busca que acabou de falhar. Apenas desempenho.",
   "config.tacz_sewv.semLosCacheTicks": "Reuso de linha de visão (ticks)",
   "config.tacz_sewv.semLosCacheTicks.tooltip": "Por quanto tempo a infantaria reutiliza uma verificação de linha de visão para o mesmo alvo em vez de refazê-la para cada tarefa. 1 = só no mesmo tick, 0 = desligado. Apenas desempenho.",
   "config.tacz_sewv.suppressiveFireEnabled": "Fogo de Supressão",

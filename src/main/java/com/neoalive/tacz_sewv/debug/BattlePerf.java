@@ -39,7 +39,9 @@ public final class BattlePerf {
 
     /** caller -> {searches, nanos, failed, partial, nodes in the result}. */
     private static final Map<String, long[]> PATHS = new TreeMap<>();
-    private static long reused;
+    /** Requests that ended without a search of their own, by how. */
+    private static final Map<String, Long> ANSWERS = new TreeMap<>();
+    private static long probeNanos;
 
     private static final Map<Integer, Long> TARGET_SINCE = new HashMap<>();
     private static final Map<Integer, double[]> LAST_POS = new HashMap<>();
@@ -76,8 +78,13 @@ public final class BattlePerf {
         row[4] += path.getNodeCount();
     }
 
-    public static void reused(Mob mob) {
-        if (recording && mob instanceof AbstractUnit) reused++;
+    /** A request answered by {@code how}; "moved" ones still search, for a better target. */
+    public static void answered(Mob mob, String how) {
+        if (recording && mob instanceof AbstractUnit) ANSWERS.merge(how, 1L, Long::sum);
+    }
+
+    public static void probed(long nanos) {
+        probeNanos += nanos;
     }
 
     public static void marchLag(double lag) {
@@ -160,8 +167,8 @@ public final class BattlePerf {
             searches += r[0];
             nanos += r[1];
         }
-        sb.append(String.format("%ninfantry searches=%d %.3fms/tick reused=%d", searches,
-                nanos / 1.0e6 / Math.max(1, ticks), reused));
+        sb.append(String.format("%ninfantry searches=%d %.3fms/tick probes %.3fms/tick answers=%s", searches,
+                nanos / 1.0e6 / Math.max(1, ticks), probeNanos / 1.0e6 / Math.max(1, ticks), ANSWERS));
         PATHS.entrySet().stream().sorted((a, b) -> Long.compare(b.getValue()[1], a.getValue()[1])).limit(14)
                 .forEach(en -> {
                     long[] r = en.getValue();
@@ -189,7 +196,8 @@ public final class BattlePerf {
         MARCH_LAG.n = 0;
         FIRST_SHOT.n = 0;
         PATHS.clear();
-        reused = 0;
+        ANSWERS.clear();
+        probeNanos = 0;
         TARGET_SINCE.clear();
         LAST_POS.clear();
         shots = 0;

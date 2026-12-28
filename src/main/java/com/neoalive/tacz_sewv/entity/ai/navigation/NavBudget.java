@@ -11,9 +11,7 @@ import net.minecraft.world.level.pathfinder.Path;
  * Infantry {@code moveTo} with a node budget sized to the trip.
  *
  * <p>Vanilla searches with {@code FOLLOW_RANGE * 16} nodes, 1536 for a SEM unit, whatever the distance,
- * so a short walk to an awkward or unreachable spot burns the whole budget on every repath. The
- * multiplier is set for this one search and reset at once, so vanilla's own later recomputes keep
- * the full budget.
+ * so a short walk to an awkward or unreachable spot burns the whole budget on every repath.
  */
 public final class NavBudget {
 
@@ -61,7 +59,7 @@ public final class NavBudget {
         }
     }
 
-    private static double followRange(Mob mob) {
+    public static double followRange(Mob mob) {
         return mob.getAttributeValue(Attributes.FOLLOW_RANGE);
     }
 }

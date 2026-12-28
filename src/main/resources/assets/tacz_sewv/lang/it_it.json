@@ -2087,6 +2087,8 @@
   "config.tacz_sewv.acquisitionDelayEnabled.tooltip": "Fanteria ed equipaggi impiegano tempo a notare un bersaglio nuovo: di più a distanza, al buio, contro uno fermo o che si avvicina di soppiatto.",
   "config.tacz_sewv.semScanShare": "Scansione bersagli condivisa",
   "config.tacz_sewv.semScanShare.tooltip": "Ogni unità raccoglie le entità vicine una volta e condivide l'elenco tra le sue scansioni per mezzo secondo. Solo prestazioni.",
+  "config.tacz_sewv.infantryPathShortcuts": "Scorciatoie di percorso fanteria",
+  "config.tacz_sewv.infantryPathShortcuts.tooltip": "La fanteria va dritta dove il terreno lo permette, tiene il percorso se la meta si sposta poco e non ripete una ricerca appena fallita. Solo prestazioni.",
   "config.tacz_sewv.semLosCacheTicks": "Riuso linea di vista fanteria (tick)",
   "config.tacz_sewv.semLosCacheTicks.tooltip": "Per quanto la fanteria riusa una risposta di linea di vista sullo stesso bersaglio invece di ricalcolarla per ogni obiettivo. 1 = solo nello stesso tick, 0 = disattivato. Solo prestazioni.",
   "config.tacz_sewv.suppressiveFireEnabled": "Fuoco di soppressione",

@@ -16,6 +16,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -30,6 +31,8 @@ public final class TrenchNetworks extends SavedData {
 
     private final LongOpenHashSet cells = new LongOpenHashSet();
     private final LongOpenHashSet emplacements = new LongOpenHashSet();
+    /** Chunks that ever held a cell this session. Only grows, a stale one costs a dearer path search. */
+    private final LongOpenHashSet cellChunks = new LongOpenHashSet();
 
     public TrenchNetworks() {}
 
@@ -41,6 +44,7 @@ public final class TrenchNetworks extends SavedData {
         TrenchNetworks data = new TrenchNetworks();
         readLongSet(nbt.getList("cells", Tag.TAG_LONG), data.cells);
         readLongSet(nbt.getList("emplacements", Tag.TAG_LONG), data.emplacements);
+        for (long cell : data.cells) data.noteChunk(cell);
         return data;
     }
 
@@ -71,6 +75,21 @@ public final class TrenchNetworks extends SavedData {
             this.emplacements.remove(pos.asLong());
         }
         setDirty();
+    }
+
+    /** Whether a trench cell may lie in this block rectangle, to the chunk. */
+    public boolean anyNear(int minX, int minZ, int maxX, int maxZ) {
+        if (this.cellChunks.isEmpty()) return false;
+        for (int x = minX >> 4; x <= maxX >> 4; x++) {
+            for (int z = minZ >> 4; z <= maxZ >> 4; z++) {
+                if (this.cellChunks.contains(ChunkPos.asLong(x, z))) return true;
+            }
+        }
+        return false;
+    }
+
+    private void noteChunk(long cell) {
+        this.cellChunks.add(ChunkPos.asLong(BlockPos.getX(cell) >> 4, BlockPos.getZ(cell) >> 4));
     }
 
     public LongSet cells() {
@@ -297,6 +316,7 @@ public final class TrenchNetworks extends SavedData {
         BlockState state = level.getBlockState(pos);
         if (isTrackedCell(state)) {
             this.cells.add(pos.asLong());
+            noteChunk(pos.asLong());
         } else {
             this.cells.remove(pos.asLong());
         }

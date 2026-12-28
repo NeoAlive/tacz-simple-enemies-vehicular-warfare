@@ -38,7 +38,7 @@
     "MixinChunkSafetyEvaluator",
     "MixinEventCooldownEasy",
     "MixinGoalUtils",
-    "MixinPathNavigationPerf",
+    "MixinInfantryPaths",
     "MixinGrenadeBail",
     "MixinVillageGarrisonHandler",
     "MixinVehicleFireCooldown",

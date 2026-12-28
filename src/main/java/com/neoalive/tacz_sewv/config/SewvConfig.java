@@ -236,6 +236,7 @@ public final class SewvConfig {
     public static final ForgeConfigSpec.IntValue COMBATANT_INDEX_INTERVAL_TICKS;
     // Performance heuristics (controlled regressions). Neutral value = the behaviour before they existed.
     public static final ForgeConfigSpec.IntValue PATH_SEARCHES_PER_TICK;
+    public static final ForgeConfigSpec.BooleanValue INFANTRY_PATH_SHORTCUTS;
     public static final ForgeConfigSpec.IntValue PATH_MAX_WAIT_TICKS;
     public static final ForgeConfigSpec.IntValue PATH_MAX_VISITED_NODES;
     public static final ForgeConfigSpec.IntValue PATH_SEARCH_RANGE;
@@ -1316,6 +1317,10 @@ public final class SewvConfig {
                         "SEM infantry gather one list of nearby entities per unit and share it between their target",
                         "scans for up to half a second, instead of walking the same area once per scan. Performance only.")
                 .define("semScanShare", true);
+        INFANTRY_PATH_SHORTCUTS = builder.comment(
+                        "SEM infantry walk straight where the ground allows, keep their route while the target barely moves,",
+                        "and do not repeat a path search that just ended short. Performance only.")
+                .define("infantryPathShortcuts", true);
         SEM_LOS_CACHE_TICKS = builder.comment(
                         "SEM infantry reuse a line-of-sight answer to the same target for this many game ticks instead of",
                         "casting it again for every goal that asks. SEM's goals ask on different ticks, so 1 (exact) reuses",

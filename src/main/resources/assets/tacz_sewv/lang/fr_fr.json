@@ -2087,6 +2087,8 @@
   "config.tacz_sewv.acquisitionDelayEnabled.tooltip": "L'infanterie et les équipages mettent du temps à remarquer une nouvelle cible : plus longtemps à distance, dans le noir, face à une cible immobile ou furtive.",
   "config.tacz_sewv.semScanShare": "Recherche de cibles partagée",
   "config.tacz_sewv.semScanShare.tooltip": "Chaque unité collecte une fois les entités proches et partage la liste entre ses recherches pendant une demi-seconde. Performances uniquement.",
+  "config.tacz_sewv.infantryPathShortcuts": "Raccourcis de trajet de l'infanterie",
+  "config.tacz_sewv.infantryPathShortcuts.tooltip": "L'infanterie va tout droit quand le terrain le permet, garde son trajet si la cible bouge peu et ne répète pas une recherche qui vient d'échouer. Performances uniquement.",
   "config.tacz_sewv.semLosCacheTicks": "Réutilisation de ligne de vue (ticks)",
   "config.tacz_sewv.semLosCacheTicks.tooltip": "Durée pendant laquelle l'infanterie réutilise un test de ligne de vue sur la même cible au lieu de le refaire pour chaque objectif. 1 = même tick seulement, 0 = désactivé. Performances uniquement.",
   "config.tacz_sewv.suppressiveFireEnabled": "Tir de suppression",
